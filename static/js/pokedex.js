@@ -833,6 +833,7 @@ async function fetchVessels() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const vessels = (await res.json()).slice().sort(byDistance);
     SkyDex.contacts = vessels;
+    if (window.CatchCard) CatchCard.watch(null, vessels);
     renderVessels(vessels);
     renderRadar(vessels, vesselColor);
     if (_mapMode === 'map') renderMap(vessels, vesselColor);
@@ -874,7 +875,7 @@ function renderVessels(vessels) {
         <div class="contact-num">${v._num}</div>
         <div class="type-badge-container" style="background:${color};color:#fff;">${vesselIconSvg(v.icon)}</div>
         <div class="contact-info">
-          <div class="contact-callsign">${flagHtml(v.country ? { iso2: v.country, name: v.country } : null)}${ident}${v.anchored ? ' <span class="anchor-chip">' + ANCHOR_SVG + '</span>' : ''}</div>
+          <div class="contact-callsign">${flagHtml(v.country ? { iso2: v.country, name: v.country } : null)}${ident}${v.anchored ? ' <span class="anchor-chip">' + ANCHOR_SVG + '</span>' : ''}${v.caught && v.caught.first ? ' <span class="new-chip">New</span>' : ''}</div>
           <div class="contact-model">${line2 || 'Vessel'}</div>
           <div class="contact-route">${dest}</div>
           <div class="contact-kid">${kidShipLine(v)}</div>

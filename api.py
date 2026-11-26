@@ -669,6 +669,13 @@ async def get_vessels(in_range_only: bool = True, radius_miles: float | None = N
         vessels = list(_ais.get_all_vessels().values())
         vessels.sort(key=lambda v: v.get("distance_miles", 9999))
 
+    # The vessels being logged right now (one query for the whole list): mmsi -> its sighting.
+    now = time.time()
+    try:
+        open_now = _db.get_open_vessel_sightings(now - 120) if _db is not None else {}
+    except Exception:
+        open_now = {}
+
     out = []
     for v in vessels:
         # Ship type/length arrive in infrequent AIS static messages; if the live
@@ -682,6 +689,7 @@ async def get_vessels(in_range_only: bool = True, radius_miles: float | None = N
                 st = stored.get("ship_type")
                 length = length or stored.get("length")
         cat = ship_category(st, length)
+        seen = open_now.get(str(v.get("mmsi")))
         out.append({
             **v,
             "category": cat,
@@ -689,8 +697,27 @@ async def get_vessels(in_range_only: bool = True, radius_miles: float | None = N
             "rarity": vessel_rarity(st, length),
             "nav_status_text": nav_status_text(v.get("nav_status")),
             "anchored": is_anchored(v.get("nav_status"), v.get("speed")),
+            "dex_number": seen.get("dex_number") if seen else None,
+            # Being logged right now: which sighting this is, when it began, whether it is the
+            # first ever, and how long the vessel had been away — so a screen can celebrate a
+            # new ship once, and stay quiet for the ferry's tenth crossing of the day.
+            "caught": _vessel_catch(seen, now),
         })
     return out
+
+
+def _vessel_catch(seen: Optional[Dict[str, Any]], now: float) -> Optional[Dict[str, Any]]:
+    """The ``caught`` mark for a vessel from its open sighting (see Database.get_open_vessel_sightings)."""
+    if not seen or now - (seen.get("ended_at") or 0) > 30:
+        return None
+    before = seen.get("before")
+    started = seen.get("started_at") or now
+    return {
+        "id": seen["id"],
+        "at": started,
+        "first": before is None,
+        "away_days": round(max(0.0, started - before) / 86400.0, 1) if before else None,
+    }
 
 
 @app.get("/api/vessel-dex")
@@ -1023,7 +1050,8 @@ async def get_airframe_detail(hex_code: str) -> Dict[str, Any]:
                     kept["card"] = card
                     _db.update_airframe(hex_code, facts_json=json.dumps(kept))
 
-            ai_writing = _ai.write_in_background(hex_code, _write_card)
+            # True for as long as it is being written — not only on the request that started it.
+            ai_writing = _ai.write_in_background(hex_code, _write_card) or _ai.writing(hex_code)
 
 
         # Collectible badges + this airframe's own departure/arrival regulars.
@@ -1585,27 +1613,31 @@ def get_model_photo(type_code: str):
 
 
 @app.get("/api/photo-vessel/{mmsi}")
-def get_vessel_photo(mmsi: str):
+def get_vessel_photo(mmsi: str, w: int = 0):
     """Image proxy for a vessel's stored (Wikipedia) photo. 404 -> icon fallback.
-    The URL is resolved + stored when the vessel detail is first opened."""
+    The URL is resolved + stored when the vessel detail is first opened.
+    ``?w=240`` (480, 960) asks for a kept small copy, as for aircraft."""
     mmsi = str(mmsi).strip()
-    cached = _vessel_photo_cache.get(mmsi, "MISS")
-    if cached != "MISS":
-        if not cached:
-            return Response(status_code=404)
-        ct, data = cached
-        return Response(content=data, media_type=ct, headers={"Cache-Control": "public, max-age=604800"})
+    width = _thumb_width(w)
+    if width:
+        small = _disk_get(f"vessel-w{width}", mmsi)
+        if small:
+            return _image_response(small)
 
-    vessel = _db.get_vessel(mmsi) if _db else None
-    url = vessel.get("photo_url") if vessel else None
-    result = _cached_image("vessel", mmsi, url)
-    if len(_vessel_photo_cache) > 600:
-        _vessel_photo_cache.clear()
-    _vessel_photo_cache[mmsi] = result
+    result = _vessel_photo_cache.get(mmsi, "MISS")
+    if result == "MISS":
+        vessel = _db.get_vessel(mmsi) if _db else None
+        url = vessel.get("photo_url") if vessel else None
+        result = _cached_image("vessel", mmsi, url)
+        if len(_vessel_photo_cache) > 600:
+            _vessel_photo_cache.clear()
+        if not result or not width:
+            _vessel_photo_cache[mmsi] = result
     if not result:
         return Response(status_code=404)
-    ct, data = result
-    return Response(content=data, media_type=ct, headers={"Cache-Control": "public, max-age=604800"})
+    if width:
+        result = _thumb("vessel", mmsi, width, result) or result
+    return _image_response(result)
 
 
 @app.get("/api/aircraft-photo/{hex_code}")

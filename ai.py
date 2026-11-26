@@ -61,6 +61,7 @@ class Writer:
         self.timeout = timeout
         self.notes = notes                               # typenotes.TypeNotes: what an encyclopedia says about a type
         self._busy: Dict[str, float] = {}
+        self._writing: set = set()                        # keys whose card is being written (or waiting its turn)
         self._lock = threading.Lock()
         self._gate = threading.Semaphore(1)              # one card at a time: the model is shared with the house
         self.written = 0
@@ -125,6 +126,12 @@ class Writer:
         self.failed += 1
         return None
 
+    def writing(self, key: str) -> bool:
+        """True while a card for ``key`` is being written or waiting its turn — what a page asks
+        to know whether looking again shortly is worth it."""
+        with self._lock:
+            return key in self._writing
+
     def write_in_background(self, key: str, job: Callable[[], None]) -> bool:
         """Start one writing job per key; False when it is already being written (or was tried in the last 10 minutes)."""
         if not self.enabled:
@@ -133,13 +140,18 @@ class Writer:
             if time.time() - self._busy.get(key, 0) < 600:
                 return False
             self._busy[key] = time.time()
+            self._writing.add(key)
 
         def run() -> None:
-            with self._gate:
-                try:
-                    job()
-                except Exception as problem:
-                    logger.debug("AI card for %s failed: %s", key, problem)
+            try:
+                with self._gate:
+                    try:
+                        job()
+                    except Exception as problem:
+                        logger.debug("AI card for %s failed: %s", key, problem)
+            finally:
+                with self._lock:
+                    self._writing.discard(key)
 
         threading.Thread(target=run, name=f"ai-card-{key}", daemon=True).start()
         return True

@@ -289,6 +289,7 @@ class Database:
                 conn.execute("ALTER TABLE sightings ADD COLUMN shiny TEXT")
             # "Which sightings are going on right now" is asked once a second per open screen.
             conn.execute("CREATE INDEX IF NOT EXISTS idx_sightings_ended ON sightings(ended_at)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_vsight_ended ON vessel_sightings(ended_at)")
 
             # SeaDex vessels: newer columns for the water-native stats.
             vcols = {r[1] for r in conn.execute("PRAGMA table_info(vessels)").fetchall()}
@@ -858,6 +859,22 @@ class Database:
                 (str(mmsi).strip(),),
             ).fetchone()
             return dict(row) if row else None
+
+    def get_open_vessel_sightings(self, since: float) -> Dict[str, Dict[str, Any]]:
+        """mmsi -> its latest sighting {id, started_at, ended_at, before, dex_number}, for sightings
+        last seen after ``since``: the vessels in range now (or only just gone).
+
+        ``before`` is when the vessel's previous sighting ended — None when this is the first time
+        it has ever been seen, which is what makes a catch a first catch."""
+        with self._transaction() as conn:
+            rows = conn.execute(
+                """SELECT s.mmsi, s.id, s.started_at, s.ended_at, v.dex_number,
+                          (SELECT MAX(p.ended_at) FROM vessel_sightings p WHERE p.mmsi = s.mmsi AND p.id < s.id) AS before
+                   FROM vessel_sightings s LEFT JOIN vessels v ON v.mmsi = s.mmsi
+                   WHERE s.ended_at >= ?""", (since,)).fetchall()
+            rows = sorted(rows, key=lambda r: r["started_at"] or 0)       # the latest sighting of a vessel wins
+            return {r["mmsi"]: {"id": r["id"], "started_at": r["started_at"], "ended_at": r["ended_at"],
+                                "before": r["before"], "dex_number": r["dex_number"]} for r in rows}
 
     def get_vessel_sightings(self, mmsi: str, limit: int = 12) -> List[Dict[str, Any]]:
         with self._transaction() as conn:

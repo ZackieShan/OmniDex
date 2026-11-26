@@ -67,3 +67,36 @@ def test_one_writing_job_per_aircraft():
     assert writer.write_in_background("A01CBC", done.set) is True
     assert writer.write_in_background("A01CBC", done.set) is False                         # already under way
     assert done.wait(5)
+
+
+def test_a_page_can_ask_whether_a_card_is_still_being_written():
+    import threading
+    import time
+    writer = Writer(url="http://127.0.0.1:9/v1", model="m")
+    started, finish = threading.Event(), threading.Event()
+
+    def slow():
+        started.set()
+        finish.wait(5)
+
+    assert writer.writing("A01CBC") is False
+    assert writer.write_in_background("A01CBC", slow) is True
+    assert started.wait(5) and writer.writing("A01CBC") is True          # and stays True on every later ask
+    assert writer.writing("B00000") is False
+    # a second aircraft waits its turn behind the first: that counts as being written too
+    assert writer.write_in_background("B00000", lambda: None) is True and writer.writing("B00000") is True
+    finish.set()
+    for _ in range(100):
+        if not writer.writing("A01CBC") and not writer.writing("B00000"):
+            break
+        time.sleep(0.02)
+    assert writer.writing("A01CBC") is False and writer.writing("B00000") is False
+
+    def breaks():
+        raise RuntimeError("the model went away")
+    assert writer.write_in_background("C00000", breaks) is True
+    for _ in range(100):
+        if not writer.writing("C00000"):
+            break
+        time.sleep(0.02)
+    assert writer.writing("C00000") is False                             # a failed job does not leave it "writing" for ever

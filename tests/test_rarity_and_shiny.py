@@ -159,3 +159,35 @@ def test_the_catches_going_on_now(tmp_path):
     assert found["AAA001"]["id"] == live and found["AAA001"]["shiny"] == "first_of_day" and now - found["AAA001"]["ended_at"] < 5
     assert now - found["AAA002"]["ended_at"] > 300                       # not in the circle any more
     assert db.get_open_sightings(now + 10) == {}
+
+
+def test_the_vessels_in_range_now_first_catch_or_back_again(tmp_path):
+    db = Database(str(tmp_path / "skydex.db"))
+    now = time.time()
+    for mmsi in ("111", "222", "333"):
+        db.get_or_create_vessel(mmsi)
+    # 111: a regular — seen twelve days ago, and in range again now
+    old = db.start_vessel_sighting("111", now - 12 * 86400)
+    db.update_vessel_sighting(old, now - 12 * 86400 + 600)
+    back = db.start_vessel_sighting("111", now - 40)
+    db.update_vessel_sighting(back, now - 3)
+    # 222: never seen before
+    new = db.start_vessel_sighting("222", now - 20)
+    db.update_vessel_sighting(new, now - 2)
+    # 333: left an hour ago
+    gone = db.start_vessel_sighting("333", now - 4000)
+    db.update_vessel_sighting(gone, now - 3600)
+
+    found = db.get_open_vessel_sightings(now - 120)
+    assert set(found) == {"111", "222"}
+    assert found["111"]["id"] == back and abs(found["111"]["before"] - (now - 12 * 86400 + 600)) < 1
+    assert found["222"]["id"] == new and found["222"]["before"] is None
+    assert found["222"]["dex_number"] == db.get_vessel("222")["dex_number"]
+
+    import api
+    first = api._vessel_catch(found["222"], now)
+    assert first == {"id": new, "at": found["222"]["started_at"], "first": True, "away_days": None}
+    again = api._vessel_catch(found["111"], now)
+    assert again["first"] is False and 11.9 < again["away_days"] < 12.1
+    assert api._vessel_catch(found["111"], now + 60) is None          # not heard for a minute: no longer "now"
+    assert api._vessel_catch(None, now) is None

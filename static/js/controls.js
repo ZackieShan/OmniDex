@@ -68,7 +68,7 @@ let _lastSseRender = 0;
 
 function sseApply(payload) {
   // Catches are noticed whatever screen is showing (the Dex, a game, a plane's page).
-  if (window.CatchCard && !window.REPLAY_ACTIVE) CatchCard.watch(payload.contacts || []);
+  if (window.CatchCard && !window.REPLAY_ACTIVE) CatchCard.watch(payload.contacts || [], payload.vessels || []);
   if (SkyDex.currentView !== 'contacts' || window.REPLAY_ACTIVE) return;
   // The map and radar are rebuilt about every 2 s — the dead-reckoning glide keeps them
   // moving in between. The aircraft list keeps its cards and only changes their numbers, so
