@@ -275,8 +275,19 @@ def main() -> None:
     logger.info("=" * 50)
 
     try:
-        # Download
-        zip_data = download_zip(FAA_URL)
+        # The FAA's site turns away scripted downloads (HTTP 403) more often than not. When it
+        # does, download ReleasableAircraft.zip in a browser from
+        #   https://www.faa.gov/aircraft/air_cert/aircraft_registry/releasable_aircraft_download
+        # and hand the file over:   python3 sync_faa_db.py --zip ~/Downloads/ReleasableAircraft.zip
+        local = None
+        if "--zip" in sys.argv:
+            local = os.path.expanduser(sys.argv[sys.argv.index("--zip") + 1])
+        if local:
+            logger.info("Reading %s", local)
+            with open(local, "rb") as handle:
+                zip_data = handle.read()
+        else:
+            zip_data = download_zip(FAA_URL)
 
         # Extract
         master_rows = extract_csv(zip_data, "MASTER.txt")
