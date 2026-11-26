@@ -103,6 +103,7 @@ class _OpenSkyFallback:
         # Token cache
         self._token: Optional[str] = None
         self._token_expiry = 0.0
+        self._token_retry_at = 0.0   # after a sign-in hiccup: do not ask again before this
 
     # -- OAuth2 token management -------------------------------------------
 
@@ -112,6 +113,8 @@ class _OpenSkyFallback:
             return None
         if self._token and time.time() < self._token_expiry:
             return self._token
+        if time.time() < self._token_retry_at:
+            return None
 
         body = urllib.parse.urlencode({
             "grant_type": "client_credentials",
@@ -137,14 +140,23 @@ class _OpenSkyFallback:
                 logger.info("OpenSky OAuth2 token acquired (expires in %.0fs)", expires_in)
             return self._token
         except urllib.error.HTTPError as e:
-            self._auth_ok = False
-            logger.warning(
-                "OpenSky token request rejected (HTTP %d). Check opensky_client_id/"
-                "opensky_client_secret in config.py. Falling back to anonymous.",
-                e.code,
-            )
+            if e.code in (400, 401, 403):
+                # The credentials themselves were refused: stop using them.
+                self._auth_ok = False
+                logger.warning(
+                    "OpenSky token request rejected (HTTP %d). Check opensky_client_id/"
+                    "opensky_client_secret in config.py. Falling back to anonymous.",
+                    e.code,
+                )
+            else:
+                # Their sign-in service is having a moment (503, 429…). That says nothing about
+                # the credentials: go anonymous for a minute and try again, instead of staying
+                # on the small anonymous budget until the next restart.
+                self._token_retry_at = time.time() + 60.0
+                logger.warning("OpenSky sign-in unavailable (HTTP %d); anonymous for a minute, then trying again.", e.code)
             return None
         except Exception as e:
+            self._token_retry_at = time.time() + 60.0
             logger.warning("OpenSky token request failed: %s", e)
             return None
 

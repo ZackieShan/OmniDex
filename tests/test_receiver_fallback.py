@@ -111,3 +111,24 @@ def test_the_web_client_keeps_its_budget_and_its_age():
     assert feed.latest(90) == []
     feed._last_fetch = time.time()                                                 # just asked: neither pace asks again
     assert feed.read() == feed._last_good and feed.read(60.0) == feed._last_good
+
+
+def test_a_sign_in_hiccup_does_not_throw_the_credentials_away(monkeypatch):
+    import io
+    import urllib.error
+    import urllib.request
+
+    def refuse(code):
+        def opener(request, timeout=0):
+            raise urllib.error.HTTPError(request.full_url, code, "x", {}, io.BytesIO(b""))
+        return opener
+
+    feed = _OpenSkyFallback(40.7, -73.7, 41.6, -72.5, client_id="id", client_secret="secret")
+    monkeypatch.setattr(urllib.request, "urlopen", refuse(503))
+    assert feed._get_token() is None and feed._auth_ok is True              # the service was down: the credentials are still good
+    assert feed._token_retry_at > time.time() + 30
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: (_ for _ in ()).throw(AssertionError("asked again too soon")))
+    assert feed._get_token() is None                                         # and it waits before asking again
+    feed._token_retry_at = 0.0
+    monkeypatch.setattr(urllib.request, "urlopen", refuse(401))
+    assert feed._get_token() is None and feed._auth_ok is False             # refused credentials are dropped, as before
