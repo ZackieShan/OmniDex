@@ -481,6 +481,31 @@ def _visible_contacts(radius: float | None = None) -> List[Dict[str, Any]]:
 
 # -- API endpoints ----------------------------------------------------------
 
+def _spot(code: Optional[str]):
+    found = _airports.resolve(code) if (code and _airports) else None
+    return (found["lat"], found["lon"]) if found and found.get("lat") is not None and found.get("lon") is not None else None
+
+
+def _route_regulars(hex_code: str, limit: int = 5) -> Dict[str, Any]:
+    """An airframe's regular departure and arrival airports, counted only from routes it could
+    have been flying past the house (a reused flight number puts impossible ones in the log)."""
+    origins: Dict[str, int] = {}
+    dests: Dict[str, int] = {}
+    for pair in _db.get_airframe_route_pairs(hex_code):
+        if pair["origin"] and pair["dest"] and _route_plausible(_spot(pair["origin"]), _spot(pair["dest"]),
+                                                               _config.location.lat, _config.location.lon) is False:
+            continue
+        if pair["origin"]:
+            origins[pair["origin"]] = origins.get(pair["origin"], 0) + pair["count"]
+        if pair["dest"]:
+            dests[pair["dest"]] = dests.get(pair["dest"], 0) + pair["count"]
+
+    def top(counts: Dict[str, int]) -> List[Dict[str, Any]]:
+        return [{"code": code, "count": count} for code, count in sorted(counts.items(), key=lambda item: -item[1])[:limit]]
+
+    return {"origins": top(origins), "dests": top(dests)}
+
+
 @app.get("/api/contacts")
 async def get_contacts(in_range_only: bool = True, radius_miles: float | None = None) -> List[Dict[str, Any]]:
     """Live aircraft contacts.
@@ -932,7 +957,7 @@ async def get_airframe_detail(hex_code: str) -> Dict[str, Any]:
 
         # Collectible badges + this airframe's own departure/arrival regulars.
         badges = _compute_badges(airframe, sightings, types)
-        route_stats = _db.get_airframe_route_stats(hex_code, 5)
+        route_stats = _route_regulars(hex_code, 5)
         for grp in ("origins", "dests"):
             for r in route_stats.get(grp, []):
                 info = _airports.resolve(r.get("code"))
@@ -1304,7 +1329,12 @@ async def aegis_drawer_loader():
     house). It is served by the Aegis home server; with no SKYDEX_AEGIS_URL this is an empty script."""
     from fastapi.responses import Response
     base = _aegis.url
-    body = ("(function(){var s=document.createElement('script');s.src=%s;s.defer=true;document.head.appendChild(s);})();"
+    # No floating button (it sat on top of the Stats button): the header's own apps button opens
+    # the list, which drops down under the header. The button is revealed once the drawer has loaded.
+    body = ("(function(){var s=document.createElement('script');s.src=%s;s.defer=true;"
+            "s.dataset.button='none';s.dataset.corner='top-right';s.dataset.offset='56';"
+            "s.onload=function(){var b=document.getElementById('apps-btn');if(b&&window.AegisDrawer)b.hidden=false;};"
+            "document.head.appendChild(s);})();"
             % json.dumps(base + "/static/drawer.js")) if base else "/* no Aegis home server linked */"
     return Response(body, media_type="application/javascript", headers={"Cache-Control": "max-age=300"})
 

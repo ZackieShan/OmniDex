@@ -755,6 +755,16 @@ class Database:
                 "dests": [{"code": r["code"], "count": r["c"]} for r in dests],
             }
 
+    def get_airframe_route_pairs(self, hex_code: str) -> List[Dict[str, Any]]:
+        """Every (origin, destination) this airframe was logged on, with how often — the pairs,
+        so that an impossible route can be left out as a whole (see routes.py)."""
+        with self._transaction() as conn:
+            rows = conn.execute(
+                """SELECT COALESCE(origin_airport, '') AS origin, COALESCE(dest_airport, '') AS dest, COUNT(*) AS c
+                   FROM sightings WHERE hex = ? AND (COALESCE(origin_airport, '') != '' OR COALESCE(dest_airport, '') != '')
+                   GROUP BY 1, 2""", (hex_code.upper(),)).fetchall()
+            return [{"origin": r["origin"], "dest": r["dest"], "count": r["c"]} for r in rows]
+
     # -- vessels (SeaDex) ---------------------------------------------------
 
     _VESSEL_COLUMNS = {

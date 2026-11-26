@@ -53,3 +53,32 @@ def test_positions_can_come_from_the_airport_table():
 
     assert checked({"origin_icao": "KALB", "dest_icao": "KHPN"}, *HOME, airports=Airports()) == {"origin_icao": "KALB", "dest_icao": "KHPN"}
     assert checked({"origin_icao": "TJSJ", "dest_icao": "TFFJ"}, *HOME, airports=Airports()) == {}
+
+
+def test_a_planes_regulars_leave_out_routes_it_could_not_have_flown(tmp_path, monkeypatch):
+    import time
+
+    import api
+    from database import Database
+
+    db = Database(str(tmp_path / "skydex.db"))
+    db.get_or_create_airframe("A01CBC")
+    for origin, dest, times in (("TJSJ", "TFFJ", 5), ("KALB", "KHPN", 3), ("KBOS", "", 1)):
+        for _ in range(times):
+            db.start_sighting("A01CBC", time.time(), "GPD106", origin, dest or None)
+    spots = {"TJSJ": SJU, "TFFJ": SBH, "KALB": ALB, "KHPN": HPN}
+
+    class Airports:
+        def resolve(self, code):
+            return {"lat": spots[code][0], "lon": spots[code][1]} if code in spots else None
+
+    class Config:
+        class location:
+            lat, lon = HOME
+
+    monkeypatch.setattr(api, "_db", db)
+    monkeypatch.setattr(api, "_airports", Airports())
+    monkeypatch.setattr(api, "_config", Config)
+    found = api._route_regulars("A01CBC")
+    assert found["origins"] == [{"code": "KALB", "count": 3}, {"code": "KBOS", "count": 1}]      # San Juan is gone; a leg that cannot be judged stays
+    assert found["dests"] == [{"code": "KHPN", "count": 3}]
