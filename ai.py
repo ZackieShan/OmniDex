@@ -28,7 +28,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
-CARD_VERSION = 1
+CARD_VERSION = 2          # 2: written after routes are checked against where the aircraft was (routes.py)
 _ASK = """You write the collector card for one aircraft in a family's plane-spotting game. The readers are children (about 6 to 12) and their parents, at home near Long Island Sound, who spotted this aircraft flying past their house.
 
 Here is everything the tracker knows about THIS aircraft. Do not state anything about this particular aircraft (its owner, routes, age, history) that is not in these facts:

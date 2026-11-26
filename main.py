@@ -32,6 +32,7 @@ from voice import announcer, IssVoiceWatcher
 from receiver import ADSBReceiver, _haversine
 from ais_receiver import AISReceiver
 from enrichment import AdsbdbClient, LocalDbClient, WeatherClient, AerodataboxClient, PlanespottersClient, JetApiClient
+from routes import checked as checked_route
 from classifier import Classifier, contrail_likely, rarity_for
 from vessels import ship_category, vessel_rarity, is_anchored
 from facts import get_type_fact
@@ -207,7 +208,9 @@ class EnrichmentPipeline:
             #    airframe, which has no route columns; it goes on the detection).
             route = {}
             if ac.get("callsign"):
-                route = self.adsbdb.lookup_callsign(ac["callsign"])
+                # The lookup is by flight number, which is reused elsewhere in the world: keep the
+                # route only if an aircraft where this one is could be flying it (routes.py).
+                route = checked_route(self.adsbdb.lookup_callsign(ac["callsign"]), ac.get("lat"), ac.get("lon"))
 
             # 4. Log telemetry — at most once per telemetry_interval per aircraft
             #    (feeds the altitude chart + pattern stats; throttled so a single

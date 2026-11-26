@@ -144,6 +144,8 @@ class AdsbdbClient:
                 result["origin_iata"] = origin.get("iata_code", "")
                 result["origin_city"] = origin.get("municipality", "")
                 result["origin_country"] = origin.get("country_name", "")
+                result["origin_lat"] = origin.get("latitude")       # for routes.plausible, and for drawing the route
+                result["origin_lon"] = origin.get("longitude")
             dest = route.get("destination") or {}
             if dest:
                 result["dest_airport"] = dest.get("name", "")
@@ -151,14 +153,16 @@ class AdsbdbClient:
                 result["dest_iata"] = dest.get("iata_code", "")
                 result["dest_city"] = dest.get("municipality", "")
                 result["dest_country"] = dest.get("country_name", "")
+                result["dest_lat"] = dest.get("latitude")
+                result["dest_lon"] = dest.get("longitude")
             airline = route.get("airline") or {}
             if airline:
                 result["airline_name"] = airline.get("name", "")
                 result["airline_iata"] = airline.get("iata", "")
                 result["airline_icao"] = airline.get("icao", "")
 
-            # Drop empties so callers can use truthiness checks.
-            result = {k: v for k, v in result.items() if v}
+            # Drop empties so callers can use truthiness checks (a coordinate of 0.0 is not empty).
+            result = {k: v for k, v in result.items() if v or (k.endswith(("_lat", "_lon")) and v is not None)}
             self._route_cache.set(f"cs:{callsign}", result)
             return result
 

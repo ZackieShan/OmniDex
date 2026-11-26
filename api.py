@@ -71,6 +71,7 @@ _planespotters = PlanespottersClient()
 _jetapi = JetApiClient()
 from aegis import AegisClient
 from ai import Writer as _AiWriter
+from routes import checked as _checked_route, plausible as _route_plausible
 from aircraft_specs import get_specs as _get_specs
 _ai = _AiWriter()  # optional local language model (blank SKYDEX_AI_URL = off): writes a card for every airframe
 _aegis = AegisClient()  # optional link to an Aegis home server (blank SKYDEX_AEGIS_URL = off)
@@ -512,7 +513,7 @@ async def get_contacts(in_range_only: bool = True, radius_miles: float | None = 
 
         # Route lookup (per-flight)
         if ac.get("callsign"):
-            route = _adsbdb.lookup_callsign(ac["callsign"])
+            route = _checked_route(_adsbdb.lookup_callsign(ac["callsign"]), ac.get("lat"), ac.get("lon"))
             if route:
                 extra.update(route)
 
@@ -823,7 +824,11 @@ async def get_airframe_detail(hex_code: str) -> Dict[str, Any]:
         # Route lookup for the current flight (origin/dest/airline)
         route = {}
         if airframe.get("callsign"):
-            route = _adsbdb.lookup_callsign(airframe["callsign"])
+            # Judged from where the aircraft is now if it is in the air here, else from home
+            # (every catch happens within a few miles of it).
+            at_lat = airframe.get("lat") if airframe.get("lat") is not None else _config.location.lat
+            at_lon = airframe.get("lon") if airframe.get("lon") is not None else _config.location.lon
+            route = _checked_route(_adsbdb.lookup_callsign(airframe["callsign"]), at_lat, at_lon)
             airframe.update({k: v for k, v in route.items() if v})
 
         # Country of registration (offline, from the ICAO hex)
@@ -867,6 +872,14 @@ async def get_airframe_detail(hex_code: str) -> Dict[str, Any]:
         for s in sightings:
             oi = _airports.resolve(s.get("origin_airport"))
             di = _airports.resolve(s.get("dest_airport"))
+            # A stored route this aircraft could not have been flying past the house (a reused
+            # flight number, see routes.py) is not shown or retold: the leg reads as unknown.
+            if oi and di and _route_plausible((oi.get("lat"), oi.get("lon")) if oi.get("lat") is not None else None,
+                                              (di.get("lat"), di.get("lon")) if di.get("lat") is not None else None,
+                                              _config.location.lat, _config.location.lon) is False:
+                s["origin_airport"] = s["dest_airport"] = None
+                s["route_dropped"] = True
+                continue
             if oi:
                 s["origin_city"] = oi.get("city") or oi.get("name")
             if di:
