@@ -182,10 +182,11 @@ class _OpenSkyFallback:
                     "callsign": (s[1] or "").strip(),
                     "lon": float(s[5]),
                     "lat": float(s[6]),
-                    "altitude": float(s[13]) if s[13] is not None else (float(s[7]) if s[7] is not None else None),
+                    # OpenSky gives metres; dump1090 and every screen here use feet.
+                    "altitude": (float(s[13]) if s[13] is not None else float(s[7])) * 3.28084 if (s[13] is not None or s[7] is not None) else None,
                     "ground_speed": float(s[9]) * 1.94384 if s[9] is not None else None,  # m/s -> knots
                     "track": float(s[10]) if s[10] is not None else None,
-                    "vertical_rate": float(s[11]) if s[11] is not None else None,
+                    "vertical_rate": float(s[11]) * 196.850394 if s[11] is not None else None,  # m/s -> ft/min
                     "squawk": s[14] or "",
                     "category": "",
                     "timestamp": time.time(),
