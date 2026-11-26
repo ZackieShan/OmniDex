@@ -35,7 +35,7 @@ def test_rarity_follows_how_often_a_type_is_caught_here():
     assert rarity_for({"type_code": "h60"}, own) == "Rare"             # 35 of 35,000; and codes are read in any case
     assert rarity_for({"type_code": "RV4"}, own) == "Epic"
     assert rarity_for({"type_code": "G73"}, own) == "Epic"             # the only one ever caught
-    assert rarity_for({"type_code": "ZZZZ"}, own) == "Epic"            # never caught before: the rarest there is
+    assert rarity_for({"type_code": "XQ99"}, own) == "Epic"            # never caught before: the rarest there is
     assert rarity_for({"type_code": ""}, own) == "Common"              # nobody knows what it is
 
 
@@ -52,7 +52,7 @@ def test_the_reason_is_a_sentence_a_child_can_read():
     assert rarity_and_reason({"type_code": "B77W", "model": "Boeing 777-300ER"}, own) == \
         ("Common", f"This type (Boeing 777-300ER) has been caught 362 times here, out of {sum(HISTORY.values()):,} catches.")
     assert rarity_and_reason({"type_code": "G73", "model": "Grumman Mallard"}, own)[1] == "The only Grumman Mallard ever caught here."
-    assert rarity_and_reason({"type_code": "ZZZZ"}, own)[1] == "The first ZZZZ ever caught here."
+    assert rarity_and_reason({"type_code": "XQ99"}, own)[1] == "The first XQ99 ever caught here."
     assert "always Legendary" in rarity_and_reason({"type_code": "A388"}, own)[1]
     assert rarity_and_reason({"type_code": "C172", "model": "Cessna 172", "is_military": 1}, own)[1].endswith("Military, so at least Rare.")
 
@@ -124,3 +124,20 @@ def test_switching_own_sky_off_puts_the_fixed_lists_back(tmp_path):
     tracker.sky = None                                                  # rarity_from_own_sky = False
     assert tracker.refresh_rarity(force=True) == 1
     assert db.get_airframe("AAA002")["rarity"] == "Epic"                # the wide-body list again
+
+
+def test_one_type_under_two_codes_is_one_type(tmp_path):
+    from classifier import canonical_type, same_type_codes
+
+    assert canonical_type("e175") == "E75L" and canonical_type("ZZZZ") == "" and canonical_type(None) == ""
+    assert same_type_codes("E75L") == ["E75L", "E175"] and same_type_codes("ZZZZ") == []
+    own = SkyRarity()
+    own.load({"E75L": 4030, "E175": 7, "B738": 30000, "ZZZZ": 5})
+    assert own.count("E175") == 4037 and own.total == 34037                     # counted together; "no designator" is not a type
+    assert rarity_for({"type_code": "E175"}, own) == "Common" and rarity_for({"type_code": "ZZZZ"}, own) == "Common"
+
+    db = Database(str(tmp_path / "skydex.db"))
+    _caught(db, "AAA001", "E75L")
+    db.get_or_create_airframe("AAA002")
+    assert db.shiny_reason("AAA002", "E175", time.time()) is None               # not a first of its kind: it is an E75L
+    assert db.shiny_reason("AAA002", "ZZZZ", time.time()) is None

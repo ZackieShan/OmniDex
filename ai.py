@@ -28,19 +28,25 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
-CARD_VERSION = 2          # 2: written after routes are checked against where the aircraft was (routes.py)
+CARD_VERSION = 3          # 2: routes checked first (routes.py); 3: no invented looks or flight levels, rarity explained
 _ASK = """You write the collector card for one aircraft in a family's plane-spotting game. The readers are children (about 6 to 12) and their parents, at home near Long Island Sound, who spotted this aircraft flying past their house.
 
-Here is everything the tracker knows about THIS aircraft. Do not state anything about this particular aircraft (its owner, routes, age, history) that is not in these facts:
+WHAT THE TRACKER KNOWS ABOUT THIS AIRCRAFT (the story may use only these):
 
 {facts}
 
+WHAT IS KNOWN ABOUT ITS TYPE, {type_name} (for "type_facts" only):
+
+{type_sheet}
+
+Rules for the story: say nothing about this particular aircraft that is not listed above. Nobody has told you what it looks like, so do not mention its colours, paint, stripes or livery. Nobody has told you how high or how fast it was flying when it was caught, so do not say; the type's top speed and ceiling are limits of the type, not what this one was doing.
+
 Write the card as one JSON object with exactly these keys:
-- "title": a short nickname for this aircraft, 2 to 5 words, playful but true to what it is.
-- "story": 2 or 3 short sentences about this aircraft and its visits to the family's sky, using the facts above. Plain words. No exclamation marks in a row.
-- "type_facts": a list of exactly 3 true, interesting facts about this TYPE of aircraft ({type_name}) from your general knowledge: how it flies, what it is for, something surprising. One sentence each. If you are not sure of a number, leave the number out.
+- "title": a short nickname for this aircraft, 2 to 5 words, playful but true to what it is (no colours).
+- "story": 2 or 3 short sentences about this aircraft and its visits to the family's sky, using only the first list. Plain words.
+- "type_facts": a list of exactly 3 true, interesting facts about this TYPE of aircraft from your general knowledge and the second list: how it flies, what it is for, something surprising. One sentence each. If you are not sure of a number, leave the number out.
 - "sounds_like": one sentence on what this type sounds like from the ground (jet whine, propeller buzz, helicopter thump, how loud).
-- "look_for": one sentence on how to recognise this type by eye (engines, wings, tail, size).
+- "look_for": one sentence on how to recognise this type by its shape (engines, wings, tail, size).
 - "wonder": one question a curious child might ask about it, with its answer, as {{"q": "...", "a": "..."}}.
 
 Reply with the JSON object only."""
@@ -97,11 +103,12 @@ class Writer:
         return seen >= max(5, int(card.get("seen") or 0) * 2)
 
     def write_card(self, airframe: Dict[str, Any], sightings: List[Dict[str, Any]], specs: Optional[Dict[str, Any]], tags: List[str]) -> Optional[Dict[str, Any]]:
-        facts = card_facts(airframe, sightings, specs, tags)
+        facts = card_facts(airframe, sightings, tags)
         type_name = airframe.get("model") or (specs or {}).get("name") or airframe.get("type_code") or "aircraft"
-        for attempt in range(2):
-            card = read_card(self.ask(_ASK.format(facts=facts, type_name=type_name) + ("\nJSON only, no other text." if attempt else "")))
-            if card:
+        prompt = _ASK.format(facts=facts, type_name=type_name, type_sheet=type_sheet(specs))
+        for attempt in range(3):
+            card = read_card(self.ask(prompt + ("\nJSON only, no other text. Remember: nothing about how it looks or how high it flew." if attempt else "")))
+            if card and not invented(f"{card['title']} {card['story']}", facts):
                 card.update({"v": CARD_VERSION, "seen": int(airframe.get("detection_count") or 0), "written": int(time.time()), "model": self.model})
                 self.written += 1
                 return card
@@ -128,8 +135,30 @@ class Writer:
         return True
 
 
-def card_facts(airframe: Dict[str, Any], sightings: List[Dict[str, Any]], specs: Optional[Dict[str, Any]], tags: List[str]) -> str:
-    """The grounding sheet: only what the database says, one labelled line each."""
+# Words that claim something nobody told the model: what the aircraft looks like, or what it was
+# doing in the air. A story using one (that is not in the facts, e.g. inside an operator's name)
+# is thrown back.
+_LOOKS = re.compile(r"\b(livery|liveries|paint|painted|paintwork|stripe|stripes|striped|colou?r|colou?rs|colou?red|colou?rful|silver|silvery|golden|"
+                    r"white|blue|red|green|yellow|black|orange|purple|pink|gr[ae]y|feet|ft|knots|mph|altitude)\b", re.I)
+
+
+def invented(text: str, facts: str) -> List[str]:
+    """Look-and-flight words in ``text`` that the facts sheet does not contain."""
+    known = facts.lower()
+    return sorted({word.lower() for word in _LOOKS.findall(text or "") if word.lower() not in known})
+
+
+def type_sheet(specs: Optional[Dict[str, Any]]) -> str:
+    """What the spec table says about the TYPE (limits, not what any one aircraft was doing)."""
+    if not specs:
+        return "- (no spec sheet on file: use your general knowledge of the type)"
+    bits = [f"{specs[key]} {unit}" for key, unit in (("speed_kt", "knots top speed"), ("range_nm", "nautical miles range"), ("ceiling_ft", "ft ceiling"),
+                                                       ("seats", "seats"), ("engines", "engines")) if specs.get(key)]
+    return f"- Role: {specs.get('role', 'aircraft')}" + ("\n- Limits of the type: " + ", ".join(bits) if bits else "")
+
+
+def card_facts(airframe: Dict[str, Any], sightings: List[Dict[str, Any]], tags: List[str]) -> str:
+    """The grounding sheet: only what the database says about this aircraft, one labelled line each."""
     def day(stamp: Any) -> str:
         try:
             return datetime.fromtimestamp(float(stamp)).strftime("%B %Y")
@@ -145,11 +174,6 @@ def card_facts(airframe: Dict[str, Any], sightings: List[Dict[str, Any]], specs:
                          ("First caught", day(airframe.get("first_seen"))), ("Most recently caught", day(airframe.get("last_seen")))):
         if value not in (None, "", 0):
             lines.append(f"- {label}: {value}")
-    if specs:
-        bits = [f"{specs[key]} {unit}" for key, unit in (("speed_kt", "knots top speed"), ("range_nm", "nautical miles range"), ("ceiling_ft", "ft ceiling"),
-                                                           ("seats", "seats"), ("engines", "engines")) if specs.get(key)]
-        if bits:
-            lines.append(f"- Spec sheet for the type ({specs.get('role', 'aircraft')}): " + ", ".join(bits))
     routes: Dict[str, int] = {}
     for one in sightings:
         start, end = one.get("origin_city") or one.get("origin_airport"), one.get("dest_city") or one.get("dest_airport")
@@ -160,6 +184,9 @@ def card_facts(airframe: Dict[str, Any], sightings: List[Dict[str, Any]], specs:
     calls = sorted({str(one.get("callsign")).strip() for one in sightings if one.get("callsign")})
     if calls:
         lines.append("- Callsigns used: " + ", ".join(calls[:5]))
+    shiny = sum(1 for one in sightings if one.get("shiny"))
+    if shiny:
+        lines.append(f"- Shiny catches among them: {shiny}")
     return "\n".join(lines) or "- (nothing is known beyond its transponder code)"
 
 

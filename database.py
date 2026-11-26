@@ -599,10 +599,12 @@ class Database:
         ``first_of_day``   it is the first catch of the local calendar day.
         """
         with self._transaction() as conn:
-            code = (type_code or "").upper().strip()
-            if first_of_type and code:
+            from classifier import same_type_codes
+            codes = same_type_codes(type_code)                # the type under every code it is filed as; none for "no type"
+            if first_of_type and codes:
                 seen = conn.execute(
-                    "SELECT 1 FROM airframes WHERE UPPER(type_code) = ? AND detection_count > 0 LIMIT 1", (code,)).fetchone()
+                    f"SELECT 1 FROM airframes WHERE UPPER(type_code) IN ({','.join('?' * len(codes))}) AND detection_count > 0 LIMIT 1",
+                    codes).fetchone()
                 if not seen:
                     return "first_of_type"
             if milestone_every and milestone_every > 0:

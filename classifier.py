@@ -345,6 +345,25 @@ _RARITY_UNCOMMON = {
 
 
 RARITY_ORDER = ("Common", "Uncommon", "Rare", "Epic", "Legendary")
+
+# Some registers file a type under a code that is not its ICAO designator. Left alone, the
+# commonest regional jet in the sky turns up as an "Epic" rarity under its other name.
+_TYPE_ALIASES = {"E175": "E75L"}
+_NO_TYPE = {"", "ZZZZ"}            # ZZZZ is ICAO for "no designator": that is not a type
+
+
+def canonical_type(type_code: Optional[str]) -> str:
+    """The code a type is counted under ('' when it has none)."""
+    code = (type_code or "").upper().strip()
+    if code in _NO_TYPE:
+        return ""
+    return _TYPE_ALIASES.get(code, code)
+
+
+def same_type_codes(type_code: Optional[str]) -> List[str]:
+    """Every code that means the same type as this one (for looking it up in the database)."""
+    code = canonical_type(type_code)
+    return [code] + sorted(alias for alias, real in _TYPE_ALIASES.items() if real == code) if code else []
 _MILITARY_TYPES = {
     "C130", "C17", "C5M", "B52", "F16", "F18", "F22", "F35", "P8", "E3TF",
     "E8", "K35R", "V22", "A10", "B1", "B2", "RC135", "U2", "H60", "UH60",
@@ -378,7 +397,11 @@ class SkyRarity:
         self.total = 0
 
     def load(self, catches_by_type: Dict[str, int]) -> None:
-        self.catches = {str(code).upper().strip(): int(count or 0) for code, count in (catches_by_type or {}).items() if code}
+        self.catches = {}
+        for code, count in (catches_by_type or {}).items():
+            real = canonical_type(code)
+            if real:
+                self.catches[real] = self.catches.get(real, 0) + int(count or 0)
         self.total = sum(self.catches.values())
 
     @property
@@ -386,12 +409,12 @@ class SkyRarity:
         return self.total >= self.min_history
 
     def count(self, type_code: Optional[str]) -> int:
-        return self.catches.get((type_code or "").upper().strip(), 0)
+        return self.catches.get(canonical_type(type_code), 0)
 
     def tier(self, type_code: Optional[str]) -> Optional[str]:
         """The tier the family's own history gives a type; None when it cannot say (no type code,
         or not enough history yet). A type never caught before is the rarest there is."""
-        code = (type_code or "").upper().strip()
+        code = canonical_type(type_code)
         if not code or not self.ready:
             return None
         share = self.catches.get(code, 0) / self.total
