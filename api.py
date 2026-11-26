@@ -69,6 +69,8 @@ _acars_reg_cache: Dict[str, str] = {}
 _aerodatabox = AerodataboxClient()
 _planespotters = PlanespottersClient()
 _jetapi = JetApiClient()
+from aegis import AegisClient
+_aegis = AegisClient()  # optional link to an Aegis home server (blank SKYDEX_AEGIS_URL = off)
 _tide = TideClient(station_id="8467150")  # Bridgeport, CT (cached; reused across requests)
 
 
@@ -1224,12 +1226,28 @@ async def get_alerts() -> List[Dict[str, Any]]:
 
 @app.get("/api/tide")
 async def get_tide() -> Optional[Dict[str, Any]]:
-    """Current tide data from NOAA for Long Island Sound."""
+    """Current tide data from NOAA for Long Island Sound — or, when NOAA cannot be
+    reached and an Aegis home server is linked (aegis.py), Aegis's own prediction."""
+    found = None
     try:
-        return _tide.fetch()
+        found = _tide.fetch()
     except Exception as e:
         logger.debug("Tide endpoint error: %s", e)
-        return None
+    if not found and _aegis.enabled:
+        found = await asyncio.to_thread(_aegis.tide, _tide.STATIONS.get(_tide.station_id, {}).get("name", "Bridgeport").split(",")[0])
+    return found
+
+
+@app.get("/api/fishing")
+async def get_fishing(activity: str = "saltwater", days: int = 2) -> Dict[str, Any]:
+    """Best fishing (saltwater | freshwater) and hunting times from the linked Aegis home
+    server: each day's 0-100 rating and its best stretches with the reasons (tide, dawn and
+    dusk, moon, pressure, wind). ``{"linked": false}`` when no Aegis is set up."""
+    if activity not in ("saltwater", "freshwater", "hunting") or not _aegis.enabled:
+        return {"linked": _aegis.enabled, "days": []}
+    home = f"{_config.location.lat}, {_config.location.lon}"
+    found = await asyncio.to_thread(_aegis.outdoor_times, activity, home, max(1, min(int(days), 7)))
+    return {"linked": True, **found} if found else {"linked": True, "days": [], "unreachable": True}
 
 
 _STARTED_AT = time.time()
