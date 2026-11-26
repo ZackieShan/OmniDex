@@ -14,7 +14,7 @@ import json
 import logging
 import re
 from collections import Counter, defaultdict
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -344,16 +344,68 @@ _RARITY_UNCOMMON = {
 }
 
 
-def rarity_for(aircraft: Dict[str, Any]) -> str:
-    """Classify how rare/special an airframe is, by type and military status."""
-    tc = (aircraft.get("type_code") or "").upper().strip()
-    hex_code = (aircraft.get("hex") or "").upper().strip()
+RARITY_ORDER = ("Common", "Uncommon", "Rare", "Epic", "Legendary")
+_MILITARY_TYPES = {
+    "C130", "C17", "C5M", "B52", "F16", "F18", "F22", "F35", "P8", "E3TF",
+    "E8", "K35R", "V22", "A10", "B1", "B2", "RC135", "U2", "H60", "UH60",
+}
 
-    is_military = _hex_in_range(hex_code) or tc in {
-        "C130", "C17", "C5M", "B52", "F16", "F18", "F22", "F35", "P8", "E3TF",
-        "E8", "K35R", "V22", "A10", "B1", "B2", "RC135", "U2", "H60", "UH60",
-    }
 
+class SkyRarity:
+    """How rare a type of aircraft is in THIS family's sky.
+
+    The fixed lists above were written for nowhere in particular: they call every wide-body
+    airliner Epic, which under the approaches to New York means an "Epic" catch every 45 minutes,
+    and they call a regional jet Uncommon although it is the commonest thing overhead. Rarity
+    worth cheering for comes from the family's own history instead — a type's share of everything
+    they have caught:
+
+        under ``share_epic``      Epic       (a handful of catches, ever)
+        under ``share_rare``      Rare
+        under ``share_uncommon``  Uncommon
+        the rest                  Common
+
+    Two things stay as designed whatever the numbers say: the icons in the Legendary list are
+    always Legendary (an A380 is an A380, even on its fifth pass this week), and anything military
+    is at least Rare. Until there is enough history (``min_history`` catches of known types) the
+    fixed lists are used as before, so a brand-new kiosk still has rarities on day one.
+    """
+
+    def __init__(self, min_history: int = 500, share_uncommon: float = 0.004, share_rare: float = 0.001, share_epic: float = 0.0002):
+        self.min_history = int(min_history)
+        self.share_uncommon, self.share_rare, self.share_epic = share_uncommon, share_rare, share_epic
+        self.catches: Dict[str, int] = {}
+        self.total = 0
+
+    def load(self, catches_by_type: Dict[str, int]) -> None:
+        self.catches = {str(code).upper().strip(): int(count or 0) for code, count in (catches_by_type or {}).items() if code}
+        self.total = sum(self.catches.values())
+
+    @property
+    def ready(self) -> bool:
+        return self.total >= self.min_history
+
+    def count(self, type_code: Optional[str]) -> int:
+        return self.catches.get((type_code or "").upper().strip(), 0)
+
+    def tier(self, type_code: Optional[str]) -> Optional[str]:
+        """The tier the family's own history gives a type; None when it cannot say (no type code,
+        or not enough history yet). A type never caught before is the rarest there is."""
+        code = (type_code or "").upper().strip()
+        if not code or not self.ready:
+            return None
+        share = self.catches.get(code, 0) / self.total
+        if share < self.share_epic:
+            return "Epic"
+        if share < self.share_rare:
+            return "Rare"
+        if share < self.share_uncommon:
+            return "Uncommon"
+        return "Common"
+
+
+def _table_rarity(tc: str, is_military: bool) -> str:
+    """The fixed lists: what rarity is until the family's own sky can decide."""
     if tc in _RARITY_LEGENDARY:
         return "Legendary"
     if is_military or tc in _RARITY_EPIC:
@@ -363,6 +415,45 @@ def rarity_for(aircraft: Dict[str, Any]) -> str:
     if tc in _RARITY_UNCOMMON:
         return "Uncommon"
     return "Common"
+
+
+def _is_military(aircraft: Dict[str, Any]) -> bool:
+    tc = (aircraft.get("type_code") or "").upper().strip()
+    hex_code = (aircraft.get("hex") or "").upper().strip()
+    return bool(aircraft.get("is_military")) or _hex_in_range(hex_code) or tc in _MILITARY_TYPES
+
+
+def rarity_for(aircraft: Dict[str, Any], sky: Optional[SkyRarity] = None) -> str:
+    """How rare/special an airframe is. With ``sky`` (and enough history in it): by how often its
+    type comes through this family's sky. Without: by the fixed lists."""
+    return rarity_and_reason(aircraft, sky)[0]
+
+
+def rarity_and_reason(aircraft: Dict[str, Any], sky: Optional[SkyRarity] = None) -> Tuple[str, str]:
+    """(rarity, a sentence a child can read saying why)."""
+    tc = (aircraft.get("type_code") or "").upper().strip()
+    name = aircraft.get("model") or tc or "this kind of aircraft"
+    if sky is None or not sky.ready:
+        # The fixed lists, exactly as they always worked: military by address range or type.
+        by_address_or_type = _hex_in_range((aircraft.get("hex") or "").upper().strip()) or tc in _MILITARY_TYPES
+        tier = _table_rarity(tc, by_address_or_type)
+        return tier, ("An icon of the skies: always Legendary." if tier == "Legendary" else "")
+    military = _is_military(aircraft)
+    if tc in _RARITY_LEGENDARY:
+        return "Legendary", "An icon of the skies: always Legendary, however often it visits."
+    own = sky.tier(tc)
+    if own is None:                                          # nobody knows what type it is
+        return ("Rare", "A military aircraft: at least Rare.") if military else ("Common", "")
+    caught = sky.count(tc)
+    if caught == 0:
+        why = f"The first {name} ever caught here."
+    elif caught == 1:
+        why = f"The only {name} ever caught here."
+    else:
+        why = f"This type ({name}) has been caught {caught:,} times here, out of {sky.total:,} catches."
+    if military and RARITY_ORDER.index(own) < RARITY_ORDER.index("Rare"):
+        return "Rare", why + " Military, so at least Rare."
+    return own, why
 
 
 def flight_phase(

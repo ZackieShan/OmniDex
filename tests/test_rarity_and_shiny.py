@@ -1,0 +1,126 @@
+"""Rarity from the family's own sky, and shiny catches."""
+import os
+import sqlite3
+import sys
+import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from classifier import SkyRarity, rarity_and_reason, rarity_for  # noqa: E402
+from database import Database  # noqa: E402
+
+HISTORY = {"E75L": 4030, "B77W": 362, "A320": 2099, "B738": 27000, "C172": 1372, "A388": 68, "TBM7": 136, "H60": 35, "RV4": 7, "G73": 1}
+
+
+def sky():
+    found = SkyRarity()
+    found.load(HISTORY)
+    return found
+
+
+def test_before_there_is_enough_history_the_fixed_lists_decide():
+    young = SkyRarity(min_history=500)
+    young.load({"B77W": 3, "C172": 20})
+    assert young.ready is False
+    assert rarity_for({"type_code": "B77W"}, young) == "Epic" == rarity_for({"type_code": "B77W"})       # as the lists say
+    assert rarity_for({"type_code": "C172"}, young) == "Common"
+
+
+def test_rarity_follows_how_often_a_type_is_caught_here():
+    own = sky()
+    assert own.ready and own.total == sum(HISTORY.values())
+    assert rarity_for({"type_code": "B77W"}, own) == "Common"          # a wide-body is everyday under an airport's approach
+    assert rarity_for({"type_code": "E75L"}, own) == "Common"
+    assert rarity_for({"type_code": "TBM7"}, own) == "Uncommon"
+    assert rarity_for({"type_code": "h60"}, own) == "Rare"             # 35 of 35,000; and codes are read in any case
+    assert rarity_for({"type_code": "RV4"}, own) == "Epic"
+    assert rarity_for({"type_code": "G73"}, own) == "Epic"             # the only one ever caught
+    assert rarity_for({"type_code": "ZZZZ"}, own) == "Epic"            # never caught before: the rarest there is
+    assert rarity_for({"type_code": ""}, own) == "Common"              # nobody knows what it is
+
+
+def test_icons_stay_legendary_and_military_stays_at_least_rare():
+    own = sky()
+    assert rarity_for({"type_code": "A388"}, own) == "Legendary"       # 68 catches, and still an A380
+    assert rarity_for({"type_code": "C172", "is_military": 1}, own) == "Rare"
+    assert rarity_for({"hex": "AE1234", "type_code": ""}, own) == "Rare"            # a military address, type unknown
+    assert rarity_for({"type_code": "RV4", "is_military": 1}, own) == "Epic"        # the floor never lowers anything
+
+
+def test_the_reason_is_a_sentence_a_child_can_read():
+    own = sky()
+    assert rarity_and_reason({"type_code": "B77W", "model": "Boeing 777-300ER"}, own) == \
+        ("Common", f"This type (Boeing 777-300ER) has been caught 362 times here, out of {sum(HISTORY.values()):,} catches.")
+    assert rarity_and_reason({"type_code": "G73", "model": "Grumman Mallard"}, own)[1] == "The only Grumman Mallard ever caught here."
+    assert rarity_and_reason({"type_code": "ZZZZ"}, own)[1] == "The first ZZZZ ever caught here."
+    assert "always Legendary" in rarity_and_reason({"type_code": "A388"}, own)[1]
+    assert rarity_and_reason({"type_code": "C172", "model": "Cessna 172", "is_military": 1}, own)[1].endswith("Military, so at least Rare.")
+
+
+def _caught(db, hex_code, type_code, times=1):
+    db.get_or_create_airframe(hex_code)
+    db.update_airframe(hex_code, type_code=type_code)
+    for _ in range(times):
+        db.start_sighting(hex_code, time.time())
+        db.increment_detection_count(hex_code)
+
+
+def test_the_tracker_brings_every_airframe_in_line(tmp_path):
+    from main import EnrichmentPipeline
+
+    db = Database(str(tmp_path / "skydex.db"))
+    _caught(db, "AAA001", "B738")                                       # the everyday airliner…
+    _caught(db, "AAA002", "B77W", 9)
+    _caught(db, "AAA003", "A388", 1)
+    raw = sqlite3.connect(str(tmp_path / "skydex.db"))
+    raw.execute("UPDATE airframes SET detection_count = 5000 WHERE hex = 'AAA001'")          # …caught five thousand times
+    raw.execute("UPDATE airframes SET rarity = 'Epic' WHERE hex = 'AAA002'")       # as the fixed list had it
+    seen_before = raw.execute("SELECT last_seen FROM airframes WHERE hex = 'AAA002'").fetchone()[0]
+    raw.commit()
+
+    tracker = EnrichmentPipeline.__new__(EnrichmentPipeline)
+    tracker.db, tracker.sky, tracker._sky_refreshed = db, SkyRarity(min_history=500), 0.0
+    assert tracker.refresh_rarity() == 2                                # the 777 → Uncommon (9 of 5,010), the A380 → Legendary
+    assert db.get_airframe("AAA002")["rarity"] == "Uncommon" and db.get_airframe("AAA003")["rarity"] == "Legendary"
+    assert db.get_airframe("AAA001")["rarity"] == "Common"
+    assert db.get_airframe("AAA002")["last_seen"] == seen_before        # re-grading is not a sighting
+    assert tracker.refresh_rarity() == 0                                # not again for half an hour
+    assert tracker.refresh_rarity(force=True) == 0                      # and nothing left to change
+
+
+def test_shiny_catches(tmp_path):
+    db = Database(str(tmp_path / "skydex.db"))
+    now = time.time()
+    db.get_or_create_airframe("AAA001")
+    assert db.shiny_reason("AAA001", "B738", now) == "first_of_type"    # nothing of this type caught yet
+    _caught(db, "AAA001", "B738")
+    db.get_or_create_airframe("AAA002")
+    assert db.shiny_reason("AAA002", "B738", now) is None               # a second 737 on a day that already has a catch
+    assert db.shiny_reason("AAA002", "A388", now) == "first_of_type"
+    assert db.shiny_reason("AAA002", "B738", now, milestone_every=2) == "milestone"       # the household's 2nd catch
+    assert db.shiny_reason("AAA002", "B738", now + 86400 * 3) == "first_of_day"           # nothing caught yet that day
+    assert db.shiny_reason("AAA002", "", now) is None                   # an unknown type cannot be a first of its kind
+    assert db.shiny_reason("AAA002", "A388", now, first_of_type=False) is None
+
+    sighting = db.start_sighting("AAA002", now, shiny="first_of_type")
+    assert db.get_live_shinies(now - 600) == {"AAA002": "first_of_type"}
+    assert db.get_live_shinies(now + 600) == {}                         # it has left the sky
+    assert db.get_sightings_for_airframe("AAA002")[0]["shiny"] == "first_of_type" and sighting > 0
+
+
+def test_switching_own_sky_off_puts_the_fixed_lists_back(tmp_path):
+    from main import EnrichmentPipeline
+
+    db = Database(str(tmp_path / "skydex.db"))
+    _caught(db, "AAA001", "B738")
+    _caught(db, "AAA002", "B77W", 9)
+    raw = sqlite3.connect(str(tmp_path / "skydex.db"))
+    raw.execute("UPDATE airframes SET detection_count = 5000 WHERE hex = 'AAA001'")
+    raw.commit()
+    tracker = EnrichmentPipeline.__new__(EnrichmentPipeline)
+    tracker.db, tracker.sky, tracker._sky_refreshed = db, SkyRarity(min_history=500), 0.0
+    tracker.refresh_rarity()
+    assert db.get_airframe("AAA002")["rarity"] == "Uncommon"
+    tracker.sky = None                                                  # rarity_from_own_sky = False
+    assert tracker.refresh_rarity(force=True) == 1
+    assert db.get_airframe("AAA002")["rarity"] == "Epic"                # the wide-body list again

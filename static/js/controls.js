@@ -566,7 +566,7 @@ function showTypeInfo(typeKey) {
 function showRarityInfo(rarity) {
   const r = RARITY_LORE[(rarity || 'common').toLowerCase()] || RARITY_LORE.common;
   showInfoModal(`<span style="color:var(--accent-yellow);">${r[0]}</span> ${rarity ? rarity[0].toUpperCase() + rarity.slice(1) : 'Common'} Rarity`,
-    `<p>${r[1]}</p><p style="color:var(--text-dim);font-size:12px;">Rarity is based on aircraft/vessel role and size — and how often YOU have logged it.</p>`);
+    `<p>${r[1]}</p><p style="color:var(--text-dim);font-size:12px;">For aircraft, rarity comes from your own sky: the less often a type has ever been caught here, the rarer it is. A few icons (like the A380) are always Legendary, and military aircraft are at least Rare.</p>`);
 }
 
 /** Achievement chip tap (records.js caches the latest list). */

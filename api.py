@@ -29,7 +29,7 @@ from config import SkyDexConfig
 from acars import match_to_contacts as acars_match
 from database import Database
 from enrichment import AdsbdbClient, LocalDbClient, WeatherClient, TideClient, StormglassClient, AerodataboxClient, AirportResolver, PlanespottersClient, WikipediaImageClient, JetApiClient, CommonsImageClient
-from classifier import Classifier, SchedulePredictor, contrail_likely, flight_phase, rarity_for
+from classifier import Classifier, SchedulePredictor, contrail_likely, flight_phase, rarity_and_reason, rarity_for
 from aircraft_specs import get_specs, spec_summary
 from countries import country_for_hex, country_name
 from vessels import ship_category, category_icon, vessel_rarity, nav_status_text, is_anchored, is_notable_for_photo
@@ -204,6 +204,14 @@ def _cached_image(kind: str, key, url: Optional[str]) -> Optional[tuple]:
         return None
     _disk_put(kind, key, data)
     return (ct, data)
+
+
+_sky = None   # classifier.SkyRarity shared with the tracker (None = rarity by the fixed lists)
+
+
+def set_sky(sky: Any) -> None:
+    global _sky
+    _sky = sky
 
 
 def set_globals(db: Database, receiver: Any, config: SkyDexConfig, ais: Any = None,
@@ -487,6 +495,11 @@ async def get_contacts(in_range_only: bool = True, radius_miles: float | None = 
         contacts.sort(key=lambda c: c.get("distance_miles", 999))
 
     enriched = []
+    # Shiny catches still in the sky (one query for the whole list): hex -> why.
+    try:
+        shinies = _db.get_live_shinies(time.time() - _config.game.session_gap_seconds) if _db else {}
+    except Exception:
+        shinies = {}
 
     for ac in contacts:
         hex_code = ac["hex"]
@@ -523,7 +536,8 @@ async def get_contacts(in_range_only: bool = True, radius_miles: float | None = 
         ac["contrail_likely"] = contrail_likely(ac.get("altitude"))
         ac["phase"] = flight_phase(ac.get("altitude"), ac.get("vertical_rate"), ac.get("ground_speed"))
         ac["country"] = country_for_hex(hex_code)
-        rarity = (db_ac.get("rarity") if db_ac and db_ac.get("rarity") not in (None, "Common") else None) or rarity_for(merged)
+        rarity = (db_ac.get("rarity") if db_ac and db_ac.get("rarity") not in (None, "Common") else None) \
+            or rarity_for({**merged, "is_military": (db_ac or {}).get("is_military")}, _sky)
 
         dex_num = db_ac.get("dex_number") if db_ac else None
         det_count = db_ac.get("detection_count") if db_ac else 0
@@ -535,7 +549,8 @@ async def get_contacts(in_range_only: bool = True, radius_miles: float | None = 
             "rarity": rarity,
             "dex_number": dex_num,
             "detection_count": det_count,
-            "shiny": False,  # TODO: gamify layer
+            "shiny": hex_code in shinies,                 # a shiny catch (see Database.shiny_reason)…
+            "shiny_reason": shinies.get(hex_code),        # …first_of_type | milestone | first_of_day
         })
 
     return enriched
@@ -885,6 +900,10 @@ async def get_airframe_detail(hex_code: str) -> Dict[str, Any]:
             if di:
                 s["dest_city"] = di.get("city") or di.get("name")
 
+        # Rarity, and why — by the family's own sky when there is enough history (classifier.SkyRarity).
+        airframe["rarity"], airframe["rarity_reason"] = rarity_and_reason(airframe, _sky)
+        airframe["shiny_catches"] = sum(1 for s in sightings if s.get("shiny"))
+
         # The AI card (ai.py): the kept one now; a new or fresher one is written in the background
         # and is there the next time this page is opened. Only for airframes in the Dex.
         ai_card = _ai.card_for(airframe)
@@ -905,8 +924,6 @@ async def get_airframe_detail(hex_code: str) -> Dict[str, Any]:
 
             ai_writing = _ai.write_in_background(hex_code, _write_card)
 
-        # Sharpened rarity (type/role based) — keep it on the airframe too.
-        airframe["rarity"] = rarity_for(airframe)
 
         # Collectible badges + this airframe's own departure/arrival regulars.
         badges = _compute_badges(airframe, sightings, types)

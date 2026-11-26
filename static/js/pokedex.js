@@ -659,6 +659,17 @@ function playCatchAnimation(aircraft) {
     return;
   }
 
+  // A shiny catch: the first of its type ever, a household milestone, or the first of the day.
+  if (aircraft.shiny) {
+    const why = { first_of_type: 'First of its kind ever caught here!', milestone: 'A milestone catch!', first_of_day: 'First catch of the day!' }[aircraft.shiny_reason] || '';
+    flashScreen();
+    SkyDexAudio.playCatchJingle();
+    showToast(`✨ Shiny! ${why} ${name} — ${typeInfo.label}`, 'new-catch');
+    setTimeout(() => SkyDexAudio.playShinySparkle(), 400);
+    if (aircraft.shiny_reason === 'first_of_type' && window.askSpotter) setTimeout(() => askSpotter(name, 'air'), 1200);
+    return;
+  }
+
   // Epic / Legendary — shiny celebration + "who spotted it?" credit.
   if (rarity === 'legendary' || rarity === 'epic') {
     flashScreen();

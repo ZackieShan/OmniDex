@@ -179,12 +179,16 @@ class GameConfig:
         ("Bonded", 40),
     )
 
-    # Rarity thresholds (detection count across all users is proxy)
-    # For personal rarity: how many times YOU have seen this airframe
-    rarity_personal_common: int = 10
-    rarity_personal_uncommon: int = 5
-    rarity_personal_rare: int = 2
-    rarity_personal_epic: int = 1
+    # Rarity from the family's own sky (classifier.SkyRarity): a type's share of everything
+    # caught decides its tier. With 35,000 catches the defaults mean: Epic under 7 catches of
+    # the type, Rare under 35, Uncommon under 140, Common above. The Legendary icons stay
+    # Legendary and military stays at least Rare. Before min_history catches of known types
+    # the fixed lists in classifier.py are used.
+    rarity_from_own_sky: bool = True
+    rarity_min_history: int = 500
+    rarity_share_uncommon: float = 0.004
+    rarity_share_rare: float = 0.001
+    rarity_share_epic: float = 0.0002
 
     # Commuter detection
     commuter_min_detections: int = 3
@@ -209,10 +213,11 @@ class GameConfig:
     # backlog, then idles until new aircraft are logged.
     photo_backfill_interval_seconds: float = 10.0
 
-    # Shiny triggers
+    # Shiny catches (stored on the sighting): the first of a type ever caught, the household's
+    # every Nth catch, and the first catch of the day. 0 switches the milestone off.
     shiny_first_of_day: bool = True
     shiny_first_of_type: bool = True
-    shiny_milestone_interval: int = 100   # every N detections
+    shiny_milestone_interval: int = 500   # every N catches by the household
 
 
 @dataclass(frozen=True)

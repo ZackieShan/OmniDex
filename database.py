@@ -283,6 +283,11 @@ class Database:
                 if col not in cols:
                     conn.execute(f"ALTER TABLE airframes ADD COLUMN {col} {ddl}")
 
+            # Shiny catches: why this sighting was one (NULL = an ordinary catch).
+            scols = {r[1] for r in conn.execute("PRAGMA table_info(sightings)").fetchall()}
+            if "shiny" not in scols:
+                conn.execute("ALTER TABLE sightings ADD COLUMN shiny TEXT")
+
             # SeaDex vessels: newer columns for the water-native stats.
             vcols = {r[1] for r in conn.execute("PRAGMA table_info(vessels)").fetchall()}
             for col, ddl in (("nav_status", "INTEGER"), ("min_distance", "REAL"),
@@ -572,16 +577,75 @@ class Database:
         self, hex_code: str, started_at: float,
         callsign: Optional[str] = None,
         origin: Optional[str] = None, dest: Optional[str] = None,
+        shiny: Optional[str] = None,
     ) -> int:
-        """Open a new sighting (continuous-appearance session). Returns its id."""
+        """Open a new sighting (continuous-appearance session). Returns its id.
+        ``shiny`` is why this catch is a shiny one (see shiny_reason), or None."""
         hex_code = hex_code.upper().strip()
         with self._transaction() as conn:
             cursor = conn.execute(
-                """INSERT INTO sightings (hex, started_at, ended_at, callsign, origin_airport, dest_airport)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (hex_code, started_at, started_at, callsign or None, origin or None, dest or None),
+                """INSERT INTO sightings (hex, started_at, ended_at, callsign, origin_airport, dest_airport, shiny)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (hex_code, started_at, started_at, callsign or None, origin or None, dest or None, shiny or None),
             )
             return cursor.lastrowid
+
+    def shiny_reason(self, hex_code: str, type_code: Optional[str], now: float, first_of_type: bool = True,
+                     milestone_every: int = 0, first_of_day: bool = True) -> Optional[str]:
+        """Why the catch about to be logged is a shiny one — asked BEFORE its sighting is written.
+
+        ``first_of_type``  nothing of this type has ever been caught (the best kind);
+        ``milestone``      it is the household's Nth catch, N a multiple of ``milestone_every``;
+        ``first_of_day``   it is the first catch of the local calendar day.
+        """
+        with self._transaction() as conn:
+            code = (type_code or "").upper().strip()
+            if first_of_type and code:
+                seen = conn.execute(
+                    "SELECT 1 FROM airframes WHERE UPPER(type_code) = ? AND detection_count > 0 LIMIT 1", (code,)).fetchone()
+                if not seen:
+                    return "first_of_type"
+            if milestone_every and milestone_every > 0:
+                total = conn.execute("SELECT COUNT(*) FROM sightings").fetchone()[0]
+                if (total + 1) % milestone_every == 0:
+                    return "milestone"
+            if first_of_day:
+                today = conn.execute(
+                    """SELECT 1 FROM sightings
+                       WHERE date(started_at,'unixepoch','localtime') = date(?,'unixepoch','localtime') LIMIT 1""", (now,)).fetchone()
+                if not today:
+                    return "first_of_day"
+        return None
+
+    def get_live_shinies(self, since: float) -> Dict[str, str]:
+        """hex -> why, for shiny sightings still going on (last seen after ``since``)."""
+        with self._transaction() as conn:
+            rows = conn.execute(
+                "SELECT hex, shiny FROM sightings WHERE shiny IS NOT NULL AND ended_at >= ?", (since,)).fetchall()
+            return {r["hex"]: r["shiny"] for r in rows}
+
+    def get_type_catches(self) -> Dict[str, int]:
+        """TYPE CODE -> how many times anything of that type has been caught (for SkyRarity)."""
+        with self._transaction() as conn:
+            rows = conn.execute(
+                """SELECT UPPER(type_code) AS code, SUM(detection_count) AS n FROM airframes
+                   WHERE detection_count > 0 AND type_code IS NOT NULL AND type_code != ''
+                   GROUP BY UPPER(type_code)""").fetchall()
+            return {r["code"]: int(r["n"] or 0) for r in rows}
+
+    def get_rarity_inputs(self) -> List[Dict[str, Any]]:
+        """What rarity is worked out from, for every airframe."""
+        with self._transaction() as conn:
+            return [dict(r) for r in conn.execute(
+                "SELECT hex, type_code, model, is_military, rarity FROM airframes").fetchall()]
+
+    def set_rarities(self, changes: List[Tuple[str, str]]) -> int:
+        """Write (hex, rarity) pairs in one go. Not a sighting: 'last seen' is left alone."""
+        if not changes:
+            return 0
+        with self._transaction() as conn:
+            conn.executemany("UPDATE airframes SET rarity = ? WHERE hex = ?", [(rarity, hex_code) for hex_code, rarity in changes])
+        return len(changes)
 
     def update_sighting(
         self, sighting_id: int, ended_at: float,

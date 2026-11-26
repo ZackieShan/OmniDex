@@ -140,7 +140,8 @@ def card_facts(airframe: Dict[str, Any], sightings: List[Dict[str, Any]], specs:
     for label, value in (("Registration", airframe.get("registration")), ("Type", " ".join(str(part) for part in (airframe.get("manufacturer"), airframe.get("model")) if part)),
                          ("Type code", airframe.get("type_code")), ("Operator", airframe.get("operator")), ("Built", airframe.get("year_built")),
                          ("Military", "yes" if airframe.get("is_military") else ""), ("Kind", ", ".join(tags) or airframe.get("primary_type")),
-                         ("Game rarity", airframe.get("rarity")), ("Times the family has caught it", airframe.get("detection_count")),
+                         ("Game rarity", " — ".join(str(part) for part in (airframe.get("rarity"), airframe.get("rarity_reason")) if part)),
+                         ("Times the family has caught it", airframe.get("detection_count")),
                          ("First caught", day(airframe.get("first_seen"))), ("Most recently caught", day(airframe.get("last_seen")))):
         if value not in (None, "", 0):
             lines.append(f"- {label}: {value}")
