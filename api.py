@@ -70,6 +70,9 @@ _aerodatabox = AerodataboxClient()
 _planespotters = PlanespottersClient()
 _jetapi = JetApiClient()
 from aegis import AegisClient
+from ai import Writer as _AiWriter
+from aircraft_specs import get_specs as _get_specs
+_ai = _AiWriter()  # optional local language model (blank SKYDEX_AI_URL = off): writes a card for every airframe
 _aegis = AegisClient()  # optional link to an Aegis home server (blank SKYDEX_AEGIS_URL = off)
 _tide = TideClient(station_id="8467150")  # Bridgeport, CT (cached; reused across requests)
 
@@ -869,6 +872,26 @@ async def get_airframe_detail(hex_code: str) -> Dict[str, Any]:
             if di:
                 s["dest_city"] = di.get("city") or di.get("name")
 
+        # The AI card (ai.py): the kept one now; a new or fresher one is written in the background
+        # and is there the next time this page is opened. Only for airframes in the Dex.
+        ai_card = _ai.card_for(airframe)
+        ai_writing = False
+        if _ai.enabled and _db.get_airframe(hex_code) and _ai.stale(ai_card, airframe):
+            frozen, legs, tag_names = dict(airframe), [dict(s) for s in sightings], [str(t.get("type")) for t in (types or []) if isinstance(t, dict) and t.get("type")]
+
+            def _write_card(frozen=frozen, legs=legs, tag_names=tag_names):
+                card = _ai.write_card(frozen, legs, _get_specs(frozen.get("type_code")), tag_names)
+                if card:
+                    kept = {}
+                    try:
+                        kept = json.loads((_db.get_airframe(hex_code) or {}).get("facts_json") or "{}")
+                    except (TypeError, ValueError):
+                        kept = {}
+                    kept["card"] = card
+                    _db.update_airframe(hex_code, facts_json=json.dumps(kept))
+
+            ai_writing = _ai.write_in_background(hex_code, _write_card)
+
         # Sharpened rarity (type/role based) — keep it on the airframe too.
         airframe["rarity"] = rarity_for(airframe)
 
@@ -899,6 +922,8 @@ async def get_airframe_detail(hex_code: str) -> Dict[str, Any]:
             "specs": get_specs(airframe.get("type_code")),
             "schedule": schedule,
             "type_fact": type_fact,
+            "ai_card": ai_card,                 # written by the local model (ai.py); None until it has one
+            "ai_writing": ai_writing,           # a card is being written now: ask again in a little while
             "evolution_tier": tier,
             "phase": flight_phase(airframe.get("altitude"), airframe.get("vertical_rate"), airframe.get("ground_speed")),
             "contrail_likely": contrail_likely(airframe.get("altitude")),

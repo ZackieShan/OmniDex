@@ -1587,6 +1587,39 @@ function renderRouteStats(rs) {
     </div>`;
 }
 
+// The card the local model wrote for this airframe (ai.py on the server). Model text is escaped: it is words, never markup.
+function aiCardHtml(data) {
+  const card = data && data.ai_card;
+  const e = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  if (!card) {
+    if (!(data && data.ai_writing)) return '';
+    const hex = (data.airframe || data).hex;
+    setTimeout(() => refreshAiCard(hex, 0), 9000);       // it is being written now: look again shortly
+    return `<div class="dex-fact ai-card" data-ai-hex="${e(hex)}"><span class="dex-fact-label">Writing this plane's card…</span> One moment.</div>`;
+  }
+  const facts = (card.type_facts || []).map(f => `<li>${e(f)}</li>`).join('');
+  return `<div class="dex-fact ai-card">
+      ${card.title ? `<div class="ai-card-title">${e(card.title)}</div>` : ''}
+      <div class="ai-card-story">${e(card.story)}</div>
+      ${facts ? `<span class="dex-fact-label">About this kind of plane</span><ul class="ai-card-facts">${facts}</ul>` : ''}
+      ${card.look_for ? `<div><span class="dex-fact-label">How to spot it</span> ${e(card.look_for)}</div>` : ''}
+      ${card.sounds_like ? `<div><span class="dex-fact-label">What it sounds like</span> ${e(card.sounds_like)}</div>` : ''}
+      ${card.wonder && card.wonder.q ? `<details class="ai-card-wonder"><summary>${e(card.wonder.q)}</summary>${e(card.wonder.a)}</details>` : ''}
+    </div>`;
+}
+
+async function refreshAiCard(hex, tries) {
+  const waiting = document.querySelector(`.ai-card[data-ai-hex="${hex}"]`);
+  if (!waiting) return;                                    // they have moved on to another page
+  try {
+    const res = await fetch(`/api/airframe/${hex}`);
+    const data = res.ok ? await res.json() : null;
+    if (data && data.ai_card) { waiting.outerHTML = aiCardHtml({ ai_card: data.ai_card }); return; }
+  } catch (e) { /* try again below */ }
+  if (tries < 5) setTimeout(() => refreshAiCard(hex, tries + 1), 8000);
+  else waiting.remove();
+}
+
 function renderDetail(data) {
   // Support both API response formats
   const aircraft = data.airframe || data;
@@ -1621,7 +1654,7 @@ function renderDetail(data) {
         </div>
         ${aircraft.photo_credit ? `<div class="photo-credit">Photo © ${aircraft.photo_credit} · Planespotters</div>` : ''}
 
-        ${data.type_fact ? `<div class="dex-fact"><span class="dex-fact-label">Did you know?</span> ${data.type_fact}</div>` : ''}
+        ${aiCardHtml(data) || (data.type_fact ? `<div class="dex-fact"><span class="dex-fact-label">Did you know?</span> ${data.type_fact}</div>` : '')}
 
         ${renderXpBar(tier, aircraft.detection_count || aircraft.count)}
 
