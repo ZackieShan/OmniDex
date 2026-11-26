@@ -88,7 +88,7 @@
         const cells = [
           ['Uptime', fmtUp(h.uptime_seconds||0), ''],
           ['Aircraft tracked', h.receiver?.contact_count ?? '—', ''],
-          ['Air source', src.last_source||'—', src.last_source==='dump1090'?'ok':'warn'],
+          ['Air source', src.last_source||'—', String(src.last_source||'').startsWith('dump1090')?'ok':'warn'],
           ['AISStream', ais.connected?'connected':'down', ais.connected?'ok':'bad'],
           ['Vessels tracked', (h.marine?.vessel_count ?? 0)+(ais.tracked?(' ('+ais.tracked+' cloud)'):''), ''],
           ['Database', fmtBytes(h.db_size_bytes), ''],

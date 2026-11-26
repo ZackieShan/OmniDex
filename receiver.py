@@ -96,6 +96,7 @@ class _OpenSkyFallback:
         self._active_end = active_end
         self._last_good: List[Dict[str, Any]] = []
         self._last_fetch = 0.0
+        self._last_ok = 0.0          # when the last successful answer arrived (0 = never)
         self._auth_ok = bool(client_id and client_secret)  # False once creds rejected
         self._error_count = 0
         self._logged_first = False
@@ -153,9 +154,18 @@ class _OpenSkyFallback:
         active = self._active_start <= hour < self._active_end
         return self._poll_day if active else self._poll_night
 
-    def read(self) -> List[Dict[str, Any]]:
+    def latest(self, max_age: float) -> List[Dict[str, Any]]:
+        """The last good answer — or nothing once it is older than ``max_age`` seconds, so a feed
+        that has stopped answering cannot leave its last aircraft hanging in the sky."""
+        if not self._last_ok or time.time() - self._last_ok > max_age:
+            return []
+        return self._last_good
+
+    def read(self, min_interval: Optional[float] = None) -> List[Dict[str, Any]]:
+        """Ask OpenSky, no more often than the budgeted pace (``min_interval`` can only slow it down)."""
         now = time.time()
-        if now - self._last_fetch < self._poll_seconds():
+        wait = self._poll_seconds() if min_interval is None else max(float(min_interval), self._poll_seconds())
+        if now - self._last_fetch < wait:
             return self._last_good
         self._last_fetch = now
 
@@ -192,6 +202,7 @@ class _OpenSkyFallback:
                     "timestamp": time.time(),
                 })
             self._last_good = aircraft
+            self._last_ok = time.time()
             self._error_count = 0
             if len(aircraft) > 0 or not self._logged_first:
                 # Log first OpenSky response and whenever we get aircraft
@@ -227,6 +238,14 @@ class _OpenSkyFallback:
 
 class ADSBReceiver:
     """Polls a local dump1090/readsb instance and returns normalized aircraft.
+
+    The radio comes first; the web feed (OpenSky) is the fallback for whatever the radio does
+    not deliver. That covers a radio that is absent, one that hears nothing (antenna off, no
+    signal), and one that hears only some of the aircraft around: every aircraft the web feed
+    knows of and the radio has no position for is filled in from the web, marked
+    ``source: "web"`` (the radio's own are ``source: "radio"`` and win when both have one).
+    While the radio is hearing everything the web knows of, the web is only checked up on once
+    a minute, which saves its daily request budget for when it is needed.
 
     Usage::
 
@@ -277,10 +296,15 @@ class ADSBReceiver:
         self._lock = threading.Lock()
         self._running = False
         self._thread: Optional[threading.Thread] = None
+        self._web_thread: Optional[threading.Thread] = None
         self._opensky: Optional[_OpenSkyFallback] = None
+        self._radio_positions = 0                 # aircraft the radio gives a position for right now
+        self._web_missing: Optional[int] = None   # aircraft the web had and the radio did not, at the web's last answer
+        self._web_seen_ok = 0.0                   # which web answer that count belongs to
 
         # Source tracking for diagnostics
-        self._source_stats = {"dump1090": 0, "opensky": 0, "errors": 0, "last_source": "none"}
+        self._source_stats = {"dump1090": 0, "opensky": 0, "errors": 0, "last_source": "none",
+                              "radio_contacts": 0, "web_contacts": 0, "web_missing_from_radio": None}
 
         if enable_opensky_fallback:
             # ~30mi N/S, ~40mi E/W box around home — enough margin for the
@@ -302,12 +326,19 @@ class ADSBReceiver:
         self._running = True
         self._thread = threading.Thread(target=self._run_loop, daemon=True)
         self._thread.start()
+        if self._opensky and self.enable_opensky_fallback:
+            # The web feed is asked from its own thread: a slow answer (up to 15 s) must not
+            # hold up the radio, which is read every second.
+            self._web_thread = threading.Thread(target=self._web_loop, daemon=True)
+            self._web_thread.start()
         logger.info("ADSBReceiver started (home=%.4f,%.4f  poll=%.1fs)", self.home_lat, self.home_lon, self.poll_interval)
 
     def stop(self) -> None:
         self._running = False
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=5.0)
+        if self._web_thread and self._web_thread.is_alive():
+            self._web_thread.join(timeout=2.0)
         logger.info("ADSBReceiver stopped")
 
     def _run_loop(self) -> None:
@@ -315,8 +346,10 @@ class ADSBReceiver:
         while self._running:
             try:
                 aircraft = self._fetch()
+                # An empty answer is processed too: when the last aircraft leaves, the sky empties
+                # (it used to keep the last picture for as long as nothing new arrived).
+                self._process(aircraft)
                 if aircraft:
-                    self._process(aircraft)
                     consecutive_errors = 0
                 else:
                     consecutive_errors += 1
@@ -331,8 +364,31 @@ class ADSBReceiver:
 
     # -- fetching -----------------------------------------------------------
 
-    def _fetch(self) -> List[Dict[str, Any]]:
-        """Try a local decoder (readsb/dump1090/tar1090) first, then OpenSky."""
+    WEB_CHECKUP_SECONDS = 60.0     # how often the web is asked while the radio is hearing everything it knows of
+
+    def _web_interval(self) -> Optional[float]:
+        """How long to leave between questions to the web feed; None is its normal, budgeted pace.
+        Normal pace whenever the radio has nothing or was missing aircraft at the web's last answer."""
+        if self._radio_positions > 0 and self._web_missing == 0:
+            return self.WEB_CHECKUP_SECONDS
+        return None
+
+    def _web_max_age(self) -> float:
+        """How old a web answer may be and still be shown (a few missed answers, then it is dropped)."""
+        pace = self._web_interval() or (self._opensky._poll_seconds() if self._opensky else 15.0)
+        return max(90.0, 2.5 * pace)
+
+    def _web_loop(self) -> None:
+        while self._running:
+            try:
+                self._opensky.read(self._web_interval())
+            except Exception as e:
+                logger.debug("web feed error: %s", e)
+            time.sleep(1.0)
+
+    def _read_local(self) -> Optional[List[Dict[str, Any]]]:
+        """What the local decoder (readsb/dump1090/tar1090) has: a list, empty when it hears
+        nothing, or None when no decoder answers at all."""
         # Try the known-good URL first, then the rest of the candidates.
         candidates = ([self._working_url] if self._working_url else []) + \
                      [u for u in self._dump1090_urls if u != self._working_url]
@@ -350,25 +406,49 @@ class ADSBReceiver:
             if self._working_url != url:
                 logger.info("Local ADS-B decoder found at %s", url)
                 self._working_url = url
-            aircraft_list = data.get("aircraft", [])
             self._source_stats["dump1090"] += 1
-            self._source_stats["last_source"] = "dump1090"
-            if aircraft_list:
-                logger.info("dump1090: %d aircraft", len(aircraft_list))
-            return aircraft_list  # running (even if empty) — trust the local SDR
+            return data.get("aircraft", []) or []
 
-        # No local decoder responded — fall back to OpenSky.
         if self._working_url:
-            logger.info("Local decoder no longer responding, switching to OpenSky fallback")
+            logger.info("Local decoder no longer responding; the web feed carries on alone")
             self._working_url = None
-        if self._opensky and self.enable_opensky_fallback:
-            result = self._opensky.read()
-            if result:
-                self._source_stats["opensky"] += 1
-                self._source_stats["last_source"] = "opensky"
-            return result
+        return None
 
-        return []
+    def _fetch(self) -> List[Dict[str, Any]]:
+        """The radio's aircraft, plus from the web feed every aircraft the radio has no position for."""
+        local = self._read_local()
+        radio: List[Dict[str, Any]] = []
+        for raw in local or []:
+            if raw.get("lat") is not None and raw.get("lon") is not None:
+                raw["_source"] = "radio"
+                radio.append(raw)
+        self._radio_positions = len(radio)
+
+        web: List[Dict[str, Any]] = []
+        if self._opensky and self.enable_opensky_fallback:
+            web = self._opensky.latest(self._web_max_age())
+        have = {str(raw.get("hex", "")).upper().strip() for raw in radio}
+        extra = [dict(raw, _source="web") for raw in web if str(raw.get("hex", "")).upper().strip() not in have]
+
+        if self._opensky and self._opensky._last_ok != self._web_seen_ok:        # a new answer from the web
+            self._web_seen_ok = self._opensky._last_ok
+            self._web_missing = len(extra)
+            self._source_stats["opensky"] += 1
+            if extra and local is not None:
+                logger.info("web feed filled in %d aircraft the radio does not have (radio: %d)", len(extra), len(radio))
+
+        if radio and extra:
+            self._source_stats["last_source"] = "dump1090+opensky"
+        elif radio or (local is not None and not extra):
+            self._source_stats["last_source"] = "dump1090"          # the radio is answering (even with an empty sky)
+        elif extra or (self._opensky and self._opensky._last_ok):
+            self._source_stats["last_source"] = "opensky"
+        else:
+            self._source_stats["last_source"] = "none"
+        self._source_stats["radio_contacts"] = len(radio)
+        self._source_stats["web_contacts"] = len(extra)
+        self._source_stats["web_missing_from_radio"] = self._web_missing
+        return radio + extra
 
     def _process(self, raw_list: List[Dict[str, Any]]) -> None:
         """Normalize raw aircraft dicts and compute distances."""
@@ -452,6 +532,7 @@ class ADSBReceiver:
                     "distance_miles": round(dist, 2),
                     "bearing": round(_bearing(self.home_lat, self.home_lon, lat_f, lon_f), 1),
                     "timestamp": now,
+                    "source": raw.get("_source", "radio"),    # "radio" = our own antenna, "web" = filled in from OpenSky
                 }
             except (TypeError, ValueError, KeyError) as e:
                 logger.debug("Skipping malformed aircraft record: %s", e)

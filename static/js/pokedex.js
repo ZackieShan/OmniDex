@@ -2154,8 +2154,9 @@ function renderConditions() {
   // Source indicator (dump1090 vs OpenSky) + METAR
   html += '<div style="margin-left:auto;display:flex;align-items:center;gap:6px;">';
   if (SkyDex.sourceName) {
-    const srcColor = SkyDex.sourceName === 'dump1090' ? '#4ade80' : SkyDex.sourceName === 'opensky' ? '#30A7D7' : '#888';
-    html += `<div style="font-size:9px;color:${srcColor};display:flex;align-items:center;gap:3px;">${ICONS.antenna}<span>${SkyDex.sourceName}</span></div>`;
+    const srcColor = SkyDex.sourceName.startsWith('dump1090') ? '#4ade80' : SkyDex.sourceName === 'opensky' ? '#30A7D7' : '#888';
+    const srcLabel = { 'dump1090': 'radio', 'opensky': 'web', 'dump1090+opensky': 'radio + web' }[SkyDex.sourceName] || SkyDex.sourceName;
+    html += `<div style="font-size:9px;color:${srcColor};display:flex;align-items:center;gap:3px;">${ICONS.antenna}<span>${srcLabel}</span></div>`;
   }
   if (w && w.metar) {
     html += `<div style="font-family:monospace;font-size:9px;opacity:0.5;color:var(--text-dim);">${w.metar.substring(0, 30)}</div>`;
@@ -2177,7 +2178,7 @@ async function fetchReceiverStatus() {
       // Also update the status LED color based on source
       const led = document.getElementById('status-led');
       if (led) {
-        if (SkyDex.sourceName === 'dump1090') {
+        if (SkyDex.sourceName.startsWith('dump1090')) {      // the radio is answering (with or without the web filling in)
           led.style.background = '#4ade80';
           led.style.boxShadow = '0 0 6px #4ade80';
         } else if (SkyDex.sourceName === 'opensky') {
