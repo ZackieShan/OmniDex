@@ -74,11 +74,10 @@ class TestAchievements:
         assert result["first_vessel"]["unlocked"] is False
         assert result["first_vessel"]["progress"] == 0
 
-    def test_all_defined_stats_exist_in_db_keys(self):
-        # Every achievement points at a stat key produced by get_achievement_stats.
-        known = {"airframes", "vessels", "air_types", "heavies", "rotors", "military",
-                 "emergencies", "night_catches", "legendaries", "bonded", "sea_flags",
-                 "superyachts", "sailing", "sea_categories", "best_day_air",
-                 "best_day_sea", "iss_passes", "trains", "acelas", "train_passes"}
+    def test_all_defined_stats_exist_in_db_keys(self, tmp_path):
+        # Every achievement points at a stat key the database really produces (asked of an
+        # empty database, so the list here cannot fall behind the code again).
+        from database import Database
+        known = set(Database(str(tmp_path / "skydex.db")).get_achievement_stats())
         for _, _, _, key, _, _, _ in ACHIEVEMENTS:
             assert key in known, key

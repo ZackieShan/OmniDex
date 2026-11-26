@@ -295,7 +295,9 @@ function drawerFlip(key) {
 // ============================================
 // WHO SPOTTED IT? — family credit on rare catches
 // ============================================
-const SPOTTERS = ['Dad', 'Mom', 'Kid 1', 'Kid 2', 'Kid 3', 'Guest'];
+let SPOTTERS = ['Dad', 'Mom', 'Kid 1', 'Kid 2', 'Kid 3', 'Guest'];
+// The real names come from the server (SKYDEX_FAMILY in .env), so they are not written into this file.
+fetch('/api/family').then(r => r.json()).then(d => { if (d && Array.isArray(d.family) && d.family.length) SPOTTERS = d.family; }).catch(() => {});
 let _spotTimeout = null;
 
 function askSpotter(ident, kind) {

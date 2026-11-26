@@ -1633,7 +1633,18 @@ async def api_ether_listen_stop() -> Dict[str, Any]:
 # ============================================================================
 # Trainer cards + games arcade
 # ============================================================================
-FAMILY = ["Dad", "Mom", "Kid 1", "Kid 2", "Kid 3", "Guest"]
+# The players. Set SKYDEX_FAMILY="Name,Name,…" in .env (never committed); the screens ask
+# /api/family, so the names live in one place instead of in this file and in the JavaScript.
+FAMILY = [n.strip() for n in os.environ.get("SKYDEX_FAMILY", "").split(",") if n.strip()] \
+    or ["Dad", "Mom", "Kid 1", "Kid 2", "Kid 3", "Guest"]
+
+# Every game scores from 0 to 100 (see the endGame() calls in static/js/games.js).
+GAMES = {"plane", "flags", "match", "what", "ispy", "tune", "lang", "years", "morse", "clouds", "storm", "mapm", "post", "quiz"}
+
+
+@app.get("/api/family")
+def api_family() -> Dict[str, Any]:
+    return {"family": FAMILY}
 
 
 @app.get("/api/profiles")
@@ -1660,8 +1671,10 @@ async def api_game_score(request: Request) -> Dict[str, Any]:
         score = float(d.get("score"))
     except (TypeError, ValueError):
         return {"error": "bad score"}
-    if name not in FAMILY or not game:
+    if name not in FAMILY or game not in GAMES:
         return {"error": "bad request"}
+    if not (0.0 <= score <= 100.0):                      # also turns away NaN and infinity
+        return {"error": "bad score"}
     return {"ok": True, "personal_best": _db.log_game_score(name, game, score)}
 
 
@@ -2073,10 +2086,11 @@ async def api_spotter(request: Request) -> Dict[str, Any]:
     """Who called the rare catch — family leaderboard credit."""
     data = await request.json()
     name = str(data.get("name") or "").strip()
-    if _db is None or not name:
+    ident = str(data.get("ident") or "").strip()
+    if _db is None or name not in FAMILY or not ident:
         return {"ok": False}
-    _db.log_spotter(name, str(data.get("kind") or "air"), str(data.get("ident") or ""))
-    return {"ok": True}
+    # One credit per catch: False when someone already has the credit for this one.
+    return {"ok": True, "counted": _db.log_spotter(name, str(data.get("kind") or "air"), ident)}
 
 
 @app.get("/api/challenges")
@@ -2092,7 +2106,12 @@ def api_challenges() -> Dict[str, Any]:
 async def api_achievements() -> List[Dict[str, Any]]:
     if _db is None:
         return []
-    achievements = compute_achievements(_db.get_achievement_stats())
+    stats = _db.get_achievement_stats()
+    try:
+        already = _db.record_achievement_unlocks([])          # everything earned so far (stamps nothing new)
+    except Exception:
+        already = {}
+    achievements = compute_achievements(stats, already)       # once earned, always earned
     # Stamp first-unlock dates (persisted, so the popup can say "earned Jul 1").
     try:
         earned = _db.record_achievement_unlocks(

@@ -328,6 +328,16 @@ class Database:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL, game TEXT NOT NULL,
                 score REAL NOT NULL, played_at REAL DEFAULT (unixepoch()))""")
+            # Every game played, kept (kid_scores holds only each player's best three, so it
+            # cannot answer "how many games were played today").
+            conn.execute("""CREATE TABLE IF NOT EXISTS game_plays (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL, game TEXT NOT NULL,
+                score REAL NOT NULL, played_at REAL DEFAULT (unixepoch()))""")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_game_plays_time ON game_plays(played_at)")
+            if conn.execute("SELECT COUNT(*) FROM game_plays").fetchone()[0] == 0:
+                # First run with this table: start it from the scores that survive.
+                conn.execute("INSERT INTO game_plays (name, game, score, played_at) SELECT name, game, score, played_at FROM kid_scores")
             conn.execute("""CREATE TABLE IF NOT EXISTS wx_guesses (
                 target_date TEXT NOT NULL, name TEXT NOT NULL, guess REAL,
                 resolved INTEGER DEFAULT 0, won INTEGER DEFAULT 0, actual REAL,
@@ -1601,8 +1611,10 @@ class Database:
                 "new_sea_today": scalar(f"SELECT COUNT(*) FROM vessels WHERE {t('first_seen')}"),
                 "new_ether_today": scalar(f"SELECT COUNT(*) FROM ether_devices WHERE {t('first_seen')}"),
                 "new_ether_week": scalar(f"SELECT COUNT(*) FROM ether_devices WHERE {w('first_seen')}"),
-                "games_today": scalar(f"SELECT COUNT(*) FROM kid_scores WHERE {t('played_at')}"),
-                "games_week": scalar(f"SELECT COUNT(*) FROM kid_scores WHERE {w('played_at')}"),
+                # From game_plays: kid_scores drops all but a player's best three, so the fourth
+                # game of the day used to stop counting.
+                "games_today": scalar(f"SELECT COUNT(*) FROM game_plays WHERE {t('played_at')}"),
+                "games_week": scalar(f"SELECT COUNT(*) FROM game_plays WHERE {w('played_at')}"),
                 "spotter_today": scalar(f"SELECT COUNT(*) FROM spotter_credits WHERE {t('spotted_at')}"),
                 "wx_locked_today": scalar(
                     """SELECT COUNT(*) FROM wx_guesses
@@ -1782,10 +1794,17 @@ class Database:
                          AND hits > 150 AND (? - first_seen) > 172800""",
                     (key, now))
 
-    def log_spotter(self, name: str, kind: str, ident: str) -> None:
+    def log_spotter(self, name: str, kind: str, ident: str, once_within_seconds: float = 1800.0) -> bool:
+        """Credit a family member with calling a catch. One credit per catch: a second claim on the
+        same thing within half an hour (by anyone) is not counted. Returns whether it was."""
         with self._transaction() as conn:
+            if ident and conn.execute(
+                    "SELECT 1 FROM spotter_credits WHERE kind = ? AND ident = ? AND spotted_at > ? LIMIT 1",
+                    (kind[:8], ident[:32], time.time() - once_within_seconds)).fetchone():
+                return False
             conn.execute("INSERT INTO spotter_credits (name, kind, ident) VALUES (?,?,?)",
                          (name[:24], kind[:8], ident[:32]))
+            return True
 
     def get_spotter_board(self) -> List[Dict[str, Any]]:
         with self._transaction() as conn:
@@ -1807,9 +1826,13 @@ class Database:
             prev = conn.execute(
                 "SELECT MAX(score) FROM kid_scores WHERE name = ? AND game = ?",
                 (name, game)).fetchone()[0]
+            now = time.time()
             conn.execute(
                 "INSERT INTO kid_scores (name, game, score, played_at) VALUES (?,?,?,?)",
-                (name, game, score, time.time()))
+                (name, game, score, now))
+            conn.execute(
+                "INSERT INTO game_plays (name, game, score, played_at) VALUES (?,?,?,?)",
+                (name, game, score, now))
             conn.execute(
                 """DELETE FROM kid_scores WHERE name = ? AND game = ? AND id NOT IN (
                      SELECT id FROM kid_scores WHERE name = ? AND game = ?
