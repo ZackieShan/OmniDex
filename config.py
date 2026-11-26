@@ -40,9 +40,10 @@ def _env(key: str, default: str = "") -> str:
 class LocationConfig:
     """Your location — right-click your house in Google Maps and paste here.
     (The defaults are the KBDR airfield, a public landmark — not a home.)"""
-    name: str = "Stratford, CT"
-    lat: float = 41.1635      # ← put YOUR latitude here
-    lon: float = -73.1262     # ← put YOUR longitude here
+    # Or leave this file alone and set SKYDEX_PLACE_NAME / SKYDEX_LAT / SKYDEX_LON in .env (which is never committed).
+    name: str = field(default_factory=lambda: _env("SKYDEX_PLACE_NAME") or "Stratford, CT")
+    lat: float = field(default_factory=lambda: float(_env("SKYDEX_LAT") or 41.1635))      # ← put YOUR latitude here
+    lon: float = field(default_factory=lambda: float(_env("SKYDEX_LON") or -73.1262))     # ← put YOUR longitude here
     home_airport_icao: str = "KBDR"
     home_airport_name: str = "Igor I. Sikorsky Memorial Airport"
     zip_code: str = "06615"
@@ -75,7 +76,8 @@ class RangeConfig:
 @dataclass(frozen=True)
 class ReceiverConfig:
     """Local ADS-B receiver settings."""
-    dump1090_url: str = "http://localhost:8080/data/aircraft.json"
+    # SKYDEX_DUMP1090_URL may also be a file:// address of readsb's aircraft.json (no web server needed).
+    dump1090_url: str = field(default_factory=lambda: _env("SKYDEX_DUMP1090_URL") or "http://localhost:8080/data/aircraft.json")
     # Alternative paths that different dump1090 packages use:
     # readsb:  http://localhost:8080/data/aircraft.json
     # tar1090: http://localhost/tar1090/data/aircraft.json
@@ -134,7 +136,7 @@ class MarineConfig:
     http://localhost:8100/api/ships.json
     """
     enabled: bool = True
-    ais_json_url: str = "http://localhost:8100/api/ships.json"
+    ais_json_url: str = field(default_factory=lambda: _env("SKYDEX_AIS_JSON_URL") or "http://localhost:8100/api/ships.json")
     poll_interval_seconds: float = 5.0
     radius_miles: float = 10.0          # show vessels within 10 mi (covers the Sound)
     stale_seconds: float = 180.0        # drop a vessel not heard from in this long
