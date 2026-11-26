@@ -11,6 +11,16 @@
    give way to ordinary finger scrolling, and buttons are big enough to tap.
    ============================================================================= */
 
+/* The apps button (the household app drawer) lives in the header on every screen size;
+   it only shows when a drawer is actually available. */
+#apps-btn {
+  background: transparent; border: none; color: var(--text); cursor: pointer;
+  width: 24px; height: 24px; padding: 0; border-radius: 8px; opacity: 0.85;
+  display: flex; align-items: center; justify-content: center;
+}
+#apps-btn[hidden] { display: none !important; }
+#apps-btn:active { background: rgba(255, 255, 255, 0.15); }
+
 @media (max-width: 640px) {
 
   :root {
@@ -125,7 +135,9 @@
   /* ---- forms and lists ---- */
   select, input[type="text"], input[type="search"], input[type="number"] { min-height: 40px; font-size: 16px; }   /* 16px stops iOS zooming in on focus */
   .stats-columns, .ds-cols, .board-cols, .guide-grid, .atmo-grid { grid-template-columns: 1fr; }
-  .day-summary-back { min-height: 36px; padding: 0 12px; }
+  .day-summary-back, .atmo-hdr-btn, .view .day-summary-btn { min-height: 36px; }
+  .day-summary-back { padding: 0 12px; }
+  .avatar-edit { min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; }
 
   /* ---- pop-ups stay inside the screen ---- */
   #info-modal .info-modal-card, .info-modal-card, .modal-card { max-width: calc(100vw - 24px); max-height: calc(var(--screen-height) - 40px); overflow-y: auto; }
@@ -138,12 +150,22 @@
   .altitude-display { font-size: 15.5px; }
 }
 
-/* The apps button (the household app drawer) lives in the header on every screen size;
-   it only shows when a drawer is actually available. */
-#apps-btn {
-  background: transparent; border: none; color: var(--text); cursor: pointer;
-  width: 24px; height: 24px; padding: 0; border-radius: 8px; opacity: 0.85;
-  display: flex; align-items: center; justify-content: center;
+/* A phone turned on its side: wide but very short. Keep the kiosk layout, and give the little
+   height there is to the content — no ticker, a slimmer bottom bar, no scroll pads, alerts on one row. */
+@media (max-height: 480px) and (orientation: landscape) and (max-width: 960px) {
+  :root { --bezel-top: 40px; --bezel-bottom: 46px; }
+  @supports (height: 100dvh) { :root { --screen-height: 100dvh; } }
+  #pokedex-hinge, #fact-ticker, .scroll-pad, #world-clocks { display: none !important; }
+  #status-bar { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+  #pokedex-device { border-width: 0; border-radius: 0; }
+  #pokedex-screen { margin: 0 max(6px, env(safe-area-inset-right, 0px)) 0 max(6px, env(safe-area-inset-left, 0px)); }
+  #alert-banner { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; padding: 3px 8px; }
+  #alert-banner::-webkit-scrollbar { display: none; }
+  #alert-banner > * { flex: 0 0 auto; }
+  #weather-strip { flex-shrink: 0; }
+  #pokedex-controls { justify-content: center; padding: 0 12px; }
+  .nav-group { gap: 28px; }
+  .pokedex-btn { flex-direction: row; gap: 6px; }
+  .pokedex-btn .btn-main, .pokedex-btn .btn-red, .pokedex-btn .btn-green { width: 30px; height: 30px; }
+  .view { padding: 8px 10px 14px; }
 }
-#apps-btn[hidden] { display: none !important; }
-#apps-btn:active { background: rgba(255, 255, 255, 0.15); }
