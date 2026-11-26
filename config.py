@@ -287,5 +287,7 @@ class SkyDexConfig:
     # re-fetched). Plenty of room on the Pi; survives restarts.
     photo_cache_dir: str = "~/.skydex/photos"
     log_level: str = "INFO"
-    api_host: str = "0.0.0.0"
-    api_port: int = 8000
+    # Where the web server listens. On a shared server set SKYDEX_HOST=127.0.0.1 and put a
+    # tailnet / reverse proxy in front: the kiosk has no sign-in. PORT is honoured too (app hosts set it).
+    api_host: str = field(default_factory=lambda: _env("SKYDEX_HOST") or _env("HOST") or "0.0.0.0")
+    api_port: int = field(default_factory=lambda: int(_env("SKYDEX_PORT") or _env("PORT") or 8000))
