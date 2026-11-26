@@ -1238,6 +1238,17 @@ async def get_tide() -> Optional[Dict[str, Any]]:
     return found
 
 
+@app.get("/aegis-drawer.js")
+async def aegis_drawer_loader():
+    """A one-line loader for the household app drawer (links to Aegis and the other apps in the
+    house). It is served by the Aegis home server; with no SKYDEX_AEGIS_URL this is an empty script."""
+    from fastapi.responses import Response
+    base = _aegis.url
+    body = ("(function(){var s=document.createElement('script');s.src=%s;s.defer=true;document.head.appendChild(s);})();"
+            % json.dumps(base + "/static/drawer.js")) if base else "/* no Aegis home server linked */"
+    return Response(body, media_type="application/javascript", headers={"Cache-Control": "max-age=300"})
+
+
 @app.get("/api/fishing")
 async def get_fishing(activity: str = "saltwater", days: int = 2) -> Dict[str, Any]:
     """Best fishing (saltwater | freshwater) and hunting times from the linked Aegis home

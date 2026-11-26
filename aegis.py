@@ -4,8 +4,10 @@ Aegis (https://github.com/ZackieShan/Aegis) keeps reference data on its own disk
 the internet down: NOAA tide stations it predicts from itself, sun and moon, a fishing and hunting
 forecast, place names, ground heights. When the kiosk is told where Aegis is, it can
 
-  * keep the tide on screen when NOAA's site cannot be reached (``tide()``), and
-  * show a fishing forecast for the Sound (``outdoor_times()``).
+  * keep the tide on screen when NOAA's site cannot be reached (``tide()``),
+  * show a fishing forecast for the Sound (``outdoor_times()``), and
+  * show the household app drawer — one corner button with links to Aegis and the other apps in
+    the house (``/aegis-drawer.js``; needs only the address, not the token).
 
 Set both in ``.env`` (a blank address switches the link off):
 
