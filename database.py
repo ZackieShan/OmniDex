@@ -625,8 +625,11 @@ class Database:
         """hex -> its latest sighting {id, started_at, ended_at, shiny}, for sightings last seen
         after ``since``: the catches going on now (or only just over)."""
         with self._transaction() as conn:
+            # No ORDER BY in the query: with one, SQLite walks the whole table in start order
+            # instead of using the index on ended_at. The handful of rows is sorted here.
             rows = conn.execute(
-                "SELECT hex, id, started_at, ended_at, shiny FROM sightings WHERE ended_at >= ? ORDER BY started_at", (since,)).fetchall()
+                "SELECT hex, id, started_at, ended_at, shiny FROM sightings WHERE ended_at >= ?", (since,)).fetchall()
+            rows = sorted(rows, key=lambda r: r["started_at"] or 0)       # the latest sighting of a hex wins
             return {r["hex"]: {"id": r["id"], "started_at": r["started_at"], "ended_at": r["ended_at"], "shiny": r["shiny"]} for r in rows}
 
     def get_live_shinies(self, since: float) -> Dict[str, str]:
