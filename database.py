@@ -438,8 +438,14 @@ class Database:
     }
 
     def update_airframe(self, hex_code: str, **fields: Any) -> None:
+        """Write facts about an airframe (type, operator, photo, tier, AI card…).
+
+        This does NOT mark the airframe as seen: a photo found when someone opens its page, or a
+        card written for it, is not a sighting. "Last seen" moves only when it is caught
+        (``increment_detection_count``) — it used to move on every write here, so browsing the
+        Dex quietly made long-gone aircraft look as if they had just flown past.
+        """
         hex_code = hex_code.upper().strip()
-        fields["last_seen"] = time.time()
 
         # Filter out None values (don't overwrite good data with nulls) and any
         # keys that aren't real airframe columns.

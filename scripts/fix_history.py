@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Find (and, with --apply, clear) stored routes an aircraft could not have been flying.
+"""Find (and, with --apply, put right) two kinds of wrong history.
 
-Routes are looked up by flight number, which is reused around the world, so the history holds
-legs like "San Juan → St Barthélemy" for aircraft caught over Connecticut (see routes.py).
-This checks every stored route against where the aircraft actually was:
+1. **Impossible routes.** Routes are looked up by flight number, which is reused around the
+   world, so the history holds legs like "San Juan → St Barthélemy" for aircraft caught over
+   Connecticut (see routes.py). Every stored route is checked against where the aircraft was.
+   With --apply the origin and destination of the impossible legs are blanked (they read as
+   "unknown"); the sightings and detections themselves, and every route that could be right, stay.
+2. **"Last seen" later than the last sighting.** Saving a photo or any other fact about an
+   airframe used to stamp it as seen at that moment, so browsing the Dex moved the dates. With
+   --apply each such airframe's "last seen" goes back to the end of its last real sighting.
 
-    python3 scripts/fix_routes.py                 # report only: how many, and the commonest
-    python3 scripts/fix_routes.py --apply         # back the database up, then blank those routes
+    python3 scripts/fix_history.py                 # report only
+    python3 scripts/fix_history.py --apply         # back the database up, then put both right
 
-Only the origin and destination of the impossible legs are blanked (they become "unknown");
-the sightings and detections themselves, and every route that could be right, stay as they are.
---apply first writes a full copy beside the database: skydex.db.before-route-fix-<date>.
+--apply first writes a full copy beside the database: skydex.db.before-history-fix-<date>.
 """
 from __future__ import annotations
 
@@ -30,7 +33,7 @@ from routes import plausible             # noqa: E402
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--apply", action="store_true", help="back up, then blank the impossible routes")
+    parser.add_argument("--apply", action="store_true", help="back up, then blank the impossible routes and reset the wrong last-seen dates")
     parser.add_argument("--db", default="", help="database file (default: the configured one)")
     args = parser.parse_args()
 
@@ -73,10 +76,19 @@ def main() -> int:
         names = [(airports.resolve(code) or {}).get("city") or code for code in (origin, dest)]
         print(f"  {count:>6,}  {origin} → {dest}   ({names[0]} → {names[1]})")
 
+    # "Last seen" more than an hour after the end of the airframe's last real sighting.
+    drifted = db.execute("""SELECT a.hex, a.last_seen, m.last FROM airframes a
+                            JOIN (SELECT hex, MAX(COALESCE(ended_at, started_at)) AS last FROM sightings GROUP BY hex) m ON m.hex = a.hex
+                            WHERE a.last_seen - m.last > 3600""").fetchall()
+    caught = db.execute("SELECT COUNT(*) FROM airframes WHERE detection_count > 0").fetchone()[0]
+    days = sorted((seen - last) / 86400 for _hex, seen, last in drifted)
+    print(f"\nlast seen: {len(drifted):,} of {caught:,} caught airframes show a date later than their last real sighting"
+          + (f" (typically {days[len(days) // 2]:.0f} days later, at most {days[-1]:.0f})" if days else ""))
+
     if not args.apply:
-        print("\nNothing was changed. Run again with --apply to blank these routes (a backup is made first).")
+        print("\nNothing was changed. Run again with --apply to put these right (a backup is made first).")
         return 0
-    backup = f"{path}.before-route-fix-{time.strftime('%Y%m%d-%H%M%S')}"
+    backup = f"{path}.before-history-fix-{time.strftime('%Y%m%d-%H%M%S')}"
     copy = sqlite3.connect(backup)
     db.backup(copy)
     copy.close()
@@ -85,8 +97,10 @@ def main() -> int:
         for start in range(0, len(ids), 500):
             chunk = ids[start:start + 500]
             db.execute(f"UPDATE {table} SET origin_airport = NULL, dest_airport = NULL WHERE id IN ({','.join('?' * len(chunk))})", chunk)
+    db.executemany("UPDATE airframes SET last_seen = ? WHERE hex = ?", [(last, hex_code) for hex_code, _seen, last in drifted])
     db.commit()
     print(f"Blanked the route on {len(to_clear['sightings']):,} sightings and {len(to_clear['detections']):,} detections.")
+    print(f"Reset 'last seen' on {len(drifted):,} airframes to their last real sighting.")
     return 0
 
 
