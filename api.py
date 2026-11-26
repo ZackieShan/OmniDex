@@ -220,6 +220,11 @@ def set_globals(db: Database, receiver: Any, config: SkyDexConfig, ais: Any = No
     global _db, _receiver, _ais, _config, _weather, _stormglass, _localdb, _airports, _photo_dir, _apod, _sat, _launch, _nearmiss, _asteroid, _land, _ether, _journeys, _acars
     _db = db
     _receiver = receiver
+    try:                                      # the AI card takes its type facts from an encyclopedia (typenotes.py)
+        from typenotes import TypeNotes
+        _ai.notes = TypeNotes(db)
+    except Exception as e:
+        logger.debug("type notes unavailable: %s", e)
     _ais = ais
     _land = land
     _ether = ether

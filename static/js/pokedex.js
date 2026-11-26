@@ -1616,6 +1616,7 @@ function aiCardHtml(data) {
       ${card.look_for ? `<div><span class="dex-fact-label">How to spot it</span> ${e(card.look_for)}</div>` : ''}
       ${card.sounds_like ? `<div><span class="dex-fact-label">What it sounds like</span> ${e(card.sounds_like)}</div>` : ''}
       ${card.wonder && card.wonder.q ? `<details class="ai-card-wonder"><summary>${e(card.wonder.q)}</summary>${e(card.wonder.a)}</details>` : ''}
+      ${card.facts_from && card.facts_from.title ? `<div style="font-size:9px;opacity:.6;">Type facts from ${e(card.facts_from.source)}: “${e(card.facts_from.title)}”</div>` : ''}
     </div>`;
 }
 

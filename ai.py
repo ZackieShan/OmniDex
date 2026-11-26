@@ -28,14 +28,14 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
-CARD_VERSION = 3          # 2: routes checked first (routes.py); 3: no invented looks or flight levels, rarity explained
+CARD_VERSION = 4          # 2: routes checked first; 3: no invented looks or flight levels; 4: type facts from an encyclopedia
 _ASK = """You write the collector card for one aircraft in a family's plane-spotting game. The readers are children (about 6 to 12) and their parents, at home near Long Island Sound, who spotted this aircraft flying past their house.
 
 WHAT THE TRACKER KNOWS ABOUT THIS AIRCRAFT (the story may use only these):
 
 {facts}
 
-WHAT IS KNOWN ABOUT ITS TYPE, {type_name} (for "type_facts" only):
+WHAT IS KNOWN ABOUT ITS TYPE, {type_name} (for "type_facts", "sounds_like", "look_for" and "wonder"):
 
 {type_sheet}
 
@@ -44,7 +44,7 @@ Rules for the story: say nothing about this particular aircraft that is not list
 Write the card as one JSON object with exactly these keys:
 - "title": a short nickname for this aircraft, 2 to 5 words, playful but true to what it is (no colours).
 - "story": 2 or 3 short sentences about this aircraft and its visits to the family's sky, using only the first list. Plain words.
-- "type_facts": a list of exactly 3 true, interesting facts about this TYPE of aircraft from your general knowledge and the second list: how it flies, what it is for, something surprising. One sentence each. If you are not sure of a number, leave the number out.
+- "type_facts": a list of exactly 3 true, interesting facts about this TYPE of aircraft: how it flies, what it is for, something surprising. One sentence each. Where the second list quotes an encyclopedia, take the facts from it and say nothing that disagrees with it; otherwise use only what you are sure of, and leave out any number you are not sure of.
 - "sounds_like": one sentence on what this type sounds like from the ground (jet whine, propeller buzz, helicopter thump, how loud).
 - "look_for": one sentence on how to recognise this type by its shape (engines, wings, tail, size).
 - "wonder": one question a curious child might ask about it, with its answer, as {{"q": "...", "a": "..."}}.
@@ -55,10 +55,11 @@ Reply with the JSON object only."""
 class Writer:
     """Talks to the model server. Every call fails soft: no model, no card, no error on screen."""
 
-    def __init__(self, url: Optional[str] = None, model: Optional[str] = None, timeout: float = 120.0):
+    def __init__(self, url: Optional[str] = None, model: Optional[str] = None, timeout: float = 120.0, notes: Any = None):
         self.url = (url if url is not None else os.environ.get("SKYDEX_AI_URL", "")).strip().rstrip("/")
         self.model = (model if model is not None else os.environ.get("SKYDEX_AI_MODEL", "")).strip()
         self.timeout = timeout
+        self.notes = notes                               # typenotes.TypeNotes: what an encyclopedia says about a type
         self._busy: Dict[str, float] = {}
         self._lock = threading.Lock()
         self._gate = threading.Semaphore(1)              # one card at a time: the model is shared with the house
@@ -104,12 +105,21 @@ class Writer:
 
     def write_card(self, airframe: Dict[str, Any], sightings: List[Dict[str, Any]], specs: Optional[Dict[str, Any]], tags: List[str]) -> Optional[Dict[str, Any]]:
         facts = card_facts(airframe, sightings, tags)
-        type_name = airframe.get("model") or (specs or {}).get("name") or airframe.get("type_code") or "aircraft"
-        prompt = _ASK.format(facts=facts, type_name=type_name, type_sheet=type_sheet(specs))
+        maker_model = " ".join(str(part) for part in (airframe.get("manufacturer"), airframe.get("model")) if part)
+        type_name = (specs or {}).get("name") or maker_model or airframe.get("type_code") or "aircraft"
+        looked_up = None
+        if self.notes is not None:
+            try:
+                looked_up = self.notes.for_type(airframe.get("type_code"), [(specs or {}).get("name") or "", maker_model, str(airframe.get("model") or "")])
+            except Exception as problem:
+                logger.debug("type notes failed: %s", problem)
+        prompt = _ASK.format(facts=facts, type_name=type_name, type_sheet=type_sheet(specs, looked_up))
         for attempt in range(3):
             card = read_card(self.ask(prompt + ("\nJSON only, no other text. Remember: nothing about how it looks or how high it flew." if attempt else "")))
             if card and not invented(f"{card['title']} {card['story']}", facts):
                 card.update({"v": CARD_VERSION, "seen": int(airframe.get("detection_count") or 0), "written": int(time.time()), "model": self.model})
+                if looked_up:
+                    card["facts_from"] = {"title": looked_up["title"], "source": looked_up["source"], "url": looked_up.get("url", "")}
                 self.written += 1
                 return card
         self.failed += 1
@@ -148,13 +158,19 @@ def invented(text: str, facts: str) -> List[str]:
     return sorted({word.lower() for word in _LOOKS.findall(text or "") if word.lower() not in known})
 
 
-def type_sheet(specs: Optional[Dict[str, Any]]) -> str:
-    """What the spec table says about the TYPE (limits, not what any one aircraft was doing)."""
-    if not specs:
-        return "- (no spec sheet on file: use your general knowledge of the type)"
-    bits = [f"{specs[key]} {unit}" for key, unit in (("speed_kt", "knots top speed"), ("range_nm", "nautical miles range"), ("ceiling_ft", "ft ceiling"),
-                                                       ("seats", "seats"), ("engines", "engines")) if specs.get(key)]
-    return f"- Role: {specs.get('role', 'aircraft')}" + ("\n- Limits of the type: " + ", ".join(bits) if bits else "")
+def type_sheet(specs: Optional[Dict[str, Any]], looked_up: Optional[Dict[str, str]] = None) -> str:
+    """What is known about the TYPE: the spec table's limits (not what any one aircraft was doing)
+    and, when one was found, the opening of its encyclopedia article."""
+    lines = []
+    if specs:
+        bits = [f"{specs[key]} {unit}" for key, unit in (("speed_kt", "knots top speed"), ("range_nm", "nautical miles range"), ("ceiling_ft", "ft ceiling"),
+                                                           ("seats", "seats"), ("engines", "engines")) if specs.get(key)]
+        lines.append(f"- Role: {specs.get('role', 'aircraft')}")
+        if bits:
+            lines.append("- Limits of the type: " + ", ".join(bits))
+    if looked_up and looked_up.get("text"):
+        lines.append(f"- From the encyclopedia article “{looked_up.get('title', '')}”: {looked_up['text']}")
+    return "\n".join(lines) or "- (nothing on file: use only what you are sure of)"
 
 
 def card_facts(airframe: Dict[str, Any], sightings: List[Dict[str, Any]], tags: List[str]) -> str:

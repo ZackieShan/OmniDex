@@ -22,7 +22,9 @@ def test_the_model_is_told_only_what_the_database_says():
     assert "Built" not in sheet and "Military" not in sheet                    # unknown things are left out, not guessed
     assert "knots" not in sheet and "ceiling" not in sheet                     # the type's limits are kept apart from this aircraft's facts…
     assert "492 knots top speed" in type_sheet({"role": "Bizjet", "speed_kt": 492, "seats": 7, "engines": 2})      # …on their own sheet
-    assert card_facts({}, [], []).startswith("- (nothing is known") and type_sheet(None).startswith("- (no spec sheet")
+    assert card_facts({}, [], []).startswith("- (nothing is known") and type_sheet(None).startswith("- (nothing on file")
+    quoted = type_sheet(None, {"title": "Airbus A380", "text": "It is the only full-length double-deck jet airliner."})
+    assert quoted == "- From the encyclopedia article “Airbus A380”: It is the only full-length double-deck jet airliner."
 
 
 def test_a_story_that_makes_up_looks_or_flight_levels_is_caught():
