@@ -407,11 +407,12 @@ function kidCompareShip(lenM, kn) {
   return bits.join(' · ');
 }
 
-function photoImg(hex, typeKey, color, style) {
+function photoImg(hex, typeKey, color, style, width) {
   if (!hex) return typeIconBlock(typeKey, color);
   // loading="lazy": photos only download as their card scrolls into view —
   // THE fix for the Dex's slow first open (hundreds of simultaneous fetches).
-  return `<img src="/api/photo/${hex}" loading="lazy" decoding="async" data-type="${typeKey}" data-color="${color}" style="${style}" onerror="photoSvg(this)">`;
+  // `width`: the server keeps small copies (240, 480, 960 px wide) — a grid card asks for 240.
+  return `<img src="/api/photo/${hex}${width ? '?w=' + width : ''}" loading="lazy" decoding="async" data-type="${typeKey}" data-color="${color}" style="${style}" onerror="photoSvg(this)">`;
 }
 
 function photoSvg(img) {
@@ -939,7 +940,7 @@ function contactRowStatic(c, type, rarity) {
   // A photo when the Dex has one (asked for through the kiosk, so it is kept on this machine);
   // the type badge rides in its corner. No photo: the badge alone, as before.
   const thumb = (c.photo_url && hex)
-    ? `<div class="contact-thumb"><img class="contact-photo" src="/api/photo/${hex}" alt="" loading="lazy" decoding="async"
+    ? `<div class="contact-thumb"><img class="contact-photo" src="/api/photo/${hex}?w=240" alt="" loading="lazy" decoding="async"
          onerror="this.parentNode.classList.add('no-photo');this.remove()">${renderTypeIcon(type)}</div>`
     : `<div class="contact-thumb no-photo">${renderTypeIcon(type)}</div>`;
   const tags = [renderRarityStars(rarity), `<span class="rarity-word">${_h((RARITY[rarity] || RARITY.common).label)}</span>`];
@@ -1652,7 +1653,7 @@ function renderDexList() {
         <div class="dex-card-number">#${dexNum}</div>
         <div class="dex-card-sprite" style="background:${typeInfo.color}22;border:2px solid ${typeInfo.color};color:${typeInfo.color};">
           ${entry.photo_url
-            ? photoImg(entry.hex, type, typeInfo.color, 'width:100%;height:100%;object-fit:cover;border-radius:50%;')
+            ? photoImg(entry.hex, type, typeInfo.color, 'width:100%;height:100%;object-fit:cover;border-radius:50%;', 240)
             : typeIconBlock(type, typeInfo.color)}
         </div>
         <div class="dex-card-name">${model}</div>
@@ -1790,7 +1791,7 @@ function renderDetail(data) {
         ${renderBadges(data.badges)}
 
         <div class="dex-photo-frame ${rarity === 'legendary' ? 'legendary-glow' : ''}">
-          ${photoImg(aircraft.hex, type, typeInfo.color, 'width:100%;height:100%;object-fit:cover;')}
+          ${photoImg(aircraft.hex, type, typeInfo.color, 'width:100%;height:100%;object-fit:cover;', 960)}
         </div>
         ${aircraft.photo_credit ? `<div class="photo-credit">Photo © ${aircraft.photo_credit} · Planespotters</div>` : ''}
 

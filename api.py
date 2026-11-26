@@ -13,6 +13,7 @@ import os
 import subprocess
 import threading
 import time
+import urllib.error
 import urllib.request
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -188,22 +189,85 @@ def _disk_put(kind: str, key, data: bytes) -> None:
         logger.debug("disk cache write failed (%s/%s): %s", kind, key, e)
 
 
+def _moved(url: Optional[str]) -> Optional[str]:
+    """A stored photo address as it is served today.
+
+    airport-data.com moved its pictures from ``airport-data.com/images/aircraft/…`` to
+    ``image.airport-data.com/aircraft/…``; the old addresses answer 404. One in eight of the
+    photos on file is an old one, half of the most-caught aircraft among them."""
+    old = "//airport-data.com/images/aircraft/"
+    if url and old in url:
+        return url.replace(old, "//image.airport-data.com/aircraft/", 1)
+    return url
+
+
+# Addresses that answered "no such picture" (address -> HTTP status), as opposed to no connection.
+_fetch_refused: Dict[str, int] = {}
+
+
 def _cached_image(kind: str, key, url: Optional[str]) -> Optional[tuple]:
     """(content_type, bytes) from local disk, else download + store, else None."""
     hit = _disk_get(kind, key)
     if hit:
         return hit
+    url = _moved(url)
     if not url:
         return None
     try:
         ct, data = _fetch_image(url)
     except Exception as e:
         logger.debug("image fetch failed %s: %s", url, e)
+        if isinstance(e, urllib.error.HTTPError):
+            if len(_fetch_refused) > 2000:
+                _fetch_refused.clear()
+            _fetch_refused[url] = e.code
         return None
     if not data:
         return None
     _disk_put(kind, key, data)
     return (ct, data)
+
+
+# Small copies of kept photos. A photo on file averages 840 KB; a card in a list needs 10.
+THUMB_WIDTHS = (240, 480, 960)
+
+
+def _thumb_width(asked: int) -> int:
+    """The kept size that serves a request for ``asked`` pixels wide (0 = the photo itself)."""
+    if not asked or asked <= 0:
+        return 0
+    return next((w for w in THUMB_WIDTHS if w >= asked), THUMB_WIDTHS[-1])
+
+
+def _thumb(kind: str, key, width: int, full: tuple) -> Optional[tuple]:
+    """A JPEG of a kept photo no wider than ``width``, made once and kept beside it.
+
+    None when there is nothing to gain or it cannot be made (the photo is already that small,
+    Pillow is not installed, a file it cannot read): the caller sends the photo itself."""
+    hit = _disk_get(f"{kind}-w{width}", key)
+    if hit:
+        return hit
+    try:
+        import io
+        from PIL import Image, ImageOps
+        image = Image.open(io.BytesIO(full[1]))
+        if image.width <= width:
+            return None
+        image.draft("RGB", (width, width))                 # lets the JPEG decoder shrink while it reads
+        image = ImageOps.exif_transpose(image).convert("RGB")
+        image.thumbnail((width, width * 4), Image.LANCZOS)
+        out = io.BytesIO()
+        image.save(out, "JPEG", quality=80, optimize=True, progressive=True)
+        data = out.getvalue()
+    except Exception as e:
+        logger.debug("no small copy of %s/%s at %s: %s", kind, key, width, e)
+        return None
+    _disk_put(f"{kind}-w{width}", key, data)
+    return ("image/jpeg", data)
+
+
+def _image_response(image: tuple) -> Response:
+    return Response(content=image[1], media_type=image[0], headers={"Cache-Control": "public, max-age=604800"})
 
 
 _sky = None   # classifier.SkyRarity shared with the tracker (None = rarity by the fixed lists)
@@ -1432,40 +1496,60 @@ async def get_marine() -> Optional[Dict[str, Any]]:
     return _stormglass.fetch()
 
 
-@app.get("/api/photo/{hex_code}")
-def get_photo(hex_code: str):
-    """Image proxy: returns the aircraft's photo bytes through localhost.
-
-    Resolves the photo URL (stored, else Planespotters, else AeroDataBox) and
-    streams the image itself, so it works even if the kiosk browser can't reach
-    external image hosts. 404 -> the front-end falls back to the SVG icon.
-    Defined as a sync def so FastAPI runs the blocking fetch in a threadpool.
-    """
-    hex_code = hex_code.upper().strip()
-
-    cached = _photo_cache.get(hex_code, "MISS")
-    if cached != "MISS":
-        if not cached:
-            return Response(status_code=404)
-        ct, data = cached
-        return Response(content=data, media_type=ct, headers={"Cache-Control": "public, max-age=604800"})
-
+def _find_aircraft_photo(hex_code: str) -> Optional[tuple]:
+    """(content_type, bytes) of an aircraft's photo: kept on disk, else fetched from the address
+    on file, else looked up afresh (Planespotters, JetPhotos, AeroDataBox). None = no photo."""
     af = _db.get_airframe(hex_code) if _db else None
     reg = (af.get("registration") if af else "") or ""
-    url = af.get("photo_url") if af else None
+    url = _moved(af.get("photo_url") if af else None)
     if not url and not _disk_get("aircraft", hex_code):
         url, credit = _resolve_aircraft_photo(hex_code, reg)
         if url and af:
             _db.update_airframe(hex_code, photo_url=url, photo_credit=credit or None)
 
     result = _cached_image("aircraft", hex_code, url)
-    if len(_photo_cache) > 800:
-        _photo_cache.clear()
-    _photo_cache[hex_code] = result
+    if not result and url and _fetch_refused.get(url) in (403, 404, 410):
+        # The address on file no longer has the picture (not: we are offline). Look the aircraft
+        # up again and keep whatever answers.
+        fresh, credit = _resolve_aircraft_photo(hex_code, reg)
+        if fresh and _moved(fresh) != url:
+            result = _cached_image("aircraft", hex_code, fresh)
+            if result and af:
+                _db.update_airframe(hex_code, photo_url=fresh, photo_credit=credit or None)
+    return result
+
+
+@app.get("/api/photo/{hex_code}")
+def get_photo(hex_code: str, w: int = 0):
+    """Image proxy: returns the aircraft's photo bytes through localhost.
+
+    Resolves the photo URL (stored, else Planespotters, else AeroDataBox) and
+    streams the image itself, so it works even if the kiosk browser can't reach
+    external image hosts. 404 -> the front-end falls back to the SVG icon.
+    Defined as a sync def so FastAPI runs the blocking fetch in a threadpool.
+
+    ``?w=240`` (or 480, 960) asks for a copy no wider than that: a card in a list gets
+    10 KB instead of the 840 KB photo. Made once, kept on disk beside the photo.
+    """
+    hex_code = hex_code.upper().strip()
+    width = _thumb_width(w)
+    if width:
+        small = _disk_get(f"aircraft-w{width}", hex_code)      # where almost every request ends
+        if small:
+            return _image_response(small)
+
+    result = _photo_cache.get(hex_code, "MISS")
+    if result == "MISS":
+        result = _find_aircraft_photo(hex_code)
+        if len(_photo_cache) > 800:
+            _photo_cache.clear()
+        if not result or not width:        # asked for a small copy: the photo stays on disk, not in memory
+            _photo_cache[hex_code] = result
     if not result:
         return Response(status_code=404)
-    ct, data = result
-    return Response(content=data, media_type=ct, headers={"Cache-Control": "public, max-age=604800"})
+    if width:
+        result = _thumb("aircraft", hex_code, width, result) or result
+    return _image_response(result)
 
 
 @app.get("/api/model-photo/{type_code}")

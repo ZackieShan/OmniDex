@@ -104,7 +104,6 @@
   }
 
   // ── building blocks ───────────────────────────────────────────────────────
-  var SPARK = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1l2.6 7.4L22 11l-7.4 2.6L12 21l-2.6-7.4L2 11l7.4-2.6z"/></svg>';
   var ANTENNA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 13v9M8 22h8"/><circle cx="12" cy="10" r="2"/><path d="M7.2 14.8a6.8 6.8 0 0 1 0-9.6M16.8 5.2a6.8 6.8 0 0 1 0 9.6"/></svg>';
   var GLOBE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>';
 
@@ -122,10 +121,10 @@
   function typeBadge(c) {
     try { return renderTypeIcon(primaryType(c)); } catch (e) { return ''; }
   }
-  function photoHtml(c) {
+  function photoHtml(c, width) {
     var hex = String(c.hex || '').replace(/[^0-9A-Za-z~]/g, '');
     if (c.photo_url && hex) {
-      return '<img src="/api/photo/' + hex + '" alt="" decoding="async" onerror="this.outerHTML=this.dataset.fallback" data-fallback="' + esc(typeBadge(c)) + '">';
+      return '<img src="/api/photo/' + hex + '?w=' + (width || 960) + '" alt="" decoding="async" onerror="this.outerHTML=this.dataset.fallback" data-fallback="' + esc(typeBadge(c)) + '">';
     }
     return typeBadge(c);
   }
@@ -276,7 +275,7 @@
     var kicker = level === 'mini' ? 'New to your Dex' : bannerText(level, c);
     el.dataset.hex = String(c.hex || '').replace(/[^0-9A-Za-z~]/g, '');
     el.dataset.rarity = rarityOf(c);
-    el.innerHTML = '<div class="cm-thumb">' + photoHtml(c) + '</div><div class="cm-text">' +
+    el.innerHTML = '<div class="cm-thumb">' + photoHtml(c, 240) + '</div><div class="cm-text">' +
       '<div class="cm-kicker">' + esc(kicker) + (c.dex_number ? ' · #' + esc(c.dex_number) : '') + '</div>' +
       '<div class="cm-title">' + esc(c.model || nameOf(c)) + '</div>' +
       '<div class="cm-sub">' + esc([nameOf(c), c.airline_name || c.operator || ''].filter(Boolean).join(' · ')) + '</div></div>';
@@ -309,15 +308,36 @@
   }
   decideLite();
 
-  window.CatchCard = {
-    watch: watch, sourceChip: sourceChip, SPARK: SPARK,
-    // for trying it out from the console or a test: CatchCard.demo('shiny')
-    demo: function (level, contact) {
-      var c = contact || { hex: 'DEMO01', callsign: 'DEMO123', registration: 'N123DX', model: 'Grumman Mallard', operator: 'A demo for the screen', rarity: level === 'rare' ? 'Rare' : (level === 'legendary' ? 'Legendary' : 'Epic'),
-        dex_number: 1234, source: 'radio', shiny: level === 'shiny', shiny_reason: level === 'shiny' ? 'first_of_type' : null, caught: { id: 'demo', at: Date.now() / 1000, first: true } };
-      if (level === 'mini') { mini(c, 'mini'); return; }
-      queue.push({ contact: c, level: level || 'epic', at: Date.now() }); next();
-    },
-    close: close
-  };
+  var LEVELS = ['shiny', 'legendary', 'epic', 'rare', 'mini'];
+
+  /** Play the moment with a made-up catch, or with `contact` — to try it out, or to show someone. */
+  function demo(level, contact) {
+    if (LEVELS.indexOf(level) < 0) level = 'epic';
+    var c = contact || { hex: 'DEMO01', callsign: 'DEMO123', registration: 'N123DX', model: 'Grumman Mallard', operator: 'A demo for the screen', dex_number: 1234, source: 'radio' };
+    c = Object.assign({}, c, { shiny: level === 'shiny', shiny_reason: level === 'shiny' ? (c.shiny_reason || 'first_of_day') : null,
+      caught: { id: 'demo', at: Date.now() / 1000, first: level === 'mini' || !contact } });
+    if (level === 'legendary' || level === 'epic' || level === 'rare') c.rarity = level;      // the card says what it is asked to show
+    else if (!c.rarity) c.rarity = 'common';
+    if (level === 'mini') { mini(c, 'mini'); return; }
+    queue.push({ contact: c, level: level, at: Date.now() });
+    next();
+  }
+
+  // ?demo=shiny in the address (or legendary, epic, rare, mini) plays the moment once, with an
+  // aircraft picked from the family's own Dex — a way to see it without waiting for a catch.
+  (function () {
+    var level = new URLSearchParams(location.search).get('demo');
+    if (LEVELS.indexOf(level) < 0) return;
+    setTimeout(function () {
+      fetch('/api/dex').then(function (res) { return res.json(); }).then(function (dex) {
+        var list = (Array.isArray(dex) ? dex : (dex.airframes || [])).filter(function (a) { return a.photo_url; });
+        var a = list[Math.floor(Math.random() * list.length)];
+        if (!a) { demo(level); return; }
+        demo(level, { hex: a.hex, callsign: a.registration || a.hex, registration: a.registration, model: a.model, type_code: a.type_code, operator: a.operator,
+          rarity: a.rarity, dex_number: a.dex_number, photo_url: a.photo_url, primary_type: a.primary_type, source: 'radio' });
+      }).catch(function () { demo(level); });
+    }, 2500);
+  })();
+
+  window.CatchCard = { watch: watch, sourceChip: sourceChip, demo: demo, close: close };
 })();
