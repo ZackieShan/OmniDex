@@ -287,6 +287,8 @@ class Database:
             scols = {r[1] for r in conn.execute("PRAGMA table_info(sightings)").fetchall()}
             if "shiny" not in scols:
                 conn.execute("ALTER TABLE sightings ADD COLUMN shiny TEXT")
+            # "Which sightings are going on right now" is asked once a second per open screen.
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_sightings_ended ON sightings(ended_at)")
 
             # SeaDex vessels: newer columns for the water-native stats.
             vcols = {r[1] for r in conn.execute("PRAGMA table_info(vessels)").fetchall()}
@@ -618,6 +620,14 @@ class Database:
                 if not today:
                     return "first_of_day"
         return None
+
+    def get_open_sightings(self, since: float) -> Dict[str, Dict[str, Any]]:
+        """hex -> its latest sighting {id, started_at, ended_at, shiny}, for sightings last seen
+        after ``since``: the catches going on now (or only just over)."""
+        with self._transaction() as conn:
+            rows = conn.execute(
+                "SELECT hex, id, started_at, ended_at, shiny FROM sightings WHERE ended_at >= ? ORDER BY started_at", (since,)).fetchall()
+            return {r["hex"]: {"id": r["id"], "started_at": r["started_at"], "ended_at": r["ended_at"], "shiny": r["shiny"]} for r in rows}
 
     def get_live_shinies(self, since: float) -> Dict[str, str]:
         """hex -> why, for shiny sightings still going on (last seen after ``since``)."""

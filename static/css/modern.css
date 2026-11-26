@@ -1,0 +1,346 @@
+/* =============================================================================
+   OmniDex — the modern layer
+   -----------------------------------------------------------------------------
+   Loaded after pokedex.css (the kiosk theme) and before phone.css. It keeps the
+   red collector's-device look and refines it:
+
+     1. type and spacing     one family of fonts, rounder cards, calmer borders
+     2. plane cards          a rarity-coloured edge, a photo thumbnail, where the
+                             signal came from (our antenna or the web), shiny marks
+     3. the catch moment     a card that flips over when something worth cheering
+                             is caught — bigger for a shiny (catchcard.js)
+     4. motion               short transitions on things you touch
+
+   Everything that moves uses transform and opacity only, so the small computer
+   behind the wall screen can keep up. `html.lite` (set by catchcard.js when the
+   screen cannot hold a steady frame rate, or with ?lite=1) and the system's
+   "reduce motion" setting switch the decorative motion off.
+   ============================================================================= */
+
+:root {
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
+  --font-display: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  --r-card: 14px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --line: rgba(255, 255, 255, 0.09);
+}
+
+/* ── 1. type and spacing ─────────────────────────────────────────────────── */
+
+html, body {
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+button, input, select, textarea { font-family: inherit; }
+
+.contact-callsign, .dex-name, .dex-number, .screen-title, .mode-seg, .pokedex-btn-label,
+.day-summary-btn, .rt-btn, .dex-card-name, .ai-card-title, .game-score {
+  font-family: var(--font-display);
+}
+/* Numbers that change line up instead of jiggling. */
+.altitude-display, .distance-display, #clock-display, .dex-card-number, .contact-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.altitude-display { letter-spacing: -0.02em; }
+
+.rt-btn { border-radius: 10px; border-color: var(--line); transition: background-color 0.18s, color 0.18s, transform 0.12s; }
+.rt-btn:active, .day-summary-btn:active, .pokedex-btn:active, .mode-seg:active { transform: scale(0.96); }
+.day-summary-btn, .mode-seg, .pokedex-btn { transition: transform 0.12s var(--ease-out), background-color 0.18s, color 0.18s; }
+.action-row .day-summary-btn { border: 1px solid var(--line); }
+.dex-card { border-radius: var(--r-card); transition: transform 0.16s var(--ease-out), border-color 0.16s; }
+.dex-card:active { transform: scale(0.97); }
+
+/* A view arriving: a short rise instead of a hard cut. */
+.view.active { animation: view-in 0.22s var(--ease-out); }
+@keyframes view-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ── 2. plane and ship cards ─────────────────────────────────────────────── */
+
+.contact-row {
+  --rc: var(--rarity-common);
+  border-radius: var(--r-card);
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 62%),
+    var(--screen-light);
+  /* the coloured edge says how rare it is, before a word is read */
+  box-shadow: inset 4px 0 0 var(--rc), 0 1px 2px rgba(0, 0, 0, 0.35);
+  padding-left: 14px;
+  transition: transform 0.16s var(--ease-out), border-color 0.16s, box-shadow 0.16s;
+}
+.contact-row::before { display: none; }                 /* the old hover bar: the rarity edge has its place */
+.contact-row[data-rarity="uncommon"]  { --rc: var(--rarity-uncommon); }
+.contact-row[data-rarity="rare"]      { --rc: var(--rarity-rare); }
+.contact-row[data-rarity="epic"]      { --rc: var(--rarity-epic); }
+.contact-row[data-rarity="legendary"] { --rc: var(--rarity-legendary); }
+.contact-row[data-rarity="rare"], .contact-row[data-rarity="epic"], .contact-row[data-rarity="legendary"] {
+  border-color: color-mix(in srgb, var(--rc) 45%, transparent);
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--rc) 16%, transparent), rgba(255, 255, 255, 0) 46%),
+    var(--screen-light);
+}
+.contact-row:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--rc) 60%, var(--accent-blue)); box-shadow: inset 4px 0 0 var(--rc), 0 4px 12px rgba(0, 0, 0, 0.3); }
+.contact-row:active { transform: scale(0.985); border-color: var(--accent-yellow); box-shadow: inset 4px 0 0 var(--rc), 0 0 12px rgba(255, 203, 5, 0.25); }
+
+/* A new card slides in from the side it will sit on (no more bounce from nothing). */
+.contact-row.entry-animation { animation: card-in 0.42s var(--ease-out); }
+@keyframes card-in {
+  from { opacity: 0; transform: translateX(-14px) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* photo thumbnail, with the type badge tucked into its corner */
+.contact-thumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 66px; height: 48px;
+  margin-right: 14px;
+}
+.contact-thumb .contact-photo {
+  width: 100%; height: 100%;
+  display: block; object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #15181c;
+}
+.contact-thumb .type-badge-container {
+  position: absolute; right: -7px; bottom: -6px;
+  width: 24px; height: 24px; margin: 0;
+  border-width: 1.5px;
+}
+.contact-thumb .type-badge-container svg { width: 14px; height: 14px; }
+.contact-thumb.no-photo { width: 44px; height: 44px; margin-right: 12px; }
+.contact-thumb.no-photo .type-badge-container { position: static; width: 44px; height: 44px; border-width: 2px; }
+.contact-thumb.no-photo .type-badge-container svg { width: auto; height: auto; }
+
+/* the line of small marks under a card's text: rarity, where the signal came from, shiny */
+.contact-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+.contact-tags .rarity-stars { color: var(--rc); }
+.rarity-word { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--rc); }
+.contact-row[data-rarity="common"] .rarity-word { display: none; }     /* nothing to announce */
+.src-chip, .shiny-chip, .new-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.03em;
+  padding: 1px 7px 1px 5px; border-radius: 999px;
+  white-space: nowrap;
+}
+.src-chip svg, .shiny-chip svg { width: 11px; height: 11px; flex: 0 0 auto; }
+.src-chip.src-radio { color: #7ff0a8; background: rgba(74, 222, 128, 0.14); border: 1px solid rgba(74, 222, 128, 0.35); }
+.src-chip.src-web   { color: #8fcbe6; background: rgba(48, 167, 215, 0.10); border: 1px solid rgba(48, 167, 215, 0.25); }
+.shiny-chip { color: #1a1300; background: linear-gradient(100deg, #ffe680, #ffcb05 55%, #fff2b0); border: 1px solid rgba(255, 255, 255, 0.5); }
+.new-chip { color: #fff; background: var(--pokedex-red); padding: 1px 7px; }
+
+/* a shiny card: a slow sheen across it */
+.contact-row.is-shiny { border-color: rgba(255, 215, 0, 0.55); }
+.contact-row.is-shiny::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 45%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 244, 190, 0.16), rgba(255, 255, 255, 0));
+  transform: translateX(-120%);
+  animation: sheen 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes sheen {
+  0%, 55% { transform: translateX(-120%); }
+  100%    { transform: translateX(330%); }
+}
+
+/* ── 3. the catch moment ─────────────────────────────────────────────────── */
+
+#catch-stage {
+  position: fixed; inset: 0; z-index: 9000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  background: radial-gradient(ellipse at center, rgba(10, 12, 16, 0.82), rgba(0, 0, 0, 0.94));
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.25s ease;
+  --rc: var(--rarity-common);
+  perspective: 1400px;
+  overflow: hidden;
+}
+#catch-stage.on { opacity: 1; pointer-events: auto; }
+#catch-stage[data-rarity="uncommon"]  { --rc: var(--rarity-uncommon); }
+#catch-stage[data-rarity="rare"]      { --rc: var(--rarity-rare); }
+#catch-stage[data-rarity="epic"]      { --rc: var(--rarity-epic); }
+#catch-stage[data-rarity="legendary"] { --rc: var(--rarity-legendary); }
+#catch-stage.shiny { --rc: #ffd700; }
+
+/* rays behind a shiny or legendary catch */
+.cs-rays {
+  position: absolute; left: 50%; top: 50%;
+  width: 190vmax; height: 190vmax; margin: -95vmax 0 0 -95vmax;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rc) 26%, transparent) 0deg 9deg, transparent 9deg 20deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0, transparent 62%);
+          mask-image: radial-gradient(circle, #000 0, transparent 62%);
+  opacity: 0; transform: rotate(0deg);
+  pointer-events: none;
+}
+#catch-stage.big.on .cs-rays { opacity: 1; transition: opacity 0.6s ease 0.5s; animation: rays-turn 48s linear infinite; }
+@keyframes rays-turn { to { transform: rotate(360deg); } }
+
+.cs-sparkles { position: absolute; inset: 0; pointer-events: none; }
+.cs-sparkles i {
+  position: absolute; width: 22px; height: 22px;
+  background: #fff6c4;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  opacity: 0; transform: scale(0.2) rotate(0deg);
+}
+#catch-stage.big.on .cs-sparkles i { animation: twinkle 1.8s ease-in-out infinite; }
+@keyframes twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+  50%      { opacity: 1; transform: scale(1) rotate(90deg); }
+}
+
+.cs-wrap {
+  position: relative;
+  width: min(430px, 100%);
+  transform: translateY(26px) scale(0.92);
+  transition: transform 0.5s var(--ease-spring);
+}
+#catch-stage.on .cs-wrap { transform: none; }
+#catch-stage.big .cs-wrap { width: min(480px, 100%); }
+
+.cs-card {
+  position: relative; width: 100%;
+  transform-style: preserve-3d;
+  transform: rotateY(180deg);
+  transition: transform 0.75s var(--ease-out);
+}
+#catch-stage.flipped .cs-card { transform: rotateY(0deg); }
+.cs-face {
+  border-radius: 22px;
+  -webkit-backface-visibility: hidden; backface-visibility: hidden;
+  border: 3px solid var(--rc);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+  overflow: hidden;
+}
+/* the back: the device's own scope, waiting to turn over */
+.cs-back {
+  position: absolute; inset: 0;
+  transform: rotateY(180deg);
+  background:
+    radial-gradient(circle at 50% 46%, rgba(255, 255, 255, 0.10) 0 17%, transparent 17.5%),
+    radial-gradient(circle at 50% 46%, transparent 0 27%, rgba(255, 255, 255, 0.16) 27.5% 29%, transparent 29.5%),
+    radial-gradient(circle at 50% 46%, transparent 0 39%, rgba(255, 255, 255, 0.10) 39.5% 41%, transparent 41.5%),
+    linear-gradient(160deg, var(--pokedex-red), var(--pokedex-dark));
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 22px;
+  color: rgba(255, 255, 255, 0.9);
+  font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: 0.22em;
+}
+.cs-front {
+  position: relative;
+  background: #16181d;                                   /* for browsers without color-mix() */
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--rc) 24%, #1b1e24), #16181d 46%);
+  color: var(--text);
+  display: flex; flex-direction: column;
+}
+.cs-banner {
+  padding: 9px 14px 8px;
+  text-align: center;
+  font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase;
+  color: #111; background: var(--rc);
+}
+#catch-stage[data-rarity="rare"] .cs-banner, #catch-stage[data-rarity="epic"] .cs-banner { color: #fff; }
+#catch-stage.shiny .cs-banner { background: linear-gradient(100deg, #ffe680, #ffcb05 50%, #fff2b0); color: #2a1e00; }
+.cs-photo {
+  position: relative;
+  aspect-ratio: 16 / 9; width: 100%;
+  background: #0d0f12;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+.cs-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cs-photo .type-badge-container { width: 92px; height: 92px; margin: 0; }
+.cs-photo .type-badge-container svg { width: 54px; height: 54px; }
+.cs-photo .cs-dexno {
+  position: absolute; left: 10px; top: 8px;
+  font-family: var(--font-mono); font-weight: 700; font-size: 13px;
+  padding: 2px 8px; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6); color: #fff;
+}
+.cs-photo .cs-src { position: absolute; right: 10px; top: 8px; background-color: rgba(0, 0, 0, 0.62); }
+.cs-body { padding: 12px 16px 14px; }
+.cs-title { font-family: var(--font-display); font-weight: 800; font-size: 24px; line-height: 1.15; color: #fff; }
+.cs-sub { margin-top: 3px; font-size: 13.5px; color: var(--text); opacity: 0.86; }
+.cs-meta { margin-top: 8px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cs-meta .rarity-stars { color: var(--rc); font-size: 15px; }
+.cs-meta .rarity-word { font-size: 11.5px; color: var(--rc); display: inline; }
+.cs-why { margin-top: 8px; font-size: 13.5px; line-height: 1.45; color: #cfd6de; }
+.cs-why b { color: #ffe680; font-weight: 700; }
+.cs-actions { display: flex; gap: 8px; margin-top: 12px; }
+.cs-actions button {
+  flex: 1; min-height: 42px;
+  border-radius: 12px; border: 1px solid var(--line);
+  font-family: var(--font-display); font-weight: 700; font-size: 14px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.08); color: #fff;
+  transition: transform 0.12s var(--ease-out), background-color 0.18s;
+}
+.cs-actions button:active { transform: scale(0.96); }
+.cs-actions .cs-go { background: var(--accent-blue); border-color: transparent; }
+/* how long it stays: a bar that runs down */
+.cs-timer { height: 3px; background: rgba(255, 255, 255, 0.12); }
+.cs-timer i { display: block; height: 100%; width: 100%; background: var(--rc); transform-origin: left center; transform: scaleX(1); }
+#catch-stage.flipped .cs-timer i { transform: scaleX(0); transition: transform var(--cs-hold, 6s) linear 0.75s; }
+
+/* the small version: slides down for an ordinary first catch, never in the way */
+#catch-mini {
+  position: fixed; left: 50%; top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 8900;
+  width: min(380px, calc(100vw - 16px));
+  transform: translate(-50%, -140%);
+  transition: transform 0.45s var(--ease-spring);
+  --rc: var(--rarity-common);
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px 8px 8px;
+  border-radius: 16px;
+  background: #1b1e24; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--rc) 55%, rgba(255, 255, 255, 0.15));
+  box-shadow: inset 4px 0 0 var(--rc), 0 10px 30px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+#catch-mini.on { transform: translate(-50%, 0); }
+#catch-mini[data-rarity="uncommon"] { --rc: var(--rarity-uncommon); }
+#catch-mini .cm-thumb { flex: 0 0 auto; width: 58px; height: 42px; border-radius: 9px; overflow: hidden; background: #0d0f12; display: flex; align-items: center; justify-content: center; }
+#catch-mini .cm-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#catch-mini .cm-thumb .type-badge-container { width: 36px; height: 36px; margin: 0; }
+#catch-mini .cm-text { min-width: 0; flex: 1; }
+#catch-mini .cm-kicker { font-size: 10px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-yellow); }
+#catch-mini .cm-title { font-family: var(--font-display); font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+#catch-mini .cm-sub { font-size: 11.5px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── 4. less motion where it is asked for, or where the screen cannot keep up ── */
+
+html.lite .cs-rays, html.lite .cs-sparkles i, html.lite .contact-row.is-shiny::after { animation: none !important; }
+html.lite .view.active { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .view.active, .contact-row.entry-animation, .contact-row.is-shiny::after, .cs-rays, .cs-sparkles i { animation: none !important; }
+  .cs-card, .cs-wrap, #catch-mini { transition-duration: 0.01s !important; }
+}
+
+/* ── a short screen (a phone on its side): the catch card lies down ────────── */
+@media (max-height: 520px) {
+  #catch-stage { padding: 8px; }
+  .cs-wrap, #catch-stage.big .cs-wrap { width: min(700px, 100%); }
+  .cs-front {
+    display: grid;
+    grid-template-columns: 44% 1fr;
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "banner banner" "photo body" "timer timer";
+  }
+  .cs-banner { grid-area: banner; padding: 6px 12px 5px; font-size: 13px; }
+  .cs-photo { grid-area: photo; aspect-ratio: auto; height: 100%; min-height: 150px; }
+  .cs-timer { grid-area: timer; }
+  .cs-body { grid-area: body; padding: 10px 14px 12px; }
+  .cs-title { font-size: 20px; }
+  .cs-why { font-size: 12.5px; }
+  .cs-actions { margin-top: 10px; }
+}

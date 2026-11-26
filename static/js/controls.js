@@ -67,19 +67,25 @@ function startSse() {
 let _lastSseRender = 0;
 
 function sseApply(payload) {
+  // Catches are noticed whatever screen is showing (the Dex, a game, a plane's page).
+  if (window.CatchCard && !window.REPLAY_ACTIVE) CatchCard.watch(payload.contacts || []);
   if (SkyDex.currentView !== 'contacts' || window.REPLAY_ACTIVE) return;
-  // Full list+map re-render throttled to ~2s at 1080p — the dead-reckoning
-  // glide keeps motion smooth between renders, so 1/s DOM churn buys nothing.
+  // The map and radar are rebuilt about every 2 s — the dead-reckoning glide keeps them
+  // moving in between. The aircraft list keeps its cards and only changes their numbers, so
+  // it follows every update (once a second), except on a screen marked `lite`.
   const now = performance.now();
-  if (now - _lastSseRender < 1900) return;
-  _lastSseRender = now;
+  const full = now - _lastSseRender >= 1900;
+  if (!full && (SkyDex.mode !== 'air' || document.documentElement.classList.contains('lite'))) return;
+  if (full) _lastSseRender = now;
   if (SkyDex.mode === 'air') {
     const contacts = (payload.contacts || []).slice().sort(byDistance);
     SkyDex.contacts = contacts;
     checkForNewCatches(contacts);
     renderContacts(contacts);
-    renderRadar(contacts);
-    if (_mapMode === 'map') renderMap(contacts);
+    if (full) {
+      renderRadar(contacts);
+      if (_mapMode === 'map') renderMap(contacts);
+    }
     const tc = document.getElementById('tracker-count');
     if (tc) tc.textContent = `${contacts.length} aircraft nearby`;
   } else if (SkyDex.mode === 'sea') {

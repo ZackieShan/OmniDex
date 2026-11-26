@@ -525,11 +525,14 @@ async def get_contacts(in_range_only: bool = True, radius_miles: float | None = 
         contacts.sort(key=lambda c: c.get("distance_miles", 999))
 
     enriched = []
-    # Shiny catches still in the sky (one query for the whole list): hex -> why.
+    # The catches going on now (one query for the whole list): hex -> its sighting. A contact
+    # whose sighting was extended in the last few seconds is inside the catch circle right now.
+    now = time.time()
     try:
-        shinies = _db.get_live_shinies(time.time() - _config.game.session_gap_seconds) if _db else {}
+        sightings_now = _db.get_open_sightings(now - _config.game.session_gap_seconds) if _db else {}
     except Exception:
-        shinies = {}
+        sightings_now = {}
+    shinies = {hex_code: one["shiny"] for hex_code, one in sightings_now.items() if one.get("shiny")}
 
     for ac in contacts:
         hex_code = ac["hex"]
@@ -581,6 +584,10 @@ async def get_contacts(in_range_only: bool = True, radius_miles: float | None = 
             "detection_count": det_count,
             "shiny": hex_code in shinies,                 # a shiny catch (see Database.shiny_reason)…
             "shiny_reason": shinies.get(hex_code),        # …first_of_type | milestone | first_of_day
+            # Inside the catch circle right now: which sighting this is and when it began, so a
+            # screen can celebrate each catch exactly once ("first" = never caught before).
+            "caught": ({"id": sightings_now[hex_code]["id"], "at": sightings_now[hex_code]["started_at"], "first": det_count == 1}
+                       if hex_code in sightings_now and now - (sightings_now[hex_code]["ended_at"] or 0) <= 20 else None),
         })
 
     return enriched

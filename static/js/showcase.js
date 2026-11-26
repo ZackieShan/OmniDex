@@ -55,7 +55,7 @@ function startReplay() {
     if (!_map) return;
     window.REPLAY_ACTIVE = true;
     SkyDex.isPolling = false;
-    if (_mapTimer) { clearInterval(_mapTimer); _mapTimer = null; }
+    _motionSet('map', false);
     _mapMarkers.forEach(m => { try { _map.removeLayer(m); } catch (e) {} });
     _mapMarkers = [];
 

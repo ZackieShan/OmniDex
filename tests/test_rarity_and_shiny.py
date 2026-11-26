@@ -141,3 +141,21 @@ def test_one_type_under_two_codes_is_one_type(tmp_path):
     db.get_or_create_airframe("AAA002")
     assert db.shiny_reason("AAA002", "E175", time.time()) is None               # not a first of its kind: it is an E75L
     assert db.shiny_reason("AAA002", "ZZZZ", time.time()) is None
+
+
+def test_the_catches_going_on_now(tmp_path):
+    db = Database(str(tmp_path / "skydex.db"))
+    now = time.time()
+    db.get_or_create_airframe("AAA001")
+    db.get_or_create_airframe("AAA002")
+    old = db.start_sighting("AAA001", now - 4000)                       # an hour ago, long over
+    db.update_sighting(old, now - 3900)
+    live = db.start_sighting("AAA001", now - 30, shiny="first_of_day")  # the same aircraft, back again
+    db.update_sighting(live, now - 2)
+    other = db.start_sighting("AAA002", now - 500)
+    db.update_sighting(other, now - 400)                                # left a while ago, within the session gap
+    found = db.get_open_sightings(now - 600)
+    assert set(found) == {"AAA001", "AAA002"}
+    assert found["AAA001"]["id"] == live and found["AAA001"]["shiny"] == "first_of_day" and now - found["AAA001"]["ended_at"] < 5
+    assert now - found["AAA002"]["ended_at"] > 300                       # not in the circle any more
+    assert db.get_open_sightings(now + 10) == {}
