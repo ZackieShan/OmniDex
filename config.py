@@ -40,9 +40,10 @@ def _env(key: str, default: str = "") -> str:
 class LocationConfig:
     """Your location — right-click your house in Google Maps and paste here.
     (The defaults are the KBDR airfield, a public landmark — not a home.)"""
-    name: str = "Stratford, CT"
-    lat: float = 41.1635      # ← put YOUR latitude here
-    lon: float = -73.1262     # ← put YOUR longitude here
+    # Or leave this file alone and set SKYDEX_PLACE_NAME / SKYDEX_LAT / SKYDEX_LON in .env (which is never committed).
+    name: str = field(default_factory=lambda: _env("SKYDEX_PLACE_NAME") or "Stratford, CT")
+    lat: float = field(default_factory=lambda: float(_env("SKYDEX_LAT") or 41.1635))      # ← put YOUR latitude here
+    lon: float = field(default_factory=lambda: float(_env("SKYDEX_LON") or -73.1262))     # ← put YOUR longitude here
     home_airport_icao: str = "KBDR"
     home_airport_name: str = "Igor I. Sikorsky Memorial Airport"
     zip_code: str = "06615"
@@ -75,7 +76,8 @@ class RangeConfig:
 @dataclass(frozen=True)
 class ReceiverConfig:
     """Local ADS-B receiver settings."""
-    dump1090_url: str = "http://localhost:8080/data/aircraft.json"
+    # SKYDEX_DUMP1090_URL may also be a file:// address of readsb's aircraft.json (no web server needed).
+    dump1090_url: str = field(default_factory=lambda: _env("SKYDEX_DUMP1090_URL") or "http://localhost:8080/data/aircraft.json")
     # Alternative paths that different dump1090 packages use:
     # readsb:  http://localhost:8080/data/aircraft.json
     # tar1090: http://localhost/tar1090/data/aircraft.json
@@ -134,7 +136,7 @@ class MarineConfig:
     http://localhost:8100/api/ships.json
     """
     enabled: bool = True
-    ais_json_url: str = "http://localhost:8100/api/ships.json"
+    ais_json_url: str = field(default_factory=lambda: _env("SKYDEX_AIS_JSON_URL") or "http://localhost:8100/api/ships.json")
     poll_interval_seconds: float = 5.0
     radius_miles: float = 10.0          # show vessels within 10 mi (covers the Sound)
     stale_seconds: float = 180.0        # drop a vessel not heard from in this long
@@ -177,12 +179,16 @@ class GameConfig:
         ("Bonded", 40),
     )
 
-    # Rarity thresholds (detection count across all users is proxy)
-    # For personal rarity: how many times YOU have seen this airframe
-    rarity_personal_common: int = 10
-    rarity_personal_uncommon: int = 5
-    rarity_personal_rare: int = 2
-    rarity_personal_epic: int = 1
+    # Rarity from the family's own sky (classifier.SkyRarity): a type's share of everything
+    # caught decides its tier. With 35,000 catches the defaults mean: Epic under 7 catches of
+    # the type, Rare under 35, Uncommon under 140, Common above. The Legendary icons stay
+    # Legendary and military stays at least Rare. Before min_history catches of known types
+    # the fixed lists in classifier.py are used.
+    rarity_from_own_sky: bool = True
+    rarity_min_history: int = 500
+    rarity_share_uncommon: float = 0.004
+    rarity_share_rare: float = 0.001
+    rarity_share_epic: float = 0.0002
 
     # Commuter detection
     commuter_min_detections: int = 3
@@ -207,10 +213,11 @@ class GameConfig:
     # backlog, then idles until new aircraft are logged.
     photo_backfill_interval_seconds: float = 10.0
 
-    # Shiny triggers
+    # Shiny catches (stored on the sighting): the first of a type ever caught, the household's
+    # every Nth catch, and the first catch of the day. 0 switches the milestone off.
     shiny_first_of_day: bool = True
     shiny_first_of_type: bool = True
-    shiny_milestone_interval: int = 100   # every N detections
+    shiny_milestone_interval: int = 500   # every N catches by the household
 
 
 @dataclass(frozen=True)
@@ -287,5 +294,7 @@ class SkyDexConfig:
     # re-fetched). Plenty of room on the Pi; survives restarts.
     photo_cache_dir: str = "~/.skydex/photos"
     log_level: str = "INFO"
-    api_host: str = "0.0.0.0"
-    api_port: int = 8000
+    # Where the web server listens. On a shared server set SKYDEX_HOST=127.0.0.1 and put a
+    # tailnet / reverse proxy in front: the kiosk has no sign-in. PORT is honoured too (app hosts set it).
+    api_host: str = field(default_factory=lambda: _env("SKYDEX_HOST") or _env("HOST") or "0.0.0.0")
+    api_port: int = field(default_factory=lambda: int(_env("SKYDEX_PORT") or _env("PORT") or 8000))

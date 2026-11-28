@@ -32,7 +32,8 @@ from voice import announcer, IssVoiceWatcher
 from receiver import ADSBReceiver, _haversine
 from ais_receiver import AISReceiver
 from enrichment import AdsbdbClient, LocalDbClient, WeatherClient, AerodataboxClient, PlanespottersClient, JetApiClient
-from classifier import Classifier, contrail_likely, rarity_for
+from routes import checked as checked_route
+from classifier import Classifier, SkyRarity, contrail_likely, rarity_for
 from vessels import ship_category, vessel_rarity, is_anchored
 from facts import get_type_fact
 from api import app, set_globals
@@ -79,6 +80,36 @@ class EnrichmentPipeline:
         self._last_log_time: dict[str, float] = {}
         # Track current emergency squawk per aircraft so we log each event once
         self._emergency_state: dict[str, str] = {}
+        # Rarity from the family's own sky (classifier.SkyRarity), refreshed as the history grows.
+        game = config.game
+        self.sky = SkyRarity(game.rarity_min_history, game.rarity_share_uncommon, game.rarity_share_rare, game.rarity_share_epic) \
+            if game.rarity_from_own_sky else None
+        self._sky_refreshed = 0.0
+
+    SKY_REFRESH_SECONDS = 1800.0
+
+    def refresh_rarity(self, force: bool = False) -> int:
+        """Re-read how often each type has been caught and bring every airframe's rarity in line.
+        A type's tier moves as the family's history grows, so this runs at start-up and every
+        half hour. Returns how many airframes changed tier."""
+        if not force and time.time() - self._sky_refreshed < self.SKY_REFRESH_SECONDS:
+            return 0
+        self._sky_refreshed = time.time()
+        if self.sky is not None:
+            self.sky.load(self.db.get_type_catches())
+        # With rarity_from_own_sky off (sky is None), or too little history, this grades by the
+        # fixed lists — so switching the setting off puts every airframe back as it was.
+        changes = []
+        for row in self.db.get_rarity_inputs():
+            tier = rarity_for(row, self.sky)
+            if tier != row.get("rarity"):
+                changes.append((row["hex"], tier))
+        if changes:
+            self.db.set_rarities(changes)
+            logger.info("Rarity re-graded (%s): %d airframes changed tier",
+                        f"own sky, {self.sky.total} catches of {len(self.sky.catches)} types" if self.sky is not None and self.sky.ready else "fixed lists",
+                        len(changes))
+        return len(changes)
 
     def start(self) -> None:
         self._running = True
@@ -97,6 +128,7 @@ class EnrichmentPipeline:
     def _run(self) -> None:
         while self._running:
             try:
+                self.refresh_rarity()            # at start-up, then every half hour
                 self._tick()
             except Exception as e:
                 logger.warning("Pipeline tick error: %s", e, exc_info=True)
@@ -165,7 +197,7 @@ class EnrichmentPipeline:
 
             # Rarity (type-based) — set once we know the type code
             if airframe.get("type_code"):
-                rarity = rarity_for(airframe)
+                rarity = rarity_for(airframe, self.sky)
                 if rarity != airframe.get("rarity"):
                     self.db.update_airframe(hex_code, rarity=rarity)
                     airframe["rarity"] = rarity
@@ -207,7 +239,9 @@ class EnrichmentPipeline:
             #    airframe, which has no route columns; it goes on the detection).
             route = {}
             if ac.get("callsign"):
-                route = self.adsbdb.lookup_callsign(ac["callsign"])
+                # The lookup is by flight number, which is reused elsewhere in the world: keep the
+                # route only if an aircraft where this one is could be flying it (routes.py).
+                route = checked_route(self.adsbdb.lookup_callsign(ac["callsign"]), ac.get("lat"), ac.get("lon"))
 
             # 4. Log telemetry — at most once per telemetry_interval per aircraft
             #    (feeds the altitude chart + pattern stats; throttled so a single
@@ -257,8 +291,11 @@ class EnrichmentPipeline:
                 sess["last_seen"] = now
                 self.db.update_sighting(sess["id"], now, callsign, origin, dest)
             else:
-                # Brand-new sighting
-                sighting_id = self.db.start_sighting(hex_code, now, callsign, origin, dest)
+                # Brand-new sighting. Is it a shiny one? (Asked before it is written.)
+                game = self.config.game
+                shiny = self.db.shiny_reason(hex_code, airframe.get("type_code"), now, first_of_type=game.shiny_first_of_type,
+                                             milestone_every=game.shiny_milestone_interval, first_of_day=game.shiny_first_of_day)
+                sighting_id = self.db.start_sighting(hex_code, now, callsign, origin, dest, shiny=shiny)
                 self._sessions[hex_code] = {"id": sighting_id, "last_seen": now}
                 new_count = self.db.increment_detection_count(hex_code)
 
@@ -509,6 +546,8 @@ def main() -> None:
     # Enrichment pipeline
     pipeline = EnrichmentPipeline(db, receiver, config)
     pipeline.start()
+    from api import set_sky
+    set_sky(pipeline.sky)                # the API reports rarity by the same reckoning as the tracker
 
     # ACARS / VDL-2 datalink — plane text messages (fed by acarsdec/dumpvdl2).
     acars = None

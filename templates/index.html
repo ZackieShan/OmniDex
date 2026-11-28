@@ -2,10 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <!-- Add to Home Screen on a phone: opens full-screen like an app -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="OmniDex">
+  <meta name="theme-color" content="#8B0000">
+  <link rel="manifest" href="{{ url_for('static', path='manifest.webmanifest') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', path='img/icon-180.png') }}">
+  <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', path='img/icon-192.png') }}">
   <title>SkyDex - Aircraft Tracking Kiosk</title>
   <!-- Pokédex Theme CSS -->
   <link rel="stylesheet" href="{{ url_for('static', path='css/pokedex.css') }}?v={{ v }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/modern.css') }}?v={{ v }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/phone.css') }}?v={{ v }}">
   <!-- Leaflet (street map for the Live view; falls back to radar if offline) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -28,11 +39,11 @@
       <div style="display:flex;align-items:center;gap:8px;">
         <div class="status-led" id="status-led" title="Tracker Active"></div>
         <div class="mode-switch" role="tablist">
-          <button id="mode-sky" class="mode-seg active" onclick="setMode('air')">SkyDex</button>
-          <button id="mode-sea" class="mode-seg" onclick="setMode('sea')">SeaDex</button>
-          <button id="mode-atmo" class="mode-seg" onclick="setMode('atmo')">AtmoDex</button>
-          <button id="mode-land" class="mode-seg" onclick="setMode('land')">LandDex</button>
-          <button id="mode-ether" class="mode-seg" onclick="setMode('ether')">EtherDex</button>
+          <button id="mode-sky" class="mode-seg active" onclick="setMode('air')">Sky<span class="dex-sfx">Dex</span></button>
+          <button id="mode-sea" class="mode-seg" onclick="setMode('sea')">Sea<span class="dex-sfx">Dex</span></button>
+          <button id="mode-atmo" class="mode-seg" onclick="setMode('atmo')">Atmo<span class="dex-sfx">Dex</span></button>
+          <button id="mode-land" class="mode-seg" onclick="setMode('land')">Land<span class="dex-sfx">Dex</span></button>
+          <button id="mode-ether" class="mode-seg" onclick="setMode('ether')">Ether<span class="dex-sfx">Dex</span></button>
         </div>
         <span id="audio-indicator" title="Sound effects on/off" onclick="toggleAudio()"></span>
       </div>
@@ -47,6 +58,7 @@
         </button>
         <button id="voice-mute" onclick="toggleVoiceMute()" title="Mute the announcer voice"></button>
         <div id="clock-display">--:--:--</div>
+        <button id="apps-btn" hidden onclick="window.AegisDrawer && AegisDrawer.toggle()" title="Other apps in this house" aria-label="Other apps" data-aegis-drawer-open><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></svg></button>
         <button id="gear-btn" onclick="toggleDrawer()" title="Quick settings"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.2 7.2 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.89 2h-3.84a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.4-.96a.5.5 0 0 0-.6.22L2.65 8.48a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.23.4.32.6.22l2.4-.96c.49.38 1.03.7 1.62.94l.36 2.54c.04.24.25.42.49.42h3.84c.24 0 .45-.18.49-.42l.36-2.54a7.2 7.2 0 0 0 1.63-.94l2.39.96c.21.1.48.01.61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg></button>
       </div>
     </div>
@@ -728,6 +740,7 @@
   <!-- JAVASCRIPT                    -->
   <!-- ============================= -->
   <script src="{{ url_for('static', path='js/pokedex.js') }}?v={{ v }}"></script>
+  <script src="{{ url_for('static', path='js/catchcard.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', path='js/controls.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', path='js/records.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', path='js/journeys.js') }}?v={{ v }}"></script>
@@ -735,5 +748,6 @@
   <script src="{{ url_for('static', path='js/showcase.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', path='js/landdex.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', path='js/etherdex.js') }}?v={{ v }}"></script>
+  <script src="/aegis-drawer.js" defer></script>  <!-- the household app drawer, when an Aegis server is linked -->
 </body>
 </html>

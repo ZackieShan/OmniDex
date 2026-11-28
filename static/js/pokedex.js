@@ -407,11 +407,12 @@ function kidCompareShip(lenM, kn) {
   return bits.join(' · ');
 }
 
-function photoImg(hex, typeKey, color, style) {
+function photoImg(hex, typeKey, color, style, width) {
   if (!hex) return typeIconBlock(typeKey, color);
   // loading="lazy": photos only download as their card scrolls into view —
   // THE fix for the Dex's slow first open (hundreds of simultaneous fetches).
-  return `<img src="/api/photo/${hex}" loading="lazy" decoding="async" data-type="${typeKey}" data-color="${color}" style="${style}" onerror="photoSvg(this)">`;
+  // `width`: the server keeps small copies (240, 480, 960 px wide) — a grid card asks for 240.
+  return `<img src="/api/photo/${hex}${width ? '?w=' + width : ''}" loading="lazy" decoding="async" data-type="${typeKey}" data-color="${color}" style="${style}" onerror="photoSvg(this)">`;
 }
 
 function photoSvg(img) {
@@ -646,36 +647,16 @@ function flashScreen() {
 
 function playCatchAnimation(aircraft) {
   const name = aircraft.callsign || aircraft.registration || aircraft.hex || 'Unknown';
-  const typeInfo = AIRCRAFT_TYPES[primaryType(aircraft)] || AIRCRAFT_TYPES.jet;
-  const rarity = rarityKey(aircraft);
   const sq = (aircraft.squawk || '').trim();
-  const isNew = (aircraft.detection_count || 0) <= 1;
 
   // Emergency squawk — always alert.
   if (sq === '7500' || sq === '7600' || sq === '7700') {
     flashScreen();
     showToast(`EMERGENCY ${sq} — ${name}`, 'emergency');
     SkyDexAudio.playShinySparkle();
-    return;
   }
-
-  // Epic / Legendary — shiny celebration + "who spotted it?" credit.
-  if (rarity === 'legendary' || rarity === 'epic') {
-    flashScreen();
-    SkyDexAudio.playCatchJingle();
-    showToast(`★ ${RARITY[rarity].label} catch! ${name} — ${typeInfo.label}`, 'new-catch');
-    setTimeout(() => SkyDexAudio.playShinySparkle(), 400);
-    if (window.askSpotter) setTimeout(() => askSpotter(name, 'air'), 1200);
-    return;
-  }
-
-  // Brand-new to your Dex — normal catch jingle.
-  if (isNew) {
-    flashScreen();
-    SkyDexAudio.playCatchJingle();
-    showToast(`New to your Dex! ${name} — ${typeInfo.label}`, 'new-catch');
-  }
-  // Otherwise (a regular re-entering range): stay quiet.
+  // Catches are celebrated by the catch card (catchcard.js), which is told by the server
+  // exactly when an aircraft enters the catch circle — on any screen, once per catch.
 }
 
 function showToast(message, type = '') {
@@ -852,6 +833,7 @@ async function fetchVessels() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const vessels = (await res.json()).slice().sort(byDistance);
     SkyDex.contacts = vessels;
+    if (window.CatchCard) CatchCard.watch(null, vessels);
     renderVessels(vessels);
     renderRadar(vessels, vesselColor);
     if (_mapMode === 'map') renderMap(vessels, vesselColor);
@@ -889,11 +871,11 @@ function renderVessels(vessels) {
     const line2 = [v.category, v.nav_status_text].filter(Boolean).join(' · ');
     const dest = v.destination ? `→ ${v.destination}` : '';
     return `
-      <div class="contact-row ${rarity === 'legendary' ? 'legendary-glow' : ''} ${v.anchored ? 'anchored-row' : ''}" onclick="openVessel('${v.mmsi}')">
+      <div class="contact-row ${rarity === 'legendary' ? 'legendary-glow' : ''} ${v.anchored ? 'anchored-row' : ''}" data-rarity="${rarity}" onclick="openVessel('${v.mmsi}')">
         <div class="contact-num">${v._num}</div>
         <div class="type-badge-container" style="background:${color};color:#fff;">${vesselIconSvg(v.icon)}</div>
         <div class="contact-info">
-          <div class="contact-callsign">${flagHtml(v.country ? { iso2: v.country, name: v.country } : null)}${ident}${v.anchored ? ' <span class="anchor-chip">' + ANCHOR_SVG + '</span>' : ''}</div>
+          <div class="contact-callsign">${flagHtml(v.country ? { iso2: v.country, name: v.country } : null)}${ident}${v.anchored ? ' <span class="anchor-chip">' + ANCHOR_SVG + '</span>' : ''}${v.caught && v.caught.first ? ' <span class="new-chip">New</span>' : ''}</div>
           <div class="contact-model">${line2 || 'Vessel'}</div>
           <div class="contact-route">${dest}</div>
           <div class="contact-kid">${kidShipLine(v)}</div>
@@ -924,6 +906,7 @@ async function fetchContacts() {
     const contacts = (data.contacts || data || []).slice().sort(byDistance);
     SkyDex.contacts = contacts;
     checkForNewCatches(contacts);
+    if (window.CatchCard) CatchCard.watch(contacts);
     renderContacts(contacts);
     renderRadar(contacts);
     if (_mapMode === 'map') renderMap(contacts);
@@ -936,6 +919,83 @@ async function fetchContacts() {
   }
 }
 
+/** Text for the page, never markup: names and labels come from registers and radio. */
+function _h(text) {
+  return String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+const SHINY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1l2.6 7.4L22 11l-7.4 2.6L12 21l-2.6-7.4L2 11l7.4-2.6z"/></svg>';
+const SHINY_WORDS = { first_of_type: 'First of its kind', milestone: 'Milestone catch', first_of_day: 'First of the day' };
+
+/** The parts of a plane's card that stay put while it flies past. */
+function contactRowStatic(c, type, rarity) {
+  const hex = String(c.hex || '').replace(/[^0-9A-Za-z~]/g, '');
+  const ident = c.callsign || c.registration || c.hex || 'UNKNOWN';
+  const modelLine = (c.model || c.type_code || 'Unknown aircraft') + (c.operator ? ' — ' + c.operator : '');
+  const route = (c.origin_icao || c.dest_icao || c.origin_iata || c.dest_iata)
+    ? `${c.origin_iata || c.origin_icao || '???'} → ${c.dest_iata || c.dest_icao || '???'}`
+    : '';
+  const chips = [];
+  if (c.caught && c.caught.first) chips.push('<span class="new-chip">New</span>');
+  if (c.contrail_likely) chips.push('<span class="badge-chip contrail">Contrail</span>');
+  // A photo when the Dex has one (asked for through the kiosk, so it is kept on this machine);
+  // the type badge rides in its corner. No photo: the badge alone, as before.
+  const thumb = (c.photo_url && hex)
+    ? `<div class="contact-thumb"><img class="contact-photo" src="/api/photo/${hex}?w=240" alt="" loading="lazy" decoding="async"
+         onerror="this.parentNode.classList.add('no-photo');this.remove()">${renderTypeIcon(type)}</div>`
+    : `<div class="contact-thumb no-photo">${renderTypeIcon(type)}</div>`;
+  const tags = [renderRarityStars(rarity), `<span class="rarity-word">${_h((RARITY[rarity] || RARITY.common).label)}</span>`];
+  if (c.shiny) tags.push(`<span class="shiny-chip" title="A shiny catch">${SHINY_SVG}${_h(SHINY_WORDS[c.shiny_reason] || 'Shiny')}</span>`);
+  if (window.CatchCard) tags.push(CatchCard.sourceChip(c.source));
+  return `
+        <div class="contact-num"></div>
+        ${thumb}
+        <div class="contact-info">
+          <div class="contact-callsign">${flagHtml(c.country)}${_h(ident)} ${chips.join('')}</div>
+          <div class="contact-model">${airlineLogoHtml(c.airline_iata, 'airline-logo-sm')}${_h(modelLine)}</div>
+          <div class="contact-route">${_h(route)}</div>
+          <div class="contact-kid" data-f="kid"></div>
+          <div class="contact-tags">${tags.join('')}</div>
+        </div>
+        <div class="contact-stats">
+          <div class="altitude-display" data-f="alt"></div>
+          <div class="distance-display" data-f="spd"></div>
+          <div class="distance-display" data-f="dist" style="font-size:13px;color:var(--accent-blue);font-weight:bold;"></div>
+        </div>`;
+}
+
+/** What makes the fixed part of a card what it is: when this changes, that part is redrawn. */
+function contactRowSignature(c, type, rarity) {
+  return [c.callsign, c.registration, c.model, c.type_code, c.operator, c.origin_icao, c.dest_icao, c.origin_iata, c.dest_iata, type, rarity,
+          c.photo_url ? 1 : 0, c.source, c.shiny_reason, c.contrail_likely ? 1 : 0, c.caught && c.caught.first ? 1 : 0,
+          c.country && c.country.iso2, c.airline_iata].join('|');
+}
+
+/** The parts that change every second: height, speed, distance, what it is doing. */
+function contactRowLive(row, c, index) {
+  const set = (name, html, cls) => {
+    const el = row.querySelector(`[data-f="${name}"]`);
+    if (!el) return;
+    if (el._last !== html) { el.innerHTML = html; el._last = html; }
+    if (cls !== undefined && el._cls !== cls) { el.className = cls; el._cls = cls; }
+  };
+  const num = row.querySelector('.contact-num');
+  if (num && num.textContent !== String(index + 1)) num.textContent = String(index + 1);
+  const alt = formatAltitude(c.altitude);
+  const phaseIcon = c.phase === 'Climbing' ? ICONS.climb : (c.phase === 'Descending' ? ICONS.descend : '');
+  const spd = c.ground_speed ? `${Math.round(c.ground_speed)} kt` : '';
+  const hdg = (c.track !== undefined && c.track !== null) ? headingToCompass(c.track) : '';
+  set('alt', phaseIcon + _h(alt.text), `altitude-display ${alt.class}`);
+  set('spd', _h([spd, hdg].filter(Boolean).join(' · ')));
+  set('dist', _h(formatDistance(c.distance_miles)));
+  set('kid', _h(kidPlaneLine(c)));
+}
+
+/**
+ * The live list. Each aircraft keeps its own card for as long as it is in view: only the
+ * numbers on it change. (It used to be rebuilt from scratch every two seconds, which made
+ * photos and flags blink and threw away whatever a finger was resting on.)
+ */
 function renderContacts(contacts) {
   const list = document.getElementById('contacts-list');
   const empty = document.getElementById('empty-state');
@@ -948,54 +1008,70 @@ function renderContacts(contacts) {
 
   empty.classList.add('hidden');
 
-  const currentHexes = new Set();
-  if (list.children.length > 0) {
-    Array.from(list.children).forEach(row => {
-      if (row.dataset.hex) currentHexes.add(row.dataset.hex);
-    });
-  }
+  const rows = new Map();
+  Array.from(list.children).forEach(row => {
+    if (row.dataset && row.dataset.hex && row.classList.contains('contact-row')) rows.set(row.dataset.hex, row);
+    else row.remove();                                   // anything that is not a card (left from another mode)
+  });
+  const firstFill = rows.size === 0;
 
-  let html = '';
+  // When the order is about to change (a newcomer, a leaver, one overtaking another), remember
+  // where every card is, so each can slide to its new place instead of jumping there.
+  const sequence = contacts.map(c => String(c.hex || '')).join(',');
+  const calm = document.documentElement.classList.contains('lite')
+    || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const tops = (!firstFill && !calm && list.dataset.sequence !== sequence && list.offsetParent)
+    ? new Map(Array.from(rows.values()).map(row => [row, row.getBoundingClientRect().top])) : null;
+  list.dataset.sequence = sequence;
+
+  let cursor = list.firstElementChild;
   contacts.forEach((c, i) => {
+    const hex = String(c.hex || '');
     const type = primaryType(c);
     const rarity = rarityKey(c);
-    const alt = formatAltitude(c.altitude);
-    const dist = formatDistance(c.distance_miles);
-    const spd = c.ground_speed ? `${Math.round(c.ground_speed)} kt` : '';
-    const hdg = (c.track !== undefined && c.track !== null) ? headingToCompass(c.track) : '';
-    const phaseIcon = c.phase === 'Climbing' ? ICONS.climb : (c.phase === 'Descending' ? ICONS.descend : '');
-    const isNew = !currentHexes.has(c.hex);
-    const animClass = isNew ? 'entry-animation' : '';
-    const rarityClass = rarity === 'legendary' ? 'legendary-glow' : '';
-
-    const ident = c.callsign || c.registration || c.hex || 'UNKNOWN';
-    const modelLine = (c.model || c.type_code || 'Unknown aircraft') + (c.operator ? ' \u2014 ' + c.operator : '');
-    const route = (c.origin_icao || c.dest_icao || c.origin_iata || c.dest_iata)
-      ? `${c.origin_iata || c.origin_icao || '???'} \u2192 ${c.dest_iata || c.dest_icao || '???'}`
-      : '';
-    const badges = [];
-    if (c.contrail_likely) badges.push('<span class="badge-chip contrail">Contrail</span>');
-
-    html += `
-      <div class="contact-row ${animClass} ${rarityClass}" data-hex="${c.hex || ''}" onclick="openDex('${c.hex || ''}')">
-        <div class="contact-num">${i + 1}</div>
-        ${renderTypeIcon(type)}
-        <div class="contact-info">
-          <div class="contact-callsign">${flagHtml(c.country)}${ident} ${badges.join('')}</div>
-          <div class="contact-model">${airlineLogoHtml(c.airline_iata, 'airline-logo-sm')}${modelLine}</div>
-          <div class="contact-route">${route}</div>
-          <div class="contact-kid">${kidPlaneLine(c)}</div>
-          ${renderRarityStars(rarity)}
-        </div>
-        <div class="contact-stats">
-          <div class="altitude-display ${alt.class}">${phaseIcon}${alt.text}</div>
-          <div class="distance-display">${[spd, hdg].filter(Boolean).join(' \u00b7 ')}</div>
-          <div class="distance-display" style="font-size:13px;color:var(--accent-blue);font-weight:bold;">${dist}</div>
-        </div>
-      </div>`;
+    const signature = contactRowSignature(c, type, rarity);
+    let row = rows.get(hex);
+    if (!row) {
+      row = document.createElement('div');
+      row.dataset.hex = hex;
+      row.addEventListener('click', () => openDex(hex));
+      if (!firstFill) {                                      // a newcomer slides in; the first screenful just appears
+        row.classList.add('entry-animation');
+        // …once: a card that is moved in the list would otherwise slide in all over again.
+        row.addEventListener('animationend', (ev) => { if (ev.target === row) row.classList.remove('entry-animation'); });
+      }
+    } else {
+      rows.delete(hex);
+    }
+    if (row.dataset.sig !== signature) {
+      row.dataset.sig = signature;
+      row.dataset.rarity = rarity;
+      row.dataset.source = c.source || '';
+      row.className = ['contact-row', row.classList.contains('entry-animation') ? 'entry-animation' : '',
+                       rarity === 'legendary' ? 'legendary-glow' : '', c.shiny ? 'is-shiny' : ''].filter(Boolean).join(' ');
+      row.innerHTML = contactRowStatic(c, type, rarity);
+    }
+    contactRowLive(row, c, i);
+    if (row !== cursor) list.insertBefore(row, cursor);      // keep nearest-first order without redrawing
+    else cursor = cursor.nextElementSibling;
   });
+  rows.forEach(row => row.remove());                         // out of view
 
-  list.innerHTML = html;
+  if (tops) {
+    tops.forEach((top, row) => {
+      if (!row.isConnected) return;
+      const shift = top - row.getBoundingClientRect().top;
+      if (Math.abs(shift) < 2) return;
+      row.style.transition = 'none';
+      row.style.transform = `translateY(${shift}px)`;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        row.style.transition = 'transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1)';
+        row.style.transform = '';
+        clearTimeout(row._settle);
+        row._settle = setTimeout(() => { row.style.transition = ''; }, 420);   // back to the stylesheet's own
+      }));
+    });
+  }
 }
 
 /** Plain-English one-liner for the live list — what a kid would say. */
@@ -1037,7 +1113,6 @@ function primaryType(c) {
 /** Radar/range view around home; numbered dots match the list numbers.
  *  colorFn(item) overrides the dot color (used for SeaDex vessels).
  *  Contacts dead-reckon (glide along heading at speed) between server updates. */
-let _radarTimer = null;
 
 function renderRadar(contacts, colorFn) {
   const el = document.getElementById('radar');
@@ -1073,10 +1148,82 @@ function renderRadar(contacts, colorFn) {
 
   // Only animate when the radar is actually visible AND something is moving
   // (skips idle CPU for anchored boats and when the map is the active view).
-  if (_radarTimer) { clearInterval(_radarTimer); _radarTimer = null; }
-  if (_mapMode === 'radar' && items.some(it => Math.abs(it.vE) > 1e-9 || Math.abs(it.vN) > 1e-9)) {
-    _radarTimer = setInterval(_drawRadar, 120);  // ~8 fps glide
+  _motionSet('radar', _mapMode === 'radar' && items.some(it => Math.abs(it.vE) > 1e-9 || Math.abs(it.vN) > 1e-9));
+}
+
+// ============================================
+// MOTION — one frame loop for the radar and the map
+// ============================================
+// Aircraft glide between position updates. This used to be two timers at fixed rates chosen
+// for a Raspberry Pi (radar 8 a second, map 4). Now one loop follows the screen's own frames,
+// starts at 30 a second and measures itself: when the screen cannot keep up it halves its rate
+// (down to the old 4) and tries the faster rate again after a quiet while. A screen marked
+// `lite` (see catchcard.js) stays at the old rates. A hidden tab draws nothing at all.
+const Motion = { want: { radar: false, map: false }, raf: 0, fps: 30, lastDraw: 0, win: null, bad: 0, good: 0, patience: 30 };
+
+function _motionSet(which, on) {
+  Motion.want[which] = !!on;
+  if ((Motion.want.radar || Motion.want.map) && !Motion.raf) Motion.raf = requestAnimationFrame(_motionFrame);
+}
+
+function _motionFrame(now) {
+  Motion.raf = 0;
+  const radar = Motion.want.radar && _mapMode === 'radar';
+  const map = Motion.want.map && _mapMode === 'map';
+  if (!radar && !map) return;                                    // nothing to move: the loop ends here
+  Motion.raf = requestAnimationFrame(_motionFrame);
+  const lite = document.documentElement.classList.contains('lite');
+  const rate = lite ? Math.min(Motion.fps, radar ? 8 : 4) : Motion.fps;
+
+  let w = Motion.win;
+  if (!w || now - w.last > 1000) w = Motion.win = { t0: now, last: now, frames: 0, drawn: 0, cost: 0 };   // a gap (hidden tab): measure afresh
+  w.frames++; w.last = now;
+  if (now - Motion.lastDraw >= 1000 / rate - 3) {
+    Motion.lastDraw = now;
+    const started = performance.now();
+    if (radar) _moveRadar(); else _glideMap();
+    w.cost += performance.now() - started; w.drawn++;
   }
+  if (now - w.t0 < 2000) return;
+
+  // Every two seconds: is this screen keeping up?
+  const delivered = (w.frames - 1) / ((now - w.t0) / 1000);      // frames the screen managed a second
+  const each = w.drawn ? w.cost / w.drawn : 0;                   // our own work per drawn frame, ms
+  Motion.win = null;
+  if (lite) return;
+  if (delivered < rate * 0.8 || each > (1000 / rate) * 0.35) {
+    Motion.good = 0;
+    if (++Motion.bad >= 2 && Motion.fps > 4) {                   // twice running: slow down
+      Motion.fps = Math.max(4, Math.floor(Motion.fps / 2));
+      Motion.bad = 0;
+      Motion.patience = Math.min(Motion.patience * 2, 480);      // and wait longer before trying faster again
+    }
+  } else {
+    Motion.bad = 0;
+    if (++Motion.good >= Motion.patience && Motion.fps < 30) { Motion.fps = Math.min(30, Motion.fps * 2); Motion.good = 0; }
+  }
+}
+
+/** Where a radar blip is `dt` seconds after its last real position. */
+function _radarXY(it, data, dt) {
+  const east = it.east0 + it.vE * dt;
+  const north = it.north0 + it.vN * dt;
+  const dist = Math.hypot(east, north);
+  const r = dist > 0 ? Math.min(data.R, (dist / data.maxMi) * data.R) : 0;
+  return [dist > 0 ? data.C + r * (east / dist) : data.C, dist > 0 ? data.C - r * (north / dist) : data.C];
+}
+
+/** Between updates only the blips move: nothing is rebuilt. */
+function _moveRadar() {
+  const data = SkyDex._radar;
+  if (!data || !data.blips) return;
+  const dt = Math.min((performance.now() - data.baseTime) / 1000, 30);   // a stalled feed cannot fling them away
+  data.blips.forEach(g => {
+    const it = data.items[+g.dataset.i];
+    if (!it || it.east0 == null) return;
+    const xy = _radarXY(it, data, dt);
+    g.setAttribute('transform', `translate(${xy[0].toFixed(2)} ${xy[1].toFixed(2)})`);
+  });
 }
 
 /** Draw the radar from the stored items, advanced by elapsed time. */
@@ -1085,7 +1232,7 @@ function _drawRadar() {
   const data = SkyDex._radar;
   if (!el || !data) return;
   const { items, maxMi, SIZE, C, R } = data;
-  const dt = (performance.now() - data.baseTime) / 1000;  // seconds since last poll
+  const dt = Math.min((performance.now() - data.baseTime) / 1000, 30);  // seconds since last poll
   const ringMi = [maxMi / 3, (2 * maxMi) / 3, maxMi];
 
   let svg = `<svg viewBox="0 0 ${SIZE} ${SIZE}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;">`;
@@ -1102,19 +1249,17 @@ function _drawRadar() {
   svg += `<text x="${C - R - 8}" y="${C + 3}" fill="#4a8a4a" font-size="9" text-anchor="middle">W</text>`;
   svg += `<circle cx="${C}" cy="${C}" r="3" fill="#FFCB05"/>`;
 
-  items.forEach(it => {
+  items.forEach((it, i) => {
     if (it.east0 == null) return;
-    const east = it.east0 + it.vE * dt;
-    const north = it.north0 + it.vN * dt;
-    const dist = Math.hypot(east, north);
-    const r = dist > 0 ? Math.min(R, (dist / maxMi) * R) : 0;
-    const x = dist > 0 ? C + r * (east / dist) : C;
-    const y = dist > 0 ? C - r * (north / dist) : C;
-    svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="${it.color}" stroke="#0a0f0a" stroke-width="1"/>`;
-    svg += `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" fill="#fff" font-size="9" font-weight="bold" text-anchor="middle">${it.num}</text>`;
+    const xy = _radarXY(it, data, dt);
+    // One group per blip, so the frame loop can slide it without redrawing the scope.
+    svg += `<g class="blip" data-i="${i}" transform="translate(${xy[0].toFixed(2)} ${xy[1].toFixed(2)})">`
+         + `<circle r="8" fill="${it.color}" stroke="#0a0f0a" stroke-width="1"/>`
+         + `<text y="3" fill="#fff" font-size="9" font-weight="bold" text-anchor="middle">${it.num}</text></g>`;
   });
   svg += `</svg>`;
   el.innerHTML = svg;
+  data.blips = Array.from(el.querySelectorAll('g.blip'));
 }
 
 // ============================================
@@ -1126,7 +1271,6 @@ let _mapMode = 'map';   // map is the primary live view; radar is the fallback
 let _trails = {};       // id -> [[lat,lon], ...] breadcrumb history for trailing lines
 const TRAIL_MAX = 30;   // how many past positions to keep per contact
 let _mapGlide = [];     // per-contact dead-reckoning records for smooth motion
-let _mapTimer = null;   // interval that glides map markers between polls
 let _glideState = {};   // id -> {lat, lon, t} last REAL fix + when we first saw it
 // How far ahead the dashed "projected course" line reaches, in minutes.
 const PROJECT_MINUTES_AIR = 5;
@@ -1167,7 +1311,7 @@ function showMapMode(mode) {
     if (radarEl) radarEl.style.display = 'block';
     if (bRadar) bRadar.classList.add('active');
     if (bMap) bMap.classList.remove('active');
-    if (_mapTimer) { clearInterval(_mapTimer); _mapTimer = null; }  // stop gliding a hidden map
+    _motionSet('map', false);  // stop gliding a hidden map
     // Re-render now so the switch is instant and the glide loop restarts.
     renderRadar(SkyDex.contacts || [], SkyDex.mode === 'sea' ? vesselColor : null);
   }
@@ -1303,10 +1447,7 @@ function renderMap(contacts, colorFn) {
   Object.keys(_glideState).forEach(id => { if (!seen[id]) delete _glideState[id]; });
 
   // Animate positions between polls, but only when something is actually moving.
-  if (_mapTimer) { clearInterval(_mapTimer); _mapTimer = null; }
-  if (_mapGlide.some(g => g.vLat !== 0 || g.vLon !== 0)) {
-    _mapTimer = setInterval(_glideMap, 250);  // 4 fps — smooth without taxing the Pi
-  }
+  _motionSet('map', _mapGlide.some(g => g.vLat !== 0 || g.vLon !== 0));
 }
 
 /** Advance every glided contact from its own baseline fix time. */
@@ -1513,7 +1654,7 @@ function renderDexList() {
         <div class="dex-card-number">#${dexNum}</div>
         <div class="dex-card-sprite" style="background:${typeInfo.color}22;border:2px solid ${typeInfo.color};color:${typeInfo.color};">
           ${entry.photo_url
-            ? photoImg(entry.hex, type, typeInfo.color, 'width:100%;height:100%;object-fit:cover;border-radius:50%;')
+            ? photoImg(entry.hex, type, typeInfo.color, 'width:100%;height:100%;object-fit:cover;border-radius:50%;', 240)
             : typeIconBlock(type, typeInfo.color)}
         </div>
         <div class="dex-card-name">${model}</div>
@@ -1587,6 +1728,40 @@ function renderRouteStats(rs) {
     </div>`;
 }
 
+// The card the local model wrote for this airframe (ai.py on the server). Model text is escaped: it is words, never markup.
+function aiCardHtml(data) {
+  const card = data && data.ai_card;
+  const e = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  if (!card) {
+    if (!(data && data.ai_writing)) return '';
+    const hex = (data.airframe || data).hex;
+    setTimeout(() => refreshAiCard(hex, 0), 9000);       // it is being written now: look again shortly
+    return `<div class="dex-fact ai-card" data-ai-hex="${e(hex)}"><span class="dex-fact-label">Writing this plane's card…</span> One moment.</div>`;
+  }
+  const facts = (card.type_facts || []).map(f => `<li>${e(f)}</li>`).join('');
+  return `<div class="dex-fact ai-card">
+      ${card.title ? `<div class="ai-card-title">${e(card.title)}</div>` : ''}
+      <div class="ai-card-story">${e(card.story)}</div>
+      ${facts ? `<span class="dex-fact-label">About this kind of plane</span><ul class="ai-card-facts">${facts}</ul>` : ''}
+      ${card.look_for ? `<div><span class="dex-fact-label">How to spot it</span> ${e(card.look_for)}</div>` : ''}
+      ${card.sounds_like ? `<div><span class="dex-fact-label">What it sounds like</span> ${e(card.sounds_like)}</div>` : ''}
+      ${card.wonder && card.wonder.q ? `<details class="ai-card-wonder"><summary>${e(card.wonder.q)}</summary>${e(card.wonder.a)}</details>` : ''}
+      ${card.facts_from && card.facts_from.title ? `<div style="font-size:9px;opacity:.6;">Type facts from ${e(card.facts_from.source)}: “${e(card.facts_from.title)}”</div>` : ''}
+    </div>`;
+}
+
+async function refreshAiCard(hex, tries) {
+  const waiting = document.querySelector(`.ai-card[data-ai-hex="${hex}"]`);
+  if (!waiting) return;                                    // they have moved on to another page
+  try {
+    const res = await fetch(`/api/airframe/${hex}`);
+    const data = res.ok ? await res.json() : null;
+    if (data && data.ai_card) { waiting.outerHTML = aiCardHtml({ ai_card: data.ai_card }); return; }
+  } catch (e) { /* try again below */ }
+  if (tries < 5) setTimeout(() => refreshAiCard(hex, tries + 1), 8000);
+  else waiting.remove();
+}
+
 function renderDetail(data) {
   // Support both API response formats
   const aircraft = data.airframe || data;
@@ -1617,11 +1792,11 @@ function renderDetail(data) {
         ${renderBadges(data.badges)}
 
         <div class="dex-photo-frame ${rarity === 'legendary' ? 'legendary-glow' : ''}">
-          ${photoImg(aircraft.hex, type, typeInfo.color, 'width:100%;height:100%;object-fit:cover;')}
+          ${photoImg(aircraft.hex, type, typeInfo.color, 'width:100%;height:100%;object-fit:cover;', 960)}
         </div>
         ${aircraft.photo_credit ? `<div class="photo-credit">Photo © ${aircraft.photo_credit} · Planespotters</div>` : ''}
 
-        ${data.type_fact ? `<div class="dex-fact"><span class="dex-fact-label">Did you know?</span> ${data.type_fact}</div>` : ''}
+        ${aiCardHtml(data) || (data.type_fact ? `<div class="dex-fact"><span class="dex-fact-label">Did you know?</span> ${data.type_fact}</div>` : '')}
 
         ${renderXpBar(tier, aircraft.detection_count || aircraft.count)}
 
@@ -2121,8 +2296,9 @@ function renderConditions() {
   // Source indicator (dump1090 vs OpenSky) + METAR
   html += '<div style="margin-left:auto;display:flex;align-items:center;gap:6px;">';
   if (SkyDex.sourceName) {
-    const srcColor = SkyDex.sourceName === 'dump1090' ? '#4ade80' : SkyDex.sourceName === 'opensky' ? '#30A7D7' : '#888';
-    html += `<div style="font-size:9px;color:${srcColor};display:flex;align-items:center;gap:3px;">${ICONS.antenna}<span>${SkyDex.sourceName}</span></div>`;
+    const srcColor = SkyDex.sourceName.startsWith('dump1090') ? '#4ade80' : SkyDex.sourceName === 'opensky' ? '#30A7D7' : '#888';
+    const srcLabel = { 'dump1090': 'radio', 'opensky': 'web', 'dump1090+opensky': 'radio + web' }[SkyDex.sourceName] || SkyDex.sourceName;
+    html += `<div style="font-size:9px;color:${srcColor};display:flex;align-items:center;gap:3px;">${ICONS.antenna}<span>${srcLabel}</span></div>`;
   }
   if (w && w.metar) {
     html += `<div style="font-family:monospace;font-size:9px;opacity:0.5;color:var(--text-dim);">${w.metar.substring(0, 30)}</div>`;
@@ -2144,7 +2320,7 @@ async function fetchReceiverStatus() {
       // Also update the status LED color based on source
       const led = document.getElementById('status-led');
       if (led) {
-        if (SkyDex.sourceName === 'dump1090') {
+        if (SkyDex.sourceName.startsWith('dump1090')) {      // the radio is answering (with or without the web filling in)
           led.style.background = '#4ade80';
           led.style.boxShadow = '0 0 6px #4ade80';
         } else if (SkyDex.sourceName === 'opensky') {
@@ -3090,8 +3266,8 @@ function showView(viewName) {
 
   // Stop the radar/map glide loops when we leave the live view (saves CPU).
   if (viewName !== 'contacts') {
-    if (_radarTimer) { clearInterval(_radarTimer); _radarTimer = null; }
-    if (_mapTimer) { clearInterval(_mapTimer); _mapTimer = null; }
+    _motionSet('radar', false);
+    _motionSet('map', false);
   }
 
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));

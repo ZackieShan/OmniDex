@@ -13,6 +13,7 @@ import os
 import subprocess
 import threading
 import time
+import urllib.error
 import urllib.request
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -29,7 +30,7 @@ from config import SkyDexConfig
 from acars import match_to_contacts as acars_match
 from database import Database
 from enrichment import AdsbdbClient, LocalDbClient, WeatherClient, TideClient, StormglassClient, AerodataboxClient, AirportResolver, PlanespottersClient, WikipediaImageClient, JetApiClient, CommonsImageClient
-from classifier import Classifier, SchedulePredictor, contrail_likely, flight_phase, rarity_for
+from classifier import Classifier, SchedulePredictor, contrail_likely, flight_phase, rarity_and_reason, rarity_for
 from aircraft_specs import get_specs, spec_summary
 from countries import country_for_hex, country_name
 from vessels import ship_category, category_icon, vessel_rarity, nav_status_text, is_anchored, is_notable_for_photo
@@ -69,6 +70,12 @@ _acars_reg_cache: Dict[str, str] = {}
 _aerodatabox = AerodataboxClient()
 _planespotters = PlanespottersClient()
 _jetapi = JetApiClient()
+from aegis import AegisClient
+from ai import Writer as _AiWriter
+from routes import checked as _checked_route, plausible as _route_plausible
+from aircraft_specs import get_specs as _get_specs
+_ai = _AiWriter()  # optional local language model (blank SKYDEX_AI_URL = off): writes a card for every airframe
+_aegis = AegisClient()  # optional link to an Aegis home server (blank SKYDEX_AEGIS_URL = off)
 _tide = TideClient(station_id="8467150")  # Bridgeport, CT (cached; reused across requests)
 
 
@@ -182,22 +189,93 @@ def _disk_put(kind: str, key, data: bytes) -> None:
         logger.debug("disk cache write failed (%s/%s): %s", kind, key, e)
 
 
+def _moved(url: Optional[str]) -> Optional[str]:
+    """A stored photo address as it is served today.
+
+    airport-data.com moved its pictures from ``airport-data.com/images/aircraft/…`` to
+    ``image.airport-data.com/aircraft/…``; the old addresses answer 404. One in eight of the
+    photos on file is an old one, half of the most-caught aircraft among them."""
+    old = "//airport-data.com/images/aircraft/"
+    if url and old in url:
+        return url.replace(old, "//image.airport-data.com/aircraft/", 1)
+    return url
+
+
+# Addresses that answered "no such picture" (address -> HTTP status), as opposed to no connection.
+_fetch_refused: Dict[str, int] = {}
+
+
 def _cached_image(kind: str, key, url: Optional[str]) -> Optional[tuple]:
     """(content_type, bytes) from local disk, else download + store, else None."""
     hit = _disk_get(kind, key)
     if hit:
         return hit
+    url = _moved(url)
     if not url:
         return None
     try:
         ct, data = _fetch_image(url)
     except Exception as e:
         logger.debug("image fetch failed %s: %s", url, e)
+        if isinstance(e, urllib.error.HTTPError):
+            if len(_fetch_refused) > 2000:
+                _fetch_refused.clear()
+            _fetch_refused[url] = e.code
         return None
     if not data:
         return None
     _disk_put(kind, key, data)
     return (ct, data)
+
+
+# Small copies of kept photos. A photo on file averages 840 KB; a card in a list needs 10.
+THUMB_WIDTHS = (240, 480, 960)
+
+
+def _thumb_width(asked: int) -> int:
+    """The kept size that serves a request for ``asked`` pixels wide (0 = the photo itself)."""
+    if not asked or asked <= 0:
+        return 0
+    return next((w for w in THUMB_WIDTHS if w >= asked), THUMB_WIDTHS[-1])
+
+
+def _thumb(kind: str, key, width: int, full: tuple) -> Optional[tuple]:
+    """A JPEG of a kept photo no wider than ``width``, made once and kept beside it.
+
+    None when there is nothing to gain or it cannot be made (the photo is already that small,
+    Pillow is not installed, a file it cannot read): the caller sends the photo itself."""
+    hit = _disk_get(f"{kind}-w{width}", key)
+    if hit:
+        return hit
+    try:
+        import io
+        from PIL import Image, ImageOps
+        image = Image.open(io.BytesIO(full[1]))
+        if image.width <= width:
+            return None
+        image.draft("RGB", (width, width))                 # lets the JPEG decoder shrink while it reads
+        image = ImageOps.exif_transpose(image).convert("RGB")
+        image.thumbnail((width, width * 4), Image.LANCZOS)
+        out = io.BytesIO()
+        image.save(out, "JPEG", quality=80, optimize=True, progressive=True)
+        data = out.getvalue()
+    except Exception as e:
+        logger.debug("no small copy of %s/%s at %s: %s", kind, key, width, e)
+        return None
+    _disk_put(f"{kind}-w{width}", key, data)
+    return ("image/jpeg", data)
+
+
+def _image_response(image: tuple) -> Response:
+    return Response(content=image[1], media_type=image[0], headers={"Cache-Control": "public, max-age=604800"})
+
+
+_sky = None   # classifier.SkyRarity shared with the tracker (None = rarity by the fixed lists)
+
+
+def set_sky(sky: Any) -> None:
+    global _sky
+    _sky = sky
 
 
 def set_globals(db: Database, receiver: Any, config: SkyDexConfig, ais: Any = None,
@@ -206,6 +284,11 @@ def set_globals(db: Database, receiver: Any, config: SkyDexConfig, ais: Any = No
     global _db, _receiver, _ais, _config, _weather, _stormglass, _localdb, _airports, _photo_dir, _apod, _sat, _launch, _nearmiss, _asteroid, _land, _ether, _journeys, _acars
     _db = db
     _receiver = receiver
+    try:                                      # the AI card takes its type facts from an encyclopedia (typenotes.py)
+        from typenotes import TypeNotes
+        _ai.notes = TypeNotes(db)
+    except Exception as e:
+        logger.debug("type notes unavailable: %s", e)
     _ais = ais
     _land = land
     _ether = ether
@@ -462,6 +545,31 @@ def _visible_contacts(radius: float | None = None) -> List[Dict[str, Any]]:
 
 # -- API endpoints ----------------------------------------------------------
 
+def _spot(code: Optional[str]):
+    found = _airports.resolve(code) if (code and _airports) else None
+    return (found["lat"], found["lon"]) if found and found.get("lat") is not None and found.get("lon") is not None else None
+
+
+def _route_regulars(hex_code: str, limit: int = 5) -> Dict[str, Any]:
+    """An airframe's regular departure and arrival airports, counted only from routes it could
+    have been flying past the house (a reused flight number puts impossible ones in the log)."""
+    origins: Dict[str, int] = {}
+    dests: Dict[str, int] = {}
+    for pair in _db.get_airframe_route_pairs(hex_code):
+        if pair["origin"] and pair["dest"] and _route_plausible(_spot(pair["origin"]), _spot(pair["dest"]),
+                                                               _config.location.lat, _config.location.lon) is False:
+            continue
+        if pair["origin"]:
+            origins[pair["origin"]] = origins.get(pair["origin"], 0) + pair["count"]
+        if pair["dest"]:
+            dests[pair["dest"]] = dests.get(pair["dest"], 0) + pair["count"]
+
+    def top(counts: Dict[str, int]) -> List[Dict[str, Any]]:
+        return [{"code": code, "count": count} for code, count in sorted(counts.items(), key=lambda item: -item[1])[:limit]]
+
+    return {"origins": top(origins), "dests": top(dests)}
+
+
 @app.get("/api/contacts")
 async def get_contacts(in_range_only: bool = True, radius_miles: float | None = None) -> List[Dict[str, Any]]:
     """Live aircraft contacts.
@@ -481,6 +589,14 @@ async def get_contacts(in_range_only: bool = True, radius_miles: float | None = 
         contacts.sort(key=lambda c: c.get("distance_miles", 999))
 
     enriched = []
+    # The catches going on now (one query for the whole list): hex -> its sighting. A contact
+    # whose sighting was extended in the last few seconds is inside the catch circle right now.
+    now = time.time()
+    try:
+        sightings_now = _db.get_open_sightings(now - _config.game.session_gap_seconds) if _db else {}
+    except Exception:
+        sightings_now = {}
+    shinies = {hex_code: one["shiny"] for hex_code, one in sightings_now.items() if one.get("shiny")}
 
     for ac in contacts:
         hex_code = ac["hex"]
@@ -507,7 +623,7 @@ async def get_contacts(in_range_only: bool = True, radius_miles: float | None = 
 
         # Route lookup (per-flight)
         if ac.get("callsign"):
-            route = _adsbdb.lookup_callsign(ac["callsign"])
+            route = _checked_route(_adsbdb.lookup_callsign(ac["callsign"]), ac.get("lat"), ac.get("lon"))
             if route:
                 extra.update(route)
 
@@ -517,7 +633,8 @@ async def get_contacts(in_range_only: bool = True, radius_miles: float | None = 
         ac["contrail_likely"] = contrail_likely(ac.get("altitude"))
         ac["phase"] = flight_phase(ac.get("altitude"), ac.get("vertical_rate"), ac.get("ground_speed"))
         ac["country"] = country_for_hex(hex_code)
-        rarity = (db_ac.get("rarity") if db_ac and db_ac.get("rarity") not in (None, "Common") else None) or rarity_for(merged)
+        rarity = (db_ac.get("rarity") if db_ac and db_ac.get("rarity") not in (None, "Common") else None) \
+            or rarity_for({**merged, "is_military": (db_ac or {}).get("is_military")}, _sky)
 
         dex_num = db_ac.get("dex_number") if db_ac else None
         det_count = db_ac.get("detection_count") if db_ac else 0
@@ -529,7 +646,12 @@ async def get_contacts(in_range_only: bool = True, radius_miles: float | None = 
             "rarity": rarity,
             "dex_number": dex_num,
             "detection_count": det_count,
-            "shiny": False,  # TODO: gamify layer
+            "shiny": hex_code in shinies,                 # a shiny catch (see Database.shiny_reason)…
+            "shiny_reason": shinies.get(hex_code),        # …first_of_type | milestone | first_of_day
+            # Inside the catch circle right now: which sighting this is and when it began, so a
+            # screen can celebrate each catch exactly once ("first" = never caught before).
+            "caught": ({"id": sightings_now[hex_code]["id"], "at": sightings_now[hex_code]["started_at"], "first": det_count == 1}
+                       if hex_code in sightings_now and now - (sightings_now[hex_code]["ended_at"] or 0) <= 20 else None),
         })
 
     return enriched
@@ -547,6 +669,13 @@ async def get_vessels(in_range_only: bool = True, radius_miles: float | None = N
         vessels = list(_ais.get_all_vessels().values())
         vessels.sort(key=lambda v: v.get("distance_miles", 9999))
 
+    # The vessels being logged right now (one query for the whole list): mmsi -> its sighting.
+    now = time.time()
+    try:
+        open_now = _db.get_open_vessel_sightings(now - 120) if _db is not None else {}
+    except Exception:
+        open_now = {}
+
     out = []
     for v in vessels:
         # Ship type/length arrive in infrequent AIS static messages; if the live
@@ -560,6 +689,7 @@ async def get_vessels(in_range_only: bool = True, radius_miles: float | None = N
                 st = stored.get("ship_type")
                 length = length or stored.get("length")
         cat = ship_category(st, length)
+        seen = open_now.get(str(v.get("mmsi")))
         out.append({
             **v,
             "category": cat,
@@ -567,8 +697,27 @@ async def get_vessels(in_range_only: bool = True, radius_miles: float | None = N
             "rarity": vessel_rarity(st, length),
             "nav_status_text": nav_status_text(v.get("nav_status")),
             "anchored": is_anchored(v.get("nav_status"), v.get("speed")),
+            "dex_number": seen.get("dex_number") if seen else None,
+            # Being logged right now: which sighting this is, when it began, whether it is the
+            # first ever, and how long the vessel had been away — so a screen can celebrate a
+            # new ship once, and stay quiet for the ferry's tenth crossing of the day.
+            "caught": _vessel_catch(seen, now),
         })
     return out
+
+
+def _vessel_catch(seen: Optional[Dict[str, Any]], now: float) -> Optional[Dict[str, Any]]:
+    """The ``caught`` mark for a vessel from its open sighting (see Database.get_open_vessel_sightings)."""
+    if not seen or now - (seen.get("ended_at") or 0) > 30:
+        return None
+    before = seen.get("before")
+    started = seen.get("started_at") or now
+    return {
+        "id": seen["id"],
+        "at": started,
+        "first": before is None,
+        "away_days": round(max(0.0, started - before) / 86400.0, 1) if before else None,
+    }
 
 
 @app.get("/api/vessel-dex")
@@ -818,7 +967,11 @@ async def get_airframe_detail(hex_code: str) -> Dict[str, Any]:
         # Route lookup for the current flight (origin/dest/airline)
         route = {}
         if airframe.get("callsign"):
-            route = _adsbdb.lookup_callsign(airframe["callsign"])
+            # Judged from where the aircraft is now if it is in the air here, else from home
+            # (every catch happens within a few miles of it).
+            at_lat = airframe.get("lat") if airframe.get("lat") is not None else _config.location.lat
+            at_lon = airframe.get("lon") if airframe.get("lon") is not None else _config.location.lon
+            route = _checked_route(_adsbdb.lookup_callsign(airframe["callsign"]), at_lat, at_lon)
             airframe.update({k: v for k, v in route.items() if v})
 
         # Country of registration (offline, from the ICAO hex)
@@ -862,17 +1015,48 @@ async def get_airframe_detail(hex_code: str) -> Dict[str, Any]:
         for s in sightings:
             oi = _airports.resolve(s.get("origin_airport"))
             di = _airports.resolve(s.get("dest_airport"))
+            # A stored route this aircraft could not have been flying past the house (a reused
+            # flight number, see routes.py) is not shown or retold: the leg reads as unknown.
+            if oi and di and _route_plausible((oi.get("lat"), oi.get("lon")) if oi.get("lat") is not None else None,
+                                              (di.get("lat"), di.get("lon")) if di.get("lat") is not None else None,
+                                              _config.location.lat, _config.location.lon) is False:
+                s["origin_airport"] = s["dest_airport"] = None
+                s["route_dropped"] = True
+                continue
             if oi:
                 s["origin_city"] = oi.get("city") or oi.get("name")
             if di:
                 s["dest_city"] = di.get("city") or di.get("name")
 
-        # Sharpened rarity (type/role based) — keep it on the airframe too.
-        airframe["rarity"] = rarity_for(airframe)
+        # Rarity, and why — by the family's own sky when there is enough history (classifier.SkyRarity).
+        airframe["rarity"], airframe["rarity_reason"] = rarity_and_reason(airframe, _sky)
+        airframe["shiny_catches"] = sum(1 for s in sightings if s.get("shiny"))
+
+        # The AI card (ai.py): the kept one now; a new or fresher one is written in the background
+        # and is there the next time this page is opened. Only for airframes in the Dex.
+        ai_card = _ai.card_for(airframe)
+        ai_writing = False
+        if _ai.enabled and _db.get_airframe(hex_code) and _ai.stale(ai_card, airframe):
+            frozen, legs, tag_names = dict(airframe), [dict(s) for s in sightings], [str(t.get("type")) for t in (types or []) if isinstance(t, dict) and t.get("type")]
+
+            def _write_card(frozen=frozen, legs=legs, tag_names=tag_names):
+                card = _ai.write_card(frozen, legs, _get_specs(frozen.get("type_code")), tag_names)
+                if card:
+                    kept = {}
+                    try:
+                        kept = json.loads((_db.get_airframe(hex_code) or {}).get("facts_json") or "{}")
+                    except (TypeError, ValueError):
+                        kept = {}
+                    kept["card"] = card
+                    _db.update_airframe(hex_code, facts_json=json.dumps(kept))
+
+            # True for as long as it is being written — not only on the request that started it.
+            ai_writing = _ai.write_in_background(hex_code, _write_card) or _ai.writing(hex_code)
+
 
         # Collectible badges + this airframe's own departure/arrival regulars.
         badges = _compute_badges(airframe, sightings, types)
-        route_stats = _db.get_airframe_route_stats(hex_code, 5)
+        route_stats = _route_regulars(hex_code, 5)
         for grp in ("origins", "dests"):
             for r in route_stats.get(grp, []):
                 info = _airports.resolve(r.get("code"))
@@ -897,6 +1081,8 @@ async def get_airframe_detail(hex_code: str) -> Dict[str, Any]:
             "specs": get_specs(airframe.get("type_code")),
             "schedule": schedule,
             "type_fact": type_fact,
+            "ai_card": ai_card,                 # written by the local model (ai.py); None until it has one
+            "ai_writing": ai_writing,           # a card is being written now: ask again in a little while
             "evolution_tier": tier,
             "phase": flight_phase(airframe.get("altitude"), airframe.get("vertical_rate"), airframe.get("ground_speed")),
             "contrail_likely": contrail_likely(airframe.get("altitude")),
@@ -1224,12 +1410,44 @@ async def get_alerts() -> List[Dict[str, Any]]:
 
 @app.get("/api/tide")
 async def get_tide() -> Optional[Dict[str, Any]]:
-    """Current tide data from NOAA for Long Island Sound."""
+    """Current tide data from NOAA for Long Island Sound — or, when NOAA cannot be
+    reached and an Aegis home server is linked (aegis.py), Aegis's own prediction."""
+    found = None
     try:
-        return _tide.fetch()
+        found = _tide.fetch()
     except Exception as e:
         logger.debug("Tide endpoint error: %s", e)
-        return None
+    if not found and _aegis.enabled:
+        found = await asyncio.to_thread(_aegis.tide, _tide.STATIONS.get(_tide.station_id, {}).get("name", "Bridgeport").split(",")[0])
+    return found
+
+
+@app.get("/aegis-drawer.js")
+async def aegis_drawer_loader():
+    """A one-line loader for the household app drawer (links to Aegis and the other apps in the
+    house). It is served by the Aegis home server; with no SKYDEX_AEGIS_URL this is an empty script."""
+    from fastapi.responses import Response
+    base = _aegis.url
+    # No floating button (it sat on top of the Stats button): the header's own apps button opens
+    # the list, which drops down under the header. The button is revealed once the drawer has loaded.
+    body = ("(function(){var s=document.createElement('script');s.src=%s;s.defer=true;"
+            "s.dataset.button='none';s.dataset.corner='top-right';s.dataset.offset='56';"
+            "s.onload=function(){var b=document.getElementById('apps-btn');if(b&&window.AegisDrawer)b.hidden=false;};"
+            "document.head.appendChild(s);})();"
+            % json.dumps(base + "/static/drawer.js")) if base else "/* no Aegis home server linked */"
+    return Response(body, media_type="application/javascript", headers={"Cache-Control": "max-age=300"})
+
+
+@app.get("/api/fishing")
+async def get_fishing(activity: str = "saltwater", days: int = 2) -> Dict[str, Any]:
+    """Best fishing (saltwater | freshwater) and hunting times from the linked Aegis home
+    server: each day's 0-100 rating and its best stretches with the reasons (tide, dawn and
+    dusk, moon, pressure, wind). ``{"linked": false}`` when no Aegis is set up."""
+    if activity not in ("saltwater", "freshwater", "hunting") or not _aegis.enabled:
+        return {"linked": _aegis.enabled, "days": []}
+    home = f"{_config.location.lat}, {_config.location.lon}"
+    found = await asyncio.to_thread(_aegis.outdoor_times, activity, home, max(1, min(int(days), 7)))
+    return {"linked": True, **found} if found else {"linked": True, "days": [], "unreachable": True}
 
 
 _STARTED_AT = time.time()
@@ -1306,40 +1524,60 @@ async def get_marine() -> Optional[Dict[str, Any]]:
     return _stormglass.fetch()
 
 
-@app.get("/api/photo/{hex_code}")
-def get_photo(hex_code: str):
-    """Image proxy: returns the aircraft's photo bytes through localhost.
-
-    Resolves the photo URL (stored, else Planespotters, else AeroDataBox) and
-    streams the image itself, so it works even if the kiosk browser can't reach
-    external image hosts. 404 -> the front-end falls back to the SVG icon.
-    Defined as a sync def so FastAPI runs the blocking fetch in a threadpool.
-    """
-    hex_code = hex_code.upper().strip()
-
-    cached = _photo_cache.get(hex_code, "MISS")
-    if cached != "MISS":
-        if not cached:
-            return Response(status_code=404)
-        ct, data = cached
-        return Response(content=data, media_type=ct, headers={"Cache-Control": "public, max-age=604800"})
-
+def _find_aircraft_photo(hex_code: str) -> Optional[tuple]:
+    """(content_type, bytes) of an aircraft's photo: kept on disk, else fetched from the address
+    on file, else looked up afresh (Planespotters, JetPhotos, AeroDataBox). None = no photo."""
     af = _db.get_airframe(hex_code) if _db else None
     reg = (af.get("registration") if af else "") or ""
-    url = af.get("photo_url") if af else None
+    url = _moved(af.get("photo_url") if af else None)
     if not url and not _disk_get("aircraft", hex_code):
         url, credit = _resolve_aircraft_photo(hex_code, reg)
         if url and af:
             _db.update_airframe(hex_code, photo_url=url, photo_credit=credit or None)
 
     result = _cached_image("aircraft", hex_code, url)
-    if len(_photo_cache) > 800:
-        _photo_cache.clear()
-    _photo_cache[hex_code] = result
+    if not result and url and _fetch_refused.get(url) in (403, 404, 410):
+        # The address on file no longer has the picture (not: we are offline). Look the aircraft
+        # up again and keep whatever answers.
+        fresh, credit = _resolve_aircraft_photo(hex_code, reg)
+        if fresh and _moved(fresh) != url:
+            result = _cached_image("aircraft", hex_code, fresh)
+            if result and af:
+                _db.update_airframe(hex_code, photo_url=fresh, photo_credit=credit or None)
+    return result
+
+
+@app.get("/api/photo/{hex_code}")
+def get_photo(hex_code: str, w: int = 0):
+    """Image proxy: returns the aircraft's photo bytes through localhost.
+
+    Resolves the photo URL (stored, else Planespotters, else AeroDataBox) and
+    streams the image itself, so it works even if the kiosk browser can't reach
+    external image hosts. 404 -> the front-end falls back to the SVG icon.
+    Defined as a sync def so FastAPI runs the blocking fetch in a threadpool.
+
+    ``?w=240`` (or 480, 960) asks for a copy no wider than that: a card in a list gets
+    10 KB instead of the 840 KB photo. Made once, kept on disk beside the photo.
+    """
+    hex_code = hex_code.upper().strip()
+    width = _thumb_width(w)
+    if width:
+        small = _disk_get(f"aircraft-w{width}", hex_code)      # where almost every request ends
+        if small:
+            return _image_response(small)
+
+    result = _photo_cache.get(hex_code, "MISS")
+    if result == "MISS":
+        result = _find_aircraft_photo(hex_code)
+        if len(_photo_cache) > 800:
+            _photo_cache.clear()
+        if not result or not width:        # asked for a small copy: the photo stays on disk, not in memory
+            _photo_cache[hex_code] = result
     if not result:
         return Response(status_code=404)
-    ct, data = result
-    return Response(content=data, media_type=ct, headers={"Cache-Control": "public, max-age=604800"})
+    if width:
+        result = _thumb("aircraft", hex_code, width, result) or result
+    return _image_response(result)
 
 
 @app.get("/api/model-photo/{type_code}")
@@ -1375,27 +1613,31 @@ def get_model_photo(type_code: str):
 
 
 @app.get("/api/photo-vessel/{mmsi}")
-def get_vessel_photo(mmsi: str):
+def get_vessel_photo(mmsi: str, w: int = 0):
     """Image proxy for a vessel's stored (Wikipedia) photo. 404 -> icon fallback.
-    The URL is resolved + stored when the vessel detail is first opened."""
+    The URL is resolved + stored when the vessel detail is first opened.
+    ``?w=240`` (480, 960) asks for a kept small copy, as for aircraft."""
     mmsi = str(mmsi).strip()
-    cached = _vessel_photo_cache.get(mmsi, "MISS")
-    if cached != "MISS":
-        if not cached:
-            return Response(status_code=404)
-        ct, data = cached
-        return Response(content=data, media_type=ct, headers={"Cache-Control": "public, max-age=604800"})
+    width = _thumb_width(w)
+    if width:
+        small = _disk_get(f"vessel-w{width}", mmsi)
+        if small:
+            return _image_response(small)
 
-    vessel = _db.get_vessel(mmsi) if _db else None
-    url = vessel.get("photo_url") if vessel else None
-    result = _cached_image("vessel", mmsi, url)
-    if len(_vessel_photo_cache) > 600:
-        _vessel_photo_cache.clear()
-    _vessel_photo_cache[mmsi] = result
+    result = _vessel_photo_cache.get(mmsi, "MISS")
+    if result == "MISS":
+        vessel = _db.get_vessel(mmsi) if _db else None
+        url = vessel.get("photo_url") if vessel else None
+        result = _cached_image("vessel", mmsi, url)
+        if len(_vessel_photo_cache) > 600:
+            _vessel_photo_cache.clear()
+        if not result or not width:
+            _vessel_photo_cache[mmsi] = result
     if not result:
         return Response(status_code=404)
-    ct, data = result
-    return Response(content=data, media_type=ct, headers={"Cache-Control": "public, max-age=604800"})
+    if width:
+        result = _thumb("vessel", mmsi, width, result) or result
+    return _image_response(result)
 
 
 @app.get("/api/aircraft-photo/{hex_code}")
@@ -1566,7 +1808,18 @@ async def api_ether_listen_stop() -> Dict[str, Any]:
 # ============================================================================
 # Trainer cards + games arcade
 # ============================================================================
-FAMILY = ["Dad", "Mom", "Kid 1", "Kid 2", "Kid 3", "Guest"]
+# The players. Set SKYDEX_FAMILY="Name,Name,…" in .env (never committed); the screens ask
+# /api/family, so the names live in one place instead of in this file and in the JavaScript.
+FAMILY = [n.strip() for n in os.environ.get("SKYDEX_FAMILY", "").split(",") if n.strip()] \
+    or ["Dad", "Mom", "Kid 1", "Kid 2", "Kid 3", "Guest"]
+
+# Every game scores from 0 to 100 (see the endGame() calls in static/js/games.js).
+GAMES = {"plane", "flags", "match", "what", "ispy", "tune", "lang", "years", "morse", "clouds", "storm", "mapm", "post", "quiz"}
+
+
+@app.get("/api/family")
+def api_family() -> Dict[str, Any]:
+    return {"family": FAMILY}
 
 
 @app.get("/api/profiles")
@@ -1593,8 +1846,10 @@ async def api_game_score(request: Request) -> Dict[str, Any]:
         score = float(d.get("score"))
     except (TypeError, ValueError):
         return {"error": "bad score"}
-    if name not in FAMILY or not game:
+    if name not in FAMILY or game not in GAMES:
         return {"error": "bad request"}
+    if not (0.0 <= score <= 100.0):                      # also turns away NaN and infinity
+        return {"error": "bad score"}
     return {"ok": True, "personal_best": _db.log_game_score(name, game, score)}
 
 
@@ -2006,10 +2261,11 @@ async def api_spotter(request: Request) -> Dict[str, Any]:
     """Who called the rare catch — family leaderboard credit."""
     data = await request.json()
     name = str(data.get("name") or "").strip()
-    if _db is None or not name:
+    ident = str(data.get("ident") or "").strip()
+    if _db is None or name not in FAMILY or not ident:
         return {"ok": False}
-    _db.log_spotter(name, str(data.get("kind") or "air"), str(data.get("ident") or ""))
-    return {"ok": True}
+    # One credit per catch: False when someone already has the credit for this one.
+    return {"ok": True, "counted": _db.log_spotter(name, str(data.get("kind") or "air"), ident)}
 
 
 @app.get("/api/challenges")
@@ -2025,7 +2281,12 @@ def api_challenges() -> Dict[str, Any]:
 async def api_achievements() -> List[Dict[str, Any]]:
     if _db is None:
         return []
-    achievements = compute_achievements(_db.get_achievement_stats())
+    stats = _db.get_achievement_stats()
+    try:
+        already = _db.record_achievement_unlocks([])          # everything earned so far (stamps nothing new)
+    except Exception:
+        already = {}
+    achievements = compute_achievements(stats, already)       # once earned, always earned
     # Stamp first-unlock dates (persisted, so the popup can say "earned Jul 1").
     try:
         earned = _db.record_achievement_unlocks(

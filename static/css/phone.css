@@ -1,0 +1,171 @@
+/* =============================================================================
+   OmniDex on a phone
+   -----------------------------------------------------------------------------
+   The kiosk screens were drawn for a 1024x600 touch panel. This sheet is loaded
+   after pokedex.css and only applies on narrow screens (a phone held upright),
+   so the kiosk, the 15" portrait panel and a desktop browser are untouched.
+
+   What it does: the header fits (five modes, settings and mute stay reachable),
+   long rows scroll sideways instead of wrapping or colliding, cards stay inside
+   the screen, a plane's page becomes one column, the hardware-style scroll pads
+   give way to ordinary finger scrolling, and buttons are big enough to tap.
+   ============================================================================= */
+
+/* The apps button (the household app drawer) lives in the header on every screen size;
+   it only shows when a drawer is actually available. */
+#apps-btn {
+  background: transparent; border: none; color: var(--text); cursor: pointer;
+  width: 24px; height: 24px; padding: 0; border-radius: 8px; opacity: 0.85;
+  display: flex; align-items: center; justify-content: center;
+}
+#apps-btn[hidden] { display: none !important; }
+#apps-btn:active { background: rgba(255, 255, 255, 0.15); }
+
+@media (max-width: 640px) {
+
+  :root {
+    --bezel-top: 48px;
+    --bezel-bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+    --screen-height: 100vh;
+  }
+  /* The browser's bars come and go on a phone: fill what is really visible. */
+  @supports (height: 100dvh) {
+    :root { --screen-height: 100dvh; }
+  }
+
+  /* ---- the device frame: thinner, so the screen gets the width ---- */
+  #pokedex-device { border-width: 0; border-radius: 0; }
+  #pokedex-hinge { display: none; }
+  #pokedex-screen { margin: 0 4px; border-width: 2px; border-radius: 10px; }
+  #fact-ticker { margin: 3px 4px 0; }
+  .view { padding: 10px 10px 24px; }
+
+  /* ---- header: five modes + mute + settings in 360 px ---- */
+  #status-bar {
+    padding: 0 8px;
+    padding-top: env(safe-area-inset-top, 0px);
+    height: calc(var(--bezel-top) + env(safe-area-inset-top, 0px));
+    border-radius: 0;
+    gap: 6px;
+  }
+  #status-bar > div:first-child { flex: 1 1 auto; min-width: 0; gap: 6px !important; }
+  #status-bar > div:last-child { flex: 0 0 auto; gap: 2px !important; }
+  .mode-switch { display: flex; flex: 1 1 auto; min-width: 0; border-radius: 11px; }
+  .mode-seg {
+    flex: 1 1 0; min-width: 0;
+    height: 34px; padding: 0 2px;
+    font-size: 12.5px; letter-spacing: 0;
+    white-space: nowrap; overflow: hidden;
+  }
+  .mode-seg .dex-sfx { display: none; }            /* "SkyDex" reads "Sky" */
+  #world-clocks, #clock-display, #vol-wrap { display: none !important; }   /* the phone has its own clock and volume keys */
+  #audio-indicator { display: none; }              /* sound effects stay in Settings */
+  #gear-btn, #voice-mute, #apps-btn {
+    width: 36px; height: 36px; flex: 0 0 36px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #gear-btn svg, #voice-mute svg, #apps-btn svg { width: 19px; height: 19px; }
+  /* While something is playing, the stop button takes the mute button's place. */
+  #global-stop { padding: 6px 8px; font-size: 11px; white-space: nowrap; }
+  #status-bar:has(#global-stop:not(.hidden)) #voice-mute { display: none; }
+
+  /* ---- rows that used to wrap or collide now scroll sideways ---- */
+  #weather-strip, #alert-banner, .action-row {
+    flex-wrap: nowrap;
+    overflow-x: auto; overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+  }
+  #weather-strip::-webkit-scrollbar, #alert-banner::-webkit-scrollbar, .action-row::-webkit-scrollbar { display: none; }
+  /* (a row that hides its overflow may be squeezed to nothing by a tall page below it: forbid that) */
+  #weather-strip, #alert-banner { flex-shrink: 0; }
+  #weather-strip { padding: 6px 10px; gap: 12px; font-size: 12px; min-height: 30px; }
+  #weather-strip > * { flex: 0 0 auto; white-space: nowrap; }
+  #alert-banner { padding: 5px 8px; gap: 6px; }
+  #alert-banner > * { flex: 0 0 auto; }
+  .action-row { gap: 6px; margin: 0 -2px 8px; padding: 0 2px 2px; }
+  .action-row .day-summary-btn {
+    flex: 0 0 auto; width: auto;
+    min-height: 36px; padding: 0 13px;
+    font-size: 12.5px; border-radius: 18px;
+  }
+  .action-row .day-summary-btn svg { width: 14px; height: 14px; }
+
+  /* ---- live view: the map, then cards as wide as the screen ---- */
+  .live-layout { flex-direction: column; align-items: stretch; gap: 10px; }
+  .live-radar { width: 100%; max-width: none; margin: 0; position: static; }
+  .live-list { width: 100%; max-height: none; overflow: visible; }      /* the whole view scrolls, not a box inside it */
+  #map { height: 36vh; min-height: 230px; max-height: 340px; }
+  .rt-btn { min-height: 38px; }
+  .contact-row { padding: 10px; min-height: 72px; gap: 2px; }
+  .contact-num { flex: 0 0 auto; min-width: 16px; }
+  .contact-info { min-width: 0; }
+  .contact-callsign { font-size: 16px; }
+  .contact-model { font-size: 12.5px; }
+  .contact-route { font-size: 11px; }
+  .contact-stats { margin-left: 6px; max-width: 36%; }
+  .altitude-display { font-size: 17px; white-space: nowrap; }
+  .distance-display { font-size: 11px; white-space: nowrap; }
+
+  /* ---- a plane's page: one column, photo first ---- */
+  .dex-detail-layout { flex-direction: column; height: auto; gap: 14px; }
+  .dex-detail-left, .dex-detail-right { width: 100%; }
+  .dex-detail-left { align-items: flex-start; }
+  .dex-detail-left .dex-types-row, .dex-detail-left .dex-badges { justify-content: flex-start; }
+  .dex-detail-left .photo-credit, .dex-detail-left .xp-bar-container { align-self: center; }
+  .dex-photo-frame { width: 100%; max-width: 420px; height: auto; aspect-ratio: 3 / 2; }
+  .dex-photo-frame img { width: 100%; height: 100%; object-fit: cover; }
+  .dex-fact, .ai-card { width: 100%; font-size: 13.5px; line-height: 1.5; }
+  .ai-card-title { font-size: 16px; }
+  .dex-fact-label { font-size: 10.5px; }
+  .dex-section-title { font-size: 12.5px; }
+  .battle-log { max-height: 220px; font-size: 12px; }
+
+  /* ---- bottom bar: the four destinations, evenly spaced; fingers do the scrolling ---- */
+  #pokedex-controls {
+    padding: 0 6px env(safe-area-inset-bottom, 0px);
+    justify-content: center; gap: 0;
+    border-radius: 0;
+  }
+  .scroll-pad { display: none; }
+  .nav-group { flex: 1 1 auto; justify-content: space-around; gap: 0; }
+
+  /* ---- forms and lists ---- */
+  select, input[type="text"], input[type="search"], input[type="number"] { min-height: 40px; font-size: 16px; }   /* 16px stops iOS zooming in on focus */
+  .stats-columns, .ds-cols, .board-cols, .guide-grid, .atmo-grid { grid-template-columns: 1fr; }
+  .day-summary-back, .atmo-hdr-btn, .view .day-summary-btn { min-height: 36px; }
+  .day-summary-back { padding: 0 12px; }
+  .avatar-edit { min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; }
+
+  /* ---- pop-ups stay inside the screen ---- */
+  #info-modal .info-modal-card, .info-modal-card, .modal-card { max-width: calc(100vw - 24px); max-height: calc(var(--screen-height) - 40px); overflow-y: auto; }
+}
+
+/* Very small phones (360 px and under): a touch tighter still. */
+@media (max-width: 370px) {
+  .mode-seg { font-size: 11.5px; }
+  #gear-btn, #voice-mute, #apps-btn { width: 32px; height: 32px; flex-basis: 32px; }
+  .altitude-display { font-size: 15.5px; }
+}
+
+/* A phone turned on its side: wide but very short. Keep the kiosk layout, and give the little
+   height there is to the content — no ticker, a slimmer bottom bar, no scroll pads, alerts on one row. */
+@media (max-height: 480px) and (orientation: landscape) and (max-width: 960px) {
+  :root { --bezel-top: 40px; --bezel-bottom: 46px; }
+  @supports (height: 100dvh) { :root { --screen-height: 100dvh; } }
+  #pokedex-hinge, #fact-ticker, .scroll-pad, #world-clocks { display: none !important; }
+  #status-bar { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+  #pokedex-device { border-width: 0; border-radius: 0; }
+  #pokedex-screen { margin: 0 max(6px, env(safe-area-inset-right, 0px)) 0 max(6px, env(safe-area-inset-left, 0px)); }
+  #alert-banner { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; padding: 3px 8px; }
+  #alert-banner::-webkit-scrollbar { display: none; }
+  #alert-banner > * { flex: 0 0 auto; }
+  #weather-strip { flex-shrink: 0; }
+  #pokedex-controls { justify-content: center; padding: 0 12px; }
+  .nav-group { gap: 28px; }
+  .pokedex-btn { flex-direction: row; gap: 6px; }
+  .pokedex-btn .btn-main, .pokedex-btn .btn-red, .pokedex-btn .btn-green { width: 30px; height: 30px; }
+  .view { padding: 8px 10px 14px; }
+}

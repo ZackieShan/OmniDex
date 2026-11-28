@@ -144,6 +144,8 @@ class AdsbdbClient:
                 result["origin_iata"] = origin.get("iata_code", "")
                 result["origin_city"] = origin.get("municipality", "")
                 result["origin_country"] = origin.get("country_name", "")
+                result["origin_lat"] = origin.get("latitude")       # for routes.plausible, and for drawing the route
+                result["origin_lon"] = origin.get("longitude")
             dest = route.get("destination") or {}
             if dest:
                 result["dest_airport"] = dest.get("name", "")
@@ -151,14 +153,16 @@ class AdsbdbClient:
                 result["dest_iata"] = dest.get("iata_code", "")
                 result["dest_city"] = dest.get("municipality", "")
                 result["dest_country"] = dest.get("country_name", "")
+                result["dest_lat"] = dest.get("latitude")
+                result["dest_lon"] = dest.get("longitude")
             airline = route.get("airline") or {}
             if airline:
                 result["airline_name"] = airline.get("name", "")
                 result["airline_iata"] = airline.get("iata", "")
                 result["airline_icao"] = airline.get("icao", "")
 
-            # Drop empties so callers can use truthiness checks.
-            result = {k: v for k, v in result.items() if v}
+            # Drop empties so callers can use truthiness checks (a coordinate of 0.0 is not empty).
+            result = {k: v for k, v in result.items() if v or (k.endswith(("_lat", "_lon")) and v is not None)}
             self._route_cache.set(f"cs:{callsign}", result)
             return result
 
@@ -194,6 +198,8 @@ class LocalDbClient:
         self.opensky_db_path = os.path.expanduser(opensky_db_path) if opensky_db_path else ""
         self._cache = _Cache(ttl_seconds=86400)
         self._warned = False
+        from identity import Registry
+        self._registry = Registry(self.faa_db_path, self.opensky_db_path)
 
     def available(self) -> bool:
         return bool(
@@ -202,82 +208,25 @@ class LocalDbClient:
         )
 
     def lookup_hex(self, hex_code: str) -> Dict[str, Any]:
+        """Registration, type_code, model, manufacturer, operator, year_built — what is known.
+
+        The registry says which aircraft holds the address today. The OpenSky file adds the type
+        code and the airline for as long as it describes that same airframe (same serial number);
+        when the number has been handed to another aircraft, nothing of the old one is used
+        (see identity.py)."""
         hex_code = hex_code.upper().strip()
         if not hex_code:
             return {}
         cached = self._cache.get(f"local:{hex_code}")
         if cached is not None:
             return cached
-
-        result: Dict[str, Any] = dict(self._lookup_faa(hex_code))
-        # Fill any gaps (and the ICAO type code) from the OpenSky DB.
-        for key, value in self._lookup_opensky(hex_code).items():
-            if value and not result.get(key):
-                result[key] = value
-
+        try:
+            result = self._registry.identify(hex_code)
+        except Exception as e:                       # a damaged database must not stop the tracker
+            logger.debug("local aircraft lookup failed for %s: %s", hex_code, e)
+            result = {}
         self._cache.set(f"local:{hex_code}", result)
         return result
-
-    def _lookup_faa(self, hex_code: str) -> Dict[str, Any]:
-        if not (self.faa_db_path and os.path.exists(self.faa_db_path)):
-            return {}
-        try:
-            conn = sqlite3.connect(self.faa_db_path)
-            conn.row_factory = sqlite3.Row
-            row = conn.execute(
-                """SELECT m.n_number, m.name, m.kit_model, m.kit_mfr, m.year_mfr,
-                          r.mfr AS mfr, r.model AS model
-                   FROM faa_master m
-                   LEFT JOIN faa_acftref r ON m.mfr_mdl_code = r.code
-                   WHERE m.mode_s_code_hex = ?""",
-                (hex_code,),
-            ).fetchone()
-            conn.close()
-        except sqlite3.Error as e:
-            logger.debug("FAA db lookup failed for %s: %s", hex_code, e)
-            return {}
-
-        if not row:
-            return {}
-
-        reg = (row["n_number"] or "").strip()
-        if reg and not reg.upper().startswith("N"):
-            reg = "N" + reg
-        result = {
-            "registration": reg or None,
-            "model": (row["model"] or row["kit_model"] or "").strip() or None,
-            "manufacturer": (row["mfr"] or row["kit_mfr"] or "").strip() or None,
-            "operator": (row["name"] or "").strip() or None,
-            "year_built": (row["year_mfr"] or "").strip() or None,
-        }
-        return {k: v for k, v in result.items() if v}
-
-    def _lookup_opensky(self, hex_code: str) -> Dict[str, Any]:
-        if not (self.opensky_db_path and os.path.exists(self.opensky_db_path)):
-            return {}
-        try:
-            conn = sqlite3.connect(self.opensky_db_path)
-            conn.row_factory = sqlite3.Row
-            row = conn.execute(
-                "SELECT * FROM opensky_aircraft WHERE icao24 = ?", (hex_code,)
-            ).fetchone()
-            conn.close()
-        except sqlite3.Error as e:
-            logger.debug("OpenSky db lookup failed for %s: %s", hex_code, e)
-            return {}
-
-        if not row:
-            return {}
-
-        result = {
-            "registration": row["registration"],
-            "type_code": row["typecode"],
-            "model": row["model"],
-            "manufacturer": row["manufacturername"],
-            "operator": row["operator"] or row["owner"],
-            "year_built": ((row["built"] or "")[:4] or None) if "built" in row.keys() else None,
-        }
-        return {k: v for k, v in result.items() if v}
 
 
 class PlanespottersClient:

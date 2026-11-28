@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Download and import the FAA aircraft registration database.
 
-The FAA publishes a monthly update at:
+The FAA publishes an update each working day at:
   https://www.faa.gov/aircraft/air_cert/aircraft_registry/releasable_aircraft_download
 
 This script:
@@ -55,6 +55,16 @@ def download_zip(url: str, timeout: int = 60) -> bytes:
     return data
 
 
+def _decode(raw: bytes) -> str:
+    """The FAA's files are UTF-8 and begin with a byte-order mark; read as Latin-1 that mark
+    turned the first column into "ï»¿N-NUMBER", and no row ever had an N-number."""
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:                      # an older edition in Latin-1
+        text = raw.decode("latin-1")
+        return text[3:] if text.startswith("\xef\xbb\xbf") else text
+
+
 def extract_csv(zip_data: bytes, filename: str) -> list:
     """Extract a CSV file from the zip and return list of dicts."""
     logger.info("Extracting %s from zip...", filename)
@@ -72,12 +82,12 @@ def extract_csv(zip_data: bytes, filename: str) -> list:
 
         with zf.open(target) as f:
             # FAA releasable files are comma-delimited CSV. Column names and
-            # values are padded with trailing spaces, so strip the headers and
+            # values are padded with spaces, so strip the headers and
             # every value on import.
-            content = f.read().decode("latin-1")
+            content = _decode(f.read())
             reader = csv.DictReader(content.splitlines(), delimiter=",")
             if reader.fieldnames:
-                reader.fieldnames = [name.strip() for name in reader.fieldnames]
+                reader.fieldnames = [(name or "").strip() for name in reader.fieldnames]
             rows = list(reader)
             logger.info("  %s: %d rows", filename, len(rows))
             return rows
@@ -88,6 +98,7 @@ def create_tables(conn: sqlite3.Connection) -> None:
     conn.executescript("""
         DROP TABLE IF EXISTS faa_master;
         DROP TABLE IF EXISTS faa_acftref;
+        DROP TABLE IF EXISTS faa_dereg;
 
         CREATE TABLE faa_master (
             n_number TEXT PRIMARY KEY,
@@ -140,6 +151,23 @@ def create_tables(conn: sqlite3.Connection) -> None:
             speed TEXT
         );
 
+        -- Aircraft that have left the registry: who wore an N-number before, and until when.
+        -- (N-numbers are handed on; this is how a catch can be matched to the aircraft of its day.)
+        CREATE TABLE faa_dereg (
+            n_number TEXT,
+            serial_number TEXT,
+            mfr_mdl_code TEXT,
+            status_code TEXT,
+            name TEXT,
+            year_mfr TEXT,
+            cert_issue_date TEXT,
+            cancel_date TEXT,
+            kit_mfr TEXT,
+            kit_model TEXT,
+            mode_s_code_hex TEXT
+        );
+        CREATE INDEX idx_faa_dereg_hex ON faa_dereg(mode_s_code_hex);
+
         CREATE INDEX idx_faa_master_hex ON faa_master(mode_s_code_hex);
         CREATE INDEX idx_faa_master_mfr ON faa_master(mfr_mdl_code);
         CREATE INDEX idx_faa_acftref_code ON faa_acftref(code);
@@ -147,88 +175,87 @@ def create_tables(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+def _field(row: dict, *names: str) -> str:
+    """A value by its column name (the first spelling the file uses), without its padding."""
+    for name in names:
+        value = row.get(name)
+        if value is not None:
+            return str(value).strip()
+    return ""
+
+
+# faa_master's columns in table order, each with the header(s) the FAA has used for it.
+MASTER_COLUMNS = [
+    ("N-NUMBER",), ("SERIAL NUMBER",), ("MFR MDL CODE",), ("ENG MFR MDL",), ("YEAR MFR",), ("TYPE REGISTRANT",),
+    ("NAME",), ("STREET",), ("STREET2",), ("CITY",), ("STATE",), ("ZIP CODE",), ("REGION",), ("COUNTY",), ("COUNTRY",),
+    ("LAST ACTION DATE",), ("CERT ISSUE DATE",), ("CERTIFICATION",), ("TYPE AIRCRAFT",), ("TYPE ENGINE",),
+    ("STATUS CODE",), ("MODE S CODE",), ("FRACT OWNER",), ("AIR WORTH DATE",),
+    ("OTHER NAMES(1)", "OTHER NAME(1)"), ("OTHER NAMES(2)", "OTHER NAME(2)"), ("OTHER NAMES(3)", "OTHER NAME(3)"),
+    ("OTHER NAMES(4)", "OTHER NAME(4)"), ("OTHER NAMES(5)", "OTHER NAME(5)"),
+    ("EXPIRATION DATE",), ("UNIQUE ID",), ("KIT MFR",), ("KIT MODEL",), ("MODE S CODE HEX",),
+]
+ACFTREF_COLUMNS = ["CODE", "MFR", "MODEL", "TYPE-ACFT", "TYPE-ENG", "AC-CAT", "BUILD-CERT-IND", "NO-ENG", "NO-SEATS", "AC-WEIGHT", "SPEED"]
+
+
 def import_master(conn: sqlite3.Connection, rows: list) -> int:
-    """Import MASTER.txt into faa_master table."""
-    cursor = conn.cursor()
-    inserted = 0
+    """Import MASTER.txt into faa_master table. Returns how many aircraft were stored."""
+    records = []
     for row in rows:
-        try:
-            cursor.execute("""
-                INSERT INTO faa_master VALUES (
-                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-                )
-            """, (
-                row.get("N-NUMBER", "").strip(),
-                row.get("SERIAL NUMBER", "").strip(),
-                row.get("MFR MDL CODE", "").strip(),
-                row.get("ENG MFR MDL", "").strip(),
-                row.get("YEAR MFR", "").strip(),
-                row.get("TYPE REGISTRANT", "").strip(),
-                row.get("NAME", "").strip(),
-                row.get("STREET", "").strip(),
-                row.get("STREET2", "").strip(),
-                row.get("CITY", "").strip(),
-                row.get("STATE", "").strip(),
-                row.get("ZIP CODE", "").strip(),
-                row.get("REGION", "").strip(),
-                row.get("COUNTY", "").strip(),
-                row.get("COUNTRY", "").strip(),
-                row.get("LAST ACTION DATE", "").strip(),
-                row.get("CERT ISSUE DATE", "").strip(),
-                row.get("CERTIFICATION", "").strip(),
-                row.get("TYPE AIRCRAFT", "").strip(),
-                row.get("TYPE ENGINE", "").strip(),
-                row.get("STATUS CODE", "").strip(),
-                row.get("MODE S CODE", "").strip(),
-                row.get("FRACT OWNER", "").strip(),
-                row.get("AIR WORTH DATE", "").strip(),
-                row.get("OTHER NAME(1)", "").strip(),
-                row.get("OTHER NAME(2)", "").strip(),
-                row.get("OTHER NAME(3)", "").strip(),
-                row.get("OTHER NAME(4)", "").strip(),
-                row.get("OTHER NAME(5)", "").strip(),
-                row.get("EXPIRATION DATE", "").strip(),
-                row.get("UNIQUE ID", "").strip(),
-                row.get("KIT MFR", "").strip(),
-                row.get("KIT MODEL", "").strip(),
-                row.get("MODE S CODE HEX", "").strip().upper(),
-            ))
-            inserted += 1
-        except Exception as e:
-            logger.debug("Skip row: %s", e)
-            continue
+        record = [_field(row, *names) for names in MASTER_COLUMNS]
+        if not record[0]:
+            continue                                  # no N-number: nothing to file it under
+        record[-1] = record[-1].upper()               # the Mode S hex, as the receiver reports it
+        records.append(record)
+    marks = ", ".join("?" * len(MASTER_COLUMNS))       # one per column (there used to be 33 for 34 values)
+    conn.executemany(f"INSERT OR REPLACE INTO faa_master VALUES ({marks})", records)
     conn.commit()
-    return inserted
+    return conn.execute("SELECT COUNT(*) FROM faa_master").fetchone()[0]
 
 
 def import_acftref(conn: sqlite3.Connection, rows: list) -> int:
-    """Import ACFTREF.txt into faa_acftref table."""
-    cursor = conn.cursor()
-    inserted = 0
+    """Import ACFTREF.txt into faa_acftref table. Returns how many reference entries were stored."""
+    records = []
     for row in rows:
-        try:
-            cursor.execute("""
-                INSERT INTO faa_acftref VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                row.get("CODE", "").strip(),
-                row.get("MFR", "").strip(),
-                row.get("MODEL", "").strip(),
-                row.get("TYPE-ACFT", "").strip(),
-                row.get("TYPE-ENG", "").strip(),
-                row.get("AC-CAT", "").strip(),
-                row.get("BUILD-CERT-IND", "").strip(),
-                row.get("NO-ENG", "").strip(),
-                row.get("NO-SEATS", "").strip(),
-                row.get("AC-WEIGHT", "").strip(),
-                row.get("SPEED", "").strip(),
-            ))
-            inserted += 1
-        except Exception as e:
-            logger.debug("Skip row: %s", e)
-            continue
+        record = [_field(row, name) for name in ACFTREF_COLUMNS]
+        if record[0]:
+            records.append(record)
+    marks = ", ".join("?" * len(ACFTREF_COLUMNS))
+    conn.executemany(f"INSERT OR REPLACE INTO faa_acftref VALUES ({marks})", records)
     conn.commit()
-    return inserted
+    return conn.execute("SELECT COUNT(*) FROM faa_acftref").fetchone()[0]
+
+
+DEREG_COLUMNS = [("N-NUMBER",), ("SERIAL-NUMBER", "SERIAL NUMBER"), ("MFR-MDL-CODE", "MFR MDL CODE"), ("STATUS-CODE", "STATUS CODE"), ("NAME",),
+                 ("YEAR-MFR", "YEAR MFR"), ("CERT-ISSUE-DATE", "CERT ISSUE DATE"), ("CANCEL-DATE", "CANCEL DATE"), ("KIT MFR",), ("KIT MODEL",),
+                 ("MODE S CODE HEX",)]
+
+
+def import_dereg(conn: sqlite3.Connection, zip_data: bytes) -> int:
+    """Import DEREG.txt (aircraft that have left the registry) into faa_dereg, a row at a time:
+    the file is several hundred megabytes. Returns how many were stored; 0 when the zip has none."""
+    with zipfile.ZipFile(io.BytesIO(zip_data)) as zf:
+        target = next((n for n in zf.namelist() if n.upper().endswith("DEREG.TXT")), None)
+        if not target:
+            return 0
+        marks = ", ".join("?" * len(DEREG_COLUMNS))
+        with zf.open(target) as raw:
+            reader = csv.reader(io.TextIOWrapper(raw, encoding="utf-8-sig", errors="replace", newline=""))
+            head = [(name or "").strip() for name in next(reader, [])]
+            where = [next((head.index(name) for name in names if name in head), None) for names in DEREG_COLUMNS]
+            batch = []
+            for row in reader:
+                record = [row[i].strip() if i is not None and i < len(row) else "" for i in where]
+                if not record[0]:
+                    continue
+                record[-1] = record[-1].upper()
+                batch.append(record)
+                if len(batch) >= 20000:
+                    conn.executemany(f"INSERT INTO faa_dereg VALUES ({marks})", batch)
+                    batch = []
+            if batch:
+                conn.executemany(f"INSERT INTO faa_dereg VALUES ({marks})", batch)
+    conn.commit()
+    return conn.execute("SELECT COUNT(*) FROM faa_dereg").fetchone()[0]
 
 
 def lookup_hex(db_path: str, hex_code: str) -> dict:
@@ -263,6 +290,38 @@ def lookup_hex(db_path: str, hex_code: str) -> dict:
     }
 
 
+def build(zip_data: bytes, db_path: str) -> tuple:
+    """Build the registry database from the zip and put it at ``db_path``.
+
+    It is built beside the old one and swapped in only when it holds what the files held: a
+    failed or empty import leaves the registry that was there in place. Returns
+    (aircraft, reference entries)."""
+    master_rows = extract_csv(zip_data, "MASTER.txt")
+    acftref_rows = extract_csv(zip_data, "ACFTREF.txt")
+
+    building = db_path + ".new"
+    if os.path.exists(building):
+        os.remove(building)
+    conn = sqlite3.connect(building)
+    try:
+        create_tables(conn)
+        master_count = import_master(conn, master_rows)
+        acftref_count = import_acftref(conn, acftref_rows)
+        dereg_count = import_dereg(conn, zip_data)
+        logger.info("  faa_dereg:   %d past registrations", dereg_count)
+    finally:
+        conn.close()
+
+    # Every row of both files has a key, so nearly all of them must have arrived.
+    if master_count < 0.9 * len(master_rows) or acftref_count < 0.9 * len(acftref_rows) or not master_count:
+        os.remove(building)
+        raise RuntimeError(
+            f"only {master_count} of {len(master_rows)} aircraft and {acftref_count} of {len(acftref_rows)} "
+            "reference entries could be stored - has the FAA changed its file layout? The old registry is left in place.")
+    os.replace(building, db_path)
+    return master_count, acftref_count
+
+
 def main() -> None:
     setup_logging()
 
@@ -275,21 +334,22 @@ def main() -> None:
     logger.info("=" * 50)
 
     try:
-        # Download
-        zip_data = download_zip(FAA_URL)
+        # The FAA's server refuses clients that keep a library's default name ("Python-urllib",
+        # "curl"): this script names itself, and is served. Should a download fail anyway, fetch
+        # ReleasableAircraft.zip in a browser from
+        #   https://www.faa.gov/aircraft/air_cert/aircraft_registry/releasable_aircraft_download
+        # and hand the file over:   python3 sync_faa_db.py --zip ~/Downloads/ReleasableAircraft.zip
+        local = None
+        if "--zip" in sys.argv:
+            local = os.path.expanduser(sys.argv[sys.argv.index("--zip") + 1])
+        if local:
+            logger.info("Reading %s", local)
+            with open(local, "rb") as handle:
+                zip_data = handle.read()
+        else:
+            zip_data = download_zip(FAA_URL)
 
-        # Extract
-        master_rows = extract_csv(zip_data, "MASTER.txt")
-        acftref_rows = extract_csv(zip_data, "ACFTREF.txt")
-
-        # Import
-        conn = sqlite3.connect(db_path)
-        create_tables(conn)
-
-        master_count = import_master(conn, master_rows)
-        acftref_count = import_acftref(conn, acftref_rows)
-
-        conn.close()
+        master_count, acftref_count = build(zip_data, db_path)
 
         logger.info("=" * 50)
         logger.info("Import complete:")
@@ -298,7 +358,6 @@ def main() -> None:
         logger.info("=" * 50)
 
         # Quick test lookup
-        import random
         test_conn = sqlite3.connect(db_path)
         test_cursor = test_conn.cursor()
         test_cursor.execute("SELECT mode_s_code_hex FROM faa_master WHERE mode_s_code_hex != '' LIMIT 1")

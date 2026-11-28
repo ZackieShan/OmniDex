@@ -186,7 +186,7 @@ async function nextWhosPlane() {
     let cand;
     try { cand = await (await fetch('/api/game/plane')).json(); } catch (e) { cand = { error: 'no connection' }; }
     if (cand.error) { stage.innerHTML = `<div class="ds-empty">${_esc(cand.error)}</div>`; return; }
-    if (await _preload('/api/photo/' + cand.hex)) q = cand;
+    if (await _preload('/api/photo/' + cand.hex + '?w=960')) q = cand;
   }
   if (!q) {
     // Never dead-end the game: keep drawing fresh planes, and if the photos
@@ -203,7 +203,7 @@ async function nextWhosPlane() {
   _wtp.q = q;
   stage.innerHTML = `
     <div class="game-head">Round ${_wtp.round + 1}/${WTP_ROUNDS} · Score ${_wtp.score} · ${_esc(_player)}</div>
-    <div class="wtp-photo"><img src="/api/photo/${q.hex}" alt=""></div>
+    <div class="wtp-photo"><img src="/api/photo/${q.hex}?w=960" alt=""></div>
     <div class="game-head" style="font-size:17px;">Who's&nbsp;that&nbsp;plane?!</div>
     <div class="game-answers">${choices.map(c =>
       `<button class="game-answer" onclick="answerWhosPlane(this,'${String(c).replace(/'/g, '')}')">${_esc(c)}</button>`).join('')}</div>`;

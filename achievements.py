@@ -213,18 +213,23 @@ ACHIEVEMENTS = [
 ]
 
 
-def compute_achievements(stats: Dict[str, Any]) -> List[Dict[str, Any]]:
+def compute_achievements(stats: Dict[str, Any], earned: Any = ()) -> List[Dict[str, Any]]:
+    """Every achievement with its progress. ``earned`` is the ids already earned at some time:
+    those stay unlocked whatever the counter says today — some counters fall when old records
+    are tidied away (radio devices unheard for 90 days, journey points), and a trophy on the
+    shelf must not go back in the box."""
     out = []
     for aid, title, desc, key, threshold, icon, domain in ACHIEVEMENTS:
         have = int(stats.get(key, 0) or 0)
+        unlocked = have >= threshold or aid in earned
         out.append({
             "id": aid,
             "title": title,
             "description": desc,
             "icon": icon,
             "domain": domain,
-            "unlocked": have >= threshold,
-            "progress": min(have, threshold),
+            "unlocked": unlocked,
+            "progress": threshold if unlocked else min(have, threshold),
             "threshold": threshold,
         })
     # Unlocked first (most recent flavor), then closest-to-unlock.

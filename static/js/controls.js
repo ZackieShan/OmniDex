@@ -67,19 +67,25 @@ function startSse() {
 let _lastSseRender = 0;
 
 function sseApply(payload) {
+  // Catches are noticed whatever screen is showing (the Dex, a game, a plane's page).
+  if (window.CatchCard && !window.REPLAY_ACTIVE) CatchCard.watch(payload.contacts || [], payload.vessels || []);
   if (SkyDex.currentView !== 'contacts' || window.REPLAY_ACTIVE) return;
-  // Full list+map re-render throttled to ~2s at 1080p — the dead-reckoning
-  // glide keeps motion smooth between renders, so 1/s DOM churn buys nothing.
+  // The map and radar are rebuilt about every 2 s — the dead-reckoning glide keeps them
+  // moving in between. The aircraft list keeps its cards and only changes their numbers, so
+  // it follows every update (once a second), except on a screen marked `lite`.
   const now = performance.now();
-  if (now - _lastSseRender < 1900) return;
-  _lastSseRender = now;
+  const full = now - _lastSseRender >= 1900;
+  if (!full && (SkyDex.mode !== 'air' || document.documentElement.classList.contains('lite'))) return;
+  if (full) _lastSseRender = now;
   if (SkyDex.mode === 'air') {
     const contacts = (payload.contacts || []).slice().sort(byDistance);
     SkyDex.contacts = contacts;
     checkForNewCatches(contacts);
     renderContacts(contacts);
-    renderRadar(contacts);
-    if (_mapMode === 'map') renderMap(contacts);
+    if (full) {
+      renderRadar(contacts);
+      if (_mapMode === 'map') renderMap(contacts);
+    }
     const tc = document.getElementById('tracker-count');
     if (tc) tc.textContent = `${contacts.length} aircraft nearby`;
   } else if (SkyDex.mode === 'sea') {
@@ -295,7 +301,9 @@ function drawerFlip(key) {
 // ============================================
 // WHO SPOTTED IT? — family credit on rare catches
 // ============================================
-const SPOTTERS = ['Dad', 'Mom', 'Kid 1', 'Kid 2', 'Kid 3', 'Guest'];
+let SPOTTERS = ['Dad', 'Mom', 'Kid 1', 'Kid 2', 'Kid 3', 'Guest'];
+// The real names come from the server (SKYDEX_FAMILY in .env), so they are not written into this file.
+fetch('/api/family').then(r => r.json()).then(d => { if (d && Array.isArray(d.family) && d.family.length) SPOTTERS = d.family; }).catch(() => {});
 let _spotTimeout = null;
 
 function askSpotter(ident, kind) {
@@ -564,7 +572,7 @@ function showTypeInfo(typeKey) {
 function showRarityInfo(rarity) {
   const r = RARITY_LORE[(rarity || 'common').toLowerCase()] || RARITY_LORE.common;
   showInfoModal(`<span style="color:var(--accent-yellow);">${r[0]}</span> ${rarity ? rarity[0].toUpperCase() + rarity.slice(1) : 'Common'} Rarity`,
-    `<p>${r[1]}</p><p style="color:var(--text-dim);font-size:12px;">Rarity is based on aircraft/vessel role and size — and how often YOU have logged it.</p>`);
+    `<p>${r[1]}</p><p style="color:var(--text-dim);font-size:12px;">For aircraft, rarity comes from your own sky: the less often a type has ever been caught here, the rarer it is. A few icons (like the A380) are always Legendary, and military aircraft are at least Rare.</p>`);
 }
 
 /** Achievement chip tap (records.js caches the latest list). */
