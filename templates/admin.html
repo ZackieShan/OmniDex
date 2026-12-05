@@ -29,11 +29,13 @@
     .row label { flex:1; }
     .row label b { display:block; font-size:14px; font-weight:600; }
     .row label span { font-size:11.5px; color:var(--dim); }
-    .row input[type=text], .row input[type=number] {
+    .row input[type=text], .row input[type=number], .row input[type=password] {
       width:170px; background:#0d1117; color:var(--text); border:1px solid var(--line);
       border-radius:6px; padding:7px 9px; font-size:14px; }
     .row input.wide { width:280px; }
-    .row .secret { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
+    .row .secret { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end; flex:0 1 280px; min-width:0; }
+    .row .secret input.wide { width:100%; min-width:0; box-sizing:border-box; }
+    .row .secret .act { padding:6px 12px; font-size:12.5px; }
     .switch { position:relative; width:52px; height:28px; flex-shrink:0; }
     .switch input { opacity:0; width:0; height:0; }
     .slider { position:absolute; inset:0; background:#3a3f46; border-radius:14px; cursor:pointer; transition:.2s; }
