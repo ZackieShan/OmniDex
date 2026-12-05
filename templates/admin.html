@@ -33,6 +33,7 @@
       width:170px; background:#0d1117; color:var(--text); border:1px solid var(--line);
       border-radius:6px; padding:7px 9px; font-size:14px; }
     .row input.wide { width:280px; }
+    .row .secret { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
     .switch { position:relative; width:52px; height:28px; flex-shrink:0; }
     .switch input { opacity:0; width:0; height:0; }
     .slider { position:absolute; inset:0; background:#3a3f46; border-radius:14px; cursor:pointer; transition:.2s; }
@@ -119,6 +120,12 @@
           if (s.type === 'bool') {
             ctl = `<label class="switch"><input type="checkbox" data-key="${s.key}"
                    ${s.value?'checked':''} onchange="mark(this,this.checked)"><span class="slider"></span></label>`;
+          } else if (s.secret) {
+            // a key: it can be saved or replaced here, and is never sent back to a page
+            ctl = `<span class="secret"><input class="wide" type="password" autocomplete="off" value=""
+                   placeholder="${s.set ? 'saved ✓  (type a new one to replace it)' : 'paste it here'}"
+                   data-key="${s.key}" oninput="mark(this,this.value)">${s.set
+                   ? `<button type="button" class="act" data-key="${s.key}" onclick="mark(this,'');this.textContent='will be removed on Save'">Remove</button>` : ''}</span>`;
           } else {
             const wide = s.type==='str' ? 'wide' : '';
             const typ = s.type==='str' ? 'text' : 'number';
@@ -142,6 +149,7 @@
         headers:{'Content-Type':'application/json'}, body:JSON.stringify(dirty)})).json();
       dirty = {};
       const bar = document.getElementById('savemsg');
+      loadSettings();          // a saved key shows as saved, and its box is emptied
       if (Object.keys(res.errors||{}).length) bar.textContent = 'Errors: '+JSON.stringify(res.errors);
       else if (res.restart_required) bar.textContent = 'Saved — press Restart SkyDex to apply the marked ones';
       else { bar.textContent = 'Saved ✓'; setTimeout(()=>document.getElementById('savebar').classList.remove('show'), 1500); }

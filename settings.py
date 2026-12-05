@@ -9,6 +9,10 @@ Two kinds of settings:
   - live:    read by the frontend (or per-request on the server); apply instantly.
   - restart: baked into receiver constructors at startup; the admin page marks
              these and offers a Restart button.
+
+A setting marked "secret" (somebody's key to an outside service) is write-only for
+a browser: it is saved and the server uses it, but no page is ever sent it back,
+only whether one is saved. The file is kept readable by its owner alone.
 """
 
 from __future__ import annotations
@@ -110,7 +114,7 @@ SPEC: Dict[str, Dict[str, Any]] = {
 
     # --- Road (LandDex) ------------------------------------------------------
     "tomtom_key": {
-        "default": "", "type": "str", "group": "Road", "restart": False,
+        "default": "", "type": "str", "group": "Road", "restart": False, "secret": True,
         "label": "TomTom API key (optional)",
         "help": "Free key from developer.tomtom.com unlocks LIVE traffic on the commute cards. Blank = typical times via OSRM."},
     "road_scanner_url": {
@@ -226,7 +230,11 @@ def _coerce(key: str, value: Any) -> Any:
         return int(float(value))
     if t == "float":
         return float(value)
-    return str(value)
+    return str(value).strip() if spec.get("secret") else str(value)
+
+
+def is_secret(key: str) -> bool:
+    return bool(SPEC.get(key, {}).get("secret"))
 
 
 class Settings:
@@ -257,6 +265,7 @@ class Settings:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self._path.with_suffix(".tmp")
             tmp.write_text(json.dumps(self._values, indent=2), encoding="utf-8")
+            os.chmod(tmp, 0o600)                       # it may hold somebody's key
             tmp.replace(self._path)
         except OSError as e:
             logger.error("settings: could not write %s: %s", self._path, e)
@@ -282,7 +291,7 @@ class Settings:
                     errors[k] = f"expected {SPEC[k]['type']}"
                     continue
                 self._values[k] = cv
-                applied[k] = cv
+                applied[k] = bool(cv) if is_secret(k) else cv      # a key is not said back, even to who sent it
                 if SPEC[k]["restart"]:
                     restart = True
             if applied:
@@ -295,14 +304,19 @@ class Settings:
             values = {k: self._values.get(k, s["default"]) for k, s in SPEC.items()}
         items: List[Dict[str, Any]] = []
         for k, s in SPEC.items():
-            items.append({"key": k, "value": values[k], **{f: s[f] for f in
-                          ("type", "group", "label", "help", "restart", "default")}})
+            item = {"key": k, "value": values[k], **{f: s[f] for f in
+                    ("type", "group", "label", "help", "restart", "default")}}
+            if is_secret(k):                       # the form is told one is saved, never what it is
+                item.update({"secret": True, "set": bool(values[k]), "value": ""})
+                values[k] = ""
+            items.append(item)
         return {"values": values, "spec": items}
 
     def client_values(self) -> Dict[str, Any]:
-        """The subset the kiosk frontend polls (all non-restart keys + a few more)."""
+        """What the kiosk frontend polls: every setting, with a key shown only as saved or not."""
         with self._lock:
-            return {k: self._values.get(k, s["default"]) for k, s in SPEC.items()}
+            return {k: (bool(self._values.get(k, s["default"])) if is_secret(k) else self._values.get(k, s["default"]))
+                    for k, s in SPEC.items()}
 
     def apply_to_config(self, config):
         """Overlay restart-class settings onto the frozen config dataclasses.
