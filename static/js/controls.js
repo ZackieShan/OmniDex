@@ -547,6 +547,21 @@ setInterval(() => {
       if (t && t.textContent !== title) t.textContent = title;
       if (s && s.textContent !== sub) s.textContent = sub;
     }
+    // a player with keys of its own (back, play or pause, on) gets them in the bar
+    const more = document.getElementById('nb-more');
+    const keysOf = playing && other && playing === other.id && other.keys ? other.id : '';
+    if (more && more.dataset.keys !== keysOf) {
+      more.dataset.keys = keysOf;
+      more.innerHTML = '';
+      if (keysOf) other.keys.forEach(([sign, name, act]) => {
+        const key = document.createElement('button');
+        key.type = 'button';
+        key.innerHTML = sign;                    // the player's own drawing of the key (its own markup, not anybody's words)
+        key.setAttribute('aria-label', name);
+        key.addEventListener('click', act);
+        more.appendChild(key);
+      });
+    }
   }
 }, 1500);
 

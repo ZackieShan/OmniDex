@@ -27,7 +27,9 @@ Born on the shoulder of Long Island Sound.
   road trips.
 - **EtherDex** — the invisible radio neighborhood: wireless sensors (rtl_433),
   Bluetooth & WiFi presence, a world-radio dart game, ham streams, local
-  scanner feeds, and iSpy (guess-the-webcam).
+  scanner feeds, and iSpy (guess-the-webcam). With a Spotify account the radio
+  page also plays Spotify, and the screen becomes a speaker music can be sent
+  to ([docs/SPOTIFY.md](docs/SPOTIFY.md)).
 
 - **QuizDex** — the games' own world: 22 games that start at each player's
   age and can always be made harder, eight of them made for learning (first

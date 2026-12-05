@@ -2017,6 +2017,88 @@ def api_tts(voice: str = "", text: str = "") -> Any:
     return Response(content=wav, media_type="audio/wav")
 
 
+# ============================================================================
+# Spotify: the household's sign-in is looked after here (spotify.py); a page does the playing
+# ============================================================================
+import spotify as spotify_module  # noqa: E402
+
+_spotify = spotify_module.SpotifyAuth()
+_NO_STORE = {"Cache-Control": "no-store"}
+
+
+def _spotify_client() -> str:
+    return str(settings.get("spotify_client_id") or "").strip()
+
+
+def _hosts_of(request: Request) -> List[str]:
+    """Every name this request says it came to (a proxy in front may pass the name on)."""
+    hosts = [request.headers.get("host", ""), request.headers.get("x-forwarded-host", "")]
+    referer = request.headers.get("referer", "")
+    if referer:
+        try:
+            from urllib.parse import urlsplit
+            hosts.append(urlsplit(referer).netloc)
+        except ValueError:
+            pass
+    return [h for h in hosts if h]
+
+
+def _back_with(how: str) -> Any:
+    """Back to the app after a sign-in, with how it went. The word is left in the tab's own
+    session storage, not in the address, so the page's own handling of its address is not in the way."""
+    from fastapi.responses import HTMLResponse as _HTML
+    how = how if how in ("ok", "refused", "failed", "setup", "address") else "failed"
+    return _HTML('<!doctype html><meta charset="utf-8"><title>OmniDex</title>'
+                 '<body style="background:#1a1a1a;color:#eee;font:16px system-ui;padding:24px">Back to OmniDex…'
+                 '<script>try{sessionStorage.setItem("omnidex_spotify","%s")}catch(e){}location.replace("/")</script>' % how,
+                 headers=_NO_STORE)
+
+
+@app.get("/api/spotify/status")
+def api_spotify_status() -> Any:
+    """Has a Client ID been saved, and has the household signed in?"""
+    from fastapi.responses import JSONResponse
+    return JSONResponse({"configured": bool(_spotify_client()), "connected": _spotify.connected}, headers=_NO_STORE)
+
+
+@app.get("/api/spotify/login")
+def api_spotify_login(request: Request, redirect: str = "") -> Any:
+    """Send the browser to Spotify's sign-in page. `redirect` is the address the page is open at."""
+    client = _spotify_client()
+    if not client:
+        return _back_with("setup")
+    uri = (redirect or "").rstrip("/") + "/api/spotify/callback"
+    if not any(spotify_module.redirect_ok(uri, host) for host in _hosts_of(request)):
+        return _back_with("address")
+    return RedirectResponse(_spotify.begin(client, uri), status_code=303, headers=_NO_STORE)
+
+
+@app.get("/api/spotify/callback")
+def api_spotify_callback(code: str = "", state: str = "", error: str = "") -> Any:
+    """Spotify sends the browser back here."""
+    if error or not code:
+        return _back_with("refused")
+    return _back_with("ok" if _spotify.finish(_spotify_client(), state, code) is None else "failed")
+
+
+@app.get("/api/spotify/token")
+def api_spotify_token() -> Any:
+    """A short-lived access token for a page to play with. Nothing longer-lived leaves the server."""
+    from fastapi.responses import JSONResponse
+    client = _spotify_client()
+    token = _spotify.token(client) if client else None
+    if not token:
+        return JSONResponse({"error": "not connected"}, status_code=401, headers=_NO_STORE)
+    return JSONResponse(token, headers=_NO_STORE)
+
+
+@app.post("/api/spotify/forget")
+def api_spotify_forget() -> Dict[str, Any]:
+    """Sign the household out of Spotify here."""
+    _spotify.forget()
+    return {"ok": True}
+
+
 @app.get("/api/game/timemachine")
 def api_game_timemachine() -> Dict[str, Any]:
     """Weather Time Machine: same calendar date, two random years, real highs

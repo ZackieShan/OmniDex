@@ -602,7 +602,9 @@ function renderTuner() {
       <div id="radio-countries"><div class="ds-empty">Loading countries…</div></div>
     </div>
     <div id="radio-stations" data-wall-page="Stations" data-wall-order="3"></div>
+    <div id="radio-spotify" class="sp-host" data-wall-page="Spotify" data-wall-order="4" data-wall-alone></div>
     <div id="radio-shelf" data-wall-page="Saved" data-wall-order="6"></div>`;
+  if (window.SpotifyPanel) SpotifyPanel.mount();          // static/js/spotify.js
   _renderShelves('skydex_radio');
 
   if (_radio.map) { try { _radio.map.remove(); } catch (e) {} _radio.map = null; }
@@ -811,6 +813,7 @@ function playStation(st, fly) {
   const audio = document.getElementById('tuner-audio');
   if (!audio || !st) return;
   if (window._tuneAbandon) _tuneAbandon();   // Name That Tune lets go of the audio
+  (window.SkyDexPlayers || []).forEach(p => { try { if (p.stop) p.stop(); } catch (e) { /* that player is away */ } });   // a music service gives way to the radio
   audio.onerror = null;
   _radio.station = st;
   audio.src = st.url_resolved || st.url;

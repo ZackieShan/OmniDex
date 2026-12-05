@@ -126,6 +126,12 @@ SPEC: Dict[str, Dict[str, Any]] = {
         "label": "NYC highway speeds",
         "help": "Live speed detectors on the drive-to-the-city corridors (I-95/Cross Bronx, Hutch, Bruckner) via your NYC DOT key."},
 
+    # --- Music ----------------------------------------------------------------
+    "spotify_client_id": {
+        "default": "", "type": "str", "group": "Music", "restart": False, "secret": True,
+        "label": "Spotify Client ID",
+        "help": "From an app of your own at developer.spotify.com (its owner needs Spotify Premium). There, add this page's https address followed by /api/spotify/callback as a Redirect URI. Then open Radio, Spotify, and press Connect."},
+
     # --- Rail (live map) ------------------------------------------------------
     "mta_rt_url": {
         "default": "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/mnr%2Fgtfs-mnr",

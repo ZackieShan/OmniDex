@@ -319,6 +319,7 @@ html.wall #now-bar .nb-text b { font-size: 15px; white-space: nowrap; overflow: 
 html.wall #now-bar .nb-text small { font-size: 11.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html.wall #now-bar .nb-more { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
 html.wall #now-bar .nb-more:empty { display: none; }
+html.wall #now-bar .nb-more button svg { display: block; margin: auto; }
 html.wall #now-bar .nb-more button {
   width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2);
   background: #1b2028; color: var(--text-bright); font: inherit; font-size: 17px; cursor: pointer;
@@ -342,3 +343,23 @@ html.wall #view-ether-tuner .poi-card { padding: 8px 12px; }
 html.wall #view-ether-tuner .country-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
 html.wall #view-ether-tuner .country-more { max-height: 250px; }
 html.wall #view-ether-tuner .postcards img { height: 130px; }
+
+/* ---- the Spotify panel where the page is narrow (the largest size steps) ---- */
+@container (max-width: 615px) {
+  html.wall .sp-now { padding: 6px 8px; gap: 8px; }
+  html.wall .sp-art { width: 52px; height: 52px; }
+  html.wall .sp-keys button { width: 40px; height: 40px; font-size: 16px; }
+  html.wall .sp-keys button.main { width: 46px; height: 46px; font-size: 19px; }
+  html.wall .sp-where { margin: 6px 0; gap: 6px; }
+  html.wall .sp-dev { min-height: 38px; padding: 0 10px; font-size: 13px; }
+  html.wall .sp-search { margin-bottom: 6px; }
+  html.wall .sp-search input { min-height: 42px; }
+  html.wall .sp-search .quiz-big { min-height: 42px; padding: 0 12px; font-size: 14px; }
+  html.wall .sp-lists { gap: 6px; }
+  html.wall .sp-list { min-height: 50px; padding: 4px 8px 4px 4px; }
+  html.wall .sp-cover { width: 40px; height: 40px; }
+  html.wall .sp-list b { font-size: 13.5px; }
+  html.wall .sp-row { min-height: 48px; }
+  html.wall .sp-thumb { width: 36px; height: 36px; }
+  html.wall .sp-foot { margin-top: 2px; }
+}
