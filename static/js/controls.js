@@ -215,7 +215,7 @@ function renderDrawer() {
       <span>${label}</span>
       <span class="drawer-pill ${on ? 'on' : ''}">${on ? 'ON' : 'OFF'}</span>
     </div>`;
-  }).join('') + `
+  }).join('') + ((window.Wall && Wall.on) ? Wall.drawerRows() : '') + `
     <div class="drawer-row" onclick="openAdminPin()">
       <span>&#128295; Admin Panel</span>
       <span class="drawer-pill">PIN</span>

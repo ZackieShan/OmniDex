@@ -13,15 +13,19 @@
   <link rel="apple-touch-icon" href="{{ url_for('static', path='img/icon-180.png') }}">
   <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', path='img/icon-192.png') }}">
   <title>SkyDex - Aircraft Tracking Kiosk</title>
+  <!-- A tablet on the wall (opened once at /wall): sets the size before anything is drawn -->
+  <script src="{{ url_for('static', path='js/wall.js') }}?v={{ v }}"></script>
   <!-- Pokédex Theme CSS -->
   <link rel="stylesheet" href="{{ url_for('static', path='css/pokedex.css') }}?v={{ v }}">
   <link rel="stylesheet" href="{{ url_for('static', path='css/modern.css') }}?v={{ v }}">
   <link rel="stylesheet" href="{{ url_for('static', path='css/phone.css') }}?v={{ v }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/wall.css') }}?v={{ v }}">
   <!-- Leaflet (street map for the Live view; falls back to radar if offline) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     window.SKYDEX_HOME = { lat: {{ home_lat }}, lon: {{ home_lon }}, radius: {{ radius }}, name: "{{ home_name }}" };
+    window.SKYDEX_V = "{{ v }}";   // which start of the server drew this page
   </script>
 </head>
 <body>
@@ -96,7 +100,7 @@
           <button class="drawer-close" onclick="toggleDrawer()">&#10005;</button>
         </div>
         <div id="drawer-body"><!-- toggles rendered by controls.js --></div>
-        <div class="drawer-foot">Full controls: <b>http://&lt;pi-ip&gt;:8000/admin</b> from any device</div>
+        <div class="drawer-foot">Full controls: this address with <b>/admin</b> on the end, from any device</div>
       </div>
 
       <!-- Attract mode: idle showcase (touch anywhere to dismiss) -->

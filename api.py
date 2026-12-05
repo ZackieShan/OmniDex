@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, Response, StreamingResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
@@ -521,6 +521,23 @@ async def index(request: Request):
         "home_name": _config.location.name,
         "radius": _config.range.radius_miles,
     })
+
+
+@app.get("/wall")
+async def wall_page():
+    """The address a tablet on the wall is opened at, once. It switches that tablet's browser
+    to wall mode (static/js/wall.js: scaled up, kept awake, nothing leading out of the app) and
+    shows the main screen. The mode is remembered by the tablet, not by the server."""
+    return RedirectResponse("/?wall=1", status_code=303, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/wall/ping")
+async def wall_ping() -> Response:
+    """Asked every few seconds by a tablet in wall mode: is the server there, and is it still
+    the start of the server that drew the page? (`v` changes with every restart, so the tablet
+    knows to load the page again.) Costs nothing: no database, no receiver."""
+    return Response(json.dumps({"v": STATIC_VERSION}), media_type="application/json",
+                    headers={"Cache-Control": "no-store"})
 
 
 @app.get("/dex/{hex_code}", response_class=HTMLResponse)
@@ -1430,7 +1447,9 @@ async def aegis_drawer_loader():
     base = _aegis.url
     # No floating button (it sat on top of the Stats button): the header's own apps button opens
     # the list, which drops down under the header. The button is revealed once the drawer has loaded.
-    body = ("(function(){var s=document.createElement('script');s.src=%s;s.defer=true;"
+    # A tablet on the wall shows this app only: there the list of other apps is never fetched.
+    body = ("(function(){if(document.documentElement.classList.contains('wall'))return;"
+            "var s=document.createElement('script');s.src=%s;s.defer=true;"
             "s.dataset.button='none';s.dataset.corner='top-right';s.dataset.offset='56';"
             "s.onload=function(){var b=document.getElementById('apps-btn');if(b&&window.AegisDrawer)b.hidden=false;};"
             "document.head.appendChild(s);})();"
