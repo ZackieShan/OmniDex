@@ -59,6 +59,8 @@ define('document', {
   },
   fullscreenElement: null, fullscreenEnabled: false,
   querySelector: (selector) => (selector.indexOf('viewport') >= 0 ? meta : null),
+  // want.playing: a radio is playing in the page
+  querySelectorAll: (selector) => (selector === 'audio' && want.playing ? [{ paused: false, currentSrc: 'https://radio.test/stream' }] : []),
   addEventListener(name, fn) { (handlers[name] = handlers[name] || []).push(fn); },
   getElementById(id) {
     if (!(id in elements)) return null;

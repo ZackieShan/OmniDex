@@ -348,6 +348,13 @@ def test_after_a_restart_it_loads_the_new_page_once_nobody_is_touching_it():
     assert not same["state"]["stale"] and same["calls"]["replaced"] is None
 
 
+def test_it_does_not_load_afresh_while_music_is_playing():
+    playing = tablet(kept={"omnidex_wall": "1"}, pageV="A", serverV="B", playing=True, steps=[["ping"], ["idle", 60000], ["tick"]])
+    assert playing["state"]["stale"] and playing["calls"]["replaced"] is None      # the new page waits for the music to end
+    stopped = tablet(kept={"omnidex_wall": "1"}, pageV="A", serverV="B", playing=False, steps=[["ping"], ["idle", 60000], ["tick"]])
+    assert stopped["calls"]["replaced"] == "/"
+
+
 def test_it_never_leaves_for_a_page_the_server_cannot_serve():
     down = tablet(kept={"omnidex_wall": "1"}, pathname="/admin", serverDown=True,
                   steps=[["ping"], ["ping"], ["idle", 6 * 60000], ["tick"]])

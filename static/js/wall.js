@@ -398,13 +398,26 @@
     if (state.currentView !== opensOn || onTheMap) window.showView(opensOn);
   }
 
+  // Is anything playing in this page (a radio, the tower, a music service)? A page that loads
+  // itself afresh would cut it off, so it waits until the music has stopped.
+  function sounding() {
+    try {
+      var audio = document.querySelectorAll('audio');
+      for (var i = 0; i < audio.length; i++) if (!audio[i].paused && audio[i].currentSrc) return true;
+      var players = window.SkyDexPlayers || [];
+      for (var j = 0; j < players.length; j++) if (players[j].playing && players[j].playing()) return true;
+    } catch (e) { /* nothing to hear */ }
+    return false;
+  }
+
   var tidiedFor = 0;     // the touch after which the screen was last put back in order
   function tick() {
     if (leaving) return;
     var idle = idleFor();
-    if (stale && misses === 0 && idle > 45000) { go(home()); return; }
+    var quiet = !sounding();
+    if (stale && misses === 0 && idle > 45000 && quiet) { go(home()); return; }
     // Once a night, between 3 and 4 by the tablet's clock, start from a fresh page.
-    if (new Date().getHours() === 3 && Date.now() - loadedAt > 2 * 3600000 && idle > 5 * 60000 && misses === 0) { go(home()); return; }
+    if (new Date().getHours() === 3 && Date.now() - loadedAt > 2 * 3600000 && idle > 5 * 60000 && misses === 0 && quiet) { go(home()); return; }
     // once for each time it is left alone, however long that lasts
     if (idle > 5 * 60000 && tidiedFor !== lastTouch) { tidiedFor = lastTouch; backToMainView(); }
   }

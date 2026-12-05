@@ -64,6 +64,9 @@ While a radio, the tower, the scanner or a music service plays, a bar takes the 
 facts ticker at the foot of the screen: what is playing, the volume, and Stop. The header used
 to gain those controls, and on a tablet hung upright they squeezed the world tabs away.
 
+A page that is playing something does not load itself afresh (after a restart of the server, or
+in the small hours): it waits until the music has stopped.
+
 ## What it does not do
 
 Wall mode is a way of showing the page, not a lock. Keeping people inside the app is the job of
