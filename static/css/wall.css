@@ -244,3 +244,92 @@ html.wall.wall-narrow #weather-strip > * { flex: 0 0 auto; white-space: nowrap; 
 html.wall.wall-narrow .action-row { flex-wrap: nowrap; gap: 6px; }
 html.wall.wall-narrow .action-row .day-summary-btn { flex: 0 1 auto; padding: 0 10px; font-size: 13.5px; white-space: nowrap; }
 html.wall.wall-narrow .action-row .day-summary-btn svg { margin-right: 4px !important; }
+
+/* ---- QuizDex on the wall: a page of games, or a round of one, is never taller than the glass ----
+   Three games across at every size. Where the page is laid out narrow (the three largest sizes,
+   whichever way the browser gets there: a narrow layout or a zoomed one), a tile keeps its
+   picture, its name and its level and drops the sentence under them; the shelf names lose their
+   little pictures; the Players page closes up. Asked of the page's own width, not the window's. */
+html.wall .qd-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 640px) {
+  html.wall .qd-tile { min-height: 0; padding: 8px 8px 7px; column-gap: 8px; }
+  html.wall .qd-tile small { display: none; }
+  html.wall .qd-tile-icon { font-size: 26px; grid-row: 1; }
+  html.wall .qd-tile b { font-size: 14px; }
+  html.wall .qd-tile-level { margin-top: 3px; font-size: 11px; }
+  html.wall .qd-shelves { flex-wrap: nowrap; gap: 4px; }
+  html.wall .qd-shelf { flex: 1 1 0; min-width: 0; padding: 0 2px; font-size: 12.5px; }
+  html.wall .qd-shelf span { display: none; }
+  html.wall .qd-whose { gap: 6px; margin-bottom: 8px; }
+  html.wall .qd-whose > span { display: none; }
+  html.wall .qd-chip { min-height: 40px; padding: 0 10px 0 4px; gap: 5px; font-size: 13.5px; }
+  html.wall .qd-chip .qd-av { width: 26px; height: 26px; }
+  html.wall .qg-trace { max-width: 360px; }
+  html.wall .qg-bar { max-width: 360px; }
+  html.wall .qd-cards { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+  html.wall .qd-card { padding: 8px 4px 7px; }
+  html.wall .qd-card-av { width: 44px; height: 44px; }
+  html.wall .qd-card-name { font-size: 14px; }
+  html.wall .qd-age { width: 40px; height: 40px; font-size: 17px; }
+  html.wall .qd-age.wide { width: auto; padding: 0 12px; font-size: 14px; }
+  html.wall .qd-age-fine { margin-top: 6px; }
+  html.wall .qd-age-fine span { display: none; }
+  html.wall .qd-row { padding: 1px 0; }
+  html.wall .qd-note { display: none; }
+  html.wall .qd-chips { gap: 6px; margin-bottom: 8px; }
+  html.wall .qd-tabs { gap: 4px; margin-bottom: 8px; }
+  html.wall .qd-tab { padding: 0 4px; font-size: 12.5px; min-height: 40px; }
+  html.wall .qd-legend { display: none; }
+  html.wall .qd-grid { gap: 4px; }
+  html.wall .qd-cell { min-width: 29px; height: 29px; font-size: 13px; border-radius: 7px; }
+  html.wall .qd-grid.pairs .qd-cell { min-width: 36px; }
+  html.wall .qd-times { gap: 2px; }
+  html.wall .qd-times .qd-cell { height: 18px; font-size: 10.5px; border-radius: 5px; }
+  html.wall .qd-times .h { font-size: 10.5px; }
+  html.wall #view-qd-progress .dex-section-title { margin: 5px 0 4px; }
+  html.wall .qd-facts { font-size: 13px; padding: 1px 0; }
+}
+
+/* ---- what is playing: its own bar, in the ticker's row ----
+   While a radio (or a tower, a scanner, a music service) plays, the header used to gain a
+   volume slider and a stop button, and on a tablet hung upright they squeezed the world tabs
+   to nothing. On the wall they live in a bar of their own instead, where the facts ticker
+   runs, for as long as something plays. */
+html.wall #vol-wrap { display: none !important; }
+html.wall #global-stop { display: none !important; }
+html.wall #now-bar:not([hidden]) {
+  display: flex; align-items: center; gap: 10px;
+  margin: 4px 8px 0; padding: 0 8px 0 12px; height: 52px;
+  border-radius: 12px; background: #14181e; border: 1px solid rgba(255,203,5,0.45);
+  color: var(--text-bright); overflow: hidden;
+}
+html.wall #now-bar:not([hidden]) + #fact-ticker { display: none; }
+html.wall #now-bar .nb-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+html.wall #now-bar .nb-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+html.wall #now-bar .nb-text b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.wall #now-bar .nb-text small { font-size: 11.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.wall #now-bar .nb-more { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
+html.wall #now-bar .nb-more:empty { display: none; }
+html.wall #now-bar .nb-more button {
+  width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2);
+  background: #1b2028; color: var(--text-bright); font: inherit; font-size: 17px; cursor: pointer;
+}
+html.wall #now-bar .nb-speaker { flex: 0 0 auto; color: var(--text-dim); }
+html.wall #nb-vol { flex: 0 1 150px; min-width: 70px; height: 42px; accent-color: var(--accent-yellow); }
+html.wall #nb-stop {
+  flex: 0 0 auto; height: 42px; padding: 0 14px; border-radius: 21px; border: 0;
+  background: #c92a2a; color: #fff; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; white-space: nowrap;
+}
+
+/* ---- World Radio on the wall: every tab fits under the map ---- */
+/* what is playing is said by the bar at the foot of the screen: not twice */
+html.wall #radio-now:has(.pass-card) { display: none; }
+html.wall #radio-now { padding: 6px 10px !important; }
+html.wall #view-ether-tuner .stn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 0; }
+html.wall #view-ether-tuner .stn-card { padding: 8px 12px; }
+html.wall #view-ether-tuner .stn-name { margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.wall #view-ether-tuner .poi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 0; }
+html.wall #view-ether-tuner .poi-card { padding: 8px 12px; }
+html.wall #view-ether-tuner .country-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+html.wall #view-ether-tuner .country-more { max-height: 250px; }
+html.wall #view-ether-tuner .postcards img { height: 130px; }

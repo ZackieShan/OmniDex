@@ -696,7 +696,7 @@ function toggleMode() {
 /** The view each world opens on: the live view for Sky and Sea, and each other world's
  *  most-loved one (Forecast, Grand Central, Radio). A screen left alone comes back here too. */
 function homeViewOf(mode) {
-  return { atmo: 'atmo-forecast', land: 'land-history', ether: 'ether-tuner' }[mode] || 'contacts';
+  return { atmo: 'atmo-forecast', land: 'land-history', ether: 'ether-tuner', quiz: 'games' }[mode] || 'contacts';
 }
 
 function setMode(mode) {
@@ -712,14 +712,17 @@ function setMode(mode) {
   if (atmoBtn) atmoBtn.classList.toggle('active', mode === 'atmo');
   if (landBtn) landBtn.classList.toggle('active', mode === 'land');
   if (etherBtn) etherBtn.classList.toggle('active', mode === 'ether');
+  const quizBtn = document.getElementById('mode-quiz');
+  if (quizBtn) quizBtn.classList.toggle('active', mode === 'quiz');
 
   document.body.classList.toggle('sea-mode', mode === 'sea');
   document.body.classList.toggle('atmo-mode', mode === 'atmo');
   document.body.classList.toggle('land-mode', mode === 'land');
   document.body.classList.toggle('ether-mode', mode === 'ether');
+  document.body.classList.toggle('quiz-mode', mode === 'quiz');
 
-  // AtmoDex / LandDex / EtherDex repurpose the bottom nav for their own views.
-  if (mode === 'atmo' || mode === 'land' || mode === 'ether') {
+  // AtmoDex / LandDex / EtherDex / QuizDex repurpose the bottom nav for their own views.
+  if (mode === 'atmo' || mode === 'land' || mode === 'ether' || mode === 'quiz') {
     setNavLabels(mode);
     SkyDex.facts = [];
     SkyDex.factIndex = 0;
@@ -3281,6 +3284,9 @@ function navTo(slot) {
   } else if (SkyDex.mode === 'ether') {
     const m = { contacts: 'ether', dex: 'ether-dex', stats: 'ether-tuner', graphs: 'ether-bands' };
     showView(m[slot] || 'ether');
+  } else if (SkyDex.mode === 'quiz') {
+    const m = { contacts: 'games', dex: 'qd-players', stats: 'qd-trophies', graphs: 'qd-progress' };
+    showView(m[slot] || 'games');
   } else {
     showView(slot);
   }
@@ -3295,6 +3301,8 @@ function setNavLabels(mode) {
     ? { 'btn-contacts': 'Station', 'btn-dex': 'Traindex', 'btn-stats': 'Road', 'btn-graphs': 'Grand Central' }
     : m === 'ether'
     ? { 'btn-contacts': 'Airwaves', 'btn-dex': 'iSpy', 'btn-stats': 'Radio', 'btn-graphs': 'HAM it Up' }
+    : m === 'quiz'
+    ? { 'btn-contacts': 'Play', 'btn-dex': 'Players', 'btn-stats': 'Trophies', 'btn-graphs': 'Progress' }
     : { 'btn-contacts': 'Live', 'btn-dex': 'Dex', 'btn-stats': 'Stats', 'btn-graphs': 'Graphs' };
   Object.entries(L).forEach(([id, txt]) => {
     const el = document.querySelector(`#${id} .pokedex-btn-label`);
@@ -3330,6 +3338,7 @@ function showView(viewName) {
     'land-road': 'btn-stats', 'land-history': 'btn-graphs',
     ether: 'btn-contacts', 'ether-dex': 'btn-dex',
     'ether-tuner': 'btn-stats', 'ether-bands': 'btn-graphs',
+    games: 'btn-contacts', 'qd-players': 'btn-dex', 'qd-trophies': 'btn-stats', 'qd-progress': 'btn-graphs',
   };
   if (btnMap[viewName]) {
     const btn = document.getElementById(btnMap[viewName]);
@@ -3355,6 +3364,7 @@ function showView(viewName) {
   if (viewName === 'ether-dex' && window.renderISpy) renderISpy();
   if (viewName === 'ether-tuner' && window.renderTuner) renderTuner();
   if (viewName === 'ether-bands' && window.renderBands) renderBands();
+  if (window.QuizDex) QuizDex.shown(viewName);          // QuizDex draws its own four views
 }
 
 function goBack() {

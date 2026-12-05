@@ -584,19 +584,25 @@ async function playPoi(i) {
 function renderTuner() {
   const el = document.getElementById('tuner-content');
   if (!el) return;
+  // The marks (data-wall-…) are for a wall tablet, where this page is tabs instead of a scroll
+  // (static/js/pages.js): the map and what is playing stay put, each block below is one tab.
   el.innerHTML = `
-    <div id="radiomap"></div>
-    <div id="radio-now" class="ds-empty" style="padding:12px;">Throw a dart, tap a Point of Interest, or pick a country below.</div>
-    <div id="radio-fact"></div>
-    <div class="dex-section-title">Points of Interest</div>
-    <div class="poi-row">${POI_RADIOS.map((p, i) =>
-      `<button class="poi-card" onclick="playPoi(${i})">
-         <b>${p.name}</b><small>${p.place}</small><span>${p.blurb}</span>
-       </button>`).join('')}</div>
-    <div class="dex-section-title">Pick a Country</div>
-    <div id="radio-countries"><div class="ds-empty">Loading countries…</div></div>
-    <div id="radio-stations"></div>
-    <div id="radio-shelf"></div>`;
+    <div id="radiomap" data-wall-pin></div>
+    <div id="radio-now" data-wall-pin class="ds-empty" style="padding:12px;">Throw a dart, tap a place, or pick a country.</div>
+    <div id="radio-fact" data-wall-page="Story" data-wall-order="5"></div>
+    <div data-wall-page="Places" data-wall-order="1">
+      <div class="dex-section-title">Points of Interest</div>
+      <div class="poi-row">${POI_RADIOS.map((p, i) =>
+        `<button class="poi-card" onclick="playPoi(${i})">
+           <b>${p.name}</b><small>${p.place}</small><span>${p.blurb}</span>
+         </button>`).join('')}</div>
+    </div>
+    <div data-wall-page="Countries" data-wall-order="2">
+      <div class="dex-section-title">Pick a Country</div>
+      <div id="radio-countries"><div class="ds-empty">Loading countries…</div></div>
+    </div>
+    <div id="radio-stations" data-wall-page="Stations" data-wall-order="3"></div>
+    <div id="radio-shelf" data-wall-page="Saved" data-wall-order="6"></div>`;
   _renderShelves('skydex_radio');
 
   if (_radio.map) { try { _radio.map.remove(); } catch (e) {} _radio.map = null; }
@@ -757,6 +763,8 @@ async function radioCountry(code, name) {
   if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
   const el = document.getElementById('radio-stations');
   if (el) el.innerHTML = '<div class="ds-empty">Tuning across the border…</div>';
+  // on a wall tablet the stations are a tab of their own: turn to it, so they are seen to arrive
+  if (window.WallPages && WallPages.show) WallPages.show('view-ether-tuner', 'Stations');
   // Fly the map + show the country's story and postcards right away — the
   // wiki lookup handles both (name doubles as the page title).
   if (name) _radioFact({ country: name });
@@ -810,6 +818,7 @@ function playStation(st, fly) {
   audio.play().catch(() => {
     const now = document.getElementById('radio-now');
     if (now) now.innerHTML += ' <span style="color:#ff6b6b;">(stream refused — throw again)</span>';
+    showToast('That station would not play. Try another one.');      // said where it is seen on every screen
   });
 
   const now = document.getElementById('radio-now');

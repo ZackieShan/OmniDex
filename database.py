@@ -249,6 +249,28 @@ CREATE INDEX IF NOT EXISTS idx_airframes_rarity   ON airframes(rarity);
 # Connection pool (thread-safe)
 # ---------------------------------------------------------------------------
 
+
+YEAR = 365.2425 * 86400.0
+
+
+def age_now(age: Optional[int], said_at: Optional[float], now: Optional[float] = None) -> Optional[int]:
+    """The age a player has today, from the age they gave and the day they gave it."""
+    if age is None:
+        return None
+    now = now if now is not None else time.time()
+    grown = int(max(0.0, now - float(said_at or now)) // YEAR)
+    return int(age) + grown
+
+
+def _boosts(kept: Optional[str]) -> Dict[str, int]:
+    """The chosen levels as they were stored, or none if what is stored cannot be read."""
+    try:
+        found = json.loads(kept) if kept else {}
+    except ValueError:
+        return {}
+    return {str(k): int(v) for k, v in found.items() if isinstance(v, int)} if isinstance(found, dict) else {}
+
+
 class Database:
     """Thread-safe SQLite database manager."""
 
@@ -332,6 +354,18 @@ class Database:
             conn.execute("""CREATE TABLE IF NOT EXISTS profiles (
                 name TEXT PRIMARY KEY, avatar TEXT,
                 created_at REAL DEFAULT (unixepoch()))""")
+            # QuizDex: how old a player said they are (and when they said it, so the age grows
+            # by itself), and how much harder or easier than their age they chose each subject.
+            pcols = {r[1] for r in conn.execute("PRAGMA table_info(profiles)").fetchall()}
+            for col, ddl in (("age", "INTEGER"), ("age_set_at", "REAL"), ("boosts", "TEXT")):
+                if col not in pcols:
+                    conn.execute(f"ALTER TABLE profiles ADD COLUMN {col} {ddl}")
+            # What each player has practised, one row per thing (a letter, a sum, a question):
+            # how often right and wrong, and how many times right in a row.
+            conn.execute("""CREATE TABLE IF NOT EXISTS skill_marks (
+                name TEXT NOT NULL, skill TEXT NOT NULL, item TEXT NOT NULL,
+                right INTEGER DEFAULT 0, wrong INTEGER DEFAULT 0, streak INTEGER DEFAULT 0,
+                last_at REAL, PRIMARY KEY (name, skill, item))""")
             conn.execute("""CREATE TABLE IF NOT EXISTS kid_scores (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL, game TEXT NOT NULL,
@@ -1925,6 +1959,52 @@ class Database:
                             ON CONFLICT(name) DO UPDATE SET avatar = excluded.avatar""",
                          (name, avatar))
 
+    def set_age(self, name: str, age: Optional[int], now: Optional[float] = None) -> None:
+        """A player says how old they are today. The day is kept with it: next year the
+        player is a year older without anybody typing it in again. ``None`` forgets the age."""
+        with self._transaction() as conn:
+            conn.execute("""INSERT INTO profiles (name, age, age_set_at) VALUES (?, ?, ?)
+                            ON CONFLICT(name) DO UPDATE SET age = excluded.age, age_set_at = excluded.age_set_at""",
+                         (name, age, (now if now is not None else time.time()) if age is not None else None))
+
+    def set_boost(self, name: str, subject: str, boost: int) -> Dict[str, int]:
+        """How many levels above (or below) their age a player chose for one subject or game."""
+        with self._transaction() as conn:
+            row = conn.execute("SELECT boosts FROM profiles WHERE name = ?", (name,)).fetchone()
+            boosts = _boosts(row["boosts"] if row else None)
+            if boost:
+                boosts[subject] = int(boost)
+            else:
+                boosts.pop(subject, None)
+            conn.execute("""INSERT INTO profiles (name, boosts) VALUES (?, ?)
+                            ON CONFLICT(name) DO UPDATE SET boosts = excluded.boosts""",
+                         (name, json.dumps(boosts, sort_keys=True)))
+            return boosts
+
+    def mark_skills(self, name: str, skill: str, marks: List[Tuple[str, bool]], now: Optional[float] = None) -> None:
+        """Keep what a player got right and wrong: one row per thing practised."""
+        now = now if now is not None else time.time()
+        with self._transaction() as conn:
+            for item, right in marks:
+                conn.execute(
+                    """INSERT INTO skill_marks (name, skill, item, right, wrong, streak, last_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)
+                       ON CONFLICT(name, skill, item) DO UPDATE SET
+                         right = right + excluded.right, wrong = wrong + excluded.wrong,
+                         streak = CASE WHEN excluded.right = 1 THEN streak + 1 ELSE 0 END,
+                         last_at = excluded.last_at""",
+                    (name, skill, item, 1 if right else 0, 0 if right else 1, 1 if right else 0, now))
+
+    def get_skills(self, name: str) -> Dict[str, Dict[str, Dict[str, Any]]]:
+        """Everything one player has practised: skill -> thing -> right, wrong, in a row, when."""
+        out: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        with self._transaction() as conn:
+            for r in conn.execute(
+                    "SELECT skill, item, right, wrong, streak, last_at FROM skill_marks WHERE name = ?", (name,)).fetchall():
+                out.setdefault(r["skill"], {})[r["item"]] = {
+                    "right": r["right"], "wrong": r["wrong"], "streak": r["streak"], "last_at": r["last_at"]}
+        return out
+
     def log_game_score(self, name: str, game: str, score: float) -> bool:
         """Record a game score; only each kid's TOP 3 per game are kept.
         Returns True if this is a new personal best."""
@@ -1949,8 +2029,9 @@ class Database:
     def get_profiles(self, names: List[str]) -> List[Dict[str, Any]]:
         """Trainer-card bundle for each family member."""
         with self._transaction() as conn:
-            avatars = {r["name"]: r["avatar"] for r in
-                       conn.execute("SELECT name, avatar FROM profiles").fetchall()}
+            rows = {r["name"]: r for r in
+                    conn.execute("SELECT name, avatar, age, age_set_at, boosts FROM profiles").fetchall()}
+            avatars = {n: r["avatar"] for n, r in rows.items()}
             credits = {r["name"]: r["c"] for r in conn.execute(
                 "SELECT name, COUNT(*) AS c FROM spotter_credits GROUP BY name").fetchall()}
             wins = {r["name"]: r["c"] for r in conn.execute(
@@ -1959,9 +2040,14 @@ class Database:
             for r in conn.execute(
                     "SELECT name, game, MAX(score) AS s FROM kid_scores GROUP BY name, game").fetchall():
                 best.setdefault(r["name"], {})[r["game"]] = r["s"]
+            plays = {r["name"]: r["c"] for r in conn.execute(
+                "SELECT name, COUNT(*) AS c FROM game_plays GROUP BY name").fetchall()}
+            now = time.time()
             return [{"name": n, "avatar": avatars.get(n) or "",
                      "credits": credits.get(n, 0), "wx_wins": wins.get(n, 0),
-                     "best": best.get(n, {})} for n in names]
+                     "best": best.get(n, {}), "plays": plays.get(n, 0),
+                     "age": age_now(rows[n]["age"], rows[n]["age_set_at"], now) if n in rows else None,
+                     "boosts": _boosts(rows[n]["boosts"]) if n in rows else {}} for n in names]
 
     def wx_guess(self, target_date: str, name: str, guess: float) -> None:
         with self._transaction() as conn:

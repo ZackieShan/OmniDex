@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="{{ url_for('static', path='css/pokedex.css') }}?v={{ v }}">
   <link rel="stylesheet" href="{{ url_for('static', path='css/modern.css') }}?v={{ v }}">
   <link rel="stylesheet" href="{{ url_for('static', path='css/phone.css') }}?v={{ v }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/quizdex.css') }}?v={{ v }}">
   <link rel="stylesheet" href="{{ url_for('static', path='css/wall.css') }}?v={{ v }}">
   <!-- Leaflet (street map for the Live view; falls back to radar if offline) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -48,6 +49,7 @@
           <button id="mode-atmo" class="mode-seg" onclick="setMode('atmo')">Atmo<span class="dex-sfx">Dex</span></button>
           <button id="mode-land" class="mode-seg" onclick="setMode('land')">Land<span class="dex-sfx">Dex</span></button>
           <button id="mode-ether" class="mode-seg" onclick="setMode('ether')">Ether<span class="dex-sfx">Dex</span></button>
+          <button id="mode-quiz" class="mode-seg" onclick="setMode('quiz')">Quiz<span class="dex-sfx">Dex</span></button>
         </div>
         <span id="audio-indicator" title="Sound effects on/off" onclick="toggleAudio()"></span>
       </div>
@@ -178,10 +180,6 @@
             <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" style="vertical-align:-2px;margin-right:6px;"><path d="M12 2a7 7 0 0 1 7 7c0 5.25-7 13-7 13S5 14.25 5 9a7 7 0 0 1 7-7zm0 9.5A2.5 2.5 0 1 0 12 6.5a2.5 2.5 0 0 0 0 5z"/></svg>
             Journeys
           </button>
-          <button class="day-summary-btn" id="quiz-btn" onclick="openGames()">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" style="vertical-align:-2px;margin-right:6px;"><path d="M16 6H8a6 6 0 0 0-5.7 7.9l1 3.1A2.8 2.8 0 0 0 8 18l1.5-2h5L16 18a2.8 2.8 0 0 0 4.7-1l1-3.1A6 6 0 0 0 16 6zM9 12H7.5v1.5h-1V12H5v-1h1.5V9.5h1V11H9v1zm7.8 1.3a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2zm2.2-3a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2z"/></svg>
-            Games
-          </button>
           <button class="day-summary-btn" id="replay-btn" onclick="startReplay()">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" style="vertical-align:-2px;margin-right:6px;"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>
             Replay
@@ -255,16 +253,48 @@
         <div id="records-content"><div class="ds-empty">Loading records…</div></div>
       </div>
 
-      <!-- ===== VIEW: Games arcade + trainer cards ===== -->
+      <!-- ===== VIEW: QuizDex · Play (the games, and the game being played) ===== -->
       <div id="view-games" class="view">
+        <div class="screen-header qd-header">
+          <div>
+            <div class="screen-title">QuizDex</div>
+            <div class="screen-subtitle" id="qd-sub">Pick a game</div>
+          </div>
+        </div>
+        <div id="games-content"><div class="ds-empty">Loading the games…</div></div>
+      </div>
+
+      <!-- ===== VIEW: QuizDex · Players (who is playing, how old, how hard) ===== -->
+      <div id="view-qd-players" class="view">
         <div class="screen-header">
           <div>
-            <div class="screen-title">Games</div>
-            <div class="screen-subtitle">Trainer cards, trophies &amp; challenges</div>
+            <div class="screen-title">Players</div>
+            <div class="screen-subtitle">Tap your card to play as you</div>
           </div>
-          <button class="day-summary-back" onclick="showView('contacts')">&#8249; Live</button>
         </div>
-        <div id="games-content"><div class="ds-empty">Loading the arcade…</div></div>
+        <div id="qd-players"></div>
+      </div>
+
+      <!-- ===== VIEW: QuizDex · Trophies ===== -->
+      <div id="view-qd-trophies" class="view">
+        <div class="screen-header">
+          <div>
+            <div class="screen-title">Trophies</div>
+            <div class="screen-subtitle">Best scores, game by game</div>
+          </div>
+        </div>
+        <div id="qd-trophies"></div>
+      </div>
+
+      <!-- ===== VIEW: QuizDex · Progress (what each player has practised) ===== -->
+      <div id="view-qd-progress" class="view">
+        <div class="screen-header">
+          <div>
+            <div class="screen-title">Progress</div>
+            <div class="screen-subtitle" id="qd-progress-sub">What has been practised</div>
+          </div>
+        </div>
+        <div id="qd-progress"></div>
       </div>
 
       <!-- ===== VIEW: Journeys (followed craft, worldwide) ===== -->
@@ -289,18 +319,6 @@
           <button class="day-summary-back" onclick="showView('daysummary')">&#8249; Today</button>
         </div>
         <div id="almanac-content"><div class="ds-empty">Loading almanac…</div></div>
-      </div>
-
-      <!-- ===== VIEW: Professor's Quiz ===== -->
-      <div id="view-quiz" class="view">
-        <div class="screen-header">
-          <div>
-            <div class="screen-title">Professor's Quiz</div>
-            <div class="screen-subtitle" id="quiz-progress">5 questions — air, sea &amp; sky</div>
-          </div>
-          <button class="day-summary-back" onclick="showView('contacts')">&#8249; Live</button>
-        </div>
-        <div id="quiz-content"></div>
       </div>
 
       <!-- ===== VIEW: KBDR Ops Board (schedule + observed + tower audio) ===== -->
@@ -690,6 +708,17 @@
 
     </div> <!-- /pokedex-screen -->
 
+    <!-- What is playing — on a wall tablet it takes the ticker's row while something plays,
+         so the header keeps its room (static/js/controls.js, static/css/wall.css) -->
+    <div id="now-bar" hidden>
+      <span class="nb-dot"></span>
+      <div class="nb-text"><b id="nb-title">Radio</b><small id="nb-sub"></small></div>
+      <div class="nb-more" id="nb-more"></div>
+      <svg class="nb-speaker" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
+      <input type="range" id="nb-vol" min="0" max="100" value="85" aria-label="Volume" oninput="setVolume(this.value/100)">
+      <button id="nb-stop" onclick="stopAllAudio()">&#9632; Stop</button>
+    </div>
+
     <!-- Facts ticker — its own row between the screen and the controls (never overlaps content) -->
     <div id="fact-ticker"><div id="fact-ticker-track">Scanning the skies over Stratford…</div></div>
 
@@ -749,6 +778,8 @@
   <script src="{{ url_for('static', path='js/records.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', path='js/journeys.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', path='js/games.js') }}?v={{ v }}"></script>
+  <script src="{{ url_for('static', path='js/quizdex.js') }}?v={{ v }}"></script>
+  <script src="{{ url_for('static', path='js/quizgames.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', path='js/showcase.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', path='js/landdex.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', path='js/etherdex.js') }}?v={{ v }}"></script>

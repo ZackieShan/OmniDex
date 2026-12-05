@@ -334,14 +334,14 @@ function renderAlmanac(d) {
 // ============================================
 let _quiz = { questions: [], idx: 0, score: 0, locked: false };
 
+// Played inside QuizDex, in the same place as every other game (#game-stage).
 function openQuiz() {
-  if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
-  showView('quiz');
   startQuiz();
 }
 
 async function startQuiz() {
-  const el = document.getElementById('quiz-content');
+  const el = document.getElementById('game-stage');
+  if (!el) return;
   el.innerHTML = '<div class="ds-empty">Shuffling questions…</div>';
   try {
     _quiz = { questions: await (await fetch('/api/quiz?n=5')).json(), idx: 0, score: 0, locked: false };
@@ -352,13 +352,12 @@ async function startQuiz() {
 }
 
 function renderQuizQuestion() {
-  const el = document.getElementById('quiz-content');
-  const prog = document.getElementById('quiz-progress');
+  const el = document.getElementById('game-stage');
+  if (!el) return;
   const q = _quiz.questions[_quiz.idx];
   if (!q) return renderQuizDone();
-  if (prog) prog.textContent = `Question ${_quiz.idx + 1} of ${_quiz.questions.length} · Score ${_quiz.score}`;
   const dom = { air: 'SkyDex', sea: 'SeaDex', atmo: 'AtmoDex' }[q.domain] || '';
-  el.innerHTML = `
+  el.innerHTML = QuizDex.head(_quiz.idx, _quiz.questions.length, _quiz.score) + `
     <div class="quiz-card">
       <div class="quiz-domain">${dom}</div>
       <div class="quiz-q">${q.question}</div>
@@ -381,25 +380,13 @@ function answerQuiz(i) {
     else if (idx === i) b.classList.add('wrong');
     b.disabled = true;
   });
-  if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
+  QuizDex.sound(right);
   setTimeout(() => { _quiz.idx++; renderQuizQuestion(); }, 1400);
 }
 
 function renderQuizDone() {
-  const el = document.getElementById('quiz-content');
   const n = _quiz.questions.length;
-  const s = _quiz.score;
-  const grade = s === n ? 'Perfect! Professor rank!' :
-    s >= n - 1 ? 'Excellent spotter!' :
-    s >= Math.ceil(n / 2) ? 'Nice work — keep watching the skies!' :
-    'The Sound keeps its secrets… try again!';
-  el.innerHTML = `
-    <div class="quiz-card quiz-done">
-      <div class="quiz-score">${s} / ${n}</div>
-      <div class="quiz-grade">${grade}</div>
-      <button class="day-summary-btn" onclick="startQuiz()">Play Again</button>
-      <button class="day-summary-btn" onclick="showView('contacts')">Back to Live</button>
-    </div>`;
+  endGame('quiz', n ? Math.round(100 * _quiz.score / n) : 0);
 }
 
 // ============================================

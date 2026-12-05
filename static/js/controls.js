@@ -20,7 +20,7 @@ async function loadSkySettings() {
 }
 
 function applySettingsToUi() {
-  const quiz = document.getElementById('quiz-btn');
+  const quiz = document.getElementById('mode-quiz');
   if (quiz) quiz.style.display = getSetting('quiz_enabled', true) ? '' : 'none';
   const atc = document.getElementById('atc-btn');
   if (atc) atc.style.display = getSetting('liveatc_enabled', true) ? '' : 'none';
@@ -195,7 +195,7 @@ const DRAWER_TOGGLES = [
   ['attract_enabled', 'Attract mode', true],
   ['iss_toast_enabled', 'ISS pass alerts', true],
   ['liveatc_enabled', 'Tower audio button', true],
-  ['quiz_enabled', 'Quiz button', true],
+  ['quiz_enabled', 'QuizDex (the games)', true],
   ['sse_enabled', 'Live push (SSE)', true],
 ];
 
@@ -438,12 +438,23 @@ function setVolume(v) {
     const a = document.getElementById(id);
     if (a) a.volume = v;
   });
+  ['vol-slider', 'nb-vol'].forEach(id => {                    // both sliders show the one volume
+    const s = document.getElementById(id);
+    if (s && Math.round(s.value) !== Math.round(v * 100)) s.value = Math.round(v * 100);
+  });
+  if (window.SkyDexPlayers) SkyDexPlayers.forEach(p => { try { if (p.setVolume) p.setVolume(v); } catch (e) { /* that player is away */ } });
 }
 
 (function initVolume() {
-  const s = document.getElementById('vol-slider');
-  if (s) s.value = Math.round(getVolume() * 100);
+  ['vol-slider', 'nb-vol'].forEach(id => {
+    const s = document.getElementById(id);
+    if (s) s.value = Math.round(getVolume() * 100);
+  });
 })();
+
+// Players that are not one of the page's <audio> elements (a music service's own player) add
+// themselves here: { id, label, playing(), stop(), setVolume(v), now() -> { title, sub } }.
+window.SkyDexPlayers = window.SkyDexPlayers || [];
 
 // Voice mute — toggles the server-side announcer (Piper/espeak plays through
 // ALSA, so muting is a setting the server honors, not a browser pause).
@@ -474,6 +485,7 @@ function stopAllAudio() {
     const a = document.getElementById(id);
     if (a) { a.onerror = null; if (!a.paused) { a.pause(); a.removeAttribute('src'); a.load(); } }
   });
+  window.SkyDexPlayers.forEach(p => { try { if (p.stop) p.stop(); } catch (e) { /* that player is away */ } });
   // Reset the players' UI state so their buttons match reality.
   const atcLabel = document.getElementById('atc-label');
   if (atcLabel) atcLabel.textContent = 'Tower';
@@ -504,13 +516,37 @@ setInterval(() => {
   // Server-side live tuner (rtl_fm on the Pi) — expiry-stamped so a server
   // auto-timeout can't leave this label stuck on.
   if (!playing && window._listenUntil && Date.now() < window._listenUntil) playing = 'antenna';
+  // a music service's own player
+  let other = null;
+  window.SkyDexPlayers.forEach(p => { try { if (!other && p.playing && p.playing()) other = p; } catch (e) { /* that player is away */ } });
+  if (!playing && other) playing = other.id;
   btn.classList.toggle('hidden', !playing);
   const vw = document.getElementById('vol-wrap');
   if (vw) vw.classList.toggle('hidden', !playing);
+  const names = { 'tuner-audio': 'RADIO', 'atc-audio': 'TOWER', 'scanner-audio': 'SCANNER', 'antenna': 'ANTENNA' };
   if (playing) {
     const label = document.getElementById('gs-label');
-    const names = { 'tuner-audio': 'RADIO', 'atc-audio': 'TOWER', 'scanner-audio': 'SCANNER', 'antenna': 'ANTENNA' };
-    if (label) label.textContent = names[playing] || 'AUDIO';
+    if (label) label.textContent = names[playing] || (other && other.label) || 'AUDIO';
+  }
+  // the bar that says what is playing (a wall tablet shows it in the ticker's row)
+  const bar = document.getElementById('now-bar');
+  if (bar) {
+    if (bar.hidden === !!playing) { bar.hidden = !playing; try { window.dispatchEvent(new Event('resize')); } catch (e) { /* an old browser */ } }
+    if (playing) {
+      let title = { 'tuner-audio': 'Radio', 'atc-audio': 'Tower', 'scanner-audio': 'Scanner', 'antenna': 'Antenna tuner' }[playing] || (other && other.label) || 'Audio';
+      let sub = '';
+      if (playing === 'tuner-audio' && typeof _radio !== 'undefined' && _radio.station) {
+        title = _radio.station.name || 'Mystery station';
+        sub = [_radio.station.state, _radio.station.country].filter(Boolean).join(', ');
+      } else if (other && other.now) {
+        const now = other.now() || {};
+        title = now.title || title;
+        sub = now.sub || '';
+      }
+      const t = document.getElementById('nb-title'), s = document.getElementById('nb-sub');
+      if (t && t.textContent !== title) t.textContent = title;
+      if (s && s.textContent !== sub) s.textContent = sub;
+    }
   }
 }, 1500);
 

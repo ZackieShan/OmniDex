@@ -1637,6 +1637,10 @@ html, body {
 /* Leave room above the bottom ticker so list content isn't hidden */
 .view { padding-bottom: 28px; }
 
+/* The bar that says what is playing: only a wall tablet shows it (wall.css); elsewhere the
+   header has room for the stop button and the volume. */
+#now-bar { display: none; }
+
 /* Bottom scrolling facts ticker (KBDR / local / aviation) */
 #fact-ticker {
   flex-shrink: 0;          /* its own row in the device column — never overlaps the screen */

@@ -28,6 +28,7 @@ from starlette.requests import Request
 
 from config import SkyDexConfig
 from acars import match_to_contacts as acars_match
+import quizdex
 from database import Database
 from enrichment import AdsbdbClient, LocalDbClient, WeatherClient, TideClient, StormglassClient, AerodataboxClient, AirportResolver, PlanespottersClient, WikipediaImageClient, JetApiClient, CommonsImageClient
 from classifier import Classifier, SchedulePredictor, contrail_likely, flight_phase, rarity_and_reason, rarity_for
@@ -1900,7 +1901,8 @@ FAMILY = [n.strip() for n in os.environ.get("SKYDEX_FAMILY", "").split(",") if n
     or ["Dad", "Mom", "Kid 1", "Kid 2", "Kid 3", "Guest"]
 
 # Every game scores from 0 to 100 (see the endGame() calls in static/js/games.js).
-GAMES = {"plane", "flags", "match", "what", "ispy", "tune", "lang", "years", "morse", "clouds", "storm", "mapm", "post", "quiz"}
+GAMES = {"plane", "flags", "match", "what", "ispy", "tune", "lang", "years", "morse", "clouds", "storm", "mapm", "post", "quiz",
+         "sounds", "letters", "count", "trace", "words", "math", "next", "science"}
 
 
 @app.get("/api/family")
@@ -1910,7 +1912,56 @@ def api_family() -> Dict[str, Any]:
 
 @app.get("/api/profiles")
 def api_profiles() -> Dict[str, Any]:
-    return {"profiles": _db.get_profiles(FAMILY)}
+    """The players' cards: avatar, trophies, age and the level each plays every subject at."""
+    return {"profiles": [quizdex.with_levels(p) for p in _db.get_profiles(FAMILY)],
+            "subjects": list(quizdex.SUBJECTS),
+            "level_range": [quizdex.LEVEL_MIN, quizdex.LEVEL_MAX],
+            "default_level": quizdex.DEFAULT_LEVEL,
+            "boost_range": [quizdex.BOOST_MIN, quizdex.BOOST_MAX]}
+
+
+@app.post("/api/profile/age")
+async def api_profile_age(request: Request) -> Dict[str, Any]:
+    """A player says how old they are (or, with no age, asks for it to be forgotten)."""
+    d = await request.json()
+    name = str(d.get("name") or "")
+    usable, age = quizdex.clean_age(d.get("age"))
+    if name not in FAMILY or not usable:
+        return {"error": "bad request"}
+    _db.set_age(name, age)
+    return {"ok": True, "age": age}
+
+
+@app.post("/api/profile/boost")
+async def api_profile_boost(request: Request) -> Dict[str, Any]:
+    """A player makes one subject, or one game, harder or easier than their age (0 = back)."""
+    d = await request.json()
+    name = str(d.get("name") or "")
+    key = quizdex.boost_key(d.get("subject"), d.get("game"), GAMES)
+    boost = quizdex.clean_boost(d.get("boost"))
+    if name not in FAMILY or key is None or boost is None:
+        return {"error": "bad request"}
+    return {"ok": True, "boosts": _db.set_boost(name, key, boost)}
+
+
+@app.post("/api/skill")
+async def api_skill(request: Request) -> Dict[str, Any]:
+    """What a player just got right and wrong, one thing at a time (a letter, a sum)."""
+    d = await request.json()
+    name, skill = str(d.get("name") or ""), str(d.get("skill") or "")
+    marks = quizdex.clean_marks(d.get("marks"))
+    if name not in FAMILY or skill not in quizdex.SKILLS or not marks:
+        return {"error": "bad request"}
+    _db.mark_skills(name, skill, marks)
+    return {"ok": True, "kept": len(marks)}
+
+
+@app.get("/api/skills")
+def api_skills(name: str = "") -> Dict[str, Any]:
+    """Everything one player has practised, for their progress page."""
+    if name not in FAMILY:
+        return {"error": "unknown name"}
+    return {"name": name, "skills": _db.get_skills(name)}
 
 
 @app.post("/api/profile/avatar")
@@ -1950,13 +2001,14 @@ _windycams = None
 _windypoint = None
 
 # Guess the Language: espeak-ng voices we allow the browser to request.
-_TTS_VOICES = {"es", "fr", "de", "it", "pt", "ja", "ru", "hi", "sv", "tr", "sw", "nl"}
+# ("en" is the stand-in for a screen that has no voice of its own to read a game's words.)
+_TTS_VOICES = {"es", "fr", "de", "it", "pt", "ja", "ru", "hi", "sv", "tr", "sw", "nl", "en"}
 
 
 @app.get("/api/tts")
 def api_tts(voice: str = "", text: str = "") -> Any:
     from fastapi.responses import Response
-    if voice not in _TTS_VOICES or not text or len(text) > 90:
+    if voice not in _TTS_VOICES or not text or len(text) > 160:
         return Response(status_code=400)
     from voice import espeak_wav
     wav = espeak_wav(voice, text)

@@ -1,0 +1,334 @@
+"""QuizDex on the server: how old a player is, how hard each subject is for them, and what
+they have practised. The players here are made up."""
+import asyncio
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+import api  # noqa: E402
+import quizdex  # noqa: E402
+from database import YEAR, Database, age_now  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+NODE = shutil.which("node")
+
+
+# ---- the rules ----------------------------------------------------------------
+
+def test_a_level_is_the_players_age_and_no_more():
+    assert quizdex.level_for(5) == 5 and quizdex.level_for(8) == 8 and quizdex.level_for(11) == 11
+    assert quizdex.level_for(2) == quizdex.LEVEL_MIN            # the games start at three
+    assert quizdex.level_for(40) == quizdex.LEVEL_MAX           # and a grown-up gets the hardest
+    assert quizdex.level_for(None) == quizdex.DEFAULT_LEVEL     # nobody said: somewhere in the middle
+
+
+def test_a_player_can_always_make_a_subject_harder_or_easier():
+    assert quizdex.level_for(8, 3) == 11                        # a child who reads well ahead of their age
+    assert quizdex.level_for(8, 99) == quizdex.LEVEL_MAX
+    assert quizdex.level_for(5, -2) == 3 and quizdex.level_for(5, -9) == quizdex.LEVEL_MIN
+    assert quizdex.level_for(40, -2) == quizdex.LEVEL_MAX - 2   # a grown-up's one step down is one level down
+    assert quizdex.level_for(2, 1) == quizdex.LEVEL_MIN + 1
+    by_subject = quizdex.levels(8, {"letters": 3, "numbers": 1})
+    assert by_subject == {"letters": 11, "numbers": 9, "science": 8, "world": 8, "sky": 8}     # only what was chosen moves
+
+
+def test_what_counts_as_an_age():
+    assert quizdex.clean_age(5) == (True, 5) and quizdex.clean_age("8") == (True, 8)
+    assert quizdex.clean_age(None) == (True, None) and quizdex.clean_age("") == (True, None)   # "forget my age"
+    for odd in (0, 1, 111, -3, "six", 4.5, True, [4]):
+        assert quizdex.clean_age(odd)[0] is False, odd
+
+
+def test_what_is_kept_of_a_boost_and_of_marks():
+    assert quizdex.clean_boost(3) == 3 and quizdex.clean_boost("2") == 2
+    assert quizdex.clean_boost(50) == quizdex.BOOST_MAX and quizdex.clean_boost(-50) == quizdex.BOOST_MIN
+    assert quizdex.clean_boost("more") is None and quizdex.clean_boost(True) is None
+    marks = quizdex.clean_marks([["b", True], ["7x8", False], ["", True], ["x", "yes"], "junk", ["q" * 80, True], ["a", True, 1]])
+    assert marks == [("b", True), ("7x8", False), ("q" * quizdex.ITEM_LENGTH, True)]
+    assert len(quizdex.clean_marks([["n%d" % n, True] for n in range(500)])) == quizdex.MARKS_AT_ONCE
+    assert quizdex.clean_marks("b") == [] and quizdex.clean_marks(None) == []
+
+
+def test_a_step_is_kept_for_a_subject_or_for_one_game():
+    games = {"math", "sounds"}
+    assert quizdex.boost_key("letters", None, games) == "letters"
+    assert quizdex.boost_key(None, "math", games) == "g:math"
+    assert quizdex.boost_key("letters", "math", games) == "letters"      # a subject, when both are sent
+    for subject, game in (("spelling", None), (None, "poker"), (None, None), (7, ["math"]), ("", "")):
+        assert quizdex.boost_key(subject, game, games) is None
+    # a game's own step does not move its subject: the page adds it for that game alone
+    assert quizdex.levels(5, {"g:math": 3, "numbers": 1})["numbers"] == 6
+
+
+# ---- kept in the database -------------------------------------------------------
+
+def test_an_age_grows_by_itself(tmp_path):
+    db = Database(str(tmp_path / "skydex.db"))
+    said = 1_800_000_000.0
+    db.set_age("Kid 1", 5, now=said)
+    assert age_now(5, said, said + 0.5 * YEAR) == 5
+    assert age_now(5, said, said + 1.01 * YEAR) == 6 and age_now(5, said, said + 3.2 * YEAR) == 8
+    assert age_now(None, None) is None
+    card = {p["name"]: p for p in db.get_profiles(["Kid 1", "Kid 2"])}
+    assert card["Kid 1"]["age"] is not None and card["Kid 2"]["age"] is None
+    db.set_age("Kid 1", None)                                   # asked to forget it
+    assert db.get_profiles(["Kid 1"])[0]["age"] is None
+
+
+def test_setting_an_age_keeps_the_avatar_and_the_other_way_round(tmp_path):
+    db = Database(str(tmp_path / "skydex.db"))
+    db.set_avatar("Kid 1", "moon")
+    db.set_age("Kid 1", 6)
+    db.set_boost("Kid 1", "letters", 5)
+    db.set_avatar("Kid 1", "bolt")
+    card = db.get_profiles(["Kid 1"])[0]
+    assert card["avatar"] == "bolt" and card["age"] == 6 and card["boosts"] == {"letters": 5}
+
+
+def test_a_boost_of_nothing_goes_back_to_the_players_age(tmp_path):
+    db = Database(str(tmp_path / "skydex.db"))
+    assert db.set_boost("Kid 1", "numbers", 2) == {"numbers": 2}
+    assert db.set_boost("Kid 1", "letters", -1) == {"letters": -1, "numbers": 2}
+    assert db.set_boost("Kid 1", "numbers", 0) == {"letters": -1}
+    assert db.get_profiles(["Kid 1"])[0]["boosts"] == {"letters": -1}
+
+
+def test_what_was_practised_is_kept_thing_by_thing(tmp_path):
+    db = Database(str(tmp_path / "skydex.db"))
+    db.mark_skills("Kid 1", "sounds", [("b", True), ("d", False), ("b", True)], now=100.0)
+    db.mark_skills("Kid 1", "sounds", [("b", False), ("d", True)], now=200.0)
+    db.mark_skills("Kid 2", "mul", [("7x8", True)], now=300.0)
+    kid = db.get_skills("Kid 1")
+    assert kid == {"sounds": {"b": {"right": 2, "wrong": 1, "streak": 0, "last_at": 200.0},
+                              "d": {"right": 1, "wrong": 1, "streak": 1, "last_at": 200.0}}}
+    assert db.get_skills("Kid 2") == {"mul": {"7x8": {"right": 1, "wrong": 0, "streak": 1, "last_at": 300.0}}}
+    assert db.get_skills("Nobody") == {}
+
+
+def test_an_older_database_gains_the_new_columns(tmp_path):
+    import sqlite3
+    path = str(tmp_path / "skydex.db")
+    Database(path)
+    conn = sqlite3.connect(path)
+    conn.execute("DROP TABLE profiles")
+    conn.execute("CREATE TABLE profiles (name TEXT PRIMARY KEY, avatar TEXT, created_at REAL DEFAULT (unixepoch()))")
+    conn.execute("INSERT INTO profiles (name, avatar) VALUES ('Kid 1', 'star')")
+    conn.execute("DROP TABLE skill_marks")
+    conn.commit()
+    conn.close()
+    db = Database(path)                                          # as the app starts on yesterday's file
+    db.set_age("Kid 1", 5)
+    card = db.get_profiles(["Kid 1"])[0]
+    assert card["avatar"] == "star" and card["age"] == 5
+    db.mark_skills("Kid 1", "count", [("3", True)])
+    assert db.get_skills("Kid 1")["count"]["3"]["right"] == 1
+
+
+# ---- over the routes --------------------------------------------------------------
+
+class Sent:
+    def __init__(self, body):
+        self.body_ = body
+
+    async def json(self):
+        return self.body_
+
+
+def routes(tmp_path, monkeypatch, family=("Kid 1", "Kid 2", "Guest")):
+    db = Database(str(tmp_path / "skydex.db"))
+    monkeypatch.setattr(api, "_db", db)
+    monkeypatch.setattr(api, "FAMILY", list(family))
+    return db
+
+
+def test_the_cards_carry_age_and_levels(tmp_path, monkeypatch):
+    routes(tmp_path, monkeypatch)
+    assert asyncio.run(api.api_profile_age(Sent({"name": "Kid 1", "age": 5}))) == {"ok": True, "age": 5}
+    assert asyncio.run(api.api_profile_age(Sent({"name": "Kid 2", "age": 8})))["ok"] is True
+    assert asyncio.run(api.api_profile_boost(Sent({"name": "Kid 2", "subject": "letters", "boost": 3})))["boosts"] == {"letters": 3}
+    sent = api.api_profiles()
+    cards = {p["name"]: p for p in sent["profiles"]}
+    assert cards["Kid 1"]["age"] == 5 and cards["Kid 1"]["levels"]["letters"] == 5 and cards["Kid 1"]["levels"]["numbers"] == 5
+    assert cards["Kid 2"]["levels"] == {"letters": 11, "numbers": 8, "science": 8, "world": 8, "sky": 8}
+    assert cards["Guest"]["age"] is None and cards["Guest"]["levels"]["science"] == quizdex.DEFAULT_LEVEL
+    assert sent["subjects"] == list(quizdex.SUBJECTS) and sent["level_range"] == [3, 14]
+    assert sent["default_level"] == quizdex.DEFAULT_LEVEL
+    # one game made harder for one player: kept beside the subject steps, and sent back
+    kept = asyncio.run(api.api_profile_boost(Sent({"name": "Kid 1", "game": "math", "boost": 2})))["boosts"]
+    assert kept == {"g:math": 2}
+    again = {p["name"]: p for p in api.api_profiles()["profiles"]}["Kid 1"]
+    assert again["boosts"] == {"g:math": 2} and again["levels"]["numbers"] == 5
+    assert asyncio.run(api.api_profile_boost(Sent({"name": "Kid 1", "game": "math", "boost": 0})))["boosts"] == {}
+    json.dumps(sent)                                             # everything in it can be sent
+
+
+def test_only_the_household_and_only_sensible_values(tmp_path, monkeypatch):
+    routes(tmp_path, monkeypatch)
+    bad = {"error": "bad request"}
+    assert asyncio.run(api.api_profile_age(Sent({"name": "Stranger", "age": 5}))) == bad
+    assert asyncio.run(api.api_profile_age(Sent({"name": "Kid 1", "age": "old"}))) == bad
+    assert asyncio.run(api.api_profile_age(Sent({"name": "Kid 1", "age": 500}))) == bad
+    assert asyncio.run(api.api_profile_boost(Sent({"name": "Kid 1", "subject": "spelling", "boost": 1}))) == bad
+    assert asyncio.run(api.api_profile_boost(Sent({"name": "Kid 1", "subject": "letters", "boost": "lots"}))) == bad
+    assert asyncio.run(api.api_profile_boost(Sent({"name": "Stranger", "subject": "letters", "boost": 1}))) == bad
+    assert asyncio.run(api.api_profile_boost(Sent({"name": "Kid 1", "game": "poker", "boost": 1}))) == bad
+    assert asyncio.run(api.api_skill(Sent({"name": "Kid 1", "skill": "handwriting", "marks": [["a", True]]}))) == bad
+    assert asyncio.run(api.api_skill(Sent({"name": "Kid 1", "skill": "sounds", "marks": []}))) == bad
+    assert asyncio.run(api.api_skill(Sent({"name": "Stranger", "skill": "sounds", "marks": [["a", True]]}))) == bad
+    assert api.api_skills("Stranger") == {"error": "unknown name"}
+    assert api.api_profiles()["profiles"][0]["age"] is None      # nothing got through
+
+
+def test_marks_come_back_on_the_progress_route(tmp_path, monkeypatch):
+    routes(tmp_path, monkeypatch)
+    assert asyncio.run(api.api_skill(Sent({"name": "Kid 1", "skill": "sounds", "marks": [["b", True], ["m", False]]}))) == {"ok": True, "kept": 2}
+    assert asyncio.run(api.api_skill(Sent({"name": "Kid 1", "skill": "mul", "marks": [["7x8", True]]})))["kept"] == 1
+    got = api.api_skills("Kid 1")
+    assert got["name"] == "Kid 1" and set(got["skills"]) == {"sounds", "mul"}
+    assert got["skills"]["sounds"]["b"]["right"] == 1 and got["skills"]["sounds"]["m"]["wrong"] == 1
+
+
+def test_the_new_games_can_be_scored(tmp_path, monkeypatch):
+    routes(tmp_path, monkeypatch)
+    for game in ("sounds", "letters", "count", "trace", "words", "math", "next", "science"):
+        assert asyncio.run(api.api_game_score(Sent({"name": "Kid 1", "game": game, "score": 80})))["ok"] is True, game
+    assert asyncio.run(api.api_game_score(Sent({"name": "Kid 1", "game": "poker", "score": 80}))) == {"error": "bad request"}
+
+
+# ---- the page ----------------------------------------------------------------------
+
+INDEX = (ROOT / "templates" / "index.html").read_text()
+
+
+def test_quizdex_is_the_sixth_world_and_the_games_shortcut_is_gone():
+    tabs = re.findall(r'<button id="mode-(\w+)" class="mode-seg', INDEX)
+    assert tabs == ["sky", "sea", "atmo", "land", "ether", "quiz"]
+    assert "setMode('quiz')" in INDEX and 'id="quiz-btn"' not in INDEX and "openGames()" not in INDEX
+    for view in ("view-games", "view-qd-players", "view-qd-trophies", "view-qd-progress"):
+        assert INDEX.count('id="%s"' % view) == 1, view
+    assert 'id="view-quiz"' not in INDEX                        # the Professor's Quiz plays on the game screen now
+    main = (ROOT / "static" / "js" / "pokedex.js").read_text()
+    assert "quiz: 'games'" in main                               # the view QuizDex opens on, and comes back to
+    assert "'btn-contacts': 'Play', 'btn-dex': 'Players', 'btn-stats': 'Trophies', 'btn-graphs': 'Progress'" in main
+
+
+def test_the_scripts_load_in_the_order_they_need_each_other():
+    scripts = re.findall(r"path='js/([\w.]+)'", INDEX)
+    assert scripts.index("games.js") < scripts.index("quizdex.js") < scripts.index("quizgames.js") < scripts.index("pages.js")
+    assert scripts.index("pokedex.js") < scripts.index("quizdex.js")
+    sheets = re.findall(r"path='css/([\w.]+)'", INDEX)
+    assert sheets.index("quizdex.css") < sheets.index("wall.css")       # the wall sheet has the last word
+    older = (ROOT / "static" / "js" / "games.js").read_text()
+    for moved in ("function openGames", "function renderGamesHub", "function endGame", "function pickPlayer"):
+        assert moved not in older and moved in (ROOT / "static" / "js" / "quizdex.js").read_text(), moved
+    # a top-level const is not a property of window: the page looks QuizDex up there
+    assert "window.QuizDex = QuizDex;" in (ROOT / "static" / "js" / "quizdex.js").read_text()
+
+
+def test_the_wall_pager_leaves_the_views_that_lay_themselves_out_alone():
+    pages = (ROOT / "static" / "js" / "pages.js").read_text()
+    for view in ("view-games", "view-qd-players", "view-qd-progress"):
+        assert "'%s': true" % view in pages, view
+    assert "'view-qd-trophies': true" not in pages               # sections under titles: dealt into pages like the rest
+
+
+def test_the_quizdex_sheet_styles_nothing_outside_quizdex():
+    sheet = (ROOT / "static" / "css" / "quizdex.css").read_text()
+    sheet = re.sub(r"/\*.*?\*/", "", sheet, flags=re.S)
+    sheet = re.sub(r"@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", sheet)
+    sheet = re.sub(r"@media[^{]+\{", "", sheet)
+    allowed = (".qd-", ".qg-", ".quiz-big", "#mode-quiz", "#view-games", "#view-qd-", "#game-stage", ".game-ask", ".game-note")
+    selectors = [s.strip() for block in re.findall(r"([^{}]+)\{", sheet) for s in block.split(",")]
+    assert len(selectors) > 150
+    stray = [s for s in selectors if s and not s.startswith(allowed)]
+    assert stray == [], stray[:8]
+
+
+def test_the_stand_in_voice_can_read_a_games_words_and_nothing_long():
+    assert "en" in api._TTS_VOICES                               # a game's own words, where a screen has no voice
+    assert api.api_tts("en", "x" * 161).status_code == 400 and api.api_tts("xx", "hello").status_code == 400
+
+
+# ---- the games themselves, run outside a browser -----------------------------------
+
+PLAYERS = [{"name": "Kid 1", "age": 5, "boosts": {}},
+           {"name": "Kid 2", "age": 8, "boosts": {"letters": 3, "g:math": 2}},
+           {"name": "Grown-up", "age": 40, "boosts": {"numbers": -2}}]
+
+
+@pytest.fixture(scope="module")
+def games():
+    if not NODE:
+        pytest.skip("node is not installed")
+    done = subprocess.run([NODE, str(ROOT / "tests" / "quiz_harness.js"), json.dumps(PLAYERS)],
+                          capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr[-800:]
+    return json.loads(done.stdout)
+
+
+def test_every_sum_pattern_picture_and_question_holds_together(games):
+    assert games["errors"] == [], games["errors"][:6]
+
+
+def test_every_game_can_be_scored_and_every_mark_can_be_kept(games):
+    ids = [g["id"] for g in games["games"]]
+    assert len(ids) == len(set(ids)) == 22
+    assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science"]
+    unscored = {"wx"}                                              # the daily weather guess keeps its own score
+    assert set(ids) - unscored <= api.GAMES, set(ids) - unscored - api.GAMES
+    assert set(games["skills"]) <= set(quizdex.SKILLS)
+    for skill in ("sounds", "letters", "trace", "count", "words", "science"):
+        assert skill in quizdex.SKILLS
+    assert set(ids) <= set(games["labels"])                        # each has a name on the trophies page
+    for game in games["games"]:
+        assert quizdex.LEVEL_MIN <= game["min"] <= game["max"] <= quizdex.LEVEL_MAX, game
+        assert game["subject"] in quizdex.SUBJECTS, game
+        if game["steps"]:
+            assert game["steps"][0] == game["min"] and game["steps"] == sorted(set(game["steps"])) and game["steps"][-1] <= game["max"], game
+
+
+def test_a_level_is_the_age_with_the_steps_chosen_and_the_page_agrees_with_the_server(games):
+    for player in PLAYERS:
+        assert games["levels"][player["name"]]["subjects"] == quizdex.levels(player["age"], player["boosts"]), player["name"]
+    small, big, grown = (games["levels"][n]["games"] for n in ("Kid 1", "Kid 2", "Grown-up"))
+    assert set(small.values()) == {5}                              # nothing is harder than the player's age
+    assert big["words"] == 11 and big["morse"] == 11               # the subject made harder: every letters game follows
+    assert big["math"] == 10 and big["count"] == 8 and big["next"] == 8     # one game made harder: only that game
+    assert grown["math"] == 12 and grown["science"] == 14
+    assert games["levels"]["Nobody"] == quizdex.DEFAULT_LEVEL      # a name the household does not have
+
+
+def test_harder_and_easier_always_lead_somewhere_the_game_changes(games):
+    # a game that changes at levels 5, 7 and 9
+    assert games["steps"]["tiered"] == [7, 6, None, None, 8, None, 9]
+    # a game that changes at every level from 3 to 7
+    assert games["steps"]["every"] == [5, 3, None, None]
+
+
+def test_the_games_grow_with_the_level(games):
+    assert games["sums"]["5"] == ["n + n"]                         # level 5: adding, and nothing else
+    assert any("×" in s for s in games["sums"]["8"]) and any("÷" in s for s in games["sums"]["8"])
+    assert any("x" in s for s in games["sums"]["13"])              # algebra at the top
+    for level in range(5, 14):
+        assert games["sums"][str(level)] != games["sums"][str(level + 1)], level
+    assert games["patterns"]["3"] == games["patterns"]["5"] == ["things"]
+    assert all("things" not in games["patterns"][str(level)] for level in range(6, 15))
+    assert games["need"] == [1, 0, 2, 3]                           # missed, then new, then being learned, then known
+
+
+def test_pictures_and_questions_cover_every_level(games):
+    assert games["firstLetters"] == []                             # every beginner's letter has two plain words
+    assert all(count >= 3 for _, count in games["ends"])
+    assert games["sameSound"] == [True, True, False, True, False]  # cat/kite are one sound; ball/pig only alike
+    assert sum(1 for total, plain in games["bank"].values() if plain >= 2) >= 22
+    assert set(games["words"]) == {str(level) for level in range(6, 15)} and min(games["words"].values()) >= 8
+    assert set(games["science"]) == {str(level) for level in range(4, 15)} and min(games["science"].values()) >= 8
+    assert games["asked"] == ["/api/profiles"]                     # loading the games asks for nothing else

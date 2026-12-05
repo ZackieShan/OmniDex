@@ -1,7 +1,10 @@
-/* SkyDex games.js — the Games arcade + trainer cards.
- * Who's That Plane (from the family's OWN dex photos), Who's That Country,
- * Flag Match (memory pairs), the daily Weather Guess, and the Professor's
- * Quiz. Top-3 scores per kid per game live on their trainer card as trophies. */
+/* SkyDex games.js — the games that came first: Who's That Plane (from the family's OWN dex
+ * photos), Who's That Country, Flag Match, What Is This, the daily Weather Guess, Name That
+ * Tune, Guess the Language, the Weather Time Machine, Morse, clouds, storms, maps, postcards.
+ *
+ * Where they are offered, who is playing, how hard they are and how a game ends is QuizDex's
+ * business (quizdex.js, loaded next): openGames(), renderGamesHub(), endGame() and pickPlayer()
+ * are defined there. Each game draws into #game-stage and calls endGame(id, score 0-100). */
 
 let _player = localStorage.getItem('skydex_player') || 'Guest';
 let _profiles = [];
@@ -35,86 +38,13 @@ const AVATARS = {
   pig: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="8"/><circle cx="9" cy="10" r="1.3" fill="#141a22"/><circle cx="15" cy="10" r="1.3" fill="#141a22"/><ellipse cx="12" cy="14.5" rx="3" ry="2.2" fill="#141a22"/><circle cx="10.8" cy="14.5" r="0.7" fill="currentColor"/><circle cx="13.2" cy="14.5" r="0.7" fill="currentColor"/></svg>',
 };
 
-function openGames() {
-  if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
-  showView('games');
-  renderGamesHub();
-}
-
-async function renderGamesHub() {
-  const el = document.getElementById('games-content');
-  if (!el) return;
-  if (window._tuneAbandon) _tuneAbandon();   // leaving a game releases the tuner
-  try {
-    _profiles = (await (await fetch('/api/profiles')).json()).profiles || [];
-  } catch (e) { _profiles = []; }
-
-  const cards = _profiles.map(p => {
-    const av = AVATARS[p.avatar] || AVATARS.star;
-    const active = p.name === _player;
-    const trophies = Object.entries(p.best || {}).map(([g, s]) =>
-      `<span class="trophy" title="${GAME_LABELS[g] || g}">&#127942; ${(GAME_LABELS[g] || g).split(' ').pop()}: <b>${Math.round(s)}</b></span>`).join('');
-    return `<div class="trainer-card ${active ? 'active' : ''}" onclick="pickPlayer('${p.name}')">
-      <div class="trainer-avatar">${av}</div>
-      <div class="trainer-body">
-        <div class="trainer-name">${p.name}${active ? ' <span class="playing-chip">PLAYING</span>' : ''}</div>
-        <div class="trainer-stats">&#11088; ${p.credits} spotter call${p.credits !== 1 ? 's' : ''}
-          ${p.wx_wins ? ` · &#9728; ${p.wx_wins} weather win${p.wx_wins !== 1 ? 's' : ''}` : ''}</div>
-        <div class="trainer-trophies">${trophies || '<span class="atmo-sub">no trophies yet — play below!</span>'}</div>
-      </div>
-      <button class="avatar-edit" onclick="event.stopPropagation();pickAvatar('${p.name}')">&#9998;</button>
-    </div>`;
-  }).join('');
-
-  el.innerHTML = `
-    <div class="dex-section-title">Trainer Cards — tap yours to play as you</div>
-    <div class="trainer-grid">${cards}</div>
-    <div class="dex-section-title">Games</div>
-    <div class="game-tiles">
-      <button class="game-tile" style="border-color:rgba(255,203,5,0.4);" onclick="startWhatIsThis()">
-        <b>What Is This?</b><span>Super easy — for the littlest spotters! Planes, trains, boats &amp; trucks.</span></button>
-      <button class="game-tile" onclick="startWhosPlane()">
-        <b>Who's That Plane?</b><span>Photos from OUR dex — name the plane. 5 rounds.</span></button>
-      <button class="game-tile" onclick="startWhosCountry()">
-        <b>Who's That Country?</b><span>Name the flag! 10 rounds, the whole world.</span></button>
-      <button class="game-tile" onclick="startFlagMatch()">
-        <b>Flag Match</b><span>Memory game — find the 6 matching flag pairs.</span></button>
-      <button class="game-tile" onclick="openWxGame()">
-        <b>Weather Guess</b><span>Predict tomorrow's high. Winner announced daily!</span></button>
-      <button class="game-tile" onclick="startTune()">
-        <b>Name That Tune</b><span>A mystery country's radio plays — the music is your clue!</span></button>
-      <button class="game-tile" onclick="startLang()">
-        <b>Guess the Language</b><span>Hello, thank you, I love you — but in WHAT language?</span></button>
-      <button class="game-tile" onclick="startTimeMachine()">
-        <b>Weather Time Machine</b><span>Two years, same date, OUR backyard — which was hotter?</span></button>
-      <button class="game-tile" onclick="startMorse()">
-        <b>Morse Academy</b><span>See the code, hear the beeps, pick the letter!</span></button>
-      <button class="game-tile" onclick="startClouds()">
-        <b>Cloud Spotter</b><span>Name that cloud — and know what weather it brings.</span></button>
-      <button class="game-tile" onclick="startStormSchool()">
-        <b>Storm School</b><span>How does thunder happen? Why is the sky blue? Find out!</span></button>
-      <button class="game-tile" onclick="startMapMaster()">
-        <b>Map Master</b><span>Tap where FRANCE is! Closer tap = more points.</span></button>
-      <button class="game-tile" onclick="startPostcards()">
-        <b>Postcard Detective</b><span>Three photos, one mystery country. Where are we?</span></button>
-      <button class="game-tile" onclick="openQuiz()">
-        <b>Professor's Quiz</b><span>The classic — planes, boats &amp; sky trivia.</span></button>
-    </div>
-    <div id="game-stage"></div>`;
-}
-
-function pickPlayer(name) {
-  if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
-  _player = name;
-  localStorage.setItem('skydex_player', name);
-  showToast(name + ' is playing!', 'success');
-  renderGamesHub();
-}
+let _avatarFor = '';
 
 function pickAvatar(name) {
+  _avatarFor = name;
   showInfoModal('Pick an avatar for ' + name,
     `<div class="avatar-grid">` + Object.entries(AVATARS).map(([k, svg]) =>
-      `<button class="avatar-btn" onclick="setAvatar('${name}','${k}')">${svg}</button>`).join('') +
+      `<button class="avatar-btn" onclick="setAvatar(_avatarFor,'${k}')">${svg}</button>`).join('') +
     `</div>`);
 }
 
@@ -123,32 +53,8 @@ function setAvatar(name, avatar) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, avatar }) }).then(() => {
     closeInfoModal();
-    renderGamesHub();
+    if (SkyDex.currentView === 'qd-players') QuizDex.showPlayers(); else renderGamesHub();
   }).catch(() => showToast('Could not save avatar'));
-}
-
-async function endGame(game, score) {
-  const stage = document.getElementById('game-stage');
-  let best = false;
-  try {
-    const d = await (await fetch('/api/game/score', { method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: _player, game: game, score: score }) })).json();
-    best = !!d.personal_best;
-  } catch (e) {}
-  if (stage) stage.innerHTML = `
-    <div class="game-over">
-      <div class="ach-party-kicker">${_esc(GAME_LABELS[game] || game).toUpperCase()}</div>
-      <div class="game-score">${Math.round(score)}</div>
-      <div class="atmo-sub">${_player}'s score${best ? ' — <b style="color:var(--accent-yellow);">NEW PERSONAL BEST! &#127942;</b>' : ''}</div>
-      <div class="tuner-row" style="justify-content:center;margin-top:12px;">
-        <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;" onclick="renderGamesHub()">Back to Games</button>
-      </div>
-    </div>`;
-  if (best && window.SkyDexAudio && SkyDexAudio.playCatchJingle) {
-    try { SkyDexAudio.playCatchJingle(); } catch (e) {}
-  }
-  stage.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function _shuffle(a) {
@@ -202,9 +108,9 @@ async function nextWhosPlane() {
   _shuffle(choices);
   _wtp.q = q;
   stage.innerHTML = `
-    <div class="game-head">Round ${_wtp.round + 1}/${WTP_ROUNDS} · Score ${_wtp.score} · ${_esc(_player)}</div>
+    ${QuizDex.head(_wtp.round, WTP_ROUNDS, _wtp.score)}
     <div class="wtp-photo"><img src="/api/photo/${q.hex}?w=960" alt=""></div>
-    <div class="game-head" style="font-size:17px;">Who's&nbsp;that&nbsp;plane?!</div>
+    <div class="game-ask">Who's&nbsp;that&nbsp;plane?!</div>
     <div class="game-answers">${choices.map(c =>
       `<button class="game-answer" onclick="answerWhosPlane(this,'${String(c).replace(/'/g, '')}')">${_esc(c)}</button>`).join('')}</div>`;
   stage.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -219,12 +125,12 @@ function answerWhosPlane(btn, choice) {
     if (b.textContent.trim() === q.answer) b.classList.add('right');
   });
   if (!right) btn.classList.add('wrong');
-  if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
+  QuizDex.sound(right);
   const stage = document.getElementById('game-stage');
   stage.insertAdjacentHTML('beforeend', `
     <div class="atmo-tip" style="margin-top:8px;">${right ? "&#10004; It's" : "It was"} a <b>${_esc(q.answer)}</b>${q.registration ? ' (' + _esc(q.registration) + ')' : ''}${q.operator ? ' flown by ' + _esc(q.operator) : ''} — this exact plane flew over OUR house.</div>
     <div class="tuner-row" style="justify-content:center;margin-top:8px;">
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;" onclick="_wtp.round++;nextWhosPlane()">Next &#9654;</button>
+      <button class="quiz-big" onclick="_wtp.round++;nextWhosPlane()">Next &#9654;</button>
     </div>`);
 }
 
@@ -259,8 +165,10 @@ async function _flagPool() {
 
 async function startWhosCountry() {
   if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
-  const pool = await _flagPool();
-  _wtc = { round: 0, score: 0, pool: _shuffle(pool.slice()), used: [] };
+  const level = QuizDex.levelNow();
+  // younger players get the flags most people know, and fewer to choose from
+  const pool = level <= 8 ? FLAG_FALLBACK.slice(0, level <= 6 ? 16 : 30) : await _flagPool();
+  _wtc = { round: 0, score: 0, pool: _shuffle(pool.slice()), used: [], choices: level <= 6 ? 3 : 4 };
   nextWhosCountry();
 }
 
@@ -269,13 +177,13 @@ function nextWhosCountry() {
   if (!stage) return;
   if (_wtc.round >= 10) return endGame('flags', _wtc.score * 10);
   const answer = _wtc.pool[_wtc.round % _wtc.pool.length];
-  const others = _shuffle(_wtc.pool.filter(c => c[0] !== answer[0]).slice()).slice(0, 3);
+  const others = _shuffle(_wtc.pool.filter(c => c[0] !== answer[0]).slice()).slice(0, _wtc.choices - 1);
   const choices = _shuffle([answer, ...others]);
   _wtc.answer = answer;
   stage.innerHTML = `
-    <div class="game-head">Round ${_wtc.round + 1}/10 · Score ${_wtc.score} · ${_esc(_player)}</div>
+    ${QuizDex.head(_wtc.round, 10, _wtc.score)}
     <div class="wtc-flag"><img src="https://flagcdn.com/w320/${answer[0].toLowerCase()}.png" alt=""></div>
-    <div class="game-head" style="font-size:17px;">Whose flag is this?</div>
+    <div class="game-ask">Whose flag is this?</div>
     <div class="game-answers">${choices.map(c =>
       `<button class="game-answer" onclick="answerWhosCountry(this,'${c[0]}')">${_esc(c[1])}</button>`).join('')}</div>`;
   stage.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -289,11 +197,11 @@ function answerWhosCountry(btn, code) {
     if (b.textContent.trim() === _wtc.answer[1]) b.classList.add('right');
   });
   if (!right) btn.classList.add('wrong');
-  if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
+  QuizDex.sound(right);
   document.getElementById('game-stage').insertAdjacentHTML('beforeend', `
     <div class="tuner-row" style="justify-content:center;margin-top:10px;">
       <span class="atmo-sub" style="align-self:center;">${right ? '&#10004; Yes —' : "That's"} <b>${_esc(_wtc.answer[1])}</b>!</span>
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;" onclick="_wtc.round++;nextWhosCountry()">Next &#9654;</button>
+      <button class="quiz-big" onclick="_wtc.round++;nextWhosCountry()">Next &#9654;</button>
     </div>`);
 }
 
@@ -304,9 +212,11 @@ let _fm = null;
 
 async function startFlagMatch() {
   if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
-  const pool = _shuffle((await _flagPool()).slice()).slice(0, 6);
+  const level = QuizDex.levelNow();
+  const pairs = level <= 4 ? 3 : (level <= 6 ? 4 : (level <= 9 ? 6 : 8));
+  const pool = _shuffle((level <= 8 ? FLAG_FALLBACK.slice(0, 24) : await _flagPool()).slice()).slice(0, pairs);
   const cards = _shuffle([...pool, ...pool].map((c, i) => ({ code: c[0], name: c[1], id: i })));
-  _fm = { cards, open: [], matched: new Set(), flips: 0, lock: false };
+  _fm = { cards, open: [], matched: new Set(), flips: 0, lock: false, pairs };
   _renderFlagMatch();
 }
 
@@ -314,10 +224,11 @@ function _renderFlagMatch() {
   const stage = document.getElementById('game-stage');
   if (!stage) return;
   stage.innerHTML = `
-    <div class="game-head">Flag Match · ${_fm.matched.size / 2 | 0}${''}/6 pairs · ${_fm.flips} flips · ${_esc(_player)}</div>
-    <div class="fm-grid">${_fm.cards.map((c, i) => {
+    ${QuizDex.head(_fm.matched.size / 2 | 0, _fm.pairs, _fm.matched.size / 2 | 0)}
+    <div class="game-note">${_fm.flips} flips</div>
+    <div class="fm-grid fm-${_fm.pairs}">${_fm.cards.map((c, i) => {
       const up = _fm.open.includes(i) || _fm.matched.has(i);
-      return `<button class="fm-card ${up ? 'up' : ''} ${_fm.matched.has(i) ? 'won' : ''}" onclick="flipCard(${i})">
+      return `<button class="fm-card ${up ? 'up' : ''} ${_fm.matched.has(i) ? 'won' : ''} ${i === _fm.last ? 'pop' : ''}" onclick="flipCard(${i})">
         ${up ? `<img src="https://flagcdn.com/w160/${c.code.toLowerCase()}.png" alt=""><small>${_esc(c.name)}</small>` : '?'}
       </button>`;
     }).join('')}</div>`;
@@ -328,15 +239,18 @@ function flipCard(i) {
   if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
   _fm.open.push(i);
   _fm.flips++;
+  _fm.last = i;
   _renderFlagMatch();
+  _fm.last = null;
   if (_fm.open.length === 2) {
     const [a, b] = _fm.open;
     if (_fm.cards[a].code === _fm.cards[b].code) {
+      QuizDex.sound(true);
       _fm.matched.add(a); _fm.matched.add(b);
       _fm.open = [];
       _renderFlagMatch();
-      if (_fm.matched.size === 12) {
-        const score = Math.max(10, 100 - (_fm.flips - 12) * 5);
+      if (_fm.matched.size === _fm.pairs * 2) {
+        const score = Math.max(10, 100 - (_fm.flips - _fm.pairs * 2) * 5);
         setTimeout(() => endGame('match', score), 700);
       }
     } else {
@@ -385,7 +299,8 @@ let _wit = null;
 
 function startWhatIsThis() {
   if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
-  _wit = { round: 0, score: 0, used: [] };
+  const level = QuizDex.levelNow();
+  _wit = { round: 0, score: 0, used: [], choices: level <= 3 ? 2 : (level <= 5 ? 3 : 4) };
   nextWhatIsThis();
 }
 
@@ -410,13 +325,14 @@ async function nextWhatIsThis() {
   }
   if (!pic) { stage.innerHTML = '<div class="ds-empty">Pictures are hiding — try again in a minute.</div>'; return; }
 
-  const others = _shuffle(LITTLE_CATS.filter(c => c[0] !== cat[0]).slice()).slice(0, 2);
+  const others = _shuffle(LITTLE_CATS.filter(c => c[0] !== cat[0]).slice()).slice(0, _wit.choices - 1);
   const choices = _shuffle([cat, ...others]);
   _wit.answer = cat[0];
+  Speak.say('What is this? ' + choices.map(c => c[0]).join('. Or, ') + '?');
   stage.innerHTML = `
-    <div class="game-head">Round ${_wit.round + 1}/8 · ${_wit.score} right · ${_esc(_player)}</div>
+    ${QuizDex.head(_wit.round, 8, _wit.score)}
     <div class="wtp-photo"><img src="${pic}" alt=""></div>
-    <div class="game-head" style="font-size:19px;">What is this?</div>
+    <div class="game-ask">What is this?</div>
     <div class="wit-answers">${choices.map(c =>
       `<button class="wit-answer" onclick="answerWhatIsThis(this,'${c[0].replace(/'/g, '')}')">
          <span class="wit-ic">${LITTLE_ICONS[c[1]] || ''}</span>${_esc(c[0])}</button>`).join('')}</div>`;
@@ -431,13 +347,12 @@ function answerWhatIsThis(btn, choice) {
     if (b.textContent.trim() === _wit.answer) b.classList.add('right');
   });
   if (!right) btn.classList.add('wrong');
-  if (right && window.SkyDexAudio && SkyDexAudio.playCatchJingle) {
-    try { SkyDexAudio.playCatchJingle(); } catch (e) {}
-  } else if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
+  QuizDex.sound(right);
+  Speak.say(right ? 'Yes! A ' + _wit.answer + '!' : 'It is a ' + _wit.answer + '.');
   document.getElementById('game-stage').insertAdjacentHTML('beforeend', `
     <div class="tuner-row" style="justify-content:center;margin-top:10px;">
       <span class="atmo-sub" style="align-self:center;font-size:15px;">${right ? '&#127881; YES! A' : "It's a"} <b>${_esc(_wit.answer)}</b>!</span>
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;padding:12px 22px;font-size:15px;" onclick="_wit.round++;nextWhatIsThis()">Next &#9654;</button>
+      <button class="quiz-big" onclick="_wit.round++;nextWhatIsThis()">Next &#9654;</button>
     </div>`);
 }
 
@@ -473,7 +388,7 @@ async function openWxGame() {
       ${new Set(robots.map(r => Math.round(r.high))).size > 1 ? "and they DON'T agree" : 'all saying the same thing'} —
       who do YOU trust?</div>` : '';
   stage.innerHTML = `
-    <div class="game-head">Weather Guess · ${_esc(_player)}</div>
+    <div class="game-note">${_esc(_player)}'s guess</div>
     <div class="atmo-tip">What will tomorrow's HIGH be at our house?</div>
     ${robotHtml}
     <div class="wx-dial">
@@ -482,7 +397,7 @@ async function openWxGame() {
       <button class="wx-step" onclick="wxStep(1)">+</button>
     </div>
     <div class="tuner-row" style="justify-content:center;">
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;padding:12px 26px;font-size:15px;" onclick="wxLockIn()">&#128274; Lock it in!</button>
+      <button class="quiz-big" onclick="wxLockIn()">&#128274; Lock it in!</button>
     </div>
     ${locked.length ? `<div class="dex-section-title">Locked in for tomorrow</div>` +
       locked.map(([n, t]) => `<div class="atmo-line"><span>${_esc(n)}</span><b>${Math.round(t)}°</b></div>`).join('') : ''}
@@ -672,8 +587,8 @@ async function nextTune() {
     c[0] !== answer[0] && (!lang || ((c[2] || {}).language || '') !== lang)).slice()).slice(0, 3);
   const choices = _shuffle([answer, ...others]);
   stage.innerHTML = `
-    <div class="game-head">Round ${_tune.round + 1}/5 · Score ${_tune.score} · ${_esc(_player)}</div>
-    <div class="game-head" style="font-size:18px;">&#127911; Listen… whose radio is this?</div>
+    ${QuizDex.head(_tune.round, 5, _tune.score)}
+    <div class="game-ask">&#127911; Listen… whose radio is this?</div>
     <div class="atmo-sub" style="text-align:center;margin-bottom:8px;">The language, the music, the announcer — it's all evidence.</div>
     <div class="country-grid">${choices.map(c =>
       `<button class="country-card" onclick="answerTune(this,'${c[0]}')">
@@ -696,14 +611,12 @@ function answerTune(btn, code) {
     if (b.textContent.trim() === _tune.answer[1]) b.style.borderColor = '#4ade80';
   });
   if (!right) btn.style.borderColor = '#ff6b6b';
-  if (right && window.SkyDexAudio && SkyDexAudio.playCatchJingle) {
-    try { SkyDexAudio.playCatchJingle(); } catch (e) {}
-  }
+  QuizDex.sound(right);
   document.getElementById('game-stage').insertAdjacentHTML('beforeend', `
     <div class="tuner-row" style="justify-content:center;margin-top:10px;">
       <span class="atmo-sub" style="align-self:center;">${right ? '&#127881; YES —' : 'It was'}
         <b>${_esc(_tune.answer[1])}</b>! You're hearing <b>${_esc(_tune.station.name || '')}</b>. Keep listening or…</span>
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;"
+      <button class="quiz-big"
         onclick="_tune.round++;nextTune()">Next &#9654;</button>
     </div>`);
 }
@@ -735,31 +648,38 @@ function startLang() {
   nextLang();
 }
 
+// The locale each language is spoken in, for the screen's own voice.
+const LANG_LOCALE = { es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', pt: 'pt-BR', ja: 'ja-JP', ru: 'ru-RU',
+                      hi: 'hi-IN', sv: 'sv-SE', tr: 'tr-TR', sw: 'sw-KE', nl: 'nl-NL' };
+
 function _langSpeak() {
   if (!_lng || !_lng.text) return;
-  const a = new Audio('/api/tts?voice=' + _lng.answer[0] + '&text=' + encodeURIComponent(_lng.text));
-  a.volume = getVolume();
-  a.play().catch(() => showToast('The robot lost its voice — tap the speaker again'));
+  // A real voice of that language where the screen has one (phones and tablets do); the server's
+  // robot voice only where it has none. Said whether or not the games' voice is switched on:
+  // hearing it is the game.
+  Speak.say(_lng.text, { lang: LANG_LOCALE[_lng.answer[0]] || _lng.answer[0], rate: 0.85, pitch: 1, always: true });
 }
 
 function nextLang() {
   const stage = document.getElementById('game-stage');
   if (!stage) return;
   if (_lng.round >= 5) return endGame('lang', _lng.score * 20);
-  const answer = LANGS[Math.floor(Math.random() * LANGS.length)];
+  // younger players choose among fewer languages, and the ones that sound least alike
+  const level = QuizDex.levelNow();
+  const pool = level <= 7 ? LANGS.filter(l => ['es', 'fr', 'de', 'ja', 'ru', 'hi'].includes(l[0])) : LANGS;
+  const answer = pool[Math.floor(Math.random() * pool.length)];
   const pi = Math.floor(Math.random() * 5);
   const name = _player;
   _lng.answer = answer;
   _lng.text = answer[2][pi].replace('{n}', name);
   _lng.meaning = LANG_MEANINGS[pi].replace('{n}', name);
-  const others = _shuffle(LANGS.filter(l => l[0] !== answer[0]).slice()).slice(0, 3);
+  const others = _shuffle(pool.filter(l => l[0] !== answer[0]).slice()).slice(0, level <= 7 ? 2 : 3);
   const choices = _shuffle([answer, ...others]);
   stage.innerHTML = `
-    <div class="game-head">Round ${_lng.round + 1}/5 · Score ${_lng.score} · ${_esc(_player)}</div>
-    <div class="game-head" style="font-size:18px;">The robot says: <b>&ldquo;${_esc(_lng.meaning)}&rdquo;</b>… but in WHAT language?</div>
+    ${QuizDex.head(_lng.round, 5, _lng.score)}
+    <div class="game-ask">Somebody says <b>&ldquo;${_esc(_lng.meaning)}&rdquo;</b>… but in WHAT language?</div>
     <div class="tuner-row" style="justify-content:center;">
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;padding:14px 28px;font-size:16px;"
-        onclick="_langSpeak()">&#128266; Play it</button>
+      <button class="quiz-big hear" onclick="_langSpeak()">&#128266; Play it</button>
     </div>
     <div class="game-answers">${choices.map(l =>
       `<button class="game-answer" onclick="answerLang(this,'${l[0]}')">${_esc(l[1])}</button>`).join('')}</div>`;
@@ -775,15 +695,13 @@ function answerLang(btn, code) {
     if (b.textContent.trim() === _lng.answer[1]) b.classList.add('right');
   });
   if (!right) btn.classList.add('wrong');
-  if (right && window.SkyDexAudio && SkyDexAudio.playCatchJingle) {
-    try { SkyDexAudio.playCatchJingle(); } catch (e) {}
-  }
+  QuizDex.sound(right);
   document.getElementById('game-stage').insertAdjacentHTML('beforeend', `
     <div class="atmo-tip" style="margin-top:8px;">${right ? '&#127881; YES —' : 'That was'} <b>${_esc(_lng.answer[1])}</b>!
       They say <b>&ldquo;${_esc(_lng.text)}&rdquo;</b> — it means &ldquo;${_esc(_lng.meaning)}&rdquo;.</div>
     <div class="tuner-row" style="justify-content:center;margin-top:8px;">
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;" onclick="_langSpeak()">&#128266; Hear it again</button>
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;" onclick="_lng.round++;nextLang()">Next &#9654;</button>
+      <button class="quiz-big plain" onclick="_langSpeak()">&#128266; Hear it again</button>
+      <button class="quiz-big" onclick="_lng.round++;nextLang()">Next &#9654;</button>
     </div>`);
 }
 
@@ -808,7 +726,7 @@ async function nextTimeMachine() {
   if (d.error) {
     stage.innerHTML = `<div class="ds-empty">${_esc(d.error)}</div>
       <div class="tuner-row" style="justify-content:center;">
-        <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;" onclick="nextTimeMachine()">Spin again</button></div>`;
+        <button class="quiz-big" onclick="nextTimeMachine()">Spin again</button></div>`;
     return;
   }
   // Tolerate an older server that still sends {high} instead of {value}.
@@ -816,13 +734,13 @@ async function nextTimeMachine() {
   if (!d.a || d.a.value == null || !d.b || d.b.value == null) {
     stage.innerHTML = `<div class="ds-empty">The time machine came back empty-handed.</div>
       <div class="tuner-row" style="justify-content:center;">
-        <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;" onclick="nextTimeMachine()">Spin again</button></div>`;
+        <button class="quiz-big" onclick="nextTimeMachine()">Spin again</button></div>`;
     return;
   }
   _tm.q = d;
   stage.innerHTML = `
-    <div class="game-head">Round ${_tm.round + 1}/5 · Score ${_tm.score} · ${_esc(_player)}</div>
-    <div class="game-head" style="font-size:19px;">&#128197; <b>${_esc(d.date_label)}</b> — right here at home.<br>Which year was ${_esc(d.ask || 'HOTTER')}?</div>
+    ${QuizDex.head(_tm.round, 5, _tm.score)}
+    <div class="game-ask">&#128197; <b>${_esc(d.date_label)}</b> — right here at home.<br>Which year was ${_esc(d.ask || 'HOTTER')}?</div>
     <div class="wit-answers" style="grid-template-columns:1fr 1fr;">
       <button class="wit-answer" onclick="answerTimeMachine(this,'a')"><b style="font-size:26px;">${d.a.year}</b></button>
       <button class="wit-answer" onclick="answerTimeMachine(this,'b')"><b style="font-size:26px;">${d.b.year}</b></button>
@@ -845,14 +763,12 @@ function answerTimeMachine(btn, pick) {
     if (key === winner || tie) b.classList.add('right');
   });
   if (!right) btn.classList.add('wrong');
-  if (right && window.SkyDexAudio && SkyDexAudio.playCatchJingle) {
-    try { SkyDexAudio.playCatchJingle(); } catch (e) {}
-  }
+  QuizDex.sound(right);
   document.getElementById('game-stage').insertAdjacentHTML('beforeend', `
     <div class="tuner-row" style="justify-content:center;margin-top:10px;">
       <span class="atmo-sub" style="align-self:center;">${tie ? '&#129309; A TIE — both count!' : right ? '&#127881; Right!' : 'Nope —'}
         ${_esc(q.date_label)}'s ${(q.ask || 'HOTTER').toLowerCase().replace('ier', 'iest').replace('hotter', 'hottest')} year was <b>${q.a.value >= q.b.value ? q.a.year : q.b.year}</b> (${Math.max(q.a.value, q.b.value)}${unit}).</span>
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;" onclick="_tm.round++;nextTimeMachine()">Next &#9654;</button>
+      <button class="quiz-big" onclick="_tm.round++;nextTimeMachine()">Next &#9654;</button>
     </div>`);
 }
 
@@ -915,25 +831,28 @@ function nextMorse() {
   // One letter at a time: SEE the code big, HEAR the beeps, pick the letter.
   // Each choice shows its own pattern, so it's solvable by matching — and the
   // phonetic alphabet is the prize on a right answer.
-  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  const answer = abc[Math.floor(Math.random() * 26)];
+  // Level 6 on: each choice shows its pattern, so it can be matched. Level 9 on: four choices,
+  // and the patterns stay hidden until the answer is in. Level 12 on: whole words.
+  const level = QuizDex.levelNow();
+  const byEar = level >= 9, words = level >= 12;
+  const pool = words ? MORSE_WORDS : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  const answer = pool[Math.floor(Math.random() * pool.length)];
   const set = new Set([answer]);
-  while (set.size < 3) set.add(abc[Math.floor(Math.random() * 26)]);
+  while (set.size < (byEar ? 4 : 3)) set.add(pool[Math.floor(Math.random() * pool.length)]);
   const choices = _shuffle([...set]);
   _mrs.answer = answer;
   // Sound-only question — the kid matches what they HEAR to the printed
   // pattern+letter on each button. No spoiler pattern up top.
   stage.innerHTML = `
-    <div class="game-head">Round ${r + 1}/8 · ${_mrs.score} decoded · ${_esc(_player)}</div>
-    <div class="game-head" style="font-size:18px;">&#128066; Listen close… which letter did you hear?</div>
+    ${QuizDex.head(r, 8, _mrs.score)}
+    <div class="game-ask">&#128066; Listen close… which ${words ? 'word' : 'letter'} did you hear?</div>
     <div class="tuner-row" style="justify-content:center;">
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;padding:14px 30px;font-size:16px;"
-        onclick="morsePlay('${answer}')">&#128266; Play it again</button>
+      <button class="quiz-big hear" onclick="morsePlay('${answer}')">&#128266; Play it again</button>
     </div>
-    <div class="game-answers" style="grid-template-columns:repeat(3,1fr);">${choices.map(c =>
+    <div class="game-answers" style="grid-template-columns:repeat(${choices.length > 3 ? 2 : 3},1fr);">${choices.map(c =>
       `<button class="game-answer" onclick="answerMorse(this,'${c}')" data-m="${c}">
          <span style="font-size:30px;">${c}</span>
-         <div class="morse-mini" style="font-size:16px;">${morseGlyphs(c)}</div>
+         <div class="morse-mini" style="font-size:16px;">${byEar ? '' : morseGlyphs(c)}</div>
        </button>`).join('')}</div>`;
   setTimeout(() => morsePlay(answer), 500);
   stage.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -945,21 +864,21 @@ function answerMorse(btn, choice) {
   document.querySelectorAll('.game-answer').forEach(b => {
     b.disabled = true;
     if (b.dataset.m === _mrs.answer) b.classList.add('right');
+    const mini = b.querySelector('.morse-mini');
+    if (mini && !mini.innerHTML) mini.innerHTML = morseGlyphs(b.dataset.m);      // played by ear: now show them
   });
   if (!right) btn.classList.add('wrong');
-  if (right && window.SkyDexAudio && SkyDexAudio.playCatchJingle) {
-    try { SkyDexAudio.playCatchJingle(); } catch (e) {}
-  }
+  QuizDex.sound(right);
   const a = _mrs.answer;
   document.getElementById('game-stage').insertAdjacentHTML('beforeend', `
     <div class="atmo-tip" style="margin-top:8px;text-align:center;">
       ${right ? '&#127881; Decoded! ' : 'It was '} <b style="font-size:20px;">${a}</b> —
-      pilots and hams call it <b style="color:var(--accent-yellow);font-size:18px;">&ldquo;${NATO[a]}&rdquo;</b>
+      pilots and hams ${a.length > 1 ? 'spell' : 'call'} it <b style="color:var(--accent-yellow);font-size:18px;">&ldquo;${[...a].map(ch => NATO[ch]).join(' ')}&rdquo;</b>
       <span style="letter-spacing:3px;">(${morseGlyphs(a)})</span><br>
-      <span class="atmo-sub">They say &ldquo;${NATO[a]}&rdquo; on the radio so ${a} can never be misheard.</span></div>
+      <span class="atmo-sub">They say &ldquo;${NATO[a[0]]}&rdquo; on the radio so ${a[0]} can never be misheard.</span></div>
     <div class="tuner-row" style="justify-content:center;margin-top:8px;">
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;" onclick="morsePlay('${a}')">&#128266; Replay</button>
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;" onclick="_mrs.round++;nextMorse()">Next &#9654;</button>
+      <button class="quiz-big plain" onclick="morsePlay('${a}')">&#128266; Replay</button>
+      <button class="quiz-big" onclick="_mrs.round++;nextMorse()">Next &#9654;</button>
     </div>`);
 }
 
@@ -982,7 +901,9 @@ let _cld = null;
 
 function startClouds() {
   if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
-  _cld = { round: 0, score: 0, used: [] };
+  const easy = QuizDex.levelNow() <= 7;
+  _cld = { round: 0, score: 0, used: [], choices: easy ? 3 : 4,
+           pool: easy ? CLOUDS.filter(c => ['Cumulus', 'Cumulonimbus', 'Cirrus', 'Stratus', 'Fog', 'Contrail'].includes(c[0])) : CLOUDS };
   nextCloud();
 }
 
@@ -992,9 +913,9 @@ async function nextCloud() {
   if (_cld.round >= 5) return endGame('clouds', _cld.score * 20);
   stage.innerHTML = '<div class="ds-empty">Looking up…</div>';
   let answer = null, pic = null;
-  for (let tries = 0; tries < 6 && !pic; tries++) {
-    const c = CLOUDS[Math.floor(Math.random() * CLOUDS.length)];
-    if (_cld.used.includes(c[0])) continue;
+  const fresh = _shuffle(_cld.pool.filter(c => !_cld.used.includes(c[0])));
+  for (const c of (fresh.length ? fresh : _shuffle(_cld.pool.slice())).slice(0, 6)) {
+    if (pic) break;
     try {
       const d = await (await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' +
         encodeURIComponent(c[1]))).json();
@@ -1004,12 +925,12 @@ async function nextCloud() {
   }
   if (!pic) { stage.innerHTML = '<div class="ds-empty">The clouds are hiding — try again in a minute.</div>'; return; }
   _cld.answer = answer;
-  const others = _shuffle(CLOUDS.filter(c => c[0] !== answer[0]).slice()).slice(0, 3);
+  const others = _shuffle(_cld.pool.filter(c => c[0] !== answer[0]).slice()).slice(0, _cld.choices - 1);
   const choices = _shuffle([answer, ...others]);
   stage.innerHTML = `
-    <div class="game-head">Round ${_cld.round + 1}/5 · Score ${_cld.score} · ${_esc(_player)}</div>
+    ${QuizDex.head(_cld.round, 5, _cld.score)}
     <div class="wtp-photo"><img src="${pic}" alt=""></div>
-    <div class="game-head" style="font-size:18px;">&#9729; What cloud is that?</div>
+    <div class="game-ask">&#9729; What cloud is that?</div>
     <div class="game-answers">${choices.map(c =>
       `<button class="game-answer" onclick="answerCloud(this,'${c[0]}')">${_esc(c[0])}</button>`).join('')}</div>`;
   stage.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1023,13 +944,11 @@ function answerCloud(btn, pick) {
     if (b.textContent.trim() === _cld.answer[0]) b.classList.add('right');
   });
   if (!right) btn.classList.add('wrong');
-  if (right && window.SkyDexAudio && SkyDexAudio.playCatchJingle) {
-    try { SkyDexAudio.playCatchJingle(); } catch (e) {}
-  }
+  QuizDex.sound(right);
   document.getElementById('game-stage').insertAdjacentHTML('beforeend', `
     <div class="atmo-tip" style="margin-top:8px;">${right ? '&#127881; YES —' : "That's"} <b>${_esc(_cld.answer[0])}</b>! ${_esc(_cld.answer[2])}</div>
     <div class="tuner-row" style="justify-content:center;margin-top:8px;">
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;" onclick="_cld.round++;nextCloud()">Next &#9654;</button>
+      <button class="quiz-big" onclick="_cld.round++;nextCloud()">Next &#9654;</button>
     </div>`);
 }
 
@@ -1094,8 +1013,8 @@ function nextStormQ() {
   const q = _ss.qs[_ss.round];
   _ss.q = q;
   stage.innerHTML = `
-    <div class="game-head">Round ${_ss.round + 1}/5 · Score ${_ss.score} · ${_esc(_player)}</div>
-    <div class="game-head" style="font-size:18px;">&#9928; ${_esc(q[0])}</div>
+    ${QuizDex.head(_ss.round, 5, _ss.score)}
+    <div class="game-ask">&#9928; ${_esc(q[0])}</div>
     <div class="game-answers">${q[1].map((c, i) =>
       `<button class="game-answer" onclick="answerStormQ(this,${i})">${_esc(c)}</button>`).join('')}</div>`;
   stage.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1110,13 +1029,11 @@ function answerStormQ(btn, i) {
     if (j === q[2]) b.classList.add('right');
   });
   if (!right) btn.classList.add('wrong');
-  if (right && window.SkyDexAudio && SkyDexAudio.playCatchJingle) {
-    try { SkyDexAudio.playCatchJingle(); } catch (e) {}
-  }
+  QuizDex.sound(right);
   document.getElementById('game-stage').insertAdjacentHTML('beforeend', `
     <div class="atmo-tip" style="margin-top:8px;">${right ? '&#127881; Right!' : 'Not quite —'} ${_esc(q[3])}</div>
     <div class="tuner-row" style="justify-content:center;margin-top:8px;">
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;" onclick="_ss.round++;nextStormQ()">Next &#9654;</button>
+      <button class="quiz-big" onclick="_ss.round++;nextStormQ()">Next &#9654;</button>
     </div>`);
 }
 
@@ -1136,7 +1053,7 @@ let _mm = null;
 
 function startMapMaster() {
   if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
-  _mm = { round: 0, score: 0, pool: _shuffle(MAP_TARGETS.slice()) };
+  _mm = { round: 0, score: 0, pool: _shuffle((QuizDex.levelNow() <= 8 ? MAP_TARGETS.slice(0, 10) : MAP_TARGETS).slice()) };
   nextMapMaster();
 }
 
@@ -1148,8 +1065,8 @@ function nextMapMaster() {
   _mm.t = t;
   _mm.locked = false;
   stage.innerHTML = `
-    <div class="game-head">Round ${_mm.round + 1}/5 · Score ${_mm.score} · ${_esc(_player)}</div>
-    <div class="game-head" style="font-size:19px;">&#127757; Tap where <b>${_esc(t[0]).toUpperCase()}</b> is!</div>
+    ${QuizDex.head(_mm.round, 5, _mm.score)}
+    <div class="game-ask">&#127757; Tap where <b>${_esc(t[0]).toUpperCase()}</b> is!</div>
     <div id="mm-map" class="mapm-map"></div>
     <div class="atmo-sub" style="text-align:center;margin-top:4px;">Bullseye &lt;500 km = 20 pts · &lt;1500 km = 12 · &lt;3000 km = 6</div>
     <div id="mm-result"></div>`;
@@ -1181,15 +1098,13 @@ function mapMasterGuess(ll) {
     .addTo(m).bindTooltip(t[0]).openTooltip();
   L.polyline([ll, truth], { color: '#FFCB05', weight: 2, dashArray: '6 6' }).addTo(m);
   m.fitBounds(L.latLngBounds([ll, truth]), { padding: [40, 40], maxZoom: 4 });
-  if (pts >= 12 && window.SkyDexAudio && SkyDexAudio.playCatchJingle) {
-    try { SkyDexAudio.playCatchJingle(); } catch (e) {}
-  }
+  QuizDex.sound(pts > 0);
   document.getElementById('mm-result').innerHTML = `
     <div class="tuner-row" style="justify-content:center;margin-top:8px;">
       <span class="atmo-sub" style="align-self:center;font-size:15px;">
         ${pts === 20 ? '&#127919; BULLSEYE!' : pts ? '&#128076; Close!' : '&#129517; Way off —'}
         <b>${km.toLocaleString()} km</b> away · <b>+${pts}</b> points</span>
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;"
+      <button class="quiz-big"
         onclick="_mm.round++;nextMapMaster()">Next &#9654;</button>
     </div>`;
 }
@@ -1230,9 +1145,9 @@ async function nextPostcard() {
   const others = _shuffle(_pd.pool.filter(c => c[0] !== answer[0]).slice()).slice(0, 3);
   const choices = _shuffle([answer, ...others]);
   stage.innerHTML = `
-    <div class="game-head">Round ${_pd.round + 1}/5 · Score ${_pd.score} · ${_esc(_player)}</div>
+    ${QuizDex.head(_pd.round, 5, _pd.score)}
     <div class="postcards" style="justify-content:center;">${pics.map(u => `<img src="${u}" loading="lazy" alt="">`).join('')}</div>
-    <div class="game-head" style="font-size:18px;">&#128231; These postcards all came from ONE country… which?</div>
+    <div class="game-ask">&#128231; These postcards all came from ONE country… which?</div>
     <div class="country-grid">${choices.map(c =>
       `<button class="country-card" onclick="answerPostcard(this,'${c[0]}')">
          <img src="https://flagcdn.com/w80/${c[0].toLowerCase()}.png" alt="" loading="lazy">
@@ -1249,12 +1164,10 @@ function answerPostcard(btn, code) {
     if (b.textContent.trim() === _pd.answer[1]) b.style.borderColor = '#4ade80';
   });
   if (!right) btn.style.borderColor = '#ff6b6b';
-  if (right && window.SkyDexAudio && SkyDexAudio.playCatchJingle) {
-    try { SkyDexAudio.playCatchJingle(); } catch (e) {}
-  }
+  QuizDex.sound(right);
   document.getElementById('game-stage').insertAdjacentHTML('beforeend', `
     <div class="tuner-row" style="justify-content:center;margin-top:10px;">
       <span class="atmo-sub" style="align-self:center;">${right ? '&#127881; YES —' : 'They were from'} <b>${_esc(_pd.answer[1])}</b>!</span>
-      <button class="day-summary-btn" style="margin:0;width:auto;display:inline-flex;" onclick="_pd.round++;nextPostcard()">Next &#9654;</button>
+      <button class="quiz-big" onclick="_pd.round++;nextPostcard()">Next &#9654;</button>
     </div>`);
 }

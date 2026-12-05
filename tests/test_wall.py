@@ -389,3 +389,32 @@ def test_left_on_the_weather_map_it_goes_back_to_the_forecast():
     on_days = tablet(kept={"omnidex_wall": "1"}, sky={"mode": "atmo", "currentView": "atmo-forecast"}, homes=HOMES,
                      elements={"view-atmo-forecast": ["view", "active"]}, steps=LEFT_ALONE)
     assert on_days["calls"]["views"] == []
+
+
+# ---- a page that names its own tabs, and the bar that says what is playing ----
+
+def test_world_radio_names_its_own_pages_and_turns_to_the_stations():
+    radio = (ROOT / "static" / "js" / "etherdex.js").read_text()
+    for mark in ('id="radiomap" data-wall-pin', 'id="radio-now" data-wall-pin', 'data-wall-page="Places"',
+                 'data-wall-page="Countries"', 'id="radio-stations" data-wall-page="Stations"',
+                 'id="radio-fact" data-wall-page="Story"', 'id="radio-shelf" data-wall-page="Saved"'):
+        assert radio.count(mark) == 1, mark
+    assert "WallPages.show('view-ether-tuner', 'Stations')" in radio      # picking a country shows its stations
+    pages = (ROOT / "static" / "js" / "pages.js").read_text()
+    for part in ("function layNamed", "data-wall-alone", "show: show", "SMALLEST_MAP"):
+        assert part in pages, part
+
+
+def test_what_is_playing_has_a_bar_of_its_own_on_the_wall():
+    index = (ROOT / "templates" / "index.html").read_text()
+    assert index.count('id="now-bar" hidden') == 1 and index.index('id="now-bar"') < index.index('id="fact-ticker"')
+    for part in ('id="nb-title"', 'id="nb-vol"', 'id="nb-stop" onclick="stopAllAudio()"'):
+        assert part in index, part
+    sheet = (ROOT / "static" / "css" / "wall.css").read_text()
+    assert "html.wall #vol-wrap { display: none !important; }" in sheet      # the header keeps its room
+    assert "html.wall #global-stop { display: none !important; }" in sheet
+    assert "html.wall #now-bar:not([hidden]) + #fact-ticker { display: none; }" in sheet
+    # outside wall mode the bar is never shown: the header has the room there
+    assert "#now-bar { display: none; }" in (ROOT / "static" / "css" / "pokedex.css").read_text()
+    controls = (ROOT / "static" / "js" / "controls.js").read_text()
+    assert "window.SkyDexPlayers" in controls and "getElementById('now-bar')" in controls

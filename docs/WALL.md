@@ -49,6 +49,21 @@ other screen is affected. To switch it off again, open the main page with `?wall
   AtmoDex, Grand Central, Radio). Once a night (between 3 and 4 by the tablet's clock) it starts
   from a fresh page.
 
+## A page that is used, not read
+
+Most long pages are dealt into tabs by their section titles. A page that is used step by step
+(World Radio: pick a country, then a station) names its own tabs instead, so they stay where
+they are while it is used: Places, Countries, Stations, Story, Saved. The map stays above every
+tab and takes whatever room a tab leaves. Tapping a country turns to Stations by itself. (The
+marks are `data-wall-page`, `data-wall-pin` and `data-wall-alone` on the page's blocks;
+`static/js/pages.js` explains them.)
+
+## What is playing
+
+While a radio, the tower, the scanner or a music service plays, a bar takes the place of the
+facts ticker at the foot of the screen: what is playing, the volume, and Stop. The header used
+to gain those controls, and on a tablet hung upright they squeezed the world tabs away.
+
 ## What it does not do
 
 Wall mode is a way of showing the page, not a lock. Keeping people inside the app is the job of

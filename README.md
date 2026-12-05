@@ -29,9 +29,12 @@ Born on the shoulder of Long Island Sound.
   Bluetooth & WiFi presence, a world-radio dart game, ham streams, local
   scanner feeds, and iSpy (guess-the-webcam).
 
-Plus a **Games arcade** (Who's That Plane, flag & language quizzes, Cloud
-Spotter, Storm School, Map Master, Morse Academy, Weather Time Machine…),
-per-kid **trainer cards** with trophies, 130+ **achievements**, and daily /
+- **QuizDex** — the games' own world: 22 games that start at each player's
+  age and can always be made harder, eight of them made for learning (first
+  sounds, letters, tracing, counting, patterns, sums, science, words), with a
+  voice for players who cannot read yet. See [docs/QUIZDEX.md](docs/QUIZDEX.md).
+
+Plus per-kid **trophies** and progress, 130+ **achievements**, and daily /
 weekly **challenges**.
 
 ## Hardware
