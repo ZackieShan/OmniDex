@@ -540,6 +540,72 @@ async def wall_ping() -> Response:
                     headers={"Cache-Control": "no-store"})
 
 
+# What each screen said about itself: the newest report from each of the last few screens.
+# Held in memory only. It is never written to disk and is gone when the server restarts.
+_SCREENS: Dict[str, Dict[str, Any]] = {}
+_SCREENS_KEPT = 24
+_SCREEN_NUMBERS = ("size", "want", "sw", "sh", "dpr", "iw", "ih", "ow", "oh", "vvw", "vvh", "vvs", "cw", "ch", "touch")
+_SCREEN_FLAGS = ("wall", "awake", "coarse", "standalone")
+_SCREEN_WORDS = ("meta", "path", "orient", "ua")
+
+
+def _screen_report(body: Any) -> Optional[Dict[str, Any]]:
+    """What may be kept of a screen's report: its short id, plain numbers, yes/no answers and
+    four short pieces of text. Everything else that was sent is dropped; a report without a
+    usable id is refused."""
+    if not isinstance(body, dict):
+        return None
+    sid = body.get("id")
+    if not isinstance(sid, str) or len(sid) != 8 or not all(ch.isdigit() or "a" <= ch <= "z" for ch in sid):
+        return None
+    kept: Dict[str, Any] = {"id": sid}
+    for key in _SCREEN_NUMBERS:
+        value = body.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        if value != value or abs(value) > 1e6:          # not a number, or not a size of anything
+            continue
+        kept[key] = round(float(value), 3)
+    for key in _SCREEN_FLAGS:
+        if isinstance(body.get(key), bool):
+            kept[key] = body[key]
+    for key in _SCREEN_WORDS:
+        value = body.get(key)
+        if isinstance(value, str):
+            kept[key] = "".join(ch for ch in value if ch.isprintable())[:300]
+    return kept
+
+
+@app.post("/api/wall/hello")
+async def wall_hello(request: Request) -> Dict[str, Any]:
+    """A screen says what it is drawing on: its size in pixels, how the page is scaled, which
+    browser. Every page sends this once, a few seconds after loading (static/js/wall.js), so the
+    page can be fitted to the screens this household really has."""
+    try:
+        if int(request.headers.get("content-length") or 0) > 4096:
+            return {"ok": False}
+        raw = await request.body()
+        report = _screen_report(json.loads(raw)) if len(raw) <= 4096 else None
+    except (ValueError, UnicodeDecodeError):
+        report = None
+    if report is None:
+        return {"ok": False}
+    report["at"] = time.time()
+    _SCREENS.pop(report["id"], None)
+    _SCREENS[report["id"]] = report                     # the newest is last
+    while len(_SCREENS) > _SCREENS_KEPT:
+        _SCREENS.pop(next(iter(_SCREENS)))
+    return {"ok": True}
+
+
+@app.get("/api/wall/screens")
+async def wall_screens() -> Dict[str, Any]:
+    """The screens that have opened OmniDex since the server started, newest first, each as it
+    last described itself (`ago` = seconds since)."""
+    now = time.time()
+    return {"screens": [dict(report, ago=int(now - report["at"])) for report in reversed(list(_SCREENS.values()))]}
+
+
 @app.get("/dex/{hex_code}", response_class=HTMLResponse)
 async def dex_page(request: Request, hex_code: str):
     """Individual airframe Dex detail page."""

@@ -18,9 +18,11 @@ other screen is affected. To switch it off again, open the main page with `?wall
 - **Bigger.** The page is laid out at about the old kiosk's width (1024 across) and the browser
   scales it up to the glass, so text and buttons are a size a child can read and hit. The
   smallest buttons grow as well.
-- **Size is chosen on the tablet.** Quick Settings (the gear) gets a `Size` row: Small, Medium
-  (the default) or Large. It is kept on that tablet. A tablet hung upright gets its own widths.
-  The page is only ever scaled up, never down.
+- **Size is chosen on the tablet.** Quick Settings (the gear) gets a `Size` row with a minus
+  and a plus: eight steps from 71% to 131%, where 100% is the old kiosk's width. The choice is
+  kept on that tablet. A step means the same size on the glass on any tablet, whatever its own
+  pixel count; a tablet hung upright gets the same steps a little larger. A phone that opens the
+  address is only ever scaled up, never down.
 - **Stays awake.** The page asks the browser to keep the screen on. This needs an `https://`
   address (or the tablet's own setting for staying awake while charging).
 - **Nothing leads out.** The household app drawer is not loaded, links to other sites do
@@ -28,7 +30,8 @@ other screen is affected. To switch it off again, open the main page with `?wall
 - **Looks after itself.** It says "Looking for OmniDex…" while the server cannot be reached and
   carries on when it is back. After the server was restarted it loads the new page as soon as
   nobody is touching it. Left alone for five minutes it closes what was open and returns to the
-  main view of the mode it is in. Once a night (between 3 and 4 by the tablet's clock) it starts
+  view the world it is in opens on (the live map for Sky and Sea, the ten-day forecast for
+  AtmoDex, Grand Central, Radio). Once a night (between 3 and 4 by the tablet's clock) it starts
   from a fresh page.
 
 ## What it does not do
@@ -38,11 +41,21 @@ the tablet (a kiosk browser, or the system's own app pinning), and keeping the t
 everything else on your network is the job of the network. The settings page is still behind the
 grown-ups' PIN in Quick Settings, which is a child lock and nothing more.
 
+## What each screen tells the server
+
+A few seconds after loading, every page (wall or not) tells the server what it is drawing on:
+the screen's size in pixels, how the page is scaled, the browser's name, and whether wall mode
+and the wake lock are on. This is how the layout gets fitted to the screens a household really
+has, without anybody reading numbers off a tablet. The server keeps the newest report from each
+of the last 24 screens **in memory only**: nothing is written to disk and all of it is gone when
+the server restarts. `GET /api/wall/screens` shows the list.
+
 ## For the curious
 
 - `static/js/wall.js` runs in `<head>` before the page is drawn; `static/css/wall.css` applies
   only while `<html>` carries the class `wall`.
 - `GET /wall` forwards to `/?wall=1`. `GET /api/wall/ping` answers with the server's start
-  stamp; the tablet asks it every 20 seconds.
+  stamp; the tablet asks it every 20 seconds. `POST /api/wall/hello` takes a screen's report,
+  `GET /api/wall/screens` lists them.
 - Tests: `tests/test_wall.py` (the page's script runs against a made-up tablet under Node;
   those tests are skipped where Node is not installed).

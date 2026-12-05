@@ -1,4 +1,4 @@
-// Runs static/js/wall.js outside a browser, against a made-up tablet, and prints what it did.
+// Runs static/js/wall.js outside a browser, against a made-up screen, and prints what it did.
 //   node wall_harness.js '{"search": "?wall=1", "screen": [1280, 800], ...}'
 // Used by tests/test_wall.py. Nothing here talks to a network.
 'use strict';
@@ -6,8 +6,10 @@ const path = require('path');
 
 const want = JSON.parse(process.argv[2] || '{}');
 const kept = Object.assign({}, want.kept || {});
-const calls = { replaced: null, shown: null, fetched: [], prevented: 0, timers: 0 };
+const calls = { replaced: null, shown: null, fetched: [], hellos: [], prevented: 0, intervals: 0, views: [] };
 const handlers = {};
+const later = [];                       // what the script asked to be run "in a while"
+const reallyWait = setTimeout;          // the harness's own short waits
 
 function define(name, value) {
   Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
@@ -27,29 +29,48 @@ const [sw, sh] = want.screen || [1280, 800];
 define('screen', { width: sw, height: sh, orientation: { type: sw >= sh ? 'landscape-primary' : 'portrait-primary', addEventListener() {} } });
 define('innerWidth', sw);
 define('innerHeight', sh);
-define('navigator', {});
+define('devicePixelRatio', 1.5);
+define('navigator', { userAgent: 'MadeUpBrowser/1.0 (a test tablet)', maxTouchPoints: 5 });
+define('matchMedia', () => ({ matches: false }));
 
 const meta = {
   content: 'width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover',
   getAttribute() { return this.content; }, setAttribute(name, value) { this.content = value; },
 };
 const classes = new Set();
+const elements = want.elements || {};   // id -> list of class names, for the few the script looks at
 define('document', {
-  documentElement: { classList: { add: (c) => classes.add(c), contains: (c) => classes.has(c) } },
+  documentElement: { classList: { add: (c) => classes.add(c), contains: (c) => classes.has(c) }, clientWidth: sw, clientHeight: sh },
   querySelector: (selector) => (selector.indexOf('viewport') >= 0 ? meta : null),
   addEventListener(name, fn) { (handlers[name] = handlers[name] || []).push(fn); },
-  getElementById() { return null; },
+  getElementById(id) {
+    if (!(id in elements)) return null;
+    const list = new Set(elements[id]);
+    return { classList: { contains: (c) => list.has(c), add: (c) => list.add(c), remove: (c) => list.delete(c) }, hidden: false };
+  },
   visibilityState: 'visible',
   body: null,
 });
 window.addEventListener = () => {};
-define('setInterval', () => { calls.timers += 1; return 0; });
-define('fetch', (address) => {
+define('setInterval', () => { calls.intervals += 1; return 0; });
+define('setTimeout', (fn, ms) => { later.push([fn, ms]); return later.length; });
+define('clearTimeout', () => {});
+define('fetch', (address, options) => {
   calls.fetched.push(address);
+  if (address === '/api/wall/hello') {
+    calls.hellos.push(JSON.parse(options.body));
+    return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true }) });
+  }
   if (want.serverDown) return Promise.reject(new Error('down'));
   return Promise.resolve({ ok: true, json: () => Promise.resolve({ v: want.serverV || 'A' }) });
 });
 if (want.pageV) window.SKYDEX_V = want.pageV;
+if (want.sky) {
+  // what the page's own script provides: the state, where each world opens, and the way to a view
+  define('SkyDex', want.sky);
+  window.homeViewOf = (mode) => (want.homes || {})[mode] || 'contacts';
+  window.showView = (view) => { calls.views.push(view); want.sky.currentView = view; };
+}
 
 require(path.join(__dirname, '..', 'static', 'js', 'wall.js'));
 
@@ -60,17 +81,22 @@ function click(href) {
   };
   (handlers.click || []).forEach((fn) => fn(event));
 }
+const pause = () => new Promise((r) => reallyWait(r, 5));
 
 (async () => {
   const out = { on: !!(window.Wall && window.Wall.on), classes: [...classes], meta: meta.content };
+  out.asked_later = later.map((x) => x[1]);
+  for (const step of want.steps || []) {
+    if (step[0] === 'later') { later.splice(0).forEach((x) => x[0]()); await pause(); }   // run what was put off
+    else if (!out.on) continue;
+    else if (step[0] === 'size') window.Wall.setSize(step[1]);
+    else if (step[0] === 'step') window.Wall.step(step[1]);
+    else if (step[0] === 'click') click(step[1]);
+    else if (step[0] === 'ping') { window.Wall._ping(); await pause(); }
+    else if (step[0] === 'idle') window.Wall._idle(step[1]);
+    else if (step[0] === 'tick') { window.Wall._tick(); await pause(); }
+  }
   if (out.on) {
-    for (const step of want.steps || []) {
-      if (step[0] === 'size') window.Wall.setSize(step[1]);
-      else if (step[0] === 'click') click(step[1]);
-      else if (step[0] === 'ping') { window.Wall._ping(); await new Promise((r) => setTimeout(r, 5)); }
-      else if (step[0] === 'idle') window.Wall._idle(step[1]);
-      else if (step[0] === 'tick') { window.Wall._tick(); await new Promise((r) => setTimeout(r, 5)); }
-    }
     out.meta = meta.content;
     out.size = window.Wall.size();
     out.rows = window.Wall.drawerRows();

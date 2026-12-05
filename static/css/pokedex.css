@@ -3773,6 +3773,36 @@ body.sea-mode #kbdr-btn, body.sea-mode #replay-btn { display: none; }  /* air-on
   border: 2px solid #23282f;
   background: #0b0e13;
 }
+
+/* The forecast's two panes. With the Weather Station showing, the view is exactly as tall as
+   the screen has room for and does not scroll: a finger on the map moves the map, and there is
+   nothing underneath it to get stuck above. */
+.fc-toggle { margin-bottom: 10px; }
+#fc-pane-days[hidden], #fc-pane-station[hidden] { display: none; }
+#view-atmo-forecast.station-on.active {
+  display: flex; flex-direction: column;
+  overflow: hidden; padding-bottom: 12px;
+}
+#view-atmo-forecast.station-on .screen-header,
+#view-atmo-forecast.station-on .fc-toggle,
+#view-atmo-forecast.station-on .tuner-row { flex: 0 0 auto; }
+#view-atmo-forecast.station-on #atmo-forecast-content,
+#view-atmo-forecast.station-on #fc-pane-station,
+#view-atmo-forecast.station-on #windy-holder {
+  flex: 1 1 auto; min-height: 0;
+  display: flex; flex-direction: column;
+}
+#view-atmo-forecast.station-on #windy-frame { flex: 1 1 auto; height: auto; min-height: 180px; }
+#view-atmo-forecast.station-on .tuner-row { margin-bottom: 8px; }
+#fc-pane-station .band-chip { min-height: 36px; padding-left: 14px; padding-right: 14px; }
+
+/* Ten days read as ten: two rows of five on a tablet or a kiosk, one row on a big screen. */
+@media (min-width: 700px) {
+  #fc-pane-days .fc-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (min-width: 1500px) and (orientation: landscape) {
+  #fc-pane-days .fc-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+}
 @media (min-width: 1500px) and (orientation: landscape) {
   #windy-frame { height: 560px; }
   .robot-card b { font-size: 26px; }

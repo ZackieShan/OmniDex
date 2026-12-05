@@ -508,7 +508,7 @@ function updateClock() {
 
   // World strip refreshes on the minute (cheap; Intl does the DST math).
   const wc = document.getElementById('world-clocks');
-  if (wc && (now.getSeconds() === 0 || !wc.innerHTML)) {
+  if (wc && (now.getSeconds() === 0 || !wc.children.length)) {
     wc.innerHTML = WORLD_CLOCKS.map(([name, tz]) => {
       const t = now.toLocaleTimeString('en-GB',
         { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz });
@@ -693,6 +693,12 @@ function toggleMode() {
   setMode(SkyDex.mode === 'air' ? 'sea' : 'air');
 }
 
+/** The view each world opens on: the live view for Sky and Sea, and each other world's
+ *  most-loved one (Forecast, Grand Central, Radio). A screen left alone comes back here too. */
+function homeViewOf(mode) {
+  return { atmo: 'atmo-forecast', land: 'land-history', ether: 'ether-tuner' }[mode] || 'contacts';
+}
+
 function setMode(mode) {
   SkyDex.mode = mode;
   _trails = {};   // don't carry map breadcrumbs across air/sea
@@ -719,8 +725,7 @@ function setMode(mode) {
     SkyDex.factIndex = 0;
     updateTicker();
     fetchFacts();
-    // Each world opens on its most-loved view: Forecast, Grand Central, Radio.
-    showView(mode === 'atmo' ? 'atmo-forecast' : mode === 'land' ? 'land-history' : 'ether-tuner');
+    showView(homeViewOf(mode));
     return;
   }
 
@@ -3112,7 +3117,7 @@ function renderForecast(d) {
 
   if (!periods.length) {
     html += '<div class="ds-empty">Forecast unavailable right now.</div>';
-    el.innerHTML = html;
+    _mountForecast(el, html, d);
     return;
   }
 
@@ -3178,13 +3183,6 @@ function renderForecast(d) {
       }).join('') + '</div>';
   }
 
-  // --- Home Weather Station: the living Windy map, front and center ---
-  window._forecastHome = d.home || { lat: 41.1635, lon: -73.1262 };
-  html += `<div class="dex-section-title">Home Weather Station</div>
-    <div id="windy-holder"></div>
-    <div class="atmo-sub" style="margin:4px 0 12px;">Live wind flowing over the house —
-    tap the chips for rain radar, gusts, temperature &amp; clouds.</div>`;
-
   // --- Serious weather elsewhere in the country ---
   if ((d.national || []).length) {
     html += `<div class="dex-section-title">Around the Country</div>` +
@@ -3194,11 +3192,60 @@ function renderForecast(d) {
       `<div class="atmo-sub" style="margin-top:3px;">Most serious active NWS alerts nationwide.</div>`;
   }
 
-  el.innerHTML = html;
-  openWindy(window._windyLayer || 'wind', true);
+  _mountForecast(el, html, d);
 }
 
-// --- Home Weather Station (Windy embed — always mounted on the forecast) ---
+// --- The forecast's two panes -------------------------------------------------
+// The ten-day forecast is what the view opens on, every time. The Home Weather Station (a live
+// map you can drag and zoom) has a pane of its own, exactly as tall as the screen has room for.
+// It used to sit in the middle of the forecast page, taller than the screen, where it took
+// every finger that tried to scroll past it.
+let _fcPane = 'days';
+
+function _mountForecast(el, daysHtml, d) {
+  window._forecastHome = d.home || window._forecastHome || window.SKYDEX_HOME;
+  const days = document.getElementById('fc-pane-days');
+  if (days && document.getElementById('fc-pane-station')) {
+    // The quarter-hourly refresh: new numbers for the ten-day pane, and a map somebody may be
+    // in the middle of looking at is left as it is.
+    days.innerHTML = daysHtml;
+    return;
+  }
+  el.innerHTML = `<div class="radar-toggle fc-toggle">
+      <button id="fc-tab-days" class="rt-btn" onclick="showForecastPane('days')">10-Day Forecast</button>
+      <button id="fc-tab-station" class="rt-btn" onclick="showForecastPane('station')">Weather Station</button>
+    </div>
+    <div id="fc-pane-days">${daysHtml}</div>
+    <div id="fc-pane-station" hidden><div id="windy-holder"></div></div>`;
+  showForecastPane(_fcPane, true);
+}
+
+function showForecastPane(pane, quiet) {
+  _fcPane = pane === 'station' ? 'station' : 'days';
+  const station = _fcPane === 'station';
+  const view = document.getElementById('view-atmo-forecast');
+  if (view) view.classList.toggle('station-on', station);
+  const tabDays = document.getElementById('fc-tab-days');
+  const tabStation = document.getElementById('fc-tab-station');
+  if (tabDays) tabDays.classList.toggle('active', !station);
+  if (tabStation) tabStation.classList.toggle('active', station);
+  const paneDays = document.getElementById('fc-pane-days');
+  const paneStation = document.getElementById('fc-pane-station');
+  if (paneDays) paneDays.hidden = station;
+  if (paneStation) paneStation.hidden = !station;
+  if (!quiet && window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
+  if (station) openWindy(window._windyLayer || 'wind', true);
+  else closeWindy();
+  if (view) view.scrollTop = 0;
+}
+
+/** Take the live map off the page: it only draws while somebody has its pane open. */
+function closeWindy() {
+  const holder = document.getElementById('windy-holder');
+  if (holder && holder.firstChild) holder.innerHTML = '';
+}
+
+// --- Home Weather Station (Windy embed, on its own pane of the forecast) ---
 const WINDY_LAYERS = [['wind', 'Wind'], ['rain', 'Rain'], ['gust', 'Gusts'],
                       ['temp', 'Temp'], ['clouds', 'Clouds']];
 
@@ -3297,7 +3344,8 @@ function showView(viewName) {
   if (viewName === 'atmo') fetchAtmo();
   if (viewName === 'atmo-guide') fetchSkyGuide();
   if (viewName === 'atmo-storms' && window.fetchStorms) fetchStorms();
-  if (viewName === 'atmo-forecast') fetchForecast();
+  if (viewName === 'atmo-forecast') { showForecastPane('days', true); fetchForecast(); }
+  else closeWindy();
   if (viewName === 'land' && window.fetchLand) fetchLand();
   if (viewName === 'land-dex' && window.fetchLandDex) fetchLandDex();
   if (viewName === 'land-road' && window.fetchLandRoad) fetchLandRoad();

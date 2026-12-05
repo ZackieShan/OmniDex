@@ -1,5 +1,6 @@
 """OmniDex on a tablet on the wall: the address that switches it on, the question the tablet
-keeps asking the server, and what the page's own script does on a made-up tablet."""
+keeps asking the server, what a screen tells the server about itself, and what the page's own
+script does on a made-up screen."""
 import asyncio
 import json
 import re
@@ -69,7 +70,74 @@ def test_the_wall_sheet_touches_nothing_outside_wall_mode():
         assert selector.startswith("html.wall") or selector.startswith("#wall-note") or selector.startswith(".wall-size"), selector
 
 
-# ---- the page's part, on a made-up tablet ----------------------------------
+# ---- what a screen says about itself -----------------------------------------
+
+class Sent:
+    """A request as the route sees it: some headers and a body."""
+
+    def __init__(self, body, length=None):
+        self.raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.headers = {"content-length": str(len(self.raw) if length is None else length)}
+
+    async def body(self):
+        return self.raw
+
+
+def said(**more):
+    report = {"id": "abc12345", "wall": True, "size": 1024, "want": 1024, "sw": 1280, "sh": 800, "dpr": 1.5,
+              "iw": 1024, "ih": 640, "meta": "width=1024, user-scalable=no, viewport-fit=cover",
+              "ua": "MadeUpBrowser/1.0 (a test tablet)", "path": "/", "orient": "landscape-primary"}
+    report.update(more)
+    return report
+
+
+def test_a_screen_report_is_kept_in_memory_and_listed_newest_first(monkeypatch):
+    monkeypatch.setattr(api, "_SCREENS", {})
+    assert asyncio.run(api.wall_hello(Sent(said()))) == {"ok": True}
+    assert asyncio.run(api.wall_hello(Sent(said(id="zzz99999", wall=False, iw=390)))) == {"ok": True}
+    assert asyncio.run(api.wall_hello(Sent(said(iw=900, size=900)))) == {"ok": True}      # the first screen again
+    listed = asyncio.run(api.wall_screens())["screens"]
+    assert [row["id"] for row in listed] == ["abc12345", "zzz99999"]                        # one row a screen, newest first
+    assert listed[0]["iw"] == 900 and listed[0]["size"] == 900 and listed[0]["wall"] is True
+    assert listed[0]["ua"] == "MadeUpBrowser/1.0 (a test tablet)"
+    assert 0 <= listed[0]["ago"] < 5 and "at" in listed[0]
+
+
+def test_only_what_a_report_may_hold_is_kept(monkeypatch):
+    monkeypatch.setattr(api, "_SCREENS", {})
+    odd = said(sw="1280", sh=float("nan"), dpr=True, iw=10 ** 9, wall="yes", ua="x" * 900 + "\n\x00tail",
+               secret="keep me out", nested={"a": 1})
+    assert asyncio.run(api.wall_hello(Sent(json.dumps(odd).encode()))) == {"ok": True}
+    row = asyncio.run(api.wall_screens())["screens"][0]
+    assert "secret" not in row and "nested" not in row
+    assert "sw" not in row and "sh" not in row and "dpr" not in row and "iw" not in row     # not plain, sane numbers
+    assert "wall" not in row                                                              # not a yes/no
+    assert len(row["ua"]) == 300 and "\n" not in row["ua"]
+
+
+def test_reports_that_are_not_reports_are_refused(monkeypatch):
+    monkeypatch.setattr(api, "_SCREENS", {})
+    refused = {"ok": False}
+    assert asyncio.run(api.wall_hello(Sent(b"not json"))) == refused
+    assert asyncio.run(api.wall_hello(Sent([1, 2, 3]))) == refused
+    assert asyncio.run(api.wall_hello(Sent(said(id="../etc")))) == refused
+    assert asyncio.run(api.wall_hello(Sent(said(id="ABC12345")))) == refused
+    assert asyncio.run(api.wall_hello(Sent(said(id=12345678)))) == refused
+    assert asyncio.run(api.wall_hello(Sent(said(ua="y" * 5000)))) == refused               # too long to be one
+    assert asyncio.run(api.wall_hello(Sent(said(), length=10 ** 7))) == refused            # says it is huge: not read
+    assert asyncio.run(api.wall_screens())["screens"] == []
+
+
+def test_only_the_newest_screens_are_kept(monkeypatch):
+    monkeypatch.setattr(api, "_SCREENS", {})
+    for n in range(api._SCREENS_KEPT + 6):
+        assert asyncio.run(api.wall_hello(Sent(said(id="screen%02d" % n)))) == {"ok": True}
+    listed = asyncio.run(api.wall_screens())["screens"]
+    assert len(listed) == api._SCREENS_KEPT
+    assert listed[0]["id"] == "screen%02d" % (api._SCREENS_KEPT + 5) and listed[-1]["id"] == "screen06"
+
+
+# ---- the page's part, on a made-up screen ------------------------------------
 
 def tablet(**want):
     if not NODE:
@@ -87,20 +155,22 @@ AS_IT_WAS = "width=device-width, initial-scale=1.0, user-scalable=no, viewport-f
 def test_opened_once_it_stays_on_and_the_address_is_tidied():
     first = tablet(search="?wall=1")
     assert first["on"] and first["classes"] == ["wall"]
-    assert first["kept"] == {"omnidex_wall": "1"}
+    assert first["kept"]["omnidex_wall"] == "1"
     assert first["calls"]["shown"] == "/"                       # ?wall=1 does not stay in the address
     later = tablet(kept={"omnidex_wall": "1"})
     assert later["on"] and later["classes"] == ["wall"]
 
 
 def test_an_ordinary_screen_is_left_exactly_as_it_was():
-    plain = tablet()
+    plain = tablet(steps=[["later"]])
     assert not plain["on"] and plain["classes"] == [] and plain["meta"] == AS_IT_WAS
-    assert plain["calls"]["timers"] == 0 and plain["calls"]["fetched"] == []
+    assert plain["calls"]["intervals"] == 0                      # nothing keeps running
+    assert plain["calls"]["fetched"] == ["/api/wall/hello"]      # it says once what it is drawing on, and no more
+    assert plain["asked_later"] == [4000]
 
 
 def test_it_can_be_switched_off_again():
-    off = tablet(search="?wall=0", kept={"omnidex_wall": "1", "omnidex_wall_size": "large"})
+    off = tablet(search="?wall=0", kept={"omnidex_wall": "1", "omnidex_wall_size": "900"})
     assert not off["on"] and off["classes"] == [] and off["meta"] == AS_IT_WAS
     assert "omnidex_wall" not in off["kept"]
 
@@ -111,33 +181,65 @@ def test_with_storage_switched_off_the_address_still_decides():
     assert not tablet(storageOff=True)["on"]
 
 
-def test_the_page_is_laid_out_narrower_and_scaled_up_to_the_glass():
+def test_the_page_is_laid_out_at_the_kiosk_width_and_scaled_to_the_glass():
     assert tablet(search="?wall=1", screen=[1280, 800])["meta"] == "width=1024" + SCALED
     assert tablet(search="?wall=1", screen=[1440, 900])["meta"] == "width=1024" + SCALED
     assert tablet(search="?wall=1", screen=[800, 1280])["meta"] == "width=700" + SCALED      # upright
     assert tablet(search="?wall=1", screen=[900, 1440])["meta"] == "width=700" + SCALED
 
 
-def test_it_only_ever_scales_up():
+def test_a_tablet_gets_the_chosen_width_whatever_its_own_pixel_count():
+    # Two 13-inch tablets, one counting 960 pixels across and one 1500: the same step must come
+    # out the same size on the glass, so both are laid out 1024 wide.
+    assert tablet(search="?wall=1", screen=[960, 600])["meta"] == "width=1024" + SCALED
+    assert tablet(search="?wall=1", screen=[1500, 940])["meta"] == "width=1024" + SCALED
+    # ... and every step does something on both
+    assert tablet(search="?wall=1", screen=[960, 600], steps=[["step", -1]])["meta"] == "width=1152" + SCALED
+    assert tablet(search="?wall=1", screen=[960, 600], steps=[["step", 1]])["meta"] == "width=960" + SCALED
+
+
+def test_a_phone_is_only_ever_scaled_up():
     # A phone that opened the wall address keeps its own width: nothing may get smaller.
     assert tablet(search="?wall=1", screen=[390, 844])["meta"] == AS_IT_WAS
     assert tablet(search="?wall=1", screen=[844, 390])["meta"] == AS_IT_WAS
-    # "Small" on a tablet that is exactly that wide changes nothing; on a wider one it still scales up.
-    assert tablet(search="?wall=1", screen=[1280, 800], steps=[["size", "small"]])["meta"] == AS_IT_WAS
-    assert tablet(search="?wall=1", screen=[1440, 900], steps=[["size", "small"]])["meta"] == "width=1280" + SCALED
 
 
-def test_the_size_is_chosen_on_the_tablet_and_remembered():
-    big = tablet(search="?wall=1", steps=[["size", "large"]])
-    assert big["meta"] == "width=900" + SCALED and big["size"] == "large"
-    assert big["kept"]["omnidex_wall_size"] == "large"
-    assert re.search(r'class="drawer-pill on"[^>]*>Large<', big["rows"])
-    assert big["rows"].count('class="drawer-pill on"') == 1
-    again = tablet(kept={"omnidex_wall": "1", "omnidex_wall_size": "large"})
+def test_the_size_is_stepped_on_the_tablet_and_remembered():
+    big = tablet(search="?wall=1", steps=[["step", 1], ["step", 1]])
+    assert big["meta"] == "width=900" + SCALED and big["size"] == 900
+    assert big["kept"]["omnidex_wall_size"] == "900"
+    assert ">114%<" in big["rows"] and big["rows"].count("wall-step") == 2
+    again = tablet(kept={"omnidex_wall": "1", "omnidex_wall_size": "900"})
     assert again["meta"] == "width=900" + SCALED
-    # A size nobody offers is ignored, and a spoiled setting falls back to the middle one.
-    assert tablet(search="?wall=1", steps=[["size", "enormous"]])["size"] == "medium"
+    # the ends of the scale: the button that would go further is switched off, and pressing on stays put
+    most = tablet(search="?wall=1", steps=[["step", 1]] * 12)
+    assert most["size"] == 780 and re.search(r'aria-label="Bigger" disabled', most["rows"])
+    assert not re.search(r'aria-label="Smaller" disabled', most["rows"])
+    least = tablet(search="?wall=1", steps=[["step", -1]] * 12)
+    assert least["size"] == 1440 and re.search(r'aria-label="Smaller" disabled', least["rows"])
+    # a width nobody offers is ignored, and a spoiled setting falls back to the kiosk width
+    assert tablet(search="?wall=1", steps=[["size", 5000]])["size"] == 1024
     assert tablet(kept={"omnidex_wall": "1", "omnidex_wall_size": "enormous"})["meta"] == "width=1024" + SCALED
+
+
+def test_the_three_names_the_first_version_kept_still_mean_their_widths():
+    assert tablet(kept={"omnidex_wall": "1", "omnidex_wall_size": "small"})["meta"] == "width=1280" + SCALED
+    assert tablet(kept={"omnidex_wall": "1", "omnidex_wall_size": "medium"})["meta"] == "width=1024" + SCALED
+    assert tablet(kept={"omnidex_wall": "1", "omnidex_wall_size": "large"})["meta"] == "width=900" + SCALED
+
+
+def test_a_wall_tablet_tells_the_server_what_it_is_drawing_on():
+    seen = tablet(search="?wall=1", screen=[1280, 800], steps=[["step", 1], ["later"]])
+    hellos = seen["calls"]["hellos"]
+    assert hellos, "no report was sent"
+    last = hellos[-1]
+    assert last["wall"] is True and last["size"] == 960 and last["want"] == 960
+    assert last["sw"] == 1280 and last["sh"] == 800 and last["dpr"] == 1.5
+    assert last["meta"] == "width=960" + SCALED and last["path"] == "/"
+    assert re.fullmatch(r"[a-z0-9]{8}", last["id"]) and seen["kept"]["omnidex_screen_id"] == last["id"]
+    assert set(last) <= set(("id",) + api._SCREEN_NUMBERS + api._SCREEN_FLAGS + api._SCREEN_WORDS)   # nothing the server would not keep
+    again = tablet(kept={"omnidex_wall": "1", "omnidex_screen_id": "abc12345"}, steps=[["later"]])
+    assert again["calls"]["hellos"][-1]["id"] == "abc12345"                                         # the same screen next time
 
 
 def test_nothing_leads_out_of_the_app():
@@ -166,3 +268,37 @@ def test_it_never_leaves_for_a_page_the_server_cannot_serve():
     assert down["calls"]["replaced"] is None                # still on the page it had
     up = tablet(kept={"omnidex_wall": "1"}, pathname="/admin", steps=[["idle", 6 * 60000], ["tick"]])
     assert up["calls"]["replaced"] == "/"                   # an idle settings page goes back to the main screen
+
+
+HOMES = {"atmo": "atmo-forecast", "land": "land-history", "ether": "ether-tuner"}
+LEFT_ALONE = [["idle", 6 * 60000], ["tick"]]
+
+
+def test_left_alone_it_returns_to_the_view_its_world_opens_on():
+    # AtmoDex opens on the forecast, so that is where a screen left on another AtmoDex view goes back to.
+    sky = tablet(kept={"omnidex_wall": "1"}, sky={"mode": "atmo", "currentView": "atmo"}, homes=HOMES, steps=LEFT_ALONE)
+    assert sky["calls"]["views"] == ["atmo-forecast"]
+    planes = tablet(kept={"omnidex_wall": "1"}, sky={"mode": "air", "currentView": "dex"}, homes=HOMES, steps=LEFT_ALONE)
+    assert planes["calls"]["views"] == ["contacts"]
+    trains = tablet(kept={"omnidex_wall": "1"}, sky={"mode": "land", "currentView": "land"}, homes=HOMES, steps=LEFT_ALONE)
+    assert trains["calls"]["views"] == ["land-history"]
+    # already there: nothing is touched; and one tidy-up for each time it is left, not one every tick
+    there = tablet(kept={"omnidex_wall": "1"}, sky={"mode": "atmo", "currentView": "atmo-forecast"}, homes=HOMES,
+                   steps=LEFT_ALONE + [["tick"], ["tick"]])
+    assert there["calls"]["views"] == []
+    once = tablet(kept={"omnidex_wall": "1"}, sky={"mode": "sea", "currentView": "stats"}, homes=HOMES,
+                  steps=LEFT_ALONE + [["tick"], ["tick"]])
+    assert once["calls"]["views"] == ["contacts"]
+    # someone is using it: left where it is
+    used = tablet(kept={"omnidex_wall": "1"}, sky={"mode": "atmo", "currentView": "atmo-guide"}, homes=HOMES,
+                  steps=[["idle", 60000], ["tick"]])
+    assert used["calls"]["views"] == []
+
+
+def test_left_on_the_weather_map_it_goes_back_to_the_forecast():
+    on_map = tablet(kept={"omnidex_wall": "1"}, sky={"mode": "atmo", "currentView": "atmo-forecast"}, homes=HOMES,
+                    elements={"view-atmo-forecast": ["view", "active", "station-on"]}, steps=LEFT_ALONE)
+    assert on_map["calls"]["views"] == ["atmo-forecast"]        # showing the view again puts the ten-day pane back
+    on_days = tablet(kept={"omnidex_wall": "1"}, sky={"mode": "atmo", "currentView": "atmo-forecast"}, homes=HOMES,
+                     elements={"view-atmo-forecast": ["view", "active"]}, steps=LEFT_ALONE)
+    assert on_days["calls"]["views"] == []
