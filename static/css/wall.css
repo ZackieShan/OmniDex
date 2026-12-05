@@ -14,10 +14,12 @@
    keeps on <html>, not asked with @media: on a browser that ignores the page's
    width setting the page is zoomed instead, and a zoomed page still reports the
    window's own width to @media.
-     wall-wide     laid out wider than 640 (so: not the phone layout)
-     wall-kiosk    641 to 1024: the old kiosk's width or less
-     wall-narrow   641 to 880: the header is fitted to less room
-     wall-tight    641 to 720
+     wall-wide     the tablet layout: laid out wider than 640, or zoomed (a zoomed
+                   page never gets the phone layout)
+     wall-kiosk    up to 1024: the old kiosk's width or less
+     wall-narrow   up to 880: the header is fitted to less room
+     wall-tight    up to 720
+     wall-slim     up to 630 (zoomed pages only)
      wall-zoom     the page is zoomed by --wall-zoom
    ============================================================================= */
 
@@ -141,6 +143,8 @@ html.wall.wall-wide .band-chip, html.wall.wall-wide #fc-pane-station .band-chip 
 html.wall.wall-wide .tuner-row { gap: 8px; }
 
 html.wall.wall-tight #audio-indicator { display: none; }          /* as on a phone: sound effects stay in Settings */
+html.wall.wall-slim .clock-date { display: none; }                /* the time stays, the date gives way to the five modes */
+html.wall.wall-slim #status-bar { padding: 0 10px; gap: 6px; }
 
 /* ---- less room across (a tablet hung upright, or the biggest sizes on its side):
         the header and the weather line are fitted to it ---- */

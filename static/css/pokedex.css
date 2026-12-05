@@ -3796,12 +3796,20 @@ body.sea-mode #kbdr-btn, body.sea-mode #replay-btn { display: none; }  /* air-on
 #view-atmo-forecast.station-on .tuner-row { margin-bottom: 8px; }
 #fc-pane-station .band-chip { min-height: 36px; padding-left: 14px; padding-right: 14px; }
 
-/* Ten days read as ten: two rows of five on a tablet or a kiosk, one row on a big screen. */
-@media (min-width: 700px) {
+/* Ten days read as ten: two rows of five on a tablet or a kiosk, one row on a big screen.
+   (Asked of the page's own width, not the window's: a zoomed page is narrower than its window.) */
+#atmo-forecast-content { container-type: inline-size; }
+@container (min-width: 620px) {
   #fc-pane-days .fc-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
-@media (min-width: 1500px) and (orientation: landscape) {
+@container (min-width: 1400px) {
   #fc-pane-days .fc-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+}
+
+/* Upright screens: the list under the map is as wide as the map (it used to stop at its cards' own width). */
+@media (orientation: portrait) {
+  .live-layout { align-items: stretch; }
+  .live-list { width: 100%; }
 }
 @media (min-width: 1500px) and (orientation: landscape) {
   #windy-frame { height: 560px; }

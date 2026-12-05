@@ -242,11 +242,33 @@ def test_the_layout_is_told_how_wide_it_is():
     assert upright["classes"] == ["wall", "wall-kiosk", "wall-narrow", "wall-tight", "wall-wide"]
     phone_layout = tablet(search="?wall=1", screen=[800, 1280], steps=[["ready"], ["step", 1], ["step", 1], ["later"]])   # 615 across
     assert phone_layout["classes"] == ["wall"]                                                # the phone sheet takes over
-    # a zoomed page cannot switch to the phone layout, so upright it stops getting narrower at 656
+    # A zoomed page never gets the phone layout, so there the tablet layout carries on below 640
+    # (with the header fitted further) and stops getting narrower at 560.
+    step_up = tablet(search="?wall=1", screen=[686, 1098], ignoresWidth=True, steps=[["ready"], ["step", 1], ["step", 1], ["later"]])
+    assert step_up["state"]["laidOut"] == 615 and step_up["zoom"] == "1.1154"
+    assert step_up["classes"] == ["wall", "wall-kiosk", "wall-narrow", "wall-slim", "wall-tight", "wall-wide", "wall-zoom"]
     zoomed = tablet(search="?wall=1", screen=[686, 1098], ignoresWidth=True, steps=[["ready"]] + [["step", 1]] * 9 + [["later"]])
-    assert zoomed["state"]["laidOut"] == 656 and "wall-wide" in zoomed["classes"]
+    assert zoomed["state"]["laidOut"] == 560 and "wall-wide" in zoomed["classes"] and "wall-slim" in zoomed["classes"]
+    # upright at 100% that tablet is within a hair of the wanted 700 across: left as it is, no zoom
+    as_is = tablet(search="?wall=1", screen=[686, 1098], ignoresWidth=True, steps=[["ready"]])
+    assert as_is["zoom"] == "" and as_is["state"]["laidOut"] == 686
+    assert as_is["classes"] == ["wall", "wall-kiosk", "wall-narrow", "wall-tight", "wall-wide"]
     phone = tablet(search="?wall=1", screen=[390, 844], steps=[["ready"]])
     assert phone["classes"] == ["wall"] and phone["zoom"] == ""                               # a phone is never zoomed
+
+
+def test_which_way_up_is_decided_by_the_majority():
+    # A browser that always claims to be on its side (desktop ones do), in an upright window:
+    # the screen's shape and the window's shape outvote it.
+    liar = tablet(search="?wall=1", screen=[800, 1280], claims="landscape-primary", steps=[["ready"]])
+    assert liar["meta"] == "width=700" + SCALED
+    # A browser that never swaps the screen's width and height (some do not), turned on its side:
+    # what it claims and the window's shape outvote the screen's numbers.
+    fixed = tablet(search="?wall=1", screen=[820, 1180], window=[1180, 820], claims="landscape-primary", steps=[["ready"]])
+    assert fixed["meta"] == "width=1024" + SCALED
+    # ... and upright again
+    upright = tablet(search="?wall=1", screen=[820, 1180], window=[820, 1180], claims="portrait-primary", steps=[["ready"]])
+    assert upright["meta"] == "width=700" + SCALED
 
 
 def test_a_phone_is_only_ever_scaled_up():

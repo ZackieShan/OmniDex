@@ -69,11 +69,20 @@
     return STEPS.indexOf(width) >= 0 ? width : NORMAL;
   }
 
+  // Which way up the glass is. Three things can say, and none is right everywhere (some
+  // browsers never swap the screen's width and height, some always claim to be on their side),
+  // so the majority decides.
   function onItsSide() {
+    var said = 0, sideways = 0;
+    var w = screen.width, h = screen.height;
+    if (w && h && w !== h) { said += 1; if (w > h) sideways += 1; }
     try {
-      if (screen.orientation && screen.orientation.type) return screen.orientation.type.indexOf('landscape') === 0;
-    } catch (e) { /* fall through */ }
-    return (window.innerWidth || screen.width) >= (window.innerHeight || screen.height);
+      var type = screen.orientation && screen.orientation.type;
+      if (type) { said += 1; if (type.indexOf('landscape') === 0) sideways += 1; }
+    } catch (e) { /* not there */ }
+    var iw = window.innerWidth, ih = window.innerHeight;
+    if (iw && ih && iw !== ih) { said += 1; if (iw > ih) sideways += 1; }
+    return said ? sideways * 2 >= said : true;
   }
 
   // The glass's own width in CSS pixels, the way up it is now.
@@ -115,7 +124,7 @@
   // that much larger and told the screen is that much smaller (wall.css, html.wall-zoom).
   var zoom = 1;                 // 1 = the browser did the scaling itself
   var laidOut = 0;              // how wide the page is laid out, in its own pixels
-  var NARROWEST_ZOOMED = 656;   // narrower needs the phone layout, which a zoomed page cannot switch to
+  var NARROWEST_ZOOMED = 560;   // a zoomed page cannot switch to the phone layout; this is as narrow as the tablet one goes
 
   function setZoom(z) {
     var root = document.documentElement;
@@ -134,11 +143,16 @@
   // The style sheet cannot ask how wide a zoomed page is laid out, so it is told here.
   function setTiers(width) {
     var list = document.documentElement.classList;
+    // 640 and narrower is the phone layout's, which has its own sizes. A zoomed page never
+    // gets that layout (the browser still reports the window's own width), so there the
+    // tablet layout carries on below 640.
+    var tablet = width > 640 || zoom !== 1;
     laidOut = width;
-    list.toggle('wall-wide', width > 640);                      // not the phone layout
-    list.toggle('wall-kiosk', width > 640 && width <= 1024);    // the old kiosk's width or less
-    list.toggle('wall-narrow', width > 640 && width <= 880);    // less room across: the header is fitted to it
-    list.toggle('wall-tight', width > 640 && width <= 720);
+    list.toggle('wall-wide', tablet);
+    list.toggle('wall-kiosk', tablet && width <= 1024);    // the old kiosk's width or less
+    list.toggle('wall-narrow', tablet && width <= 880);    // less room across: the header is fitted to it
+    list.toggle('wall-tight', tablet && width <= 720);
+    list.toggle('wall-slim', tablet && width <= 630);
   }
 
   // `sure` = the browser has had time to act on the width setting, so what it reports can be

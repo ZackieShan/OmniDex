@@ -26,7 +26,9 @@ define('location', {
 });
 define('history', { replaceState(a, b, address) { calls.shown = address; } });
 const [sw, sh] = want.screen || [1280, 800];
-define('screen', { width: sw, height: sh, orientation: { type: sw >= sh ? 'landscape-primary' : 'portrait-primary', addEventListener() {} } });
+// want.claims: what the browser says about which way up it is, when that is not simply the screen's shape
+define('screen', { width: sw, height: sh, orientation: { type: want.claims || (sw >= sh ? 'landscape-primary' : 'portrait-primary'), addEventListener() {} } });
+const [ww, wh] = want.window || [sw, sh];     // the window, when it is not simply the screen
 define('devicePixelRatio', 1.5);
 define('navigator', { userAgent: 'MadeUpBrowser/1.0 (a test tablet)', maxTouchPoints: 5 });
 define('matchMedia', () => ({ matches: false }));
@@ -39,10 +41,10 @@ const meta = {
 // the page out that wide; one that ignores it (want.ignoresWidth) keeps the window's own width.
 Object.defineProperty(globalThis, 'innerWidth', { configurable: true, get() {
   const asked = /width=(\d+)/.exec(meta.content);
-  return (!want.ignoresWidth && asked) ? Number(asked[1]) : sw;
+  return (!want.ignoresWidth && asked) ? Number(asked[1]) : ww;
 } });
-define('innerHeight', sh);
-define('outerHeight', sh);
+define('innerHeight', wh);
+define('outerHeight', wh);
 const classes = new Set();
 const rootStyle = { zoom: '', props: {}, setProperty(k, v) { this.props[k] = v; }, removeProperty(k) { delete this.props[k]; } };
 const windowHandlers = {};
