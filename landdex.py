@@ -664,9 +664,38 @@ class RoadClient:
         self.home_lon = home_lon
         self._legs: Dict[str, Dict[str, Any]] = {}   # cache key -> {at, data}
 
+    @staticmethod
+    def _read(url: str) -> Dict[str, Any]:
+        req = urllib.request.Request(url, headers={"User-Agent": "SkyDex/1.0"})
+        with urllib.request.urlopen(req, timeout=14) as resp:
+            return json.load(resp)
+
+    def _by_tomtom(self, a, b, key: str) -> Dict[str, Any]:
+        summ = ((self._read(f"https://api.tomtom.com/routing/1/calculateRoute/"
+                            f"{a[0]},{a[1]}:{b[0]},{b[1]}/json?key={key}&traffic=true").get("routes") or [{}])[0].get("summary") or {})
+        return {"minutes": round(summ["travelTimeInSeconds"] / 60), "delay_min": round((summ.get("trafficDelayInSeconds") or 0) / 60),
+                "miles": round((summ.get("lengthInMeters") or 0) / 1609.34), "live": True}
+
+    def _by_ors(self, a, b, key: str) -> Dict[str, Any]:
+        # openrouteservice moved from api.openrouteservice.org to api.heigit.org in 2026; the old
+        # address answers 410 since that November. Keys carried over.
+        feats = (self._read("https://api.heigit.org/openrouteservice/v2/directions/driving-car"
+                            f"?api_key={key}&start={a[1]},{a[0]}&end={b[1]},{b[0]}").get("features") or [{}])
+        summ = ((feats[0].get("properties") or {}).get("summary") or {})
+        return {"minutes": round(summ["duration"] / 60), "miles": round((summ.get("distance") or 0) / 1609.34), "live": False}
+
+    def _by_osrm(self, a, b, key: str = "") -> Dict[str, Any]:
+        route = ((self._read(f"https://router.project-osrm.org/route/v1/driving/"
+                             f"{a[1]},{a[0]};{b[1]},{b[0]}?overview=false").get("routes") or [{}])[0])
+        return {"minutes": round(route["duration"] / 60), "miles": round((route.get("distance") or 0) / 1609.34), "live": False}
+
     def drive(self, lat: float, lon: float, reverse: bool = False,
               tomtom_key: str = "") -> Dict[str, Any]:
-        """One leg: home->dest (or dest->home when reverse). Cached 30 min."""
+        """One leg: home->dest (or dest->home when reverse). Cached 30 min.
+
+        Each way of asking is tried in turn until one answers: TomTom (live traffic, when a key
+        is saved), openrouteservice (when a key is set), the keyless OSRM demo. One service
+        being away used to blank the whole board."""
         key = f"{lat:.4f},{lon:.4f},{int(reverse)},{bool(tomtom_key)}"
         hit = self._legs.get(key)
         if hit and time.time() - hit["at"] < 1800:
@@ -674,38 +703,17 @@ class RoadClient:
         a = (lat, lon) if reverse else (self.home_lat, self.home_lon)
         b = (self.home_lat, self.home_lon) if reverse else (lat, lon)
         ors_key = os.environ.get("SKYDEX_ORS_KEY", "")
+        ways = ([("tomtom", self._by_tomtom, tomtom_key)] if tomtom_key else []) + \
+               ([("openrouteservice", self._by_ors, ors_key)] if ors_key else []) + [("osrm", self._by_osrm, "")]
         entry: Dict[str, Any] = {"minutes": None, "miles": None, "live": False}
-        try:
-            if tomtom_key:
-                url = (f"https://api.tomtom.com/routing/1/calculateRoute/"
-                       f"{a[0]},{a[1]}:{b[0]},{b[1]}/json?key={tomtom_key}&traffic=true")
-                req = urllib.request.Request(url, headers={"User-Agent": "SkyDex/1.0"})
-                with urllib.request.urlopen(req, timeout=14) as resp:
-                    summ = ((json.load(resp).get("routes") or [{}])[0].get("summary") or {})
-                entry["minutes"] = round((summ.get("travelTimeInSeconds") or 0) / 60)
-                entry["delay_min"] = round((summ.get("trafficDelayInSeconds") or 0) / 60)
-                entry["miles"] = round((summ.get("lengthInMeters") or 0) / 1609.34)
-                entry["live"] = True
-            elif ors_key:
-                url = ("https://api.openrouteservice.org/v2/directions/driving-car"
-                       f"?api_key={ors_key}&start={a[1]},{a[0]}&end={b[1]},{b[0]}")
-                req = urllib.request.Request(url, headers={"User-Agent": "SkyDex/1.0"})
-                with urllib.request.urlopen(req, timeout=14) as resp:
-                    feats = (json.load(resp).get("features") or [{}])
-                summ = ((feats[0].get("properties") or {}).get("summary") or {})
-                entry["minutes"] = round((summ.get("duration") or 0) / 60)
-                entry["miles"] = round((summ.get("distance") or 0) / 1609.34)
-            else:
-                url = (f"https://router.project-osrm.org/route/v1/driving/"
-                       f"{a[1]},{a[0]};{b[1]},{b[0]}?overview=false")
-                req = urllib.request.Request(url, headers={"User-Agent": "SkyDex/1.0"})
-                with urllib.request.urlopen(req, timeout=14) as resp:
-                    route = ((json.load(resp).get("routes") or [{}])[0])
-                entry["minutes"] = round((route.get("duration") or 0) / 60)
-                entry["miles"] = round((route.get("distance") or 0) / 1609.34)
-        except Exception as e:
-            logger.debug("drive leg %s failed: %s", key, e)
-        self._legs[key] = {"at": time.time(), "data": entry}
+        for name, ask, its_key in ways:
+            try:
+                entry = ask(a, b, its_key)
+                break
+            except Exception as e:                       # the address may hold a key: say only which and what kind
+                logger.debug("drive leg by %s failed: %s", name, type(e).__name__)
+        # a leg nobody could answer is asked again in five minutes, not thirty
+        self._legs[key] = {"at": time.time() - (0 if entry["minutes"] is not None else 1500), "data": entry}
         return entry
 
     def commutes(self, tomtom_key: str = "") -> Dict[str, List[Dict[str, Any]]]:
