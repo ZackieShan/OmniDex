@@ -27,8 +27,6 @@ define('location', {
 define('history', { replaceState(a, b, address) { calls.shown = address; } });
 const [sw, sh] = want.screen || [1280, 800];
 define('screen', { width: sw, height: sh, orientation: { type: sw >= sh ? 'landscape-primary' : 'portrait-primary', addEventListener() {} } });
-define('innerWidth', sw);
-define('innerHeight', sh);
 define('devicePixelRatio', 1.5);
 define('navigator', { userAgent: 'MadeUpBrowser/1.0 (a test tablet)', maxTouchPoints: 5 });
 define('matchMedia', () => ({ matches: false }));
@@ -37,10 +35,27 @@ const meta = {
   content: 'width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover',
   getAttribute() { return this.content; }, setAttribute(name, value) { this.content = value; },
 };
+// The window's width as the page sees it. A browser that honours the page's width setting lays
+// the page out that wide; one that ignores it (want.ignoresWidth) keeps the window's own width.
+Object.defineProperty(globalThis, 'innerWidth', { configurable: true, get() {
+  const asked = /width=(\d+)/.exec(meta.content);
+  return (!want.ignoresWidth && asked) ? Number(asked[1]) : sw;
+} });
+define('innerHeight', sh);
+define('outerHeight', sh);
 const classes = new Set();
+const rootStyle = { zoom: '', props: {}, setProperty(k, v) { this.props[k] = v; }, removeProperty(k) { delete this.props[k]; } };
+const windowHandlers = {};
 const elements = want.elements || {};   // id -> list of class names, for the few the script looks at
 define('document', {
-  documentElement: { classList: { add: (c) => classes.add(c), contains: (c) => classes.has(c) }, clientWidth: sw, clientHeight: sh },
+  documentElement: {
+    classList: {
+      add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c),
+      toggle: (c, on) => { if (on) classes.add(c); else classes.delete(c); return !!on; },
+    },
+    style: rootStyle, clientWidth: sw, clientHeight: sh,
+  },
+  fullscreenElement: null, fullscreenEnabled: false,
   querySelector: (selector) => (selector.indexOf('viewport') >= 0 ? meta : null),
   addEventListener(name, fn) { (handlers[name] = handlers[name] || []).push(fn); },
   getElementById(id) {
@@ -51,7 +66,7 @@ define('document', {
   visibilityState: 'visible',
   body: null,
 });
-window.addEventListener = () => {};
+window.addEventListener = (name, fn) => { (windowHandlers[name] = windowHandlers[name] || []).push(fn); };
 define('setInterval', () => { calls.intervals += 1; return 0; });
 define('setTimeout', (fn, ms) => { later.push([fn, ms]); return later.length; });
 define('clearTimeout', () => {});
@@ -88,6 +103,8 @@ const pause = () => new Promise((r) => reallyWait(r, 5));
   out.asked_later = later.map((x) => x[1]);
   for (const step of want.steps || []) {
     if (step[0] === 'later') { later.splice(0).forEach((x) => x[0]()); await pause(); }   // run what was put off
+    else if (step[0] === 'ready') { (handlers.DOMContentLoaded || []).forEach((fn) => fn()); }   // the page has been read
+    else if (step[0] === 'resize') { (windowHandlers.resize || []).forEach((fn) => fn()); }
     else if (!out.on) continue;
     else if (step[0] === 'size') window.Wall.setSize(step[1]);
     else if (step[0] === 'step') window.Wall.step(step[1]);
@@ -103,6 +120,9 @@ const pause = () => new Promise((r) => reallyWait(r, 5));
     out.state = window.Wall._state();
     out.opened = window.open('https://elsewhere.test/');
   }
+  out.classes = [...classes].sort();
+  out.zoom = rootStyle.zoom;
+  out.zoomVar = rootStyle.props['--wall-zoom'] || '';
   out.kept = kept;
   out.calls = calls;
   console.log(JSON.stringify(out));

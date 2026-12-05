@@ -3783,7 +3783,7 @@ body.sea-mode #kbdr-btn, body.sea-mode #replay-btn { display: none; }  /* air-on
   display: flex; flex-direction: column;
   overflow: hidden; padding-bottom: 12px;
 }
-#view-atmo-forecast.station-on .screen-header,
+#view-atmo-forecast.station-on .screen-header { display: none; }   /* the two tabs say where this is; the map gets the room */
 #view-atmo-forecast.station-on .fc-toggle,
 #view-atmo-forecast.station-on .tuner-row { flex: 0 0 auto; }
 #view-atmo-forecast.station-on #atmo-forecast-content,
@@ -3792,7 +3792,7 @@ body.sea-mode #kbdr-btn, body.sea-mode #replay-btn { display: none; }  /* air-on
   flex: 1 1 auto; min-height: 0;
   display: flex; flex-direction: column;
 }
-#view-atmo-forecast.station-on #windy-frame { flex: 1 1 auto; height: auto; min-height: 180px; }
+#view-atmo-forecast.station-on #windy-frame { flex: 1 1 auto; height: auto; min-height: 140px; }
 #view-atmo-forecast.station-on .tuner-row { margin-bottom: 8px; }
 #fc-pane-station .band-chip { min-height: 36px; padding-left: 14px; padding-right: 14px; }
 

@@ -544,8 +544,9 @@ async def wall_ping() -> Response:
 # Held in memory only. It is never written to disk and is gone when the server restarts.
 _SCREENS: Dict[str, Dict[str, Any]] = {}
 _SCREENS_KEPT = 24
-_SCREEN_NUMBERS = ("size", "want", "sw", "sh", "dpr", "iw", "ih", "ow", "oh", "vvw", "vvh", "vvs", "cw", "ch", "touch")
-_SCREEN_FLAGS = ("wall", "awake", "coarse", "standalone")
+_SCREEN_NUMBERS = ("size", "want", "sw", "sh", "dpr", "iw", "ih", "ow", "oh", "vvw", "vvh", "vvs", "cw", "ch", "touch",
+                   "zoom", "ew")
+_SCREEN_FLAGS = ("wall", "awake", "coarse", "standalone", "full")
 _SCREEN_WORDS = ("meta", "path", "orient", "ua")
 
 

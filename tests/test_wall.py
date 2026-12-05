@@ -154,11 +154,11 @@ AS_IT_WAS = "width=device-width, initial-scale=1.0, user-scalable=no, viewport-f
 
 def test_opened_once_it_stays_on_and_the_address_is_tidied():
     first = tablet(search="?wall=1")
-    assert first["on"] and first["classes"] == ["wall"]
+    assert first["on"] and first["classes"] == ["wall", "wall-kiosk", "wall-wide"]
     assert first["kept"]["omnidex_wall"] == "1"
     assert first["calls"]["shown"] == "/"                       # ?wall=1 does not stay in the address
     later = tablet(kept={"omnidex_wall": "1"})
-    assert later["on"] and later["classes"] == ["wall"]
+    assert later["on"] and later["classes"] == ["wall", "wall-kiosk", "wall-wide"]
 
 
 def test_an_ordinary_screen_is_left_exactly_as_it_was():
@@ -196,6 +196,57 @@ def test_a_tablet_gets_the_chosen_width_whatever_its_own_pixel_count():
     # ... and every step does something on both
     assert tablet(search="?wall=1", screen=[960, 600], steps=[["step", -1]])["meta"] == "width=1152" + SCALED
     assert tablet(search="?wall=1", screen=[960, 600], steps=[["step", 1]])["meta"] == "width=960" + SCALED
+
+
+def test_a_browser_that_ignores_the_width_setting_is_zoomed_instead():
+    # Chrome on a big tablet lays every page out at the window's own width, whatever the page
+    # asks for. The same picture is then reached by zoom: 1098 pixels of window, 1024 of layout.
+    deaf = tablet(search="?wall=1", screen=[1098, 686], ignoresWidth=True, steps=[["ready"]])
+    assert deaf["zoom"] == "1.0723" and deaf["zoomVar"] == "1.0723"
+    assert deaf["classes"] == ["wall", "wall-kiosk", "wall-wide", "wall-zoom"]
+    assert deaf["state"]["laidOut"] == 1024
+    assert deaf["kept"]["omnidex_wall_fit"] == "zoom"
+    # every step of the size now does something there too, and the layout is told how wide it is
+    bigger = tablet(search="?wall=1", screen=[1098, 686], ignoresWidth=True, steps=[["ready"], ["step", 1], ["step", 1], ["later"]])
+    assert bigger["size"] == 900 and bigger["zoom"] == "1.22" and bigger["state"]["laidOut"] == 900
+    biggest = tablet(search="?wall=1", screen=[1098, 686], ignoresWidth=True, steps=[["ready"]] + [["step", 1]] * 9 + [["later"]])
+    assert biggest["size"] == 780 and biggest["state"]["laidOut"] == 780
+    assert biggest["classes"] == ["wall", "wall-kiosk", "wall-narrow", "wall-wide", "wall-zoom"]   # the header's narrow fitting
+    smaller = tablet(search="?wall=1", screen=[1098, 686], ignoresWidth=True, steps=[["ready"], ["step", -1], ["step", -1], ["later"]])
+    assert smaller["size"] == 1280 and smaller["zoom"] == "0.8578" and smaller["state"]["laidOut"] == 1280
+    assert smaller["classes"] == ["wall", "wall-wide", "wall-zoom"]                         # wider than the kiosk: its frame keeps its border
+
+
+def test_the_way_that_worked_is_remembered_for_the_first_frame():
+    # Next time the zoom is on before the page is read (no jump), and it is checked again afterwards.
+    before = tablet(kept={"omnidex_wall": "1", "omnidex_wall_fit": "zoom"}, screen=[1098, 686], ignoresWidth=True)
+    assert before["zoom"] == "1.0723" and "wall-zoom" in before["classes"]
+    # A browser that honours the setting after all (the app was moved to another browser, say) drops the zoom.
+    changed = tablet(kept={"omnidex_wall": "1", "omnidex_wall_fit": "zoom"}, screen=[1280, 800], steps=[["ready"]])
+    assert changed["zoom"] == "" and changed["classes"] == ["wall", "wall-kiosk", "wall-wide"]
+    assert "omnidex_wall_fit" not in changed["kept"] and changed["state"]["laidOut"] == 1024
+
+
+def test_a_browser_that_honours_the_setting_is_never_zoomed():
+    for screen in ([1280, 800], [960, 600], [1500, 940], [800, 1280]):
+        fine = tablet(search="?wall=1", screen=screen, steps=[["ready"], ["step", 1], ["later"], ["resize"]])
+        assert fine["zoom"] == "" and "wall-zoom" not in fine["classes"], screen
+        assert "omnidex_wall_fit" not in fine["kept"], screen
+
+
+def test_the_layout_is_told_how_wide_it_is():
+    assert tablet(search="?wall=1", screen=[1280, 800], steps=[["ready"]])["classes"] == ["wall", "wall-kiosk", "wall-wide"]
+    roomy = tablet(search="?wall=1", screen=[1280, 800], steps=[["ready"], ["step", -1], ["later"]])       # 1152 across
+    assert roomy["classes"] == ["wall", "wall-wide"]
+    upright = tablet(search="?wall=1", screen=[800, 1280], steps=[["ready"]])                # 700 across
+    assert upright["classes"] == ["wall", "wall-kiosk", "wall-narrow", "wall-tight", "wall-wide"]
+    phone_layout = tablet(search="?wall=1", screen=[800, 1280], steps=[["ready"], ["step", 1], ["step", 1], ["later"]])   # 615 across
+    assert phone_layout["classes"] == ["wall"]                                                # the phone sheet takes over
+    # a zoomed page cannot switch to the phone layout, so upright it stops getting narrower at 656
+    zoomed = tablet(search="?wall=1", screen=[686, 1098], ignoresWidth=True, steps=[["ready"]] + [["step", 1]] * 9 + [["later"]])
+    assert zoomed["state"]["laidOut"] == 656 and "wall-wide" in zoomed["classes"]
+    phone = tablet(search="?wall=1", screen=[390, 844], steps=[["ready"]])
+    assert phone["classes"] == ["wall"] and phone["zoom"] == ""                               # a phone is never zoomed
 
 
 def test_a_phone_is_only_ever_scaled_up():
@@ -236,6 +287,7 @@ def test_a_wall_tablet_tells_the_server_what_it_is_drawing_on():
     assert last["wall"] is True and last["size"] == 960 and last["want"] == 960
     assert last["sw"] == 1280 and last["sh"] == 800 and last["dpr"] == 1.5
     assert last["meta"] == "width=960" + SCALED and last["path"] == "/"
+    assert last["zoom"] == 1 and last["ew"] == 960 and last["full"] is False
     assert re.fullmatch(r"[a-z0-9]{8}", last["id"]) and seen["kept"]["omnidex_screen_id"] == last["id"]
     assert set(last) <= set(("id",) + api._SCREEN_NUMBERS + api._SCREEN_FLAGS + api._SCREEN_WORDS)   # nothing the server would not keep
     again = tablet(kept={"omnidex_wall": "1", "omnidex_screen_id": "abc12345"}, steps=[["later"]])

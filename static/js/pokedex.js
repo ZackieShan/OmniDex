@@ -1065,7 +1065,8 @@ function renderContacts(contacts) {
   if (tops) {
     tops.forEach((top, row) => {
       if (!row.isConnected) return;
-      const shift = top - row.getBoundingClientRect().top;
+      // (measured on the glass; on a zoomed page a move is given in the page's own, smaller pixels)
+      const shift = (top - row.getBoundingClientRect().top) / (document.documentElement.currentCSSZoom || 1);
       if (Math.abs(shift) < 2) return;
       row.style.transition = 'none';
       row.style.transform = `translateY(${shift}px)`;

@@ -5,10 +5,11 @@
  * switches it off again. No other screen is affected.
  *
  * What wall mode does:
- *   - the page is laid out at about the old kiosk's width and the browser scales it to the
- *     glass, so text and buttons are a size a child can read and hit; the size is stepped up
- *     and down in Quick Settings on the tablet itself
- *   - the screen is kept awake
+ *   - the page is laid out at about the old kiosk's width and scaled to the glass, so text and
+ *     buttons are a size a child can read and hit; the size is stepped up and down in Quick
+ *     Settings on the tablet itself. Where the browser ignores the page's width setting (Chrome
+ *     on a big tablet does), the same is done by zooming the page
+ *   - the screen is kept awake, and the first touch hides the tablet's own bars
  *   - nothing leads out of OmniDex: no household app drawer, links to other sites do nothing,
  *     no long-press menu
  *   - it looks after itself: it says so when the server cannot be reached and carries on when
@@ -28,6 +29,7 @@
 
   var KEY = 'omnidex_wall';
   var SIZE_KEY = 'omnidex_wall_size';
+  var FIT_KEY = 'omnidex_wall_fit';      // 'zoom' when this browser ignored the page's width setting last time
   var ID_KEY = 'omnidex_screen_id';
   var OFF = /^(0|off|no|false)$/i;
 
@@ -106,6 +108,62 @@
     if (meta.getAttribute('content') !== content) meta.setAttribute('content', content);
   }
 
+  // Fitting the page to the glass. Two ways lead there. A browser that honours the page's
+  // width setting lays the page out at the chosen width and scales it by itself. One that
+  // ignores the setting (Chrome on a big tablet asks every site for its "desktop" version and
+  // lays it out at the window's own width) gets the same picture by zoom: the page is drawn
+  // that much larger and told the screen is that much smaller (wall.css, html.wall-zoom).
+  var zoom = 1;                 // 1 = the browser did the scaling itself
+  var laidOut = 0;              // how wide the page is laid out, in its own pixels
+  var NARROWEST_ZOOMED = 656;   // narrower needs the phone layout, which a zoomed page cannot switch to
+
+  function setZoom(z) {
+    var root = document.documentElement;
+    zoom = z;
+    if (z === 1) {
+      root.style.zoom = '';
+      root.style.removeProperty('--wall-zoom');
+      root.classList.remove('wall-zoom');
+    } else {
+      root.style.zoom = String(z);
+      root.style.setProperty('--wall-zoom', String(z));
+      root.classList.add('wall-zoom');
+    }
+  }
+
+  // The style sheet cannot ask how wide a zoomed page is laid out, so it is told here.
+  function setTiers(width) {
+    var list = document.documentElement.classList;
+    laidOut = width;
+    list.toggle('wall-wide', width > 640);                      // not the phone layout
+    list.toggle('wall-kiosk', width > 640 && width <= 1024);    // the old kiosk's width or less
+    list.toggle('wall-narrow', width > 640 && width <= 880);    // less room across: the header is fitted to it
+    list.toggle('wall-tight', width > 640 && width <= 720);
+  }
+
+  // `sure` = the browser has had time to act on the width setting, so what it reports can be
+  // believed. Until then the page goes by what this browser did the last time.
+  function fit(sure) {
+    applyViewport();
+    var want = wanted(size());
+    var got = window.innerWidth || 0;
+    var tablet = isTablet();
+    var z = 1;
+    if (tablet && got) {
+      if (sure) {
+        var honoured = Math.abs(got - want) <= want * 0.02;
+        if (!honoured) z = got / Math.max(want, NARROWEST_ZOOMED);
+        put(FIT_KEY, honoured ? null : 'zoom');
+      } else if (get(FIT_KEY) === 'zoom') {
+        z = (glassWidth() || got) / Math.max(want, NARROWEST_ZOOMED);
+      }
+    }
+    z = Math.abs(z - 1) < 0.01 ? 1 : Math.round(z * 10000) / 10000;
+    if (z !== zoom) setZoom(z);
+    if (z !== 1) setTiers(Math.round((sure ? got : (glassWidth() || got)) / z));
+    else setTiers((tablet && !sure ? want : got) || want);
+  }
+
   // ---- what this screen is, for the server -------------------------------
   var lock = null;
   var screenId = get(ID_KEY);
@@ -124,7 +182,8 @@
       sw: screen.width, sh: screen.height, dpr: window.devicePixelRatio,
       iw: window.innerWidth, ih: window.innerHeight, ow: window.outerWidth, oh: window.outerHeight,
       vvw: vv.width, vvh: vv.height, vvs: vv.scale, cw: root.clientWidth, ch: root.clientHeight,
-      touch: navigator.maxTouchPoints, awake: !!lock,
+      touch: navigator.maxTouchPoints, awake: !!lock, zoom: zoom, ew: laidOut,
+      full: !!document.fullscreenElement,
       meta: meta ? meta.getAttribute('content') : '', path: location.pathname,
       ua: String(navigator.userAgent || '').slice(0, 300),
     };
@@ -150,16 +209,24 @@
   if (!on) { window.Wall = { on: false, _describe: describe }; return; }
   document.documentElement.classList.add('wall');
 
-  applyViewport();
-  window.addEventListener('orientationchange', function () { setTimeout(applyViewport, 60); });
-  try { if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', applyViewport); } catch (e) { /* not there */ }
+  fit(false);
+  var refit = function () { fit(true); };
+  document.addEventListener('DOMContentLoaded', function () {
+    fit(true);
+    setTimeout(refit, 400);       // and again once the first layout has settled
+    setTimeout(refit, 1500);
+  });
+  window.addEventListener('resize', refit);
+  window.addEventListener('orientationchange', function () { setTimeout(refit, 80); });
+  try { if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', function () { setTimeout(refit, 80); }); } catch (e) { /* not there */ }
   setTimeout(hello, 40000);      // once more, when the size and the wake lock have settled
 
   function setSize(width) {
     width = OLD_NAMES[width] || parseInt(width, 10);
     if (STEPS.indexOf(width) < 0) return;
     put(SIZE_KEY, String(width));
-    applyViewport();
+    fit(false);                   // at once, by what this browser did last time
+    setTimeout(refit, 250);       // then by what it really did
     if (typeof window.renderDrawer === 'function') window.renderDrawer();
     setTimeout(hello, 1500);
   }
@@ -202,6 +269,23 @@
   document.addEventListener('visibilitychange', keepAwake);
   document.addEventListener('pointerdown', keepAwake, { passive: true });
   setInterval(keepAwake, 60000);
+
+  // ---- the whole glass ----------------------------------------------------
+  // A page opened from the home screen still shares the glass with the tablet's status bar and
+  // its buttons. The browser lets a page take the whole screen only when asked from a touch, so
+  // the first touch asks. (Swiping in from the edge brings the bars back.)
+  function fillTheGlass() {
+    var root = document.documentElement;
+    if (document.fullscreenElement || !document.fullscreenEnabled || !root.requestFullscreen) return;
+    if (!(navigator.maxTouchPoints > 0)) return;                               // a touch screen on a wall, not somebody's laptop
+    var windowHeight = window.outerHeight || 0;
+    if (!windowHeight || (screen.height || 0) - windowHeight < 40) return;     // the bars are taking nothing
+    try {
+      var asked = root.requestFullscreen({ navigationUI: 'hide' });
+      if (asked && asked.catch) asked.catch(function () { /* refused: the page works as it is */ });
+    } catch (e) { /* an old browser */ }
+  }
+  document.addEventListener('click', fillTheGlass, true);
 
   // ---- nothing leads out -------------------------------------------------
   function leavesOmniDex(link) {
@@ -317,8 +401,8 @@
   window.Wall = {
     on: true, size: size, setSize: setSize, step: step, steps: STEPS.slice(), drawerRows: drawerRows,
     // for tests and for looking at it by hand
-    _viewportFor: viewportFor, _tick: tick, _ping: ping, _describe: describe, _hello: hello, _state: function () {
-      return { misses: misses, stale: stale, idle: idleFor(), awake: !!lock, leaving: leaving };
+    _viewportFor: viewportFor, _tick: tick, _ping: ping, _describe: describe, _hello: hello, _fit: fit, _state: function () {
+      return { misses: misses, stale: stale, idle: idleFor(), awake: !!lock, leaving: leaving, zoom: zoom, laidOut: laidOut };
     }, _idle: function (ms) { lastTouch = Date.now() - ms; },
   };
 })();

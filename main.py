@@ -683,6 +683,10 @@ def main() -> None:
             port=config.api_port,
             log_level="warning",
             access_log=False,
+            # A screen that is open holds a live feed that never ends by itself. Without a limit
+            # the server waits for every such feed before it stops, so a restart with a screen
+            # open took a minute and a half (until the system killed it) instead of seconds.
+            timeout_graceful_shutdown=3,
         )
     except KeyboardInterrupt:
         logger.info("Shutting down...")

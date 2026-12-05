@@ -23,6 +23,12 @@ other screen is affected. To switch it off again, open the main page with `?wall
   kept on that tablet. A step means the same size on the glass on any tablet, whatever its own
   pixel count; a tablet hung upright gets the same steps a little larger. A phone that opens the
   address is only ever scaled up, never down.
+- **Works where the browser will not scale.** Chrome on a big tablet asks every site for its
+  "desktop" version and then ignores the width a page asks for. Wall mode notices (the window
+  is not the width it asked for) and zooms the page instead; the picture is the same, the steps
+  are the same, and the choice is remembered so later loads start out right.
+- **Uses the whole glass.** The first touch asks the browser for full screen, which hides the
+  tablet's status bar and its buttons. Swiping in from the edge brings them back.
 - **Stays awake.** The page asks the browser to keep the screen on. This needs an `https://`
   address (or the tablet's own setting for staying awake while charging).
 - **Nothing leads out.** The household app drawer is not loaded, links to other sites do
@@ -44,8 +50,8 @@ grown-ups' PIN in Quick Settings, which is a child lock and nothing more.
 ## What each screen tells the server
 
 A few seconds after loading, every page (wall or not) tells the server what it is drawing on:
-the screen's size in pixels, how the page is scaled, the browser's name, and whether wall mode
-and the wake lock are on. This is how the layout gets fitted to the screens a household really
+the screen's size in pixels, how the page is scaled (and by which of the two ways), the
+browser's name, and whether wall mode, full screen and the wake lock are on. This is how the layout gets fitted to the screens a household really
 has, without anybody reading numbers off a tablet. The server keeps the newest report from each
 of the last 24 screens **in memory only**: nothing is written to disk and all of it is gone when
 the server restarts. `GET /api/wall/screens` shows the list.

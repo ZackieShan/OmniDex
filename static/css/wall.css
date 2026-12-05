@@ -4,11 +4,21 @@
    Applies only while <html> carries the class "wall" (see static/js/wall.js): a
    tablet in a frame that shows this app all day. Loaded last, so it wins.
 
-   The page is already scaled up by wall.js (laid out at about the old kiosk's
-   width, drawn across the whole glass). This sheet does the rest: the smallest
-   buttons grow to a size a child's finger hits, the ways out of the app go, and
-   the page stops behaving like a web page under a finger (no text selection,
-   no rubber-band scrolling, no double-tap zoom).
+   The page is already scaled to the glass by wall.js (laid out at about the old
+   kiosk's width). This sheet does the rest: the smallest buttons grow to a size
+   a child's finger hits, the ways out of the app go, and the page stops behaving
+   like a web page under a finger (no text selection, no rubber-band scrolling,
+   no double-tap zoom).
+
+   How wide the page is laid out is told to this sheet by classes that wall.js
+   keeps on <html>, not asked with @media: on a browser that ignores the page's
+   width setting the page is zoomed instead, and a zoomed page still reports the
+   window's own width to @media.
+     wall-wide     laid out wider than 640 (so: not the phone layout)
+     wall-kiosk    641 to 1024: the old kiosk's width or less
+     wall-narrow   641 to 880: the header is fitted to less room
+     wall-tight    641 to 720
+     wall-zoom     the page is zoomed by --wall-zoom
    ============================================================================= */
 
 html.wall, html.wall body { overscroll-behavior: none; }
@@ -19,6 +29,26 @@ html.wall body {
   touch-action: manipulation;
 }
 html.wall input, html.wall textarea { -webkit-user-select: text; user-select: text; }
+
+/* ---- a zoomed page: everything measured against the screen is measured against the
+        screen as the layout sees it (the zoom would otherwise be applied to it a second time) ---- */
+html.wall-zoom {
+  --screen-width: calc(100vw / var(--wall-zoom, 1));
+  --screen-height: calc(100vh / var(--wall-zoom, 1));
+}
+html.wall-zoom .wxa-card { max-height: calc(86vh / var(--wall-zoom, 1)); }
+html.wall-zoom .att-img { max-height: calc(55vh / var(--wall-zoom, 1)); }
+html.wall-zoom #catch-mini { width: min(380px, calc(100vw / var(--wall-zoom, 1) - 16px)); }
+/* what the main sheet does at "max-width: 1024px", for a zoomed page laid out that wide:
+   the red case goes right to the edges of the glass */
+html.wall-zoom.wall-kiosk #pokedex-device { border: none; border-radius: 0; }
+html.wall-zoom.wall-kiosk #pokedex-controls, html.wall-zoom.wall-kiosk #status-bar { border-radius: 0; }
+@media (orientation: portrait) {
+  html.wall-zoom #map, html.wall-zoom #gctmap { height: calc(36vh / var(--wall-zoom, 1)); }
+  html.wall-zoom #roadmap { height: calc(34vh / var(--wall-zoom, 1)); }
+  html.wall-zoom #radiomap { height: calc(32vh / var(--wall-zoom, 1)); }
+  html.wall-zoom #radar { max-width: min(calc(70vw / var(--wall-zoom, 1)), 480px); }
+}
 
 /* ---- no way out of OmniDex ---- */
 html.wall #apps-btn { display: none !important; }                 /* the household app drawer */
@@ -57,85 +87,78 @@ html.wall #settings-drawer {
   overflow-y: auto; overscroll-behavior: contain;
 }
 
-/* ---- bigger things to touch (the phone layout below 641 px already has its own) ---- */
-@media (min-width: 641px) {
+/* ---- bigger things to touch (the phone layout, 640 and narrower, already has its own) ---- */
 
-  html.wall { --bezel-top: 58px; --bezel-bottom: 80px; }
+html.wall.wall-wide { --bezel-top: 58px; --bezel-bottom: 80px; }
 
-  /* header: the modes and the clock keep their room; the other cities' clocks get what is
-     left between them, whole clocks only (one that does not fit drops to a line that is not shown) */
-  html.wall #status-bar { padding: 0 14px; gap: 10px; }
-  html.wall #status-bar > div:first-child, html.wall #status-bar > div:last-child { flex: 0 0 auto; }
-  html.wall #world-clocks {
-    flex: 1 1 0; min-width: 0;
-    flex-wrap: wrap; justify-content: center; align-content: flex-start;
-    height: 1.3em; row-gap: 1.5em;
-  }
-  html.wall #clock-display { white-space: nowrap; }
-  html.wall .mode-switch { border-radius: 14px; }
-  html.wall .mode-seg { min-height: 40px; padding: 0 13px; font-size: 13px; }
-  html.wall #gear-btn, html.wall #voice-mute {
-    width: 42px; height: 42px; flex: 0 0 42px; padding: 0;
-    justify-content: center; border-radius: 10px;
-  }
-  html.wall #gear-btn svg, html.wall #voice-mute svg { width: 22px; height: 22px; }
-  html.wall #gear-btn:active, html.wall #voice-mute:active { background: rgba(255, 255, 255, 0.15); }
-  html.wall #audio-indicator {
-    min-width: 40px; min-height: 40px; margin-left: 0;
-    display: inline-flex; align-items: center; justify-content: center;
-    font-size: 15px;
-  }
-  html.wall #clock-display { font-size: 15px; }
-  html.wall #global-stop { min-height: 40px; padding: 0 14px; font-size: 13px; }
-
-  /* Quick Settings */
-  html.wall #settings-drawer { width: 340px; padding: 10px 12px; }
-  html.wall .drawer-title { font-size: 15px; margin-bottom: 4px; }
-  html.wall .drawer-close { min-width: 40px; min-height: 40px; font-size: 20px; }
-  html.wall .drawer-row { min-height: 44px; padding: 4px; font-size: 15px; }
-  html.wall .drawer-pill { font-size: 12px; padding: 7px 13px; border-radius: 14px; }
-  html.wall .wall-size .wall-step { font-size: 28px; padding: 0 0 3px; }      /* the signs, not the pill's small print */
-
-  /* the shortcut row, the map / radar switch, the map's own buttons */
-  html.wall .action-row { gap: 8px; margin-bottom: 10px; }
-  html.wall .action-row .day-summary-btn { min-height: 40px; padding: 0 15px; font-size: 14px; }
-  html.wall .day-summary-back { min-height: 40px; padding: 0 14px; font-size: 14px; }
-  html.wall .rt-btn { min-height: 42px; font-size: 13px; }
-  html.wall .leaflet-touch .leaflet-bar a,
-  html.wall .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; font-size: 26px; }
-
-  /* bottom bar */
-  html.wall .scroll-btn { width: 64px; height: 31px; font-size: 15px; }
-  html.wall .scroll-pad { gap: 6px; }
-
-  /* rows of choices (map layers, radio bands): each one a finger wide and high */
-  html.wall .band-chip, html.wall #fc-pane-station .band-chip { min-height: 40px; padding: 0 16px; font-size: 14px; }
-  html.wall .tuner-row { gap: 8px; }
+/* header: the modes and the clock keep their room; the other cities' clocks get what is
+   left between them, whole clocks only (one that does not fit drops to a line that is not shown) */
+html.wall.wall-wide #status-bar { padding: 0 14px; gap: 10px; }
+html.wall.wall-wide #status-bar > div:first-child, html.wall.wall-wide #status-bar > div:last-child { flex: 0 0 auto; }
+html.wall.wall-wide #world-clocks {
+  flex: 1 1 0; min-width: 0;
+  flex-wrap: wrap; justify-content: center; align-content: flex-start;
+  height: 1.3em; row-gap: 1.5em;
 }
-
-@media (min-width: 641px) and (max-width: 720px) {
-  html.wall #audio-indicator { display: none; }          /* as on a phone: sound effects stay in Settings */
+html.wall.wall-wide #clock-display { white-space: nowrap; font-size: 15px; }
+html.wall.wall-wide .mode-switch { border-radius: 14px; }
+html.wall.wall-wide .mode-seg { min-height: 40px; padding: 0 13px; font-size: 13px; }
+html.wall.wall-wide #gear-btn, html.wall.wall-wide #voice-mute {
+  width: 42px; height: 42px; flex: 0 0 42px; padding: 0;
+  justify-content: center; border-radius: 10px;
 }
+html.wall.wall-wide #gear-btn svg, html.wall.wall-wide #voice-mute svg { width: 22px; height: 22px; }
+html.wall.wall-wide #gear-btn:active, html.wall.wall-wide #voice-mute:active { background: rgba(255, 255, 255, 0.15); }
+html.wall.wall-wide #audio-indicator {
+  min-width: 40px; min-height: 40px; margin-left: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 15px;
+}
+html.wall.wall-wide #global-stop { min-height: 40px; padding: 0 14px; font-size: 13px; }
+
+/* Quick Settings */
+html.wall.wall-wide #settings-drawer { width: 340px; padding: 10px 12px; }
+html.wall.wall-wide .drawer-title { font-size: 15px; margin-bottom: 4px; }
+html.wall.wall-wide .drawer-close { min-width: 40px; min-height: 40px; font-size: 20px; }
+html.wall.wall-wide .drawer-row { min-height: 44px; padding: 4px; font-size: 15px; }
+html.wall.wall-wide .drawer-pill { font-size: 12px; padding: 7px 13px; border-radius: 14px; }
+html.wall.wall-wide .wall-size .wall-step { font-size: 28px; padding: 0 0 3px; }      /* the signs, not the pill's small print */
+
+/* the shortcut row, the map / radar switch, the map's own buttons */
+html.wall.wall-wide .action-row { gap: 8px; margin-bottom: 10px; }
+html.wall.wall-wide .action-row .day-summary-btn { min-height: 40px; padding: 0 15px; font-size: 14px; }
+html.wall.wall-wide .day-summary-back { min-height: 40px; padding: 0 14px; font-size: 14px; }
+html.wall.wall-wide .rt-btn { min-height: 42px; font-size: 13px; }
+html.wall.wall-wide .leaflet-touch .leaflet-bar a,
+html.wall.wall-wide .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; font-size: 26px; }
+
+/* bottom bar */
+html.wall.wall-wide .scroll-btn { width: 64px; height: 31px; font-size: 15px; }
+html.wall.wall-wide .scroll-pad { gap: 6px; }
+
+/* rows of choices (map layers, radio bands): each one a finger wide and high */
+html.wall.wall-wide .band-chip, html.wall.wall-wide #fc-pane-station .band-chip { min-height: 40px; padding: 0 16px; font-size: 14px; }
+html.wall.wall-wide .tuner-row { gap: 8px; }
+
+html.wall.wall-tight #audio-indicator { display: none; }          /* as on a phone: sound effects stay in Settings */
 
 /* ---- less room across (a tablet hung upright, or the biggest sizes on its side):
         the header and the weather line are fitted to it ---- */
-@media (min-width: 641px) and (max-width: 880px) {
-  html.wall #world-clocks { display: none; }            /* the other cities' clocks do not fit beside five modes */
-  html.wall #status-bar > div:first-child { flex: 1 1 auto; min-width: 0; }
-  html.wall #status-bar > div:last-child { flex: 0 0 auto; }
-  html.wall .mode-seg .dex-sfx { display: none; }       /* "SkyDex" reads "Sky", as on a phone */
-  /* the five modes share whatever room the header has, so none of them can be cut off */
-  html.wall .mode-switch { display: flex; flex: 1 1 auto; min-width: 0; max-width: 460px; }
-  html.wall .mode-seg {
-    flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 14px;
-    white-space: nowrap; overflow: hidden;
-  }
-  /* a long forecast used to slide under the tide: the line scrolls sideways instead */
-  html.wall #weather-strip {
-    flex-wrap: nowrap; flex-shrink: 0;
-    overflow-x: auto; overflow-y: hidden;
-    scrollbar-width: none; touch-action: pan-x; overscroll-behavior-x: contain;
-  }
-  html.wall #weather-strip::-webkit-scrollbar { display: none; }
-  html.wall #weather-strip > * { flex: 0 0 auto; white-space: nowrap; }
+html.wall.wall-narrow #world-clocks { display: none; }            /* the other cities' clocks do not fit beside five modes */
+html.wall.wall-narrow #status-bar > div:first-child { flex: 1 1 auto; min-width: 0; }
+html.wall.wall-narrow #status-bar > div:last-child { flex: 0 0 auto; }
+html.wall.wall-narrow .mode-seg .dex-sfx { display: none; }       /* "SkyDex" reads "Sky", as on a phone */
+/* the five modes share whatever room the header has, so none of them can be cut off */
+html.wall.wall-narrow .mode-switch { display: flex; flex: 1 1 auto; min-width: 0; max-width: 460px; }
+html.wall.wall-narrow .mode-seg {
+  flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 14px;
+  white-space: nowrap; overflow: hidden;
 }
+/* a long forecast used to slide under the tide: the line scrolls sideways instead */
+html.wall.wall-narrow #weather-strip {
+  flex-wrap: nowrap; flex-shrink: 0;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; touch-action: pan-x; overscroll-behavior-x: contain;
+}
+html.wall.wall-narrow #weather-strip::-webkit-scrollbar { display: none; }
+html.wall.wall-narrow #weather-strip > * { flex: 0 0 auto; white-space: nowrap; }
