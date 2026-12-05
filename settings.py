@@ -116,7 +116,7 @@ SPEC: Dict[str, Dict[str, Any]] = {
     "tomtom_key": {
         "default": "", "type": "str", "group": "Road", "restart": False, "secret": True,
         "label": "TomTom API key (optional)",
-        "help": "Free key from developer.tomtom.com unlocks LIVE traffic on the commute cards. Blank = typical times via OSRM."},
+        "help": "A free key from developer.tomtom.com switches the Road view to LIVE traffic: drive times with the delay, incidents minutes old, and every road on the map colored by how it is moving. Blank = typical times, and the older incident list."},
     "road_scanner_url": {
         "default": "", "type": "str", "group": "Road", "restart": False,
         "label": "Scanner stream URL (optional)",

@@ -21,10 +21,11 @@ import logging
 import os
 import threading
 import time
+import urllib.parse
 import urllib.request
 import zipfile
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from receiver import _haversine, _bearing
 
@@ -574,6 +575,7 @@ class LandDexService:
         self.road = RoadClient(home_lat, home_lon)
         self.news = RailNewsClient()
         self.waze = WazeClient(os.environ.get("SKYDEX_RAPIDAPI_KEY", ""))
+        self.tomtom = TomTomTraffic()
         self.nycdot = NycDotClient(os.environ.get("SKYDEX_NYCDOT_KEY", ""))
         self.live = MnrLiveClient(self.gtfs)
         self.road_news = RailNewsClient(url=(
@@ -807,6 +809,179 @@ class WazeClient:
         except OSError:
             pass
         return out
+
+
+class TomTomTraffic:
+    """What is wrong on the road right now, and a live picture of how the traffic is moving,
+    from TomTom with the household's own key (saved in /admin; never in a reply or a log).
+
+    The free allowance (TomTom's price list, late 2026) is counted by the MONTH: 2,500 incident
+    look-ups and 200,000 map tiles. So an incident look-up is kept for 20 minutes and made only
+    when somebody opens the Road view (72 a day at the very most), a tile is kept for 3
+    minutes, and both are counted month by month in a small file: at nine tenths of the
+    allowance this stops asking until the month turns, and the older sources carry on.
+    """
+
+    USAGE_PATH = os.path.expanduser("~/.skydex/tomtom_usage.json")
+    INCIDENT_TTL = 20 * 60
+    TILE_TTL = 180
+    ALLOWANCE = {"incidents": 2500, "tiles": 200000}
+    KEEP_TILES = 400
+    # The corridor: the Bronx to New Haven along the shore (about 6,000 km²; TomTom's limit is 10,000).
+    BOX = (-73.95, 40.80, -72.85, 41.40)                    # min lon, min lat, max lon, max lat
+    KINDS = {0: "Incident", 1: "Accident", 2: "Fog", 3: "Dangerous Conditions", 4: "Rain", 5: "Ice", 6: "Traffic Jam",
+             7: "Lane Closed", 8: "Road Closed", 9: "Road Works", 10: "Wind", 11: "Flooding", 14: "Broken Down Vehicle"}
+    FIELDS = ("{incidents{type,geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,"
+              "events{description},startTime,endTime,from,to,length,delay,roadNumbers}}}")
+
+    def __init__(self, fetch=None, clock=time.time, usage_path: Optional[str] = None):
+        self._fetch = fetch or self._get
+        self._clock = clock
+        self._usage_path = usage_path or self.USAGE_PATH
+        self._lock = threading.Lock()
+        self._incidents: Optional[Dict[str, Any]] = None      # {at, list}
+        self._tiles: Dict[Tuple[int, int, int], Tuple[float, bytes]] = {}
+        self._usage = self._read_usage()
+        self._unsaved = 0
+
+    @staticmethod
+    def _get(url: str) -> bytes:
+        req = urllib.request.Request(url, headers={"User-Agent": "SkyDex/1.0", "Accept-Encoding": "identity"})
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            return resp.read()
+
+    # ---- the month's count ----------------------------------------------------
+    def _month(self) -> str:
+        return time.strftime("%Y-%m", time.gmtime(self._clock()))
+
+    def _read_usage(self) -> Dict[str, Any]:
+        try:
+            with open(self._usage_path, "r", encoding="utf-8") as f:
+                kept = json.load(f)
+            if isinstance(kept, dict) and kept.get("month") == self._month():
+                return {"month": kept["month"], "incidents": int(kept.get("incidents", 0)), "tiles": int(kept.get("tiles", 0))}
+        except (OSError, ValueError, TypeError):
+            pass
+        return {"month": self._month(), "incidents": 0, "tiles": 0}
+
+    def _may(self, what: str) -> bool:
+        """Is there allowance left this month for one more of these? (Called with the lock held.)"""
+        if self._usage["month"] != self._month():
+            self._usage = {"month": self._month(), "incidents": 0, "tiles": 0}
+        return self._usage[what] < 0.9 * self.ALLOWANCE[what]
+
+    def _count(self, what: str) -> None:
+        self._usage[what] += 1
+        self._unsaved += 1
+        if what == "incidents" or self._unsaved >= 25:        # tiles come in bursts: not a write for each
+            self._unsaved = 0
+            try:
+                os.makedirs(os.path.dirname(self._usage_path), exist_ok=True)
+                with open(self._usage_path, "w", encoding="utf-8") as f:
+                    json.dump(self._usage, f)
+            except OSError:
+                pass
+
+    def usage(self) -> Dict[str, Any]:
+        with self._lock:
+            return dict(self._usage, allowance=dict(self.ALLOWANCE))
+
+    # ---- incidents ----------------------------------------------------------------
+    @classmethod
+    def read_incidents(cls, said: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """TomTom's reply as the Road view's own list: the ones worth a driver's attention first."""
+        out: List[Tuple[Tuple[int, int], Dict[str, Any]]] = []
+        for one in (said.get("incidents") or []):
+            if not isinstance(one, dict):
+                continue
+            p = one.get("properties") if isinstance(one.get("properties"), dict) else {}
+            kind_code = p.get("iconCategory") if isinstance(p.get("iconCategory"), int) else 0
+            size = p.get("magnitudeOfDelay") if isinstance(p.get("magnitudeOfDelay"), int) else 0
+            delay = p.get("delay") if isinstance(p.get("delay"), (int, float)) else 0
+            roads = [str(r) for r in (p.get("roadNumbers") or []) if r]
+            closed = kind_code == 8
+            # a slow side street is not news; a numbered road, a real delay or a closure is
+            if not (roads or closed or size >= 2 or delay >= 300):
+                continue
+            events = [e.get("description") for e in (p.get("events") or []) if isinstance(e, dict) and e.get("description")]
+            detail = [str(events[0])] if events else []
+            if delay >= 60:
+                detail.append("+%d min" % round(delay / 60))
+            length = p.get("length") if isinstance(p.get("length"), (int, float)) else 0
+            if length >= 800:
+                detail.append("%.1f mi" % (length / 1609.34))
+            ends = " to ".join(str(x) for x in (p.get("from"), p.get("to")) if x)
+            where = (("/".join(roads) + ": ") if roads else "") + ends
+            lat = lon = None
+            g = one.get("geometry") if isinstance(one.get("geometry"), dict) else {}
+            c = g.get("coordinates")
+            try:
+                if g.get("type") == "Point":
+                    lon, lat = float(c[0]), float(c[1])
+                elif g.get("type") == "LineString" and c:
+                    lon, lat = float(c[len(c) // 2][0]), float(c[len(c) // 2][1])
+            except (TypeError, ValueError, IndexError):
+                lat = lon = None
+            entry = {"kind": cls.KINDS.get(kind_code, "Incident"), "detail": " · ".join(detail), "where": where.strip(" :"),
+                     "lat": lat, "lon": lon, "delay_min": round(delay / 60) if delay else 0, "src": "TomTom"}
+            # closures and accidents first, then the longest hold-ups
+            out.append(((0 if closed else (1 if kind_code == 1 else 2), -int(delay)), entry))
+        out.sort(key=lambda pair: pair[0])
+        return [entry for _, entry in out[:12]]
+
+    def incidents(self, key: str) -> Optional[List[Dict[str, Any]]]:
+        """The corridor's incidents, or None when TomTom could not be asked (no key, no allowance
+        left, no answer): the caller then falls back on its older source."""
+        if not key:
+            return None
+        with self._lock:
+            now = self._clock()
+            if self._incidents and now - self._incidents["at"] < self.INCIDENT_TTL:
+                return self._incidents["list"]
+            if not self._may("incidents"):
+                return self._incidents["list"] if self._incidents else None
+            self._count("incidents")
+        url = ("https://api.tomtom.com/traffic/services/5/incidentDetails?key=%s&bbox=%s&fields=%s"
+               "&language=en-US&timeValidityFilter=present"
+               % (urllib.parse.quote(key, safe=""), ",".join("%.4f" % v for v in self.BOX), urllib.parse.quote(self.FIELDS, safe="")))
+        try:
+            found = self.read_incidents(json.loads(self._fetch(url)))
+        except Exception as e:                                   # the address holds the key: say only what kind of fault
+            logger.warning("tomtom incidents failed: %s", type(e).__name__)
+            with self._lock:
+                return self._incidents["list"] if self._incidents else None
+        with self._lock:
+            self._incidents = {"at": self._clock(), "list": found}
+        return found
+
+    # ---- map tiles: how the traffic is moving ---------------------------------------
+    def tile(self, key: str, z: int, x: int, y: int) -> Optional[bytes]:
+        """One 256-pixel picture of live traffic flow, see-through, to lay over a map."""
+        if not key or not (6 <= z <= 14) or not (0 <= x < 2 ** z) or not (0 <= y < 2 ** z):
+            return None
+        with self._lock:
+            now = self._clock()
+            hit = self._tiles.get((z, x, y))
+            if hit and now - hit[0] < self.TILE_TTL:
+                return hit[1]
+            if not self._may("tiles"):
+                return hit[1] if hit else None
+            self._count("tiles")
+        url = ("https://api.tomtom.com/traffic/map/4/tile/flow/relative0/%d/%d/%d.png?key=%s&tileSize=256"
+               % (z, x, y, urllib.parse.quote(key, safe="")))
+        try:
+            png = self._fetch(url)
+        except Exception as e:
+            logger.debug("tomtom tile failed: %s", type(e).__name__)
+            return hit[1] if hit else None
+        if not png.startswith(b"\x89PNG"):
+            return hit[1] if hit else None
+        with self._lock:
+            if len(self._tiles) >= self.KEEP_TILES:              # the oldest quarter makes room
+                for old in sorted(self._tiles, key=lambda k: self._tiles[k][0])[: self.KEEP_TILES // 4]:
+                    del self._tiles[old]
+            self._tiles[(z, x, y)] = (self._clock(), png)
+        return png
 
 
 class NycDotClient:

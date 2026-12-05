@@ -72,6 +72,18 @@ touch them.
 API keys live in `.env` in the project folder (transfers with it). Rotate a
 key by editing `.env` and running `deploy.sh`. Keys are no longer in the code.
 
+Two are entered on the admin page instead, because they are a household's own and are
+switched on after the install: the **TomTom key** (Road) and the **Spotify Client ID**
+(Music). They are kept in `~/.skydex/settings.json`, readable by its owner alone, and are
+write-only for a browser: the form shows "saved" and never the value.
+
+- **TomTom** (free key from developer.tomtom.com): the Road view gets live drive times with
+  the delay, incidents that are minutes old, and every road on the corridor map colored by
+  how its traffic is moving. The free allowance is counted by the month (2,500 incident
+  look-ups, 200,000 map tiles): the app keeps count in `~/.skydex/tomtom_usage.json` and
+  stops asking at nine tenths of it, falling back on the older sources.
+- **Spotify**: see [SPOTIFY.md](SPOTIFY.md).
+
 ## SD-card longevity (recommended, one-time)
 
 The two biggest SD-killers are journald and constant log writes:

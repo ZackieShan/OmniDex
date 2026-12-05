@@ -353,6 +353,11 @@ function _buildRoadMap(d) {
   _roadMap = L.map('roadmap', { zoomControl: true });
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
     { maxZoom: 14, attribution: '&copy; OpenStreetMap' }).addTo(_roadMap);
+  // With a TomTom key saved, every road is coloured by how its traffic is moving right now.
+  // The tiles come through this server, so the key never reaches a page.
+  if (d.live_traffic) {
+    L.tileLayer('/api/road/flow/{z}/{x}/{y}.png', { minZoom: 6, maxZoom: 14, opacity: 0.9, attribution: 'traffic &copy; TomTom' }).addTo(_roadMap);
+  }
   const pts = I95_WAYPOINTS.map(w => [w[1], w[2]]);
   _roadMap.fitBounds(L.latLngBounds(pts).pad(0.08));
 
@@ -360,10 +365,13 @@ function _buildRoadMap(d) {
   const speeds = d.nyc_speeds || [];
   const avg = speeds.length ? speeds.reduce((a, s) => a + s.mph, 0) / speeds.length : null;
   const nycColor = avg == null ? '#5a6470' : avg < 20 ? '#ff6b6b' : avg < 40 ? '#ff9f43' : '#4ade80';
-  L.polyline(pts.slice(0, 3), { color: nycColor, weight: 6, opacity: 0.9 }).addTo(_roadMap)
-    .bindTooltip(avg != null ? `NYC approach — avg ${Math.round(avg)} mph (live DOT)` : 'NYC approach');
-  L.polyline(pts.slice(2), { color: '#30A7D7', weight: 5, opacity: 0.75 }).addTo(_roadMap)
-    .bindTooltip('I-95 — the Connecticut run');
+  // (with live traffic drawn on the roads themselves, the corridor line stays out of its way)
+  if (!d.live_traffic) {
+    L.polyline(pts.slice(0, 3), { color: nycColor, weight: 6, opacity: 0.9 }).addTo(_roadMap)
+      .bindTooltip(avg != null ? `NYC approach — avg ${Math.round(avg)} mph (live DOT)` : 'NYC approach');
+    L.polyline(pts.slice(2), { color: '#30A7D7', weight: 5, opacity: 0.75 }).addTo(_roadMap)
+      .bindTooltip('I-95 — the Connecticut run');
+  }
 
   // City dots + the Stratford star.
   I95_WAYPOINTS.forEach(([name, lat, lon]) => {
@@ -388,7 +396,7 @@ function _buildRoadMap(d) {
     L.circleMarker([lat, lon], { radius: 7, color: '#0a0f0a', weight: 1.5,
       fillColor: /jam/i.test(inc.kind) ? '#ff9f43' : '#ff6b6b', fillOpacity: 0.95 })
       .addTo(_roadMap)
-      .bindPopup(`<b>${inc.kind}</b>${inc.detail ? ' · ' + inc.detail : ''}<br>${inc.where || ''}`);
+      .bindPopup(`<b>${_esc(inc.kind)}</b>${inc.detail ? ' · ' + _esc(inc.detail) : ''}<br>${_esc(inc.where || '')}`);
   });
   setTimeout(() => { if (_roadMap) _roadMap.invalidateSize(); }, 80);
 }
@@ -442,9 +450,9 @@ function renderRoad(d) {
   if ((d.incidents || []).length) {
     html += `<div class="dex-section-title">Accidents · Construction · Detours</div>` +
       d.incidents.slice(0, 12).map(i => `<div class="atmo-line">
-          <span><b style="color:${/jam/i.test(i.kind) ? '#ff9f43' : '#ff6b6b'};">${i.kind}</b>${i.detail ? ' · ' + i.detail : ''}
-            ${i.src ? `<span style="font-size:9px;color:var(--text-dim);border:1px solid #444;border-radius:4px;padding:0 4px;margin-left:5px;vertical-align:middle;">${i.src}</span>` : ''}</span>
-          <b style="font-weight:normal;color:var(--text-dim);">${i.where || ''}</b></div>`).join('');
+          <span><b style="color:${/jam/i.test(i.kind) ? '#ff9f43' : '#ff6b6b'};">${_esc(i.kind)}</b>${i.detail ? ' · ' + _esc(i.detail) : ''}
+            ${i.src ? `<span style="font-size:9px;color:var(--text-dim);border:1px solid #444;border-radius:4px;padding:0 4px;margin-left:5px;vertical-align:middle;">${_esc(i.src)}</span>` : ''}</span>
+          <b style="font-weight:normal;color:var(--text-dim);">${_esc(i.where || '')}</b></div>`).join('');
   }
 
   if ((d.nyc_speeds || []).length) {
@@ -464,8 +472,9 @@ function renderRoad(d) {
   // --- The live corridor map anchors the bottom of the view ---
   html += `<div class="dex-section-title">The Corridor — Live</div>
     <div id="roadmap"></div>
-    <div class="board-note" style="margin:4px 0 6px;">I-95, Bronx to New Haven · NYC approach colored by
-      real DOT speeds · red dots = incidents (tap them) · gold star = home</div>`;
+    <div class="board-note" style="margin:4px 0 6px;">${d.live_traffic
+      ? 'Roads colored by live traffic (TomTom): green is moving, orange is slow, red is crawling'
+      : 'I-95, Bronx to New Haven · NYC approach colored by real DOT speeds'} · red dots = incidents (tap them) · gold star = home</div>`;
 
   if (!d.scanner_url) {
     html += `<div class="board-note" style="margin-top:8px;">Want highway chatter? Paste a Broadcastify stream URL

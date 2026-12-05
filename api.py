@@ -2322,10 +2322,27 @@ def get_land_road() -> Dict[str, Any]:
         "train_vs_car": tvc,
         "scanner_url": str(settings.get("road_scanner_url")),
         "live_traffic": bool(tomtom.strip()),
-        "incidents": _land.waze.incidents(),
+        # TomTom's are minutes old; the older list is the fallback when TomTom cannot be asked
+        "incidents": _road_incidents(tomtom.strip()),
         "nyc_speeds": _land.nycdot.speeds() if settings.get("nycdot_speeds_enabled") else [],
         "news": _land.road_news.headlines(5),
     }
+
+
+def _road_incidents(tomtom_key: str) -> List[Dict[str, Any]]:
+    live = _land.tomtom.incidents(tomtom_key) if tomtom_key else None
+    return live if live is not None else _land.waze.incidents()
+
+
+@app.get("/api/road/flow/{z}/{x}/{y}.png")
+def api_road_flow(z: int, x: int, y: int) -> Any:
+    """A see-through map tile of live traffic flow for the Road view's map. The household's
+    TomTom key stays here: the page asks this address, never TomTom's."""
+    key = str(settings.get("tomtom_key") or "").strip()
+    png = _land.tomtom.tile(key, z, x, y) if (_land is not None and key) else None
+    if png is None:
+        return Response(status_code=404)
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": "max-age=120"})
 
 
 @app.get("/api/land/stations")
