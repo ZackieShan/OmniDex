@@ -52,6 +52,30 @@ html.wall-zoom.wall-kiosk #pokedex-controls, html.wall-zoom.wall-kiosk #status-b
   html.wall-zoom #radar { max-width: min(calc(70vw / var(--wall-zoom, 1)), 480px); }
 }
 
+/* ---- pages instead of scrolling (static/js/pages.js) ---- */
+html.wall .wall-off { display: none !important; }
+html.wall .wall-pages {
+  display: flex; gap: 6px;
+  position: sticky; top: 0; z-index: 6;
+  margin: 0 0 8px; padding: 2px 0 4px;
+  background: var(--screen-bg, #232323);
+  overflow-x: auto; scrollbar-width: none;
+}
+html.wall .wall-pages::-webkit-scrollbar { display: none; }
+html.wall .wall-pages .rt-btn {
+  flex: 1 1 0; min-width: 96px; min-height: 42px; padding: 0 10px; font-size: 13px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---- the press-and-hold arrows are for a screen without a finger's scrolling ---- */
+html.wall .scroll-pad { display: none; }
+html.wall #pokedex-controls { justify-content: center; }
+html.wall .nav-group { flex: 1 1 auto; justify-content: space-around; max-width: 620px; }
+
+/* ---- map squares meet: on a screen whose pixels are not a whole multiple of the page's
+        (1.75 here), hairlines showed between them ---- */
+html.wall .leaflet-tile { width: 256.6px !important; height: 256.6px !important; }
+
 /* ---- no way out of OmniDex ---- */
 html.wall #apps-btn { display: none !important; }                 /* the household app drawer */
 html.wall .drawer-foot { display: none; }                         /* the address of the settings page */
@@ -91,7 +115,11 @@ html.wall #settings-drawer {
 
 /* ---- bigger things to touch (the phone layout, 640 and narrower, already has its own) ---- */
 
-html.wall.wall-wide { --bezel-top: 58px; --bezel-bottom: 80px; }
+html.wall.wall-wide { --bezel-top: 58px; --bezel-bottom: 72px; }
+
+/* a page's own frame takes less of the screen: the heading closer, the bottom gap gone */
+html.wall.wall-wide .view { padding: 10px 12px 10px; }
+html.wall.wall-wide .screen-header { padding-bottom: 6px; margin-bottom: 8px; }
 
 /* header: the modes and the clock keep their room; the other cities' clocks get what is
    left between them, whole clocks only (one that does not fit drops to a line that is not shown) */
@@ -134,9 +162,55 @@ html.wall.wall-wide .rt-btn { min-height: 42px; font-size: 13px; }
 html.wall.wall-wide .leaflet-touch .leaflet-bar a,
 html.wall.wall-wide .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; font-size: 26px; }
 
-/* bottom bar */
-html.wall.wall-wide .scroll-btn { width: 64px; height: 31px; font-size: 15px; }
-html.wall.wall-wide .scroll-pad { gap: 6px; }
+/* a screen hung upright: the live view is a frame that does not scroll. The map keeps its
+   place; the list under it takes the room that is left and scrolls inside itself only on a
+   busy day. */
+@media (orientation: portrait) {
+  html.wall.wall-wide #view-contacts.active { display: flex; flex-direction: column; overflow: hidden; }
+  html.wall.wall-wide #view-contacts .action-row { flex: 0 0 auto; }
+  html.wall.wall-wide #view-contacts .live-layout { flex: 1 1 auto; min-height: 0; }
+  /* the list is as tall as what is in it; the map has the rest, and never less than 240.
+     Only when there is more in the list than that leaves room for does the list scroll. */
+  html.wall.wall-wide #view-contacts .live-radar {
+    flex: 1 1 300px; min-height: 300px;
+    display: flex; flex-direction: column;
+  }
+  html.wall.wall-wide #view-contacts .radar-toggle { flex: 0 0 auto; }
+  html.wall.wall-wide #view-contacts #map { flex: 1 1 auto; height: auto; min-height: 180px; }
+  html.wall.wall-wide #view-contacts #radar { flex: 0 1 auto; min-height: 0; align-self: center; }
+  html.wall.wall-wide #view-contacts .live-list {
+    flex: 0 1 auto; min-height: 0; max-height: none;
+    overflow-y: auto; overscroll-behavior: contain;
+  }
+  html.wall.wall-wide #view-contacts .radar-caption { display: none; }
+  html.wall.wall-wide .contact-row { padding: 8px 8px; }
+
+  /* a busy day (pages.js sets the class when the comfortable cards no longer fit): each card
+     closes up to two lines, its name with its marks and what it is doing */
+  html.wall.wall-wide #view-contacts.live-dense .contact-row { padding: 5px 8px; }
+  html.wall.wall-wide #view-contacts.live-dense .contact-info {
+    display: grid; grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 10px; align-items: center;
+  }
+  html.wall.wall-wide #view-contacts.live-dense .contact-callsign { grid-column: 1; grid-row: 1; }
+  html.wall.wall-wide #view-contacts.live-dense .contact-tags,
+  html.wall.wall-wide #view-contacts.live-dense .contact-info > .rarity-stars {
+    grid-column: 2; grid-row: 1; margin-top: 0;
+    flex-wrap: nowrap; overflow: hidden;
+  }
+  html.wall.wall-wide #view-contacts.live-dense .contact-kid {
+    grid-column: 1 / -1; grid-row: 2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  html.wall.wall-wide #view-contacts.live-dense .contact-model,
+  html.wall.wall-wide #view-contacts.live-dense .contact-route,
+  html.wall.wall-wide #view-contacts.live-dense .contact-stats [data-f="spd"] { display: none; }
+  html.wall.wall-wide #view-contacts.live-dense .contact-thumb { width: 52px; height: 38px; margin-right: 10px; }
+  html.wall.wall-wide #view-contacts.live-dense .contact-thumb.no-photo,
+  html.wall.wall-wide #view-contacts.live-dense .contact-thumb.no-photo .type-badge-container { width: 38px; height: 38px; }
+  html.wall.wall-wide #view-contacts.live-dense .contact-row > .type-badge-container { width: 38px; height: 38px; }
+  html.wall.wall-wide #view-contacts.live-dense .altitude-display { font-size: 17px; }
+}
 
 /* rows of choices (map layers, radio bands): each one a finger wide and high */
 html.wall.wall-wide .band-chip, html.wall.wall-wide #fc-pane-station .band-chip { min-height: 40px; padding: 0 16px; font-size: 14px; }
@@ -166,3 +240,7 @@ html.wall.wall-narrow #weather-strip {
 }
 html.wall.wall-narrow #weather-strip::-webkit-scrollbar { display: none; }
 html.wall.wall-narrow #weather-strip > * { flex: 0 0 auto; white-space: nowrap; }
+/* the shortcuts stay on one line */
+html.wall.wall-narrow .action-row { flex-wrap: nowrap; gap: 6px; }
+html.wall.wall-narrow .action-row .day-summary-btn { flex: 0 1 auto; padding: 0 10px; font-size: 13.5px; white-space: nowrap; }
+html.wall.wall-narrow .action-row .day-summary-btn svg { margin-right: 4px !important; }

@@ -55,6 +55,19 @@ def test_every_page_loads_the_wall_script_before_it_is_drawn():
     assert index.index("css/phone.css") < index.index("css/wall.css")       # the wall sheet has the last word
 
 
+def test_the_page_splitter_is_loaded_last_and_only_works_on_the_wall():
+    index = (ROOT / "templates" / "index.html").read_text()
+    scripts = re.findall(r"js/([a-z]+)\.js", index[index.index("</head>"):])
+    assert scripts[-1] == "pages"                                   # after every script whose views it lays out
+    script = (ROOT / "static" / "js" / "pages.js").read_text()
+    code = script[script.index("(function () {"):]
+    first = [line.strip() for line in code.splitlines() if line.strip() and not line.strip().startswith("//")][2]
+    assert first == "if (!window.Wall || !window.Wall.on) return;"   # the first thing it does is leave other screens alone
+    if NODE:
+        done = subprocess.run([NODE, "--check", str(ROOT / "static" / "js" / "pages.js")], capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr
+
+
 def test_the_wall_sheet_touches_nothing_outside_wall_mode():
     sheet = (ROOT / "static" / "css" / "wall.css").read_text()
     sheet = re.sub(r"/\*.*?\*/", "", sheet, flags=re.S)

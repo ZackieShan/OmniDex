@@ -29,6 +29,15 @@ other screen is affected. To switch it off again, open the main page with `?wall
   are the same, and the choice is remembered so later loads start out right.
 - **Uses the whole glass.** The first touch asks the browser for full screen, which hides the
   tablet's status bar and its buttons. Swiping in from the edge brings them back.
+- **Pages, not scrolling.** A view that is a stack of titled sections and does not fit the
+  screen is dealt out onto pages, as many sections to a page as fit, with a row of tabs named
+  after the first section on each (`static/js/pages.js`). A view that fits is left as it is.
+  A page that ends up with one map and bare screen under it gives the room to the map. Only
+  single long lists still scroll: the collections, the storm log, the day's roster.
+- **The live view is a frame** on a screen hung upright: the list is as tall as what is in it
+  and the map has the rest (never less than 300 high). On a busy day the cards close up to
+  two lines each, and only when even those do not fit does the list scroll inside itself.
+- **No press-and-hold arrows.** They were for a panel without finger scrolling.
 - **Stays awake.** The page asks the browser to keep the screen on. This needs an `https://`
   address (or the tablet's own setting for staying awake while charging).
 - **Nothing leads out.** The household app drawer is not loaded, links to other sites do
