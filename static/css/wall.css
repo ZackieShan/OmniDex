@@ -251,7 +251,9 @@ html.wall.wall-narrow .action-row .day-summary-btn svg { margin-right: 4px !impo
    picture, its name and its level and drops the sentence under them; the shelf names lose their
    little pictures; the Players page closes up. Asked of the page's own width, not the window's. */
 html.wall .qd-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@container (max-width: 640px) {
+/* 615: the family's tablet at its ordinary size gives these pages 632 (or 646, as its browser
+   feels), and one size step up gives 602. The ordinary size keeps the full tiles. */
+@container (max-width: 615px) {
   html.wall .qd-tile { min-height: 0; padding: 8px 8px 7px; column-gap: 8px; }
   html.wall .qd-tile small { display: none; }
   html.wall .qd-tile-icon { font-size: 26px; grid-row: 1; }
@@ -266,6 +268,13 @@ html.wall .qd-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   html.wall .qd-chip .qd-av { width: 26px; height: 26px; }
   html.wall .qg-trace { max-width: 360px; }
   html.wall .qg-bar { max-width: 360px; }
+  html.wall .qg-pic { min-height: 132px; }
+  html.wall .qg-pic-emoji { font-size: 60px; }
+  html.wall .qg-pic.big { min-height: 150px; min-width: 170px; }
+  html.wall .qg-pic.big .qg-pic-emoji { font-size: 84px; }
+  html.wall .qg-letter { min-height: 112px; font-size: 62px; }
+  html.wall .qg-answer.pic { min-height: 132px; }
+  html.wall .qg-answer.pic span { font-size: 60px; }
   html.wall .qd-cards { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
   html.wall .qd-card { padding: 8px 4px 7px; }
   html.wall .qd-card-av { width: 44px; height: 44px; }

@@ -120,8 +120,8 @@
 
 /* a picture to tap */
 .qg-target { display: flex; justify-content: center; margin-bottom: 4px; }
-.qg-pics { display: grid; gap: 12px; grid-template-columns: repeat(2, 1fr); }
-.qg-pics.n3 { grid-template-columns: repeat(3, 1fr); }
+.qg-pics { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.qg-pics.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .qg-pic, .qg-letter, .qg-number, .qg-answer {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   border-radius: 20px; border: 3px solid rgba(255,255,255,0.14);
@@ -149,8 +149,8 @@
 .qg-round button:disabled { cursor: default; }
 
 /* letters */
-.qg-letters { display: grid; gap: 12px; grid-template-columns: repeat(3, 1fr); }
-.qg-letters.n4 { grid-template-columns: repeat(2, 1fr); }
+.qg-letters { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.qg-letters.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .qg-letter { min-height: 112px; font-size: 64px; line-height: 1; }
 .qg-letter small { font-size: 22px; color: var(--text-dim); font-weight: 700; }
 .qg-show {
@@ -163,8 +163,8 @@
 .qg-round.answered .qg-secret b { display: inline; }
 
 /* numbers */
-.qg-numbers { display: grid; gap: 12px; grid-template-columns: repeat(3, 1fr); margin-top: 14px; }
-.qg-numbers.four { grid-template-columns: repeat(2, 1fr); }
+.qg-numbers { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; }
+.qg-numbers.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .qg-number { min-height: 84px; font-size: 38px; line-height: 1; }
 .qg-numbers.ready .qg-number { animation: qd-here 1.2s ease-in-out 2; border-color: rgba(255,203,5,0.6); }
 
@@ -197,7 +197,7 @@
 /* written answers */
 .qg-answers { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .qg-answer { min-height: 66px; padding: 10px 14px; font-size: 18px; line-height: 1.3; text-align: center; }
-.qg-answers.pics { grid-template-columns: repeat(3, 1fr); }
+.qg-answers.pics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .qg-answer.pic { min-height: 132px; font-size: 17px; }
 .qg-answer.pic span { font-size: 60px; line-height: 1.1; }
 
@@ -239,7 +239,7 @@
 #game-stage .wit-ic svg { width: 44px; height: 44px; }
 #game-stage .wtp-photo img { max-height: 340px; border-radius: 16px; }
 #game-stage .fm-grid { gap: 10px; max-width: 620px; margin: 0 auto; }
-#game-stage .fm-grid.fm-3 { grid-template-columns: repeat(3, 1fr); max-width: 480px; }
+#game-stage .fm-grid.fm-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 480px; }
 #game-stage .fm-card { min-height: 104px; border-radius: 16px; border-width: 3px; font-size: 36px; }
 #game-stage .fm-card small { font-size: 12px; }
 #game-stage .fm-card.pop { animation: qd-flip 0.3s ease; }
@@ -263,7 +263,7 @@
 .qd-confetti i { position: absolute; top: -40px; left: var(--x); font-style: normal; font-size: 24px; animation: qd-fall var(--t) ease-in var(--d) forwards; }
 
 /* ---- Players ---- */
-.qd-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.qd-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
 .qd-card {
   display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px 10px;
   border-radius: 16px; border: 2px solid rgba(255,255,255,0.12); background: #1b2028; cursor: pointer; text-align: center;
@@ -347,8 +347,8 @@
 @media (min-width: 600px) {
   .qg-ask, .game-ask { font-size: 24px; }
   .qg-ask.big { font-size: 26px; }
-  .qg-pics.n4, .qg-letters.n4, .qg-numbers.four { grid-template-columns: repeat(4, 1fr); }
-  .qg-letters.n6 { grid-template-columns: repeat(6, 1fr); }
+  .qg-pics.n4, .qg-letters.n4, .qg-numbers.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .qg-letters.n6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .qg-pic { min-height: 176px; }
   .qg-pic-emoji { font-size: 88px; }
   .qg-pic-word { font-size: 22px; }
