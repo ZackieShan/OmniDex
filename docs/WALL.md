@@ -46,7 +46,7 @@ other screen is affected. To switch it off again, open the main page with `?wall
   carries on when it is back. After the server was restarted it loads the new page as soon as
   nobody is touching it. Left alone for five minutes it closes what was open and returns to the
   view the world it is in opens on (the live map for Sky and Sea, the ten-day forecast for
-  AtmoDex, Grand Central, Radio). Once a night (between 3 and 4 by the tablet's clock) it starts
+  AtmoDex, the Road for LandDex, the Radio for EtherDex). Once a night (between 3 and 4 by the tablet's clock) it starts
   from a fresh page.
 
 ## A page that is used, not read

@@ -424,6 +424,14 @@ def test_on_a_weekend_the_usual_drive_shown_is_mondays(tmp_path):
     assert place["leave_by"]["heavier"] == 0 and len(place["curve"]) == 18
 
 
+def test_landdex_opens_on_the_road_view():
+    root = os.path.join(os.path.dirname(__file__), "..")
+    with open(os.path.join(root, "static", "js", "pokedex.js"), encoding="utf-8") as f:
+        main = f.read()
+    assert "land: 'land-road'" in main and "land: 'land-history'" not in main      # the view LandDex opens on, and comes back to
+    assert "stats: 'land-road'" in main                                           # and its button in the row under the screen
+
+
 # ---- the route --------------------------------------------------------------------------------------
 def test_the_route_tells_a_page_the_drives_and_the_train_where_a_station_is_near(tmp_path, monkeypatch):
     import api

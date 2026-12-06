@@ -364,7 +364,7 @@ def test_it_never_leaves_for_a_page_the_server_cannot_serve():
     assert up["calls"]["replaced"] == "/"                   # an idle settings page goes back to the main screen
 
 
-HOMES = {"atmo": "atmo-forecast", "land": "land-history", "ether": "ether-tuner"}
+HOMES = {"atmo": "atmo-forecast", "land": "land-road", "ether": "ether-tuner"}
 LEFT_ALONE = [["idle", 6 * 60000], ["tick"]]
 
 
@@ -375,7 +375,7 @@ def test_left_alone_it_returns_to_the_view_its_world_opens_on():
     planes = tablet(kept={"omnidex_wall": "1"}, sky={"mode": "air", "currentView": "dex"}, homes=HOMES, steps=LEFT_ALONE)
     assert planes["calls"]["views"] == ["contacts"]
     trains = tablet(kept={"omnidex_wall": "1"}, sky={"mode": "land", "currentView": "land"}, homes=HOMES, steps=LEFT_ALONE)
-    assert trains["calls"]["views"] == ["land-history"]
+    assert trains["calls"]["views"] == ["land-road"]
     # already there: nothing is touched; and one tidy-up for each time it is left, not one every tick
     there = tablet(kept={"omnidex_wall": "1"}, sky={"mode": "atmo", "currentView": "atmo-forecast"}, homes=HOMES,
                    steps=LEFT_ALONE + [["tick"], ["tick"]])

@@ -694,9 +694,10 @@ function toggleMode() {
 }
 
 /** The view each world opens on: the live view for Sky and Sea, and each other world's
- *  most-loved one (Forecast, Grand Central, Radio). A screen left alone comes back here too. */
+ *  most-used one (the Forecast, the Road with the household's commutes, the Radio). A screen
+ *  left alone comes back here too. */
 function homeViewOf(mode) {
-  return { atmo: 'atmo-forecast', land: 'land-history', ether: 'ether-tuner', quiz: 'games' }[mode] || 'contacts';
+  return { atmo: 'atmo-forecast', land: 'land-road', ether: 'ether-tuner', quiz: 'games' }[mode] || 'contacts';
 }
 
 function setMode(mode) {
