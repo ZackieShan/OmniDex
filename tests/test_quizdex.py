@@ -280,8 +280,8 @@ def test_every_sum_pattern_picture_and_question_holds_together(games):
 
 def test_every_game_can_be_scored_and_every_mark_can_be_kept(games):
     ids = [g["id"] for g in games["games"]]
-    assert len(ids) == len(set(ids)) == 25
-    assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science", "race", "dots", "paint"]
+    assert len(ids) == len(set(ids)) == 27
+    assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science", "race", "dots", "paint", "bug", "bridge"]
     assert [g["id"] for g in games["games"] if g["two"]] == ["race", "dots", "paint"] and [g["id"] for g in games["games"] if g["solo"]] == ["dots"]
     unscored = {"wx"}                                              # the daily weather guess keeps its own score
     assert set(ids) - unscored <= api.GAMES, set(ids) - unscored - api.GAMES
@@ -358,4 +358,63 @@ def test_each_side_of_a_game_for_two_plays_at_its_own_level(games):
 def test_a_baby_may_have_a_card_and_plays_at_the_lowest_level():
     assert quizdex.clean_age(1) == (True, 1) and quizdex.clean_age(0)[0] is False
     assert quizdex.level_for(1) == quizdex.LEVEL_MIN
+
+
+# ---- Doodle Bug -------------------------------------------------------------------------------
+
+def test_every_thing_doodle_bug_asks_for_can_be_named_to_the_judge(games):
+    import doodle
+    names = games["doodle"]["things"]
+    assert len(names) > 80 and all(doodle.thing(name) == name for name in names), [n for n in names if doodle.thing(n) != n]
+    assert games["doodle"]["shapes"] == 11
+
+
+def test_the_youngest_are_asked_for_the_plainest_shapes_and_things(games):
+    menus = games["doodle"]["menus"]
+    assert menus["3"] == menus["5"] == {"shapes": 5, "things": 20}
+    assert menus["6"]["shapes"] == 11 and menus["6"]["things"] > 50 and menus["14"] == menus["6"]
+
+
+def test_the_games_own_meter_is_never_mean_and_never_full_marks(games):
+    meter = games["doodle"]["meter"]
+    assert meter["nothing"]["score"] == 1 and "Draw" in meter["nothing"]["says"]
+    assert meter["little"]["score"] == 4 and meter["little"]["says"] == "What a pig!"
+    assert meter["lots"]["score"] == 9 and meter["lots"]["says"] == "What a sun! So many colours!"
+    assert meter["stars"] == [1, 2, 3, 3, 4, 5]
+
+
+# ---- Bridge Builder -----------------------------------------------------------------------------
+
+def test_with_no_bridge_everything_falls_in_and_a_plank_carries_the_light_ones(games):
+    crossed = lambda states: [s == "crossed" for s in states]
+    assert games["bridge"]["order"] == ["man", "horse", "car", "truck", "train"]
+    for site, found in games["bridge"]["sites"].items():
+        assert crossed(found["nothing"]) == [False] * 5, site
+        assert crossed(found["plank"]) == [True, True, False, False, False], site         # a bare plank: the walker and the horse
+        assert crossed(found["half"]) == [False] * 5 and crossed(found["loose"]) == [False] * 5, site
+
+
+def test_a_prop_under_each_end_carries_the_car_everywhere_and_the_train_only_over_the_creek(games):
+    sites = games["bridge"]["sites"]
+    carried = {site: sum(1 for s in found["idea"] if s == "crossed") for site, found in sites.items()}
+    assert carried == {"creek": 5, "river": 4, "canyon": 3, "gorge": 3}
+    for found in sites.values():
+        assert found["idea"][:3] == ["crossed"] * 3 and found["ideaWood"] < found["wood"]
+
+
+def test_a_line_drawn_to_the_bolts_is_held_by_them_and_too_much_road_is_not_laid(games):
+    for site, found in games["bridge"]["sites"].items():
+        assert found["plankEnds"] == [True, True] and found["fixed"] == found["anchors"], site
+        assert abs(found["road"] - found["gap"]) <= 2 and found["tooMuchRoad"] == 0, site
+        before, took, left = found["rubbed"]
+        assert took >= 1 and left == before - took, site
+        assert found["joined"] is True, site
+    assert games["bridge"]["same"] is True                                               # the same bridge ends the same way every time
+
+
+def test_small_builders_are_asked_for_less_and_given_more(games):
+    asked = games["bridge"]["asked"]
+    assert asked["4"] == {"loads": 3, "idea": True, "more": 1.5}
+    assert asked["6"]["loads"] == 4 and asked["8"]["loads"] == 5 and asked["12"] == {"loads": 5, "idea": False, "more": 1}
+    assert [asked[str(L)]["more"] for L in (4, 6, 8, 12)] == sorted([asked[str(L)]["more"] for L in (4, 6, 8, 12)], reverse=True)
 

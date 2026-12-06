@@ -398,8 +398,28 @@ function _buildRoadMap(d) {
       .addTo(_roadMap)
       .bindPopup(`<b>${_esc(inc.kind)}</b>${inc.detail ? ' · ' + _esc(inc.detail) : ''}<br>${_esc(inc.where || '')}`);
   });
+  // With a TomTom key: how far a drive from home gets in 15, 30 and 60 minutes with the traffic
+  // as it is this half-hour. Three edges, the widest drawn first so the nearest sits on top.
+  if (d.live_traffic) {
+    const map = _roadMap;
+    fetch('/api/road/reach').then(r => r.json()).then(reach => {
+      const rings = (reach.rings || []).slice().sort((a, b) => b.minutes - a.minutes);
+      if (map !== _roadMap || !rings.length) return;
+      rings.forEach(ring => {
+        L.polygon(ring.points, { color: REACH_TINTS[ring.minutes] || '#30A7D7', weight: 2.5, opacity: 0.95,
+          fillColor: REACH_TINTS[ring.minutes] || '#30A7D7', fillOpacity: 0.06, interactive: false }).addTo(map);
+      });
+      const note = document.getElementById('road-reach');
+      if (note) {
+        note.hidden = false;
+        note.innerHTML = 'How far a drive from home gets right now: ' + rings.slice().reverse().map(ring =>
+          `<b style="color:${REACH_TINTS[ring.minutes] || '#30A7D7'};">${ring.minutes} min</b>`).join(' · ');
+      }
+    }).catch(() => { /* the map is whole without it */ });
+  }
   setTimeout(() => { if (_roadMap) _roadMap.invalidateSize(); }, 80);
 }
+const REACH_TINTS = { 15: '#4ade80', 30: '#FFCB05', 60: '#ff9f43' };
 
 function _driveGrid(list) {
   return '<div class="rec-grid">' + (list || []).map(c => {
@@ -452,7 +472,7 @@ function renderRoad(d) {
       d.incidents.slice(0, 12).map(i => `<div class="atmo-line">
           <span><b style="color:${/jam/i.test(i.kind) ? '#ff9f43' : '#ff6b6b'};">${_esc(i.kind)}</b>${i.detail ? ' · ' + _esc(i.detail) : ''}
             ${i.src ? `<span style="font-size:9px;color:var(--text-dim);border:1px solid #444;border-radius:4px;padding:0 4px;margin-left:5px;vertical-align:middle;">${_esc(i.src)}</span>` : ''}</span>
-          <b style="font-weight:normal;color:var(--text-dim);">${_esc(i.where || '')}</b></div>`).join('');
+          <b style="font-weight:normal;color:var(--text-dim);">${_esc(i.where || '')}${i.miles != null && !i.highway ? ` · ${i.miles} mi from home` : ''}</b></div>`).join('');
   }
 
   if ((d.nyc_speeds || []).length) {
@@ -474,7 +494,8 @@ function renderRoad(d) {
     <div id="roadmap"></div>
     <div class="board-note" style="margin:4px 0 6px;">${d.live_traffic
       ? 'Roads colored by live traffic (TomTom): green is moving, orange is slow, red is crawling'
-      : 'I-95, Bronx to New Haven · NYC approach colored by real DOT speeds'} · red dots = incidents (tap them) · gold star = home</div>`;
+      : 'I-95, Bronx to New Haven · NYC approach colored by real DOT speeds'} · red dots = incidents (tap them) · gold star = home</div>
+    <div class="board-note" id="road-reach" style="margin:0 0 6px;" hidden></div>`;
 
   if (!d.scanner_url) {
     html += `<div class="board-note" style="margin-top:8px;">Want highway chatter? Paste a Broadcastify stream URL

@@ -240,6 +240,68 @@
 .qd-duel-result > div { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.15); font-size: 17px; color: var(--text-bright); }
 .qd-duel-result > div.won { border-color: var(--accent-yellow); background: rgba(255,203,5,0.1); }
 .qd-duel-result b { margin-left: 4px; font-size: 24px; color: var(--accent-yellow); }
+/* ---- Doodle Bug: a sheet to draw on, crayons, and the judge's words ------------------------ */
+.qg-doodle .qg-ask { margin-bottom: 8px; }
+.qg-doodle-pic { font-size: 30px; vertical-align: middle; }
+.qg-doodle-who { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; padding: 2px 10px 2px 3px; border-radius: 16px; background: #1b2028; font-style: normal; font-size: 14px; font-weight: 700; vertical-align: middle; }
+.qg-doodle-who .qd-av { width: 24px; height: 24px; }
+.qg-doodle-sheet { position: relative; width: 100%; max-width: 460px; aspect-ratio: 1; margin: 0 auto; border-radius: 24px; border: 3px solid rgba(255,255,255,0.14); background: #12161c; overflow: hidden; }
+.qg-doodle-over { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 10px; background: rgba(10,13,18,0.86); font-size: 17px; font-weight: 700; color: #fff; }
+.qg-doodle-over[hidden], .qg-doodle-says[hidden], .qg-doodle-tools[hidden] { display: none; }
+.qg-doodle-says { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 8px 18px; border-radius: 22px; background: #fff; color: #14171c; font-size: 22px; font-weight: 800; white-space: nowrap; box-shadow: 0 6px 22px rgba(0,0,0,0.5); }
+.qg-doodle-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+.qg-crayons { display: flex; gap: 6px; }
+.qg-crayons button { width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 3px solid transparent; background: var(--ink); cursor: pointer; }
+.qg-crayons button.on { border-color: #fff; transform: scale(1.14); }
+.qg-thick { width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2); background: #1b2028; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.qg-thick i { width: var(--w); height: var(--w); border-radius: 50%; background: #e9edf3; }
+.qg-thick.on { border-color: var(--accent-yellow); }
+.qg-doodle .qg-bar { max-width: 460px; }
+.qg-doodle .qg-foot { margin-top: 10px; }
+.qg-doodle .qg-foot .qg-say { flex-basis: 100%; min-height: 0; }
+.qg-doodle .qg-foot .qg-say:empty { display: none; }
+.qg-verdict { flex: 1 1 260px; text-align: center; }
+.qg-verdict-stars { font-size: 30px; line-height: 1.1; letter-spacing: 3px; color: #3a3f46; }
+.qg-verdict-stars .won { color: var(--accent-yellow); }
+.qg-verdict-stars b { margin-left: 10px; font-size: 22px; letter-spacing: 0; color: var(--text-bright); }
+.qg-verdict-stars small { font-size: 13px; color: var(--text-dim); }
+.qg-verdict-sees { margin-top: 2px; font-size: 14px; color: var(--text-dim); }
+.qg-verdict-sees b { color: var(--accent-yellow); }
+.qg-verdict-says { margin-top: 4px; font-size: 17px; line-height: 1.35; color: var(--text-bright); }
+.qd-party-result { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 14px 0 4px; }
+.qd-party-result > div { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 120px; padding: 10px 12px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.15); font-size: 16px; color: var(--text-bright); }
+.qd-party-result > div.won { border-color: var(--accent-yellow); background: rgba(255,203,5,0.1); }
+.qd-party-result b { font-size: 24px; color: var(--accent-yellow); }
+.qd-party-show canvas { display: block; width: 130px; height: 130px; border-radius: 12px; background: #12161c; }
+.qd-party-show:empty { display: none; }
+
+/* ---- Bridge Builder: the place, what is left to build with, the tools ----------------------- */
+.qg-bridge-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.qg-bridge-name { flex: 1 1 auto; text-align: center; }
+.qg-bridge-name b { display: block; font-size: 19px; color: var(--text-bright); }
+.qg-bridge-stars { font-size: 18px; letter-spacing: 2px; color: #3a3f46; }
+.qg-bridge-stars .won { color: var(--accent-yellow); }
+.qg-bridge-sheet { width: 100%; aspect-ratio: 16 / 10; border-radius: 20px; border: 3px solid rgba(255,255,255,0.14); overflow: hidden; background: #0d1826; }
+.qg-bridge-line { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; font-size: 30px; line-height: 1.2; }
+.qg-bridge-line span { opacity: 0.45; filter: grayscale(0.6); transition: transform 0.2s; }
+.qg-bridge-line span.now { opacity: 1; filter: none; transform: scale(1.25); }
+.qg-bridge-line span.over { opacity: 1; filter: none; }
+.qg-bridge-line span.over::after { content: "✓"; margin-left: 2px; font-size: 15px; color: #4ade80; }
+.qg-bridge-line i { font-style: normal; font-size: 16px; color: var(--text-dim); }
+.qg-bridge-left { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.qg-bridge-left span { position: relative; height: 22px; border-radius: 11px; background: #2a2f37; overflow: hidden; }
+.qg-bridge-left i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: #7d8792; transition: width 0.2s; }
+.qg-bridge-left [data-left="wood"] i { background: #a8703c; }
+.qg-bridge-left b { position: relative; display: block; text-align: center; font-size: 12.5px; line-height: 22px; color: #fff; text-shadow: 0 1px 2px #000; }
+.qg-bridge-left span.out { animation: qg-out 0.5s ease; }
+@keyframes qg-out { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.qg-bridge-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+.qg-tool { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px; border-radius: 23px; border: 2px solid rgba(255,255,255,0.2); background: #1b2028; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.qg-tool i { width: 26px; height: 7px; border-radius: 4px; background: var(--ink); }
+.qg-tool.on { border-color: var(--accent-yellow); background: #2a2f37; color: #fff; }
+.qg-bridge-tools button:disabled, .qg-bridge-top button:disabled { opacity: 0.4; }
+.qg-bridge .qg-foot { margin-top: 8px; }
+
 /* a phone: the sheet to write on is no taller than the room there is, so the buttons under it stay in reach */
 @container (max-width: 520px) {
   .qg-round > .qg-trace { max-width: max(220px, min(100%, calc(100dvh - 500px))); }

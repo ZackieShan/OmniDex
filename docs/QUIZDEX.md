@@ -81,6 +81,54 @@ Dot Dash can be played alone ("Just me"). A game for two is registered with `two
 handed `ctx.sides` (`[{ name, level, avatar }]`) and ends with `ctx.finishDuel(wins, rounds)`;
 each player's share of the rounds is kept as that player's score.
 
+### Doodle Bug
+
+A shape is on the sheet (a circle, a squiggle, a triangle) and the player is asked to make a
+thing of it: "turn this circle into a pig". They draw with a finger in nine crayons, say where
+its eyes go with two taps, and the drawing comes alive: it trots, swims, stomps or flies about
+the sheet, blinks, and says its line. Then it is judged, with stars, a score out of ten and a
+sentence. One to four players take turns at the same thing (`party: true`; the end screen shows
+each player's best drawing alive again); alone it is three doodles and a score.
+`static/js/doodle.js` keeps a drawing as the lines that were drawn, which is what lets it move.
+
+**The judge** (`doodle.py`). When the box that runs OmniDex also runs a small model that can
+look at pictures, it judges the drawing; name that model in the `doodle_judge_model` setting
+(Fun, on the admin page). It is asked in two steps, because a small model agrees with whatever
+it is told. First it is shown the drawing and a list of things (what was asked for among six
+others, "a scribble" and the bare shape, in the order of the alphabet) and picks the one the
+drawing looks most like, without being told which was asked for. Then the score is worked out
+in code (the thing asked for: 8 to 10; something else: 5 or 6; a scribble: 3 or 4; nothing
+drawn: 1), and the model writes one kind sentence, having been told plainly whether the drawing
+showed the thing. A sheet nobody drew on is never shown to it: the page's own count settles
+that. Without a judge the game uses its own meter (lines, colours, eyes), which is never mean
+and never gives full marks.
+
+A model of three billion parameters, on the processor alone, answers in about three seconds,
+which the drawing spends being alive. It must not be one that puts the box's main chat model out
+of memory: on a llama-swap server, give it an entry of its own in a group that swaps nothing.
+
+### Bridge Builder
+
+There is a gap with water under it, and bolts in the rock. The player draws a bridge: **road**
+to drive on, **wood** to hold it up; a line that ends on a bolt, or on another line, is joined
+there. There is only so much of each. Then five things try to cross, each heavier than the
+last: a walker, a horse, a car, a truck, a train. While something is on the bridge every piece
+shows how hard it is working, green to red, and a piece worked past its strength snaps. A star
+for each crossing; four places, each wider than the last (the third has a rock in the middle,
+the fourth has rock high above both ends). The bridge left at a place is still there next time.
+
+How a bridge behaves is in `static/js/bridgephys.js`, which draws nothing and can be run
+without a browser: joints, pieces that keep their length, and wheels that roll on road. A drawn
+line is a row of short pieces, and a row is a beam: it has an unseen second edge laced to it,
+so bending it stretches one edge and squeezes the other, and it cracks where that is too much.
+That is why a bare plank carries the walker and the horse everywhere and snaps under the car,
+a prop under each end carries the car, and the train wants triangles. The numbers (weights,
+strengths, the four places) are at the top of that file, and `tests/quiz_harness.js` builds
+bridges and runs every load over them, so a change to a number shows at once what it does.
+
+A small builder (level 4) is shown an idea in dashes to draw over, is asked for three
+crossings, and has half as much wood again; from level 7 all five are asked for.
+
 ## The voice
 
 A player who cannot read is spoken to. The page uses the screen's own voice (the natural one a
@@ -93,7 +141,7 @@ voice instead: the menu (the gear) then has a **Voice** row. See [VOICE.md](VOIC
 
 ## Adding a game
 
-A game is one `QuizDex.register({...})` call in `static/js/quizgames.js`:
+A game is one `QuizDex.register({...})` call (the learning games are in `static/js/quizgames.js`):
 
 ```js
 QuizDex.register({
@@ -108,6 +156,8 @@ so that a recorded voice has them ready), `mark(skill, item, right)`, `sound(rig
 `head(round, total, stars)` for the line of dots, `alive()` (false once the player has left)
 and `learned()` (what this player got right and wrong before). Add the id to `GAMES` in
 `api.py` so its score can be kept, and a skill to `SKILLS` in `quizdex.py` if it marks one.
+A game played in turns by one to four players is registered with `party: true`, is handed
+`ctx.sides`, and ends with `ctx.finishParty(points, most, show)`.
 
 ## Checks
 

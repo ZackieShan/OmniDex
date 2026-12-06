@@ -1903,7 +1903,7 @@ FAMILY = [n.strip() for n in os.environ.get("SKYDEX_FAMILY", "").split(",") if n
 # Every game scores from 0 to 100 (see the endGame() calls in static/js/games.js).
 GAMES = {"plane", "flags", "match", "what", "ispy", "tune", "lang", "years", "morse", "clouds", "storm", "mapm", "post", "quiz",
          "sounds", "letters", "count", "trace", "words", "math", "next", "science",
-         "race", "dots", "paint"}
+         "race", "dots", "paint", "bug", "bridge"}
 
 
 @app.get("/api/family")
@@ -2050,6 +2050,33 @@ def api_voice_say(text: str = "", voice: str = "", wait: float = 0.0) -> Any:
     if how == "making":
         return Response(status_code=202, headers={"Cache-Control": "no-store"})
     return Response(status_code=404, headers={"Cache-Control": "no-store"})
+
+
+# ---- the judge of the drawing games (doodle.py) ----
+import doodle as doodle_module  # noqa: E402
+
+_judge = doodle_module.Judge(engine=lambda: str(settings.get("voice_engine_url") or ""),
+                             model=lambda: str(settings.get("doodle_judge_model") or ""))
+
+
+@app.get("/api/doodle/judge")
+def api_doodle_judge_there() -> Dict[str, Any]:
+    """Is there a judge on this box? (The page shows its own meter when there is not.)"""
+    return {"on": _judge.on()}
+
+
+@app.post("/api/doodle/judge")
+async def api_doodle_judge(request: Request) -> Dict[str, Any]:
+    """One drawing, judged: {score 1-10, sees, says, match}; or {} when it cannot be judged here."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    if not isinstance(body, dict):
+        return {}
+    said = await asyncio.to_thread(_judge.look, body.get("image"), body.get("asked"), body.get("shape"), body.get("others"),
+                                   body.get("strokes"), body.get("colours"))
+    return said or {}
 
 
 @app.post("/api/voice/ahead")
@@ -2380,6 +2407,21 @@ def get_land_road() -> Dict[str, Any]:
 def _road_incidents(tomtom_key: str) -> List[Dict[str, Any]]:
     live = _land.tomtom.incidents(tomtom_key) if tomtom_key else None
     return live if live is not None else _land.waze.incidents()
+
+
+@app.get("/api/road/reach")
+def api_road_reach() -> Dict[str, Any]:
+    """How far a drive from home gets in 15, 30 and 60 minutes with the traffic as it is now:
+    the edges, for the Road view's map. Empty without a TomTom key (or its allowance)."""
+    key = str(settings.get("tomtom_key") or "").strip()
+    rings = _land.tomtom.reach(key) if (_land is not None and key) else None
+    return {"rings": rings or []}
+
+
+@app.get("/api/road/usage")
+def api_road_usage() -> Dict[str, Any]:
+    """What has been asked of TomTom this month and today, against the free allowance."""
+    return _land.tomtom.usage() if _land is not None else {}
 
 
 @app.get("/api/road/flow/{z}/{x}/{y}.png")

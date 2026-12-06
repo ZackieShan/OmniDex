@@ -31,6 +31,9 @@ run(js('quizdex.js'));
 run(js('strokes.js'));
 run(js('quizgames.js'));
 run(js('duelgames.js'));
+run(js('doodle.js'));
+run(js('bridgephys.js'));
+run(js('bridge.js'));
 
 (async () => {
   const QD = globalThis.QuizDex, QG = globalThis.QuizGames;
@@ -165,5 +168,72 @@ run(js('duelgames.js'));
   }
   out.need = [QG.need(undefined), QG.need({ right: 0, wrong: 2, streak: 0 }), QG.need({ right: 1, wrong: 1, streak: 1 }), QG.need({ right: 3, wrong: 0, streak: 3 })];
   out.asked = asked.map(a => a[0]);
+
+  // ---- Doodle Bug: the shapes, what is made of them, how they move ----
+  const DD = globalThis.Doodle;
+  out.doodle = { shapes: Object.keys(DD.SHAPES).length, things: [], menus: {}, meter: {} };
+  Object.entries(DD.IDEAS).forEach(([shape, ideas]) => {
+    if (!DD.SHAPES[shape]) bad('ideas for a shape that is not there', shape);
+    if (ideas.length < 4) bad('a shape with fewer than four things to make of it', shape);
+    if (new Set(ideas.map(i => i[0])).size !== ideas.length) bad('a thing asked for twice of one shape', shape);
+    ideas.forEach(i => {
+      out.doodle.things.push(i[0]);
+      if (!DD.MOVES[i[2]]) bad('a thing that moves in a way nobody wrote', i);
+      if (!i[1] || typeof i[3] !== 'string') bad('a thing without its picture or its line', i);
+    });
+  });
+  Object.entries(DD.SHAPES).forEach(([key, [name, lines]]) => {
+    if (!DD.IDEAS[key]) bad('a shape nothing is made of', key);
+    out.doodle.things.push(name);
+    lines.forEach(line => line.forEach(q => { if (!(q[0] >= 6 && q[0] <= 94 && q[1] >= 14 && q[1] <= 92)) bad('a starting shape leaves the sheet', [key, q]); }));
+  });
+  for (let L = 3; L <= 14; L++) {
+    const menu = DD.menu(L);
+    out.doodle.menus[L] = { shapes: menu.length, things: new Set(menu.flatMap(m => m.ideas.map(i => i[0]))).size };
+  }
+  // every way of moving stays near the sheet, for a whole minute
+  Object.entries(DD.MOVES).forEach(([kind, move]) => {
+    for (let s = 0; s < 600; s++) {
+      const m = move(s / 10);
+      const fine = [m.dx, m.dy, m.rot, m.sx, m.sy].every(Number.isFinite) && Math.abs(m.dx) <= 20 && m.sx > 0.7 && m.sx < 1.3 && m.sy > 0.7 && m.sy < 1.3 && Math.abs(m.rot) < 0.3;
+      if (!fine || (kind !== 'blast' && Math.abs(m.dy) > 20)) { bad('a way of moving goes wild', [kind, s / 10, m]); break; }
+    }
+  });
+  out.doodle.meter = {
+    nothing: DD.meter({ lines: 0, colours: 0, ink: 0 }, 0, 'a pig'),
+    little: DD.meter({ lines: 2, colours: 1, ink: 40 }, 0, 'a pig'),
+    lots: DD.meter({ lines: 12, colours: 4, ink: 400 }, 2, 'the sun'),
+    stars: [1, 3, 5, 6, 8, 10].map(DD.stars),
+  };
+
+  // ---- Bridge Builder: bridges built here, and everything that crosses run over them ----
+  const BP = globalThis.BridgePhys, BR = globalThis.Bridge;
+  const straight = (a, b) => Array.from({ length: 15 }, (_, i) => [a[0] + (b[0] - a[0]) * i / 14, a[1] + (b[1] - a[1]) * i / 14 + (i % 2 ? 1.2 : -1.2)]);   // a line as a finger draws it, a little unsteady
+  out.bridge = { sites: {}, asked: {}, order: BP.ORDER };
+  for (let L = 4; L <= 14; L++) out.bridge.asked[L] = BR.asked(L);
+  BP.SITES.forEach(site => {
+    const built = lines => { const d = BP.blank(site); lines.forEach(([kind, pts]) => BP.addLine(site, d, straight(pts[0], pts[1]), kind)); return d; };
+    const run = d => BP.ORDER.map(load => BP.cross(site, d, load).state);
+    const [l, r] = site.gap;
+    const plank = built([['road', [[l, site.deck], [r, site.deck]]]]);
+    const idea = built(BP.idea(site));
+    const half = built([['road', [[l, site.deck], [(l + r) / 2, site.deck]]]]);
+    const loose = built([['road', [[l + 30, site.deck - 40], [r - 30, site.deck - 40]]]]);      // a road that is fixed to nothing
+    const shortOfWood = BP.addLine(site, built([['road', [[l, site.deck], [r, site.deck]]]]), straight([l, site.deck - 20], [l + site.road, site.deck - 20]), 'road');
+    const rubbed = built(BP.idea(site));
+    const before = rubbed.pieces.length;
+    const took = BP.rubOut(rubbed, (l + r) / 2, site.deck, 12);
+    out.bridge.sites[site.id] = {
+      nothing: run(BP.blank(site)), plank: run(plank), idea: run(idea), half: run(half), loose: run(loose),
+      fixed: plank.joints.filter(j => j.fixed).length, anchors: site.anchors.length,
+      plankEnds: [plank.pieces[0].a, plank.pieces[plank.pieces.length - 1].b].map(i => plank.joints[i].fixed),
+      road: Math.round(BP.length(plank, 'road')), gap: r - l, ideaWood: Math.round(BP.length(idea, 'wood')), wood: site.wood,
+      tooMuchRoad: shortOfWood, rubbed: [before, took, rubbed.pieces.length],
+      joined: idea.pieces.filter(p => p.kind === 'wood').every(p => idea.joints[p.a] && idea.joints[p.b]) && idea.joints.length < plank.joints.length + 12,
+    };
+  });
+  // the same bridge and the same load always end the same way
+  const again = BP.SITES[1], twice = [0, 1].map(() => { const d = BP.blank(again); BP.addLine(again, d, straight([again.gap[0], again.deck], [again.gap[1], again.deck]), 'road'); return JSON.stringify(BP.cross(again, d, 'car')); });
+  out.bridge.same = twice[0] === twice[1];
   console.log(JSON.stringify(out));
 })().catch(e => { console.log(JSON.stringify({ errors: ['the harness stopped: ' + (e && e.stack || e)] })); });

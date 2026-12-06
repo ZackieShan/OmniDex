@@ -253,6 +253,10 @@ html.wall.wall-narrow .action-row .day-summary-btn svg { margin-right: 4px !impo
 html.wall .qd-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* 615: the family's tablet at its ordinary size gives these pages 632 (or 646, as its browser
    feels), and one size step up gives 602. The ordinary size keeps the full tiles. */
+/* Doodle Bug on the wall: the sheet leaves room for the crayons, the turn's clock and the buttons under it */
+html.wall .qg-doodle-sheet, html.wall .qg-doodle .qg-bar { max-width: 420px; }
+html.wall .qg-doodle .qg-ask { margin: 2px 0 6px; }
+html.wall .qg-doodle-tools { margin-top: 8px; }
 /* seven shelves on one line: on the tablet the little pictures give way to the words */
 @container (max-width: 700px) {
   html.wall .qd-shelves { flex-wrap: nowrap; }
@@ -273,6 +277,8 @@ html.wall .qd-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   html.wall .qd-chip { min-height: 40px; padding: 0 10px 0 4px; gap: 5px; font-size: 13.5px; }
   html.wall .qd-chip .qd-av { width: 26px; height: 26px; }
   html.wall .qg-trace { max-width: 360px; }
+  html.wall .qg-doodle-sheet, html.wall .qg-doodle .qg-bar { max-width: 340px; }
+  html.wall .qg-crayons button { width: 32px; height: 32px; }
   html.wall .qg-bar { max-width: 360px; }
   html.wall .qg-pic { min-height: 132px; }
   html.wall .qg-pic-emoji { font-size: 60px; }

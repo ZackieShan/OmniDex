@@ -413,7 +413,7 @@ const QuizDex = (function () {
 
   // ---- the shelf of games ---------------------------------------------------------
   function shelfGames() {
-    if (shelf === 'two') return games.filter(g => g.two);
+    if (shelf === 'two') return games.filter(g => g.two || g.party);
     if (shelf !== 'you') return games.filter(g => g.subject === shelf && !g.two);
     const mine = games.filter(g => fits(g) && !g.two);          // the games for two have a shelf of their own
     return (mine.length ? mine : games.filter(g => !g.two)).slice(0, 12);
@@ -421,8 +421,8 @@ const QuizDex = (function () {
 
   function tile(game) {
     const l = gameLevel(game), right = game.two || fits(game);
-    const note = game.two ? '2 players' : (right ? 'Level ' + l : (l < game.min ? 'from level ' + game.min : 'up to level ' + game.max));
-    return `<button class="qd-tile s-${game.subject} ${right ? 'fits' : 'off'} ${game.two ? 'two' : ''}" data-game="${game.id}">
+    const note = game.two ? '2 players' : (game.party ? '1 to 4 players' : (right ? 'Level ' + l : (l < game.min ? 'from level ' + game.min : 'up to level ' + game.max)));
+    return `<button class="qd-tile s-${game.subject} ${right ? 'fits' : 'off'} ${game.two || game.party ? 'two' : ''}" data-game="${game.id}">
         <span class="qd-tile-icon" aria-hidden="true">${game.icon}</span>
         <b>${_esc(game.title)}</b>
         <small>${_esc(game.blurb)}</small>
@@ -461,7 +461,7 @@ const QuizDex = (function () {
     if (!bar || !now) return;
     const g = now.game, c = card();
     const up = stepTo(g, now.level, 1), down = stepTo(g, now.level, -1);
-    const stepper = !now.sides && tiers(g).length > 1;
+    const stepper = !now.sides && !g.plain && tiers(g).length > 1;
     const base = ageLevel(c);
     const mark = !c || c.age == null || now.level === base ? '' : (now.level > base ? ' <i title="above your age">▲</i>' : ' <i title="below your age">▼</i>');
     bar.hidden = false;
@@ -487,6 +487,7 @@ const QuizDex = (function () {
     Sfx.tap();
     if (now) leave();
     if (game.two && !sides) return versus(game);
+    if (game.party && !sides) return party(game);
     // a game is played at the player's level, kept inside what the game has to offer
     now = { game, level: clamp(game.min, game.max, gameLevel(game)), marks: [], sides: sides || null };
     view.classList.add('in-game');
@@ -556,6 +557,97 @@ const QuizDex = (function () {
     draw();
   }
 
+  // ---- a game for one to four, taking turns: who is in ---------------------------------------
+  const PARTY = 'quiz_party';
+  function party(game) {
+    const view = document.getElementById('view-games');
+    const stage = document.getElementById('game-stage');
+    const bar = document.getElementById('game-top');
+    if (!view || !stage || !bar) return;
+    const names = cards.map(c => c.name);
+    let last = [];
+    try { last = JSON.parse(localStorage.getItem(PARTY) || '[]'); } catch (e) { last = []; }
+    let chosen = last.filter(n => names.includes(n)).slice(0, 4);
+    if (!chosen.length && names.includes(_player)) chosen = [_player];
+    now = null;
+    view.classList.add('in-game');
+    view.scrollTop = 0;
+    bar.hidden = false;
+    bar.innerHTML = `<button class="qd-back" data-do="hub" aria-label="Back to the games">&#8249; Games</button>
+      <div class="qd-now"><span aria-hidden="true">${game.icon}</span><b>${_esc(game.title)}</b><small>one to four players</small></div>`;
+    bar.querySelector('[data-do]').addEventListener('click', showHub);
+    const draw = () => {
+      stage.innerHTML = `
+        <div class="qd-versus">
+          <div class="qd-versus-icon" aria-hidden="true">${game.icon}</div>
+          <div class="qd-versus-blurb">${_esc(game.blurb)}</div>
+          <div class="qd-versus-side"><b>Who is playing? Tap the names, in the order you will take turns</b>
+            <div class="qd-versus-names">${names.map(name => {
+              const at = chosen.indexOf(name);
+              return `<button class="qd-chip ${at >= 0 ? 'on' : ''}" data-name="${_esc(name)}"><span class="qd-av">${at >= 0 ? at + 1 : avatar(cards.find(c => c.name === name))}</span>${_esc(name)}</button>`;
+            }).join('')}</div></div>
+          <button class="quiz-big" data-do="go" ${chosen.length ? '' : 'disabled'}>${chosen.length > 1 ? 'Start!' : 'Play on my own'}</button>
+        </div>`;
+      stage.querySelectorAll('[data-name]').forEach(b => b.addEventListener('click', () => {
+        const name = b.dataset.name, at = chosen.indexOf(name);
+        Sfx.tap();
+        if (at >= 0) chosen.splice(at, 1); else if (chosen.length < 4) chosen.push(name);
+        draw();
+      }));
+      stage.querySelector('[data-do="go"]').addEventListener('click', () => {
+        if (!chosen.length) return;
+        try { localStorage.setItem(PARTY, JSON.stringify(chosen)); } catch (e) { /* this time only */ }
+        if (chosen.length === 1 && chosen[0] !== _player) {     // played alone: its score is that player's
+          _player = chosen[0];
+          try { localStorage.setItem('skydex_player', chosen[0]); } catch (e) { /* this time only */ }
+          who();
+        }
+        play(game.id, chosen.map(name => side(game, name)));
+      });
+    };
+    draw();
+  }
+
+  /** The end of a game played in turns: everyone's points, best first; each kept as a score.
+   *  `shown(el, i)` may draw something for each player (their best drawing). */
+  async function endParty(game, totals, most, shown) {
+    const stage = document.getElementById('game-stage');
+    const mine = now;
+    if (!now || !now.sides) return;
+    const sides = now.sides, played = now.game;
+    now.over = true;
+    flush();
+    sides.forEach((s, i) => {
+      if (s.card) post('/api/game/score', { name: s.name, game, score: clamp(0, 100, Math.round(100 * totals[i] / Math.max(1, most))) }).catch(() => { /* shown all the same */ });
+    });
+    if (!stage || now !== mine) return;
+    const best = Math.max(...totals);
+    const winners = sides.filter((s, i) => totals[i] === best).map(s => s.name);
+    const cheer = winners.length > 1 ? `${winners.slice(0, -1).join(', ')} and ${winners[winners.length - 1]} tie!` : `${winners[0]} wins!`;
+    const order = sides.map((s, i) => i).sort((a, b) => totals[b] - totals[a]);
+    const bits = Array.from({ length: 16 }, (_, i) =>
+      `<i style="--x:${(i * 37 + 11) % 100}%;--d:${(i % 5) * 0.12}s;--t:${1.5 + (i % 4) * 0.25}s">${['⭐', '✨', '🎈', '🎉'][i % 4]}</i>`).join('');
+    stage.innerHTML = `
+      <div class="qd-over duel">
+        <div class="qd-confetti" aria-hidden="true">${bits}</div>
+        <div class="qd-over-cheer">${winners.length > 1 ? '🤝' : '🏆'} ${_esc(cheer)}</div>
+        <div class="qd-party-result">${order.map(i =>
+          `<div class="${totals[i] === best ? 'won' : ''}"><div class="qd-party-show" data-show="${i}"></div><span class="qd-av">${sides[i].avatar}</span><span>${_esc(sides[i].name)}</span><b>${totals[i]}</b></div>`).join('')}</div>
+        <div class="qd-over-next">
+          <button class="quiz-big" data-do="again">Play again</button>
+          <button class="quiz-big plain" data-do="pair">Change players</button>
+          <button class="quiz-big plain" data-do="hub">Other games</button>
+        </div>
+      </div>`;
+    if (shown) stage.querySelectorAll('[data-show]').forEach(el => { try { shown(el, Number(el.dataset.show)); } catch (e) { /* the points are there all the same */ } });
+    const act = { again: () => play(played.id, sides.map(s => side(played, s.name))), pair: () => play(played.id), hub: showHub };
+    stage.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => act[b.dataset.do]()));
+    Sfx.win();
+    Speak.say(cheer);
+    const view = document.getElementById('view-games');
+    if (view) view.scrollTop = 0;
+  }
+
   /** The end of a game for two: who won, and each player's share of the rounds kept as a score. */
   async function endDuel(game, wins, rounds) {
     const stage = document.getElementById('game-stage');
@@ -608,6 +700,8 @@ const QuizDex = (function () {
       /** A game for two: its sides, [{ name, level, avatar }] (one side when played alone). */
       sides: mine.sides,
       finishDuel: (wins, rounds) => { if (now === mine) endDuel(mine.game.id, wins, rounds); },
+      /** A game played in turns ends: everyone's points, the most there were to win, and (if wanted) something to draw for each. */
+      finishParty: (totals, most, shown) => { if (now === mine) endParty(mine.game.id, totals, most, shown); },
       stage: document.getElementById('game-stage'),
       alive: () => now === mine && !mine.over,                   // false once the player has left, restarted or finished
       say: (text, opts) => (now === mine ? Speak.say(text, opts) : Promise.resolve(false)),

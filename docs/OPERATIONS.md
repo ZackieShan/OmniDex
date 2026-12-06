@@ -78,10 +78,15 @@ switched on after the install: the **TomTom key** (Road) and the **Spotify Clien
 write-only for a browser: the form shows "saved" and never the value.
 
 - **TomTom** (free key from developer.tomtom.com): the Road view gets live drive times with
-  the delay, incidents that are minutes old, and every road on the corridor map colored by
-  how its traffic is moving. The free allowance is counted by the month (2,500 incident
-  look-ups, 200,000 map tiles): the app keeps count in `~/.skydex/tomtom_usage.json` and
-  stops asking at nine tenths of it, falling back on the older sources.
+  the delay, incidents that are minutes old (the ones on the roads a drive from home is made
+  on first, then what is within a few miles of home), every road on the corridor map colored
+  by how its traffic is moving, and on that map how far a drive from home gets in 15, 30 and
+  60 minutes with the traffic as it is. The free allowance is counted by the month (20,000
+  routes, 2,500 incident look-ups, 2,500 reachable ranges, 200,000 map tiles): the app keeps
+  count in `~/.skydex/tomtom_usage.json`, by month and by day, stops asking at nine tenths of
+  a month's allowance or a thirty-first of that in one day, and falls back on the older
+  sources. `GET /api/road/usage` shows the count. TomTom's fuel prices are not part of the
+  free plan (a free key finds the stations, without prices), so there are none here.
 - **Spotify**: see [SPOTIFY.md](SPOTIFY.md).
 
 ## SD-card longevity (recommended, one-time)

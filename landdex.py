@@ -21,6 +21,8 @@ import logging
 import os
 import threading
 import time
+import math
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
@@ -572,10 +574,10 @@ class LandDexService:
         self.db = db
         self.gtfs = GtfsSchedule(station_name)
         self.amtrak = AmtrakClient(home_lat, home_lon, radius_miles)
-        self.road = RoadClient(home_lat, home_lon)
+        self.tomtom = TomTomTraffic(home=(home_lat, home_lon))
+        self.road = RoadClient(home_lat, home_lon, tomtom=self.tomtom)
         self.news = RailNewsClient()
         self.waze = WazeClient(os.environ.get("SKYDEX_RAPIDAPI_KEY", ""))
-        self.tomtom = TomTomTraffic()
         self.nycdot = NycDotClient(os.environ.get("SKYDEX_NYCDOT_KEY", ""))
         self.live = MnrLiveClient(self.gtfs)
         self.road_news = RailNewsClient(url=(
@@ -659,9 +661,10 @@ class RoadClient:
     openrouteservice (your heigit key, 2000/day) -> OSRM demo (keyless).
     Each leg is cached 30 min, so the ~20 legs cost a couple of bursts a day."""
 
-    def __init__(self, home_lat: float, home_lon: float):
+    def __init__(self, home_lat: float, home_lon: float, tomtom: Optional["TomTomTraffic"] = None):
         self.home_lat = home_lat
         self.home_lon = home_lon
+        self.tomtom = tomtom                           # counts and spaces out what is asked of TomTom
         self._legs: Dict[str, Dict[str, Any]] = {}   # cache key -> {at, data}
 
     @staticmethod
@@ -671,8 +674,19 @@ class RoadClient:
             return json.load(resp)
 
     def _by_tomtom(self, a, b, key: str) -> Dict[str, Any]:
-        summ = ((self._read(f"https://api.tomtom.com/routing/1/calculateRoute/"
-                            f"{a[0]},{a[1]}:{b[0]},{b[1]}/json?key={key}&traffic=true").get("routes") or [{}])[0].get("summary") or {})
+        url = f"https://api.tomtom.com/routing/1/calculateRoute/{a[0]},{a[1]}:{b[0]},{b[1]}/json?key={key}&traffic=true"
+        if self.tomtom is not None:
+            if not self.tomtom.take("routing"):
+                raise RuntimeError("the month's allowance of routes is nearly used")
+            self.tomtom.pace()
+        try:
+            said = self._read(url)
+        except urllib.error.HTTPError as e:
+            if e.code != 429:                          # 429: asked too fast. Once more, a moment later.
+                raise
+            time.sleep(1.2)
+            said = self._read(url)
+        summ = ((said.get("routes") or [{}])[0].get("summary") or {})
         return {"minutes": round(summ["travelTimeInSeconds"] / 60), "delay_min": round((summ.get("trafficDelayInSeconds") or 0) / 60),
                 "miles": round((summ.get("lengthInMeters") or 0) / 1609.34), "live": True}
 
@@ -823,17 +837,21 @@ class TomTomTraffic:
     """What is wrong on the road right now, and a live picture of how the traffic is moving,
     from TomTom with the household's own key (saved in /admin; never in a reply or a log).
 
-    The free allowance (TomTom's price list, late 2026) is counted by the MONTH: 2,500 incident
-    look-ups and 200,000 map tiles. So an incident look-up is kept for 20 minutes and made only
-    when somebody opens the Road view (72 a day at the very most), a tile is kept for 3
-    minutes, and both are counted month by month in a small file: at nine tenths of the
-    allowance this stops asking until the month turns, and the older sources carry on.
+    The free allowance (TomTom's price list, late 2026) is counted by the MONTH: 20,000 routes,
+    2,500 incident look-ups, 2,500 reachable ranges and 200,000 map tiles. Everything asked of
+    TomTom is counted here, month by month and day by day, in a small file. This stops asking
+    at nine tenths of a month's allowance, and at a thirty-first of that in any one day, so a
+    screen left open on the Road view cannot use the month up in its first weeks; the older
+    sources carry on meanwhile. Requests other than tiles are also spaced out (a free key is
+    refused when it asks many things in the same second).
     """
 
     USAGE_PATH = os.path.expanduser("~/.skydex/tomtom_usage.json")
     INCIDENT_TTL = 20 * 60
+    REACH_TTL = 30 * 60
     TILE_TTL = 180
-    ALLOWANCE = {"incidents": 2500, "tiles": 200000}
+    ALLOWANCE = {"routing": 20000, "incidents": 2500, "reach": 2500, "tiles": 200000}
+    SPACING = 0.25                                           # seconds between two requests that are not tiles
     KEEP_TILES = 400
     # The corridor: the Bronx to New Haven along the shore (about 6,000 km²; TomTom's limit is 10,000).
     BOX = (-73.95, 40.80, -72.85, 41.40)                    # min lon, min lat, max lon, max lat
@@ -841,13 +859,25 @@ class TomTomTraffic:
              7: "Lane Closed", 8: "Road Closed", 9: "Road Works", 10: "Wind", 11: "Flooding", 14: "Broken Down Vehicle"}
     FIELDS = ("{incidents{type,geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,"
               "events{description},startTime,endTime,from,to,length,delay,roadNumbers}}}")
+    # The roads a drive from here along the shore, or to the city, is made on. TomTom names a road
+    # with its direction ("I-95 S", "Hutchinson River Pkwy N").
+    HIGHWAYS = ("I-95", "I-91", "I-287", "I-87", "I-278", "I-684", "CT-15", "CT-8", "CT-25", "US-1",
+                "Merritt", "Wilbur Cross", "Hutchinson", "Cross Bronx", "Bruckner")
+    NEAR_KM = 12.0                                           # a closure or a jam on a small road matters this close to home
+    REACH_MINUTES = (15, 30, 60)
 
-    def __init__(self, fetch=None, clock=time.time, usage_path: Optional[str] = None):
+    def __init__(self, fetch=None, clock=time.time, usage_path: Optional[str] = None,
+                 home: Optional[Tuple[float, float]] = None, sleep=time.sleep):
         self._fetch = fetch or self._get
         self._clock = clock
+        self._sleep = sleep
         self._usage_path = usage_path or self.USAGE_PATH
+        self.home = home
         self._lock = threading.Lock()
+        self._pace_lock = threading.Lock()
+        self._next_at = 0.0
         self._incidents: Optional[Dict[str, Any]] = None      # {at, list}
+        self._reach: Optional[Dict[str, Any]] = None          # {at, rings}
         self._tiles: Dict[Tuple[int, int, int], Tuple[float, bytes]] = {}
         self._usage = self._read_usage()
         self._unsaved = 0
@@ -858,30 +888,51 @@ class TomTomTraffic:
         with urllib.request.urlopen(req, timeout=12) as resp:
             return resp.read()
 
-    # ---- the month's count ----------------------------------------------------
+    # ---- the count, by month and by day ---------------------------------------------
     def _month(self) -> str:
         return time.strftime("%Y-%m", time.gmtime(self._clock()))
 
+    def _day(self) -> str:
+        return time.strftime("%Y-%m-%d", time.gmtime(self._clock()))
+
+    def _blank(self) -> Dict[str, Any]:
+        return {"month": self._month(), "day": self._day(), "m": {k: 0 for k in self.ALLOWANCE}, "d": {k: 0 for k in self.ALLOWANCE}}
+
     def _read_usage(self) -> Dict[str, Any]:
+        fresh = self._blank()
         try:
             with open(self._usage_path, "r", encoding="utf-8") as f:
                 kept = json.load(f)
-            if isinstance(kept, dict) and kept.get("month") == self._month():
-                return {"month": kept["month"], "incidents": int(kept.get("incidents", 0)), "tiles": int(kept.get("tiles", 0))}
-        except (OSError, ValueError, TypeError):
+            if isinstance(kept, dict) and kept.get("month") == fresh["month"]:
+                month = kept.get("m") if isinstance(kept.get("m"), dict) else kept      # the first form kept the month's counts at the top
+                for what in self.ALLOWANCE:
+                    fresh["m"][what] = int(month.get(what, 0))
+                if kept.get("day") == fresh["day"] and isinstance(kept.get("d"), dict):
+                    for what in self.ALLOWANCE:
+                        fresh["d"][what] = int(kept["d"].get(what, 0))
+        except (OSError, ValueError, TypeError, AttributeError):
             pass
-        return {"month": self._month(), "incidents": 0, "tiles": 0}
+        return fresh
+
+    def _turn(self) -> None:
+        """A new month, or a new day: its count starts again. (Called with the lock held.)"""
+        if self._usage["month"] != self._month():
+            self._usage = self._blank()
+        elif self._usage["day"] != self._day():
+            self._usage["day"] = self._day()
+            self._usage["d"] = {k: 0 for k in self.ALLOWANCE}
 
     def _may(self, what: str) -> bool:
-        """Is there allowance left this month for one more of these? (Called with the lock held.)"""
-        if self._usage["month"] != self._month():
-            self._usage = {"month": self._month(), "incidents": 0, "tiles": 0}
-        return self._usage[what] < 0.9 * self.ALLOWANCE[what]
+        """Is there allowance left, this month and today, for one more of these? (Lock held.)"""
+        self._turn()
+        month = 0.9 * self.ALLOWANCE[what]
+        return self._usage["m"][what] < month and self._usage["d"][what] < max(1, int(month / 31))
 
     def _count(self, what: str) -> None:
-        self._usage[what] += 1
+        self._usage["m"][what] += 1
+        self._usage["d"][what] += 1
         self._unsaved += 1
-        if what == "incidents" or self._unsaved >= 25:        # tiles come in bursts: not a write for each
+        if what != "tiles" or self._unsaved >= 25:             # tiles come in bursts: not a write for each
             self._unsaved = 0
             try:
                 os.makedirs(os.path.dirname(self._usage_path), exist_ok=True)
@@ -890,15 +941,46 @@ class TomTomTraffic:
             except OSError:
                 pass
 
+    def take(self, what: str) -> bool:
+        """Count one request of this kind, if the allowance has room for it. False: do not ask."""
+        with self._lock:
+            if not self._may(what):
+                return False
+            self._count(what)
+            return True
+
+    def pace(self) -> None:
+        """Wait for this request's turn: requests other than tiles go out a quarter of a second apart."""
+        with self._pace_lock:
+            now = self._clock()
+            wait = self._next_at - now
+            self._next_at = max(now, self._next_at) + self.SPACING
+        if wait > 0:
+            self._sleep(min(wait, 8.0))
+
     def usage(self) -> Dict[str, Any]:
         with self._lock:
-            return dict(self._usage, allowance=dict(self.ALLOWANCE))
+            self._turn()
+            return {"month": self._usage["month"], "this_month": dict(self._usage["m"]), "today": dict(self._usage["d"]),
+                    "allowance": dict(self.ALLOWANCE)}
 
     # ---- incidents ----------------------------------------------------------------
+    @staticmethod
+    def _km(a: Tuple[float, float], b: Tuple[float, float]) -> float:
+        dlat, dlon = math.radians(b[0] - a[0]), math.radians(b[1] - a[1])
+        h = math.sin(dlat / 2) ** 2 + math.cos(math.radians(a[0])) * math.cos(math.radians(b[0])) * math.sin(dlon / 2) ** 2
+        return 6371.0 * 2 * math.asin(math.sqrt(h))
+
     @classmethod
-    def read_incidents(cls, said: Dict[str, Any]) -> List[Dict[str, Any]]:
-        """TomTom's reply as the Road view's own list: the ones worth a driver's attention first."""
-        out: List[Tuple[Tuple[int, int], Dict[str, Any]]] = []
+    def read_incidents(cls, said: Dict[str, Any], home: Optional[Tuple[float, float]] = None) -> List[Dict[str, Any]]:
+        """TomTom's reply as the Road view's own list.
+
+        The box that is asked about holds well over a hundred things at any time, most of them
+        side streets closed in the city. What is kept: anything on the highways a drive from
+        here is made on (jams with a real delay, accidents, closures, closed lanes), and,
+        within a few miles of home, closures, accidents and real jams on any road. Highway
+        hold-ups come first, the longest first; then what is nearest home."""
+        out: List[Tuple[Tuple[int, float], Dict[str, Any]]] = []
         for one in (said.get("incidents") or []):
             if not isinstance(one, dict):
                 continue
@@ -907,19 +989,7 @@ class TomTomTraffic:
             size = p.get("magnitudeOfDelay") if isinstance(p.get("magnitudeOfDelay"), int) else 0
             delay = p.get("delay") if isinstance(p.get("delay"), (int, float)) else 0
             roads = [str(r) for r in (p.get("roadNumbers") or []) if r]
-            closed = kind_code == 8
-            # a slow side street is not news; a numbered road, a real delay or a closure is
-            if not (roads or closed or size >= 2 or delay >= 300):
-                continue
-            events = [e.get("description") for e in (p.get("events") or []) if isinstance(e, dict) and e.get("description")]
-            detail = [str(events[0])] if events else []
-            if delay >= 60:
-                detail.append("+%d min" % round(delay / 60))
-            length = p.get("length") if isinstance(p.get("length"), (int, float)) else 0
-            if length >= 800:
-                detail.append("%.1f mi" % (length / 1609.34))
-            ends = " to ".join(str(x) for x in (p.get("from"), p.get("to")) if x)
-            where = (("/".join(roads) + ": ") if roads else "") + ends
+            closed, crash, lane = kind_code == 8, kind_code == 1, kind_code == 7
             lat = lon = None
             g = one.get("geometry") if isinstance(one.get("geometry"), dict) else {}
             c = g.get("coordinates")
@@ -930,10 +1000,30 @@ class TomTomTraffic:
                     lon, lat = float(c[len(c) // 2][0]), float(c[len(c) // 2][1])
             except (TypeError, ValueError, IndexError):
                 lat = lon = None
+            km = cls._km(home, (lat, lon)) if (home and lat is not None) else None
+            highway = any(r.startswith(h) or h in r for r in roads for h in cls.HIGHWAYS)
+            if highway:
+                if not (closed or crash or lane or delay >= 60 or size >= 2):
+                    continue                                   # road works with nothing held up
+            elif km is not None:
+                if km > cls.NEAR_KM or not (closed or crash or size >= 2 or delay >= 180):
+                    continue                                   # a side street far away, or nothing much
+            elif not (roads and (closed or crash or size >= 2 or delay >= 300)):
+                continue                                       # no home to measure from: numbered roads only
+            events = [e.get("description") for e in (p.get("events") or []) if isinstance(e, dict) and e.get("description")]
+            detail = [str(events[0])] if events else []
+            if delay >= 60:
+                detail.append("+%d min" % round(delay / 60))
+            length = p.get("length") if isinstance(p.get("length"), (int, float)) else 0
+            if length >= 800:
+                detail.append("%.1f mi" % (length / 1609.34))
+            ends = " to ".join(str(x) for x in (p.get("from"), p.get("to")) if x)
+            where = (("/".join(roads[:2]) + ": ") if roads else "") + ends
             entry = {"kind": cls.KINDS.get(kind_code, "Incident"), "detail": " · ".join(detail), "where": where.strip(" :"),
-                     "lat": lat, "lon": lon, "delay_min": round(delay / 60) if delay else 0, "src": "TomTom"}
-            # closures and accidents first, then the longest hold-ups
-            out.append(((0 if closed else (1 if kind_code == 1 else 2), -int(delay)), entry))
+                     "lat": lat, "lon": lon, "delay_min": round(delay / 60) if delay else 0, "src": "TomTom",
+                     "miles": round(km / 1.609) if km is not None else None, "highway": highway}
+            # highways first, the longest hold-up first; then the rest, nearest first
+            out.append(((0, -float(delay)) if highway else (1, km if km is not None else 999.0), entry))
         out.sort(key=lambda pair: pair[0])
         return [entry for _, entry in out[:12]]
 
@@ -949,11 +1039,12 @@ class TomTomTraffic:
             if not self._may("incidents"):
                 return self._incidents["list"] if self._incidents else None
             self._count("incidents")
+        self.pace()
         url = ("https://api.tomtom.com/traffic/services/5/incidentDetails?key=%s&bbox=%s&fields=%s"
                "&language=en-US&timeValidityFilter=present"
                % (urllib.parse.quote(key, safe=""), ",".join("%.4f" % v for v in self.BOX), urllib.parse.quote(self.FIELDS, safe="")))
         try:
-            found = self.read_incidents(json.loads(self._fetch(url)))
+            found = self.read_incidents(json.loads(self._fetch(url)), self.home)
         except Exception as e:                                   # the address holds the key: say only what kind of fault
             logger.warning("tomtom incidents failed: %s", type(e).__name__)
             with self._lock:
@@ -961,6 +1052,39 @@ class TomTomTraffic:
         with self._lock:
             self._incidents = {"at": self._clock(), "list": found}
         return found
+
+    # ---- how far a drive from home gets, with the traffic as it is ------------------
+    def reach(self, key: str) -> Optional[List[Dict[str, Any]]]:
+        """The edge of where a drive from home gets to in 15, 30 and 60 minutes right now:
+        [{minutes, points: [[lat, lon], ...]}], smallest first. None when it cannot be asked
+        (no key, no home, no allowance left, no answer). Kept half an hour."""
+        if not key or not self.home:
+            return None
+        with self._lock:
+            now = self._clock()
+            if self._reach and now - self._reach["at"] < self.REACH_TTL:
+                return self._reach["rings"]
+            old = self._reach["rings"] if self._reach else None
+        rings: List[Dict[str, Any]] = []
+        for minutes in self.REACH_MINUTES:
+            if not self.take("reach"):
+                return old
+            self.pace()
+            url = ("https://api.tomtom.com/routing/1/calculateReachableRange/%.5f,%.5f/json?key=%s&timeBudgetInSec=%d&traffic=true"
+                   % (self.home[0], self.home[1], urllib.parse.quote(key, safe=""), minutes * 60))
+            try:
+                edge = (json.loads(self._fetch(url)).get("reachableRange") or {}).get("boundary") or []
+                points = [[round(float(q["latitude"]), 4), round(float(q["longitude"]), 4)] for q in edge]
+            except Exception as e:                               # the address holds the key: say only what kind of fault
+                logger.warning("tomtom reach failed: %s", type(e).__name__)
+                return old
+            if len(points) >= 3:
+                rings.append({"minutes": minutes, "points": points})
+        if not rings:
+            return old
+        with self._lock:
+            self._reach = {"at": self._clock(), "rings": rings}
+        return rings
 
     # ---- map tiles: how the traffic is moving ---------------------------------------
     def tile(self, key: str, z: int, x: int, y: int) -> Optional[bytes]:
