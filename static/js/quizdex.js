@@ -421,7 +421,7 @@ const QuizDex = (function () {
 
   function tile(game) {
     const l = gameLevel(game), right = game.two || fits(game);
-    const note = game.two ? '2 players, in turns' : (game.party ? '1 to 4 players' : (right ? 'Level ' + l : (l < game.min ? 'from level ' + game.min : 'up to level ' + game.max)));
+    const note = game.show ? 'to look at' : (game.two ? '2 players, in turns' : (game.party ? '1 to 4 players' : (right ? 'Level ' + l : (l < game.min ? 'from level ' + game.min : 'up to level ' + game.max))));
     return `<button class="qd-tile s-${game.subject} ${right ? 'fits' : 'off'} ${game.two || game.party ? 'two' : ''}" data-game="${game.id}">
         <span class="qd-tile-icon" aria-hidden="true">${game.icon}</span>
         <b>${_esc(game.title)}</b>
@@ -461,7 +461,7 @@ const QuizDex = (function () {
     if (!bar || !now) return;
     const g = now.game, c = card();
     const up = stepTo(g, now.level, 1), down = stepTo(g, now.level, -1);
-    const stepper = !now.sides && !g.plain && tiers(g).length > 1;
+    const stepper = !now.sides && !g.plain && !g.show && tiers(g).length > 1;        // (a thing to look at has no level)
     const base = ageLevel(c);
     const mark = !c || c.age == null || now.level === base ? '' : (now.level > base ? ' <i title="above your age">▲</i>' : ' <i title="below your age">▼</i>');
     bar.hidden = false;

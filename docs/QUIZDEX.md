@@ -107,13 +107,26 @@ of two turns is the better.
 
 ### Doodle Bug
 
-A shape is on the sheet (a circle, a squiggle, a triangle) and the player is asked to make a
-thing of it: "turn this circle into a pig". They draw with a finger in nine crayons, say where
-its eyes go with two taps, and the drawing comes alive: it trots, swims, stomps or flies about
-the sheet, blinks, and says its line. Then it is judged, with stars, a score out of ten and a
-sentence. One to four players take turns at the same thing (`party: true`; the end screen shows
-each player's best drawing alive again); alone it is three doodles and a score.
-`static/js/doodle.js` keeps a drawing as the lines that were drawn, which is what lets it move.
+A shape is on the sheet (one of twenty: a circle, a squiggle, a heart, some steps) and the
+player is asked to make a thing of it: "turn this circle into a pig". There are about 190 such
+askings; the youngest get ten plain shapes and the six easiest things of each. They draw with a
+finger in nine crayons and stick on what a living thing wants, from a row under the crayons:
+**eyes, a mouth, a nose, arms and legs**. A tap sticks one on; an arm or a leg can be pulled out
+from the body to where its hand or foot should be. Then the drawing comes alive: it trots,
+swims, waddles, spins or dances about the sheet (seventeen ways of moving), its eyes look about
+and blink, its mouth opens and shuts (fastest while it says its line), its arms wave and its
+legs walk. A drawing with no eyes is asked where they go, with two taps, as before. Then it is
+judged, with stars, a score out of ten and a sentence. One to four players take turns at the
+same thing (`party: true`; the end screen shows each player's best drawing alive again); alone
+it is three doodles and a score. `static/js/doodle.js` keeps a drawing as the lines that were
+drawn and the parts that were stuck on, which is what lets it move.
+
+**The gallery.** Every doodle that came alive is kept (`POST /api/doodle/keep`, table
+`doodles`: who drew it, what it is, the lines it is made of; the newest three hundred), and the
+**Doodle Gallery** tile on the shelf of games shows them all, small and still alive, newest
+first; a tap shows one big, saying its line. What the page sends is made plain before it is kept
+(`doodle.drawing()`: lines, eyes and parts and nothing else, within what a finger draws), and
+what the gallery is sent back is looked at again before it is drawn.
 
 **The judge** (`doodle.py`). When the box that runs OmniDex also runs a small model that can
 look at pictures, it judges the drawing; name that model in the `doodle_judge_model` setting

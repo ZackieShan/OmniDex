@@ -226,10 +226,21 @@ run(js('bridge.js'));
   Object.entries(DD.MOVES).forEach(([kind, move]) => {
     for (let s = 0; s < 600; s++) {
       const m = move(s / 10);
-      const fine = [m.dx, m.dy, m.rot, m.sx, m.sy].every(Number.isFinite) && Math.abs(m.dx) <= 20 && m.sx > 0.7 && m.sx < 1.3 && m.sy > 0.7 && m.sy < 1.3 && Math.abs(m.rot) < 0.3;
+      const fine = [m.dx, m.dy, m.rot, m.sx, m.sy].every(Number.isFinite) && Math.abs(m.dx) <= 20 && m.sx > 0.7 && m.sx < 1.3 && m.sy > 0.7 && m.sy < 1.3 && (kind === 'spin' || Math.abs(m.rot) < 0.3);   // (spinning is the one way of moving that turns right over)
       if (!fine || (kind !== 'blast' && Math.abs(m.dy) > 20)) { bad('a way of moving goes wild', [kind, s / 10, m]); break; }
     }
   });
+  out.doodle.moves = Object.keys(DD.MOVES).length;
+  out.doodle.youngest = DD.menu(4).map(m => m.shape);
+  // what can be stuck on: an arm reaches out to its own side, a leg down; a drawing is made plain for keeping
+  {
+    const made = { start: [{ color: '#c9d1d9', width: 2.6, pts: [[10.04, 20.06], [30, 40]] }], lines: [{ color: '#ff5d5d', width: 2.6, pts: [[1.23456, 2], [3, 4]] }], eyes: [[40.123, 41]],
+      parts: [{ kind: 'mouth', at: [50, 60], color: '#ff5d5d' }, { kind: 'arm', at: [30, 50], to: [12.34, 56.78], color: '#4ade80' }] };
+    const plain = DD.plain(made);
+    out.doodle.parts = { kinds: Object.keys(DD.PARTS), reach: [DD.reach('arm', [30, 50]), DD.reach('arm', [70, 50]), DD.reach('leg', [40, 70])],
+      plain: [plain.lines[0].pts[0], plain.eyes[0], plain.parts[1].to, Object.keys(plain).sort().join()], sound: [DD.sound(plain), DD.sound({ start: [], lines: [{ color: 'red', width: 2, pts: [[1, 'x']] }] }), DD.sound(null), DD.sound({ start: [], lines: [], parts: [{ kind: 'wing', at: [1, 2] }] })],
+      meter: [DD.meter({ lines: 0, parts: 2, colours: 0, ink: 0 }, 0, 'a pig'), DD.meter({ lines: 0, parts: 0, colours: 0, ink: 0 }, 0, 'a pig')] };
+  }
   out.doodle.meter = {
     nothing: DD.meter({ lines: 0, colours: 0, ink: 0 }, 0, 'a pig'),
     little: DD.meter({ lines: 2, colours: 1, ink: 40 }, 0, 'a pig'),

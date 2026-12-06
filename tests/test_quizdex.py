@@ -280,10 +280,10 @@ def test_every_sum_pattern_picture_and_question_holds_together(games):
 
 def test_every_game_can_be_scored_and_every_mark_can_be_kept(games):
     ids = [g["id"] for g in games["games"]]
-    assert len(ids) == len(set(ids)) == 27
-    assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science", "race", "dots", "paint", "bug", "bridge"]
+    assert len(ids) == len(set(ids)) == 28
+    assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science", "race", "dots", "paint", "bug", "gallery", "bridge"]
     assert [g["id"] for g in games["games"] if g["two"]] == ["race", "dots", "paint"] and [g["id"] for g in games["games"] if g["solo"]] == ["dots"]
-    unscored = {"wx"}                                              # the daily weather guess keeps its own score
+    unscored = {"wx", "gallery"}                                   # the daily weather guess keeps its own score; the gallery is to look at
     assert set(ids) - unscored <= api.GAMES, set(ids) - unscored - api.GAMES
     assert set(games["skills"]) <= set(quizdex.SKILLS)
     for skill in ("sounds", "letters", "trace", "count", "words", "science"):
@@ -399,14 +399,27 @@ def test_a_baby_may_have_a_card_and_plays_at_the_lowest_level():
 def test_every_thing_doodle_bug_asks_for_can_be_named_to_the_judge(games):
     import doodle
     names = games["doodle"]["things"]
-    assert len(names) > 80 and all(doodle.thing(name) == name for name in names), [n for n in names if doodle.thing(n) != n]
-    assert games["doodle"]["shapes"] == 11
+    assert len(names) > 200 and all(doodle.thing(name) == name for name in names), [n for n in names if doodle.thing(n) != n]
+    assert games["doodle"]["shapes"] == 20 and games["doodle"]["moves"] == 17
 
 
 def test_the_youngest_are_asked_for_the_plainest_shapes_and_things(games):
     menus = games["doodle"]["menus"]
-    assert menus["3"] == menus["5"] == {"shapes": 5, "things": 20}
-    assert menus["6"]["shapes"] == 11 and menus["6"]["things"] > 50 and menus["14"] == menus["6"]
+    assert menus["3"] == menus["5"] and menus["3"]["shapes"] == 10 and 45 <= menus["3"]["things"] <= 60
+    assert menus["6"]["shapes"] == 20 and menus["6"]["things"] > 120 and menus["14"] == menus["6"]
+    assert games["doodle"]["youngest"] == ["circle", "oval", "square", "triangle", "squiggle", "heart", "star", "egg", "dome", "twins"]
+
+
+def test_eyes_a_mouth_a_nose_arms_and_legs_can_be_stuck_on(games):
+    parts = games["doodle"]["parts"]
+    assert parts["kinds"] == ["eye", "mouth", "nose", "arm", "leg"]
+    # tapped and not pulled out, an arm reaches to the side it is on and a leg straight down
+    assert parts["reach"] == [[15, 55], [85, 55], [40, 87]]
+    # a drawing is made plain for keeping: numbers to one place, and only what a drawing is made of
+    assert parts["plain"] == [[1.2, 2], [40.1, 41], [12.3, 56.8], "eyes,lines,parts,start"]
+    assert parts["sound"] == [True, False, False, False]
+    # a doodle that is only stuck-on parts is still a doodle; a sheet with nothing on it is not
+    assert parts["meter"][0]["score"] >= 5 and "face" in parts["meter"][0]["says"] and parts["meter"][1]["score"] == 1
 
 
 def test_the_games_own_meter_is_never_mean_and_never_full_marks(games):

@@ -2148,6 +2148,25 @@ async def api_doodle_judge(request: Request) -> Dict[str, Any]:
     return said or {}
 
 
+@app.post("/api/doodle/keep")
+async def api_doodle_keep(request: Request) -> Dict[str, Any]:
+    """A doodle that came alive, for the gallery: who drew it, what it is, and the lines it is made of."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    one = doodle_module.kept(body)
+    name = str(body.get("name") or "") if isinstance(body, dict) else ""
+    if one is None or name not in FAMILY:
+        return {"error": "bad request"}
+    return {"ok": True, "id": _db.doodle_keep(name, one)}
+
+
+@app.get("/api/doodle/gallery")
+def api_doodle_gallery(most: int = 60) -> Dict[str, Any]:
+    return {"doodles": _db.doodle_gallery(most)}
+
+
 @app.post("/api/voice/ahead")
 async def api_voice_ahead(request: Request) -> Dict[str, Any]:
     """Lines a game is about to need: made while nobody waits, so they are ready when wanted."""

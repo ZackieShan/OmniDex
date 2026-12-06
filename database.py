@@ -391,6 +391,12 @@ class Database:
                 name TEXT NOT NULL, site TEXT NOT NULL, score INTEGER NOT NULL,
                 loads INTEGER NOT NULL, cost REAL NOT NULL, worst REAL NOT NULL, pieces INTEGER NOT NULL,
                 design TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY (name, site))""")
+            # The doodle gallery: every doodle that came alive in Doodle Bug, as the lines it was
+            # drawn with (that is what lets it move again), with who drew it and what it was.
+            conn.execute("""CREATE TABLE IF NOT EXISTS doodles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, thing TEXT NOT NULL,
+                picture TEXT NOT NULL, move TEXT NOT NULL, says TEXT NOT NULL, shape TEXT NOT NULL,
+                score INTEGER NOT NULL, verdict TEXT NOT NULL, drawing TEXT NOT NULL, at REAL NOT NULL)""")
 
             # One-time migrations keyed on PRAGMA user_version.
             ver = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -2032,6 +2038,37 @@ class Database:
                      ORDER BY score DESC, played_at ASC LIMIT 3)""",
                 (name, game, name, game))
             return prev is None or score > prev
+
+    # -- the doodle gallery ---------------------------------------------------
+
+    DOODLES_MOST = 300                                             # the newest are kept; older ones make room
+
+    def doodle_keep(self, name: str, one: Dict[str, Any]) -> int:
+        """Keep a doodle. Returns its number in the gallery."""
+        with self._transaction() as conn:
+            made = conn.execute(
+                """INSERT INTO doodles (name, thing, picture, move, says, shape, score, verdict, drawing, at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                (name, one["thing"], one["picture"], one["move"], one["says"], one["shape"], one["score"], one["verdict"],
+                 json.dumps(one["drawing"], separators=(",", ":")), time.time())).lastrowid
+            conn.execute("DELETE FROM doodles WHERE id NOT IN (SELECT id FROM doodles ORDER BY id DESC LIMIT ?)", (self.DOODLES_MOST,))
+            return int(made)
+
+    def doodle_gallery(self, most: int = 60) -> List[Dict[str, Any]]:
+        """The newest doodles, newest first, each with its drawing."""
+        with self._transaction() as conn:
+            rows = conn.execute(
+                "SELECT id, name, thing, picture, move, says, shape, score, verdict, drawing, at FROM doodles ORDER BY id DESC LIMIT ?",
+                (max(1, min(120, int(most))),)).fetchall()
+        out = []
+        for r in rows:
+            try:
+                made = json.loads(r["drawing"])
+            except ValueError:
+                continue
+            out.append({"id": r["id"], "name": r["name"], "thing": r["thing"], "picture": r["picture"], "move": r["move"], "says": r["says"],
+                        "shape": r["shape"], "score": r["score"], "verdict": r["verdict"], "drawing": made, "at": r["at"]})
+        return out
 
     # -- Bridge Builder's hall of fame ---------------------------------------
 

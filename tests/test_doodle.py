@@ -182,6 +182,67 @@ def test_the_route_says_whether_there_is_a_judge_and_judges(monkeypatch):
     assert asyncio.run(api.api_doodle_judge(Request({"image": PNG, "asked": "a pig", "shape": "a circle"}))) == {}
 
 
+# ---- the gallery ---------------------------------------------------------------------------------
+
+LINE = {"color": "#ff5d5d", "width": 2.6, "pts": [[10, 20], [30.04, 40.06], [50, 60]]}
+DRAWN = {"start": [{"color": "#c9d1d9", "width": 2.6, "pts": [[30, 30], [70, 30]]}], "lines": [LINE], "eyes": [[40, 40], [60, 40]],
+         "parts": [{"kind": "mouth", "at": [50, 60], "color": "#ff5d5d"}, {"kind": "leg", "at": [45, 75], "to": [44, 92.26], "color": "#4ade80"}]}
+KEPT = {"name": "Kid 1", "thing": "a pig", "picture": "\U0001F437", "move": "trot", "says": "Oink! Oink!", "shape": "a circle", "score": 8,
+        "verdict": "What a pig! I love its eyes.", "drawing": DRAWN}
+
+
+def test_a_doodle_is_made_plain_before_it_is_kept():
+    made = doodle.drawing(DRAWN)
+    assert made["lines"][0]["pts"][1] == [30.0, 40.1] and made["parts"][1] == {"kind": "leg", "at": [45.0, 75.0], "color": "#4ade80", "to": [44.0, 92.3]}
+    assert set(made) == {"start", "lines", "eyes", "parts"}
+    assert doodle.drawing({**DRAWN, "extra": "<script>"}) == made                 # what is not part of a drawing is left behind
+    # what is not a drawing is not kept
+    for bad in (None, [], {}, {**DRAWN, "lines": "all of them"}, {**DRAWN, "lines": [{**LINE, "color": "red"}]}, {**DRAWN, "lines": [{**LINE, "width": 400}]},
+                {**DRAWN, "lines": [{**LINE, "pts": [[1, 2], [float("nan"), 3]]}]}, {**DRAWN, "lines": [{**LINE, "pts": [[1, 2, 3]]}]},
+                {**DRAWN, "parts": [{"kind": "wing", "at": [1, 2]}]}, {**DRAWN, "eyes": [[1, 2]] * 40},
+                {**DRAWN, "lines": [], "eyes": [], "parts": []},                 # nothing drawn at all
+                {**DRAWN, "lines": [{**LINE, "pts": [[1, 2]] * 20000}]}):         # more than a finger draws
+        assert doodle.drawing(bad) is None, bad
+    assert doodle.kept(KEPT)["thing"] == "a pig" and doodle.kept(KEPT)["drawing"] == made
+    for change in ({"thing": "<b>a pig</b>"}, {"move": "Trot!"}, {"picture": "<img>"}, {"score": 99}, {"score": True}, {"says": "x" * 80}, {"shape": ""}, {"drawing": None}):
+        assert doodle.kept({**KEPT, **change}) is None, change
+    assert doodle.kept("a pig") is None
+
+
+def test_the_gallery_keeps_what_came_alive_newest_first(tmp_path, monkeypatch):
+    from database import Database
+    db = Database(str(tmp_path / "skydex.db"))
+    monkeypatch.setattr(api, "_db", db)
+    monkeypatch.setattr(api, "FAMILY", ["Kid 1", "Kid 2"])
+
+    class Request:
+        def __init__(self, body):
+            self.body = body
+
+        async def json(self):
+            if self.body is None:
+                raise ValueError("not json")
+            return self.body
+
+    import asyncio
+    keep = lambda **over: asyncio.run(api.api_doodle_keep(Request({**KEPT, **over})))
+    assert api.api_doodle_gallery() == {"doodles": []}
+    assert keep() == {"ok": True, "id": 1} and keep(name="Kid 2", thing="a cat", picture="\U0001F431")["id"] == 2
+    shown = api.api_doodle_gallery()["doodles"]
+    assert [(d["name"], d["thing"], d["score"]) for d in shown] == [("Kid 2", "a cat", 8), ("Kid 1", "a pig", 8)]
+    assert shown[1]["drawing"]["parts"][0] == {"kind": "mouth", "at": [50.0, 60.0], "color": "#ff5d5d"} and shown[1]["move"] == "trot" and shown[1]["at"] > 0
+    # somebody the household does not have, or something that is not a doodle, is not kept
+    bad = {"error": "bad request"}
+    assert keep(name="Stranger") == bad and keep(drawing={"lines": []}) == bad and asyncio.run(api.api_doodle_keep(Request(None))) == bad
+    assert len(api.api_doodle_gallery()["doodles"]) == 2
+    # the gallery holds so many; older doodles make room for new ones
+    monkeypatch.setattr(Database, "DOODLES_MOST", 3)
+    for n in range(4):
+        keep(thing="a fish")
+    assert [d["id"] for d in api.api_doodle_gallery()["doodles"]] == [6, 5, 4]
+    assert len(api.api_doodle_gallery(most=2)["doodles"]) == 2
+
+
 def test_the_judge_is_off_until_a_model_is_named_and_the_games_can_be_scored():
     assert SPEC["doodle_judge_model"]["default"] == "" and not is_secret("doodle_judge_model")
     assert {"bug", "bridge"} <= api.GAMES

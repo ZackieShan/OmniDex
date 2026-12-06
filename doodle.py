@@ -64,6 +64,102 @@ def thing(value: Any) -> str:
     return value if THING.match(value) else ""
 
 
+# ---- the gallery: a doodle that is kept is made plain first ------------------------------------
+COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
+MOVE = re.compile(r"^[a-z]{2,12}$")
+PARTS = ("mouth", "nose", "arm", "leg")
+LINES_MOST, POINTS_MOST, PARTS_MOST = 400, 12000, 40
+
+
+def _point(value: Any) -> Optional[List[float]]:
+    if not isinstance(value, list) or len(value) != 2:
+        return None
+    try:
+        x, y = float(value[0]), float(value[1])
+    except (TypeError, ValueError):
+        return None
+    if not (-60.0 <= x <= 160.0 and -60.0 <= y <= 160.0):         # (this also turns away NaN)
+        return None
+    return [round(x, 1), round(y, 1)]
+
+
+def drawing(value: Any) -> Optional[Dict[str, Any]]:
+    """A drawing as the page sends it for keeping, made plain: its lines, its eyes and what was
+    stuck on, and nothing else. None when it is not a drawing, or is more than a finger draws."""
+    if not isinstance(value, dict):
+        return None
+    points = 0
+
+    def lines(raw: Any) -> Optional[List[Dict[str, Any]]]:
+        nonlocal points
+        if not isinstance(raw, list) or len(raw) > LINES_MOST:
+            return None
+        out = []
+        for line in raw:
+            if not isinstance(line, dict) or not isinstance(line.get("color"), str) or not COLOUR.match(line["color"]):
+                return None
+            try:
+                width = float(line.get("width"))
+            except (TypeError, ValueError):
+                return None
+            pts = line.get("pts")
+            if not (0.3 <= width <= 14.0) or not isinstance(pts, list):
+                return None
+            plain = [_point(p) for p in pts]
+            if any(p is None for p in plain):
+                return None
+            points += len(plain)
+            out.append({"color": line["color"], "width": round(width, 1), "pts": plain})
+        return out
+
+    start, drawn = lines(value.get("start")), lines(value.get("lines"))
+    eyes = [_point(p) for p in value.get("eyes") or []] if isinstance(value.get("eyes") or [], list) else None
+    if start is None or drawn is None or eyes is None or any(p is None for p in eyes) or len(eyes) > 12 or points > POINTS_MOST:
+        return None
+    parts = []
+    raw = value.get("parts") or []
+    if not isinstance(raw, list) or len(raw) > PARTS_MOST:
+        return None
+    for part in raw:
+        if not isinstance(part, dict) or part.get("kind") not in PARTS:
+            return None
+        at = _point(part.get("at"))
+        colour = part.get("color") if isinstance(part.get("color"), str) and COLOUR.match(part["color"]) else "#f4f6f8"
+        if at is None:
+            return None
+        one: Dict[str, Any] = {"kind": part["kind"], "at": at, "color": colour}
+        if part.get("to") is not None:
+            to = _point(part.get("to"))
+            if to is None:
+                return None
+            one["to"] = to
+        parts.append(one)
+    if not drawn and not parts and not eyes:
+        return None                                                # nothing was drawn: nothing to keep
+    return {"start": start, "lines": drawn, "eyes": eyes, "parts": parts}
+
+
+def kept(body: Any) -> Optional[Dict[str, Any]]:
+    """What the page sends to keep a doodle, made plain, or None when it is not that."""
+    if not isinstance(body, dict):
+        return None
+    made = drawing(body.get("drawing"))
+    name_of, shape = thing(body.get("thing")), thing(body.get("shape"))
+    picture_of = body.get("picture")
+    move = body.get("move")
+    says, verdict = body.get("says") or "", body.get("verdict") or ""
+    score = body.get("score")
+    if made is None or not name_of or not shape or not isinstance(move, str) or not MOVE.match(move):
+        return None
+    if not isinstance(picture_of, str) or not (1 <= len(picture_of) <= 16) or any(ord(ch) < 32 or ch in "<>&\"'" for ch in picture_of):
+        return None
+    if not isinstance(says, str) or not isinstance(verdict, str) or len(says) > 60 or len(verdict) > 220 or any(ord(ch) < 32 for ch in says + verdict):
+        return None
+    if isinstance(score, bool) or not isinstance(score, int) or not (0 <= score <= 10):
+        return None
+    return {"thing": name_of, "shape": shape, "picture": picture_of, "move": move, "says": says, "verdict": verdict, "score": score, "drawing": made}
+
+
 def score_for(shows: str, asked: str, bare: str, strokes: int, colours: int) -> int:
     """The score, 1 to 10, from what the drawing was seen to show and how much was drawn.
 
