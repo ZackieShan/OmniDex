@@ -369,6 +369,15 @@ def test_two_players_take_turns_and_the_better_turn_takes_the_round(games):
     assert "2 players, in turns" in page and "One at a time" in page
 
 
+def test_the_brush_of_paint_battle_is_smaller_in_every_round(games):
+    for rounds in games["duel"]["brushes"]:
+        first, second, third, beyond = rounds
+        assert first > second > third > 1 and beyond == third, rounds       # never too thin to see, and no thinner after the last round
+    # round for round, the younger hand still holds the wider brush
+    by_round = list(zip(*games["duel"]["brushes"]))
+    assert all(list(sizes) == sorted(sizes, reverse=True) for sizes in by_round), by_round
+
+
 def test_each_player_of_dot_dash_gets_a_picture_of_their_own_with_as_many_dots(games):
     deals = games["duel"]["deals"]
     # every pair of levels, a dozen games each: in a round the two pictures have the same number of dots
@@ -410,36 +419,98 @@ def test_the_games_own_meter_is_never_mean_and_never_full_marks(games):
 
 # ---- Bridge Builder -----------------------------------------------------------------------------
 
-def test_with_no_bridge_everything_falls_in_and_a_plank_carries_the_light_ones(games):
-    crossed = lambda states: [s == "crossed" for s in states]
+FIRST_FOUR = ["creek", "river", "canyon", "gorge"]
+PLACES = FIRST_FOUR + ["towers", "step", "twins", "harbor", "works", "circus", "rush", "chasm"]
+crossed = lambda states: [s == "crossed" for s in states]
+
+
+def test_there_are_twelve_places_each_with_five_loads_it_knows(games):
+    assert games["bridge"]["places"] == PLACES and games["bridge"]["kinds"] == ["road", "wood", "steel", "rope"]
     assert games["bridge"]["order"] == ["man", "horse", "car", "truck", "train"]
     for site, found in games["bridge"]["sites"].items():
+        assert len(found["loads"]) == 5 == len(set(found["loads"])) and found["known"], site
+        assert found["kinds"][0] == "road" and set(found["kinds"]) <= set(games["bridge"]["kinds"]), site
+        assert found["tip"] is True, site
+    for site in FIRST_FOUR:                                           # the first four ask for what they always did
+        assert games["bridge"]["sites"][site]["loads"] == games["bridge"]["order"], site
+    assert all("steel" not in games["bridge"]["sites"][site]["kinds"] for site in FIRST_FOUR)
+
+
+def test_with_no_bridge_everything_falls_in_and_a_bare_road_carries_only_the_lightest(games):
+    for site, found in games["bridge"]["sites"].items():
         assert crossed(found["nothing"]) == [False] * 5, site
-        assert crossed(found["plank"]) == [True, True, False, False, False], site         # a bare plank: the walker and the horse
+        bare = crossed(found["plank"])
+        assert sum(bare) <= 2 and bare == sorted(bare, reverse=True), (site, bare)       # the lightest, if any, and nothing after
         assert crossed(found["half"]) == [False] * 5 and crossed(found["loose"]) == [False] * 5, site
+    for site in FIRST_FOUR:
+        assert crossed(games["bridge"]["sites"][site]["plank"]) == [True, True, False, False, False], site   # the walker and the horse
 
 
-def test_a_prop_under_each_end_carries_the_car_everywhere_and_the_train_only_over_the_creek(games):
+def test_every_place_can_be_bridged_with_the_coins_it_has(games):
+    for site, found in games["bridge"]["sites"].items():
+        assert crossed(found["solution"]) == [True] * 5, site
+        assert found["refused"] == {"idea": [], "solution": []} and found["ideaKinds"] and found["solutionKinds"], site
+        # the bridge of the tests is thrifty: at or under par, and par leaves room under the coins there are
+        assert found["plankCost"] < found["solutionCost"] <= found["par"] <= found["coins"] / 1.1, site
+        assert found["solutionCost"] >= found["par"] * 0.9, site
+        assert found["kept"] is True, site                                        # and it is taken back when the game is come back to
+
+
+def test_an_idea_is_a_start_and_only_at_the_first_place_the_whole_answer(games):
     sites = games["bridge"]["sites"]
-    carried = {site: sum(1 for s in found["idea"] if s == "crossed") for site, found in sites.items()}
-    assert carried == {"creek": 5, "river": 4, "canyon": 3, "gorge": 3}
-    for found in sites.values():
-        assert found["idea"][:3] == ["crossed"] * 3 and found["ideaWood"] < found["wood"]
+    carried = {site: sum(crossed(found["idea"])) for site, found in sites.items()}
+    assert {site: carried[site] for site in FIRST_FOUR} == {"creek": 5, "river": 4, "canyon": 3, "gorge": 3}
+    for site, found in sites.items():
+        assert carried[site] >= 1 and crossed(found["idea"])[0], site
+        assert found["ideaCost"] <= found["coins"], site
+        if site != "creek":
+            assert carried[site] < 5, site
 
 
-def test_a_line_drawn_to_the_bolts_is_held_by_them_and_too_much_road_is_not_laid(games):
+def test_a_line_drawn_to_the_bolts_is_held_by_them_and_what_cannot_be_paid_for_is_not_laid(games):
     for site, found in games["bridge"]["sites"].items():
         assert found["plankEnds"] == [True, True] and found["fixed"] == found["anchors"], site
-        assert abs(found["road"] - found["gap"]) <= 2 and found["tooMuchRoad"] == 0, site
+        assert abs(found["road"] - found["across"]) <= 2, site
+        assert found["tooMuch"] == [0, "coins"] and found["wrongKind"] == "kind", site
         before, took, left = found["rubbed"]
         assert took >= 1 and left == before - took, site
         assert found["joined"] is True, site
     assert games["bridge"]["same"] is True                                               # the same bridge ends the same way every time
 
 
+def test_nothing_is_built_in_the_room_a_ship_needs(games):
+    with_ships = {site: found["room"] for site, found in games["bridge"]["sites"].items() if "room" in found}
+    assert set(with_ships) == {"harbor", "chasm"}
+    for site, (through, _, road_refused) in with_ships.items():
+        assert through == "room" and road_refused == 0, site           # a line through the room is not laid; the road over it is
+    assert with_ships["harbor"][1] == "room"                            # nor a prop that only reaches into it
+
+
+def test_rope_only_pulls_and_steel_holds_what_wood_does_not(games):
+    bridge = games["bridge"]
+    road, wood, steel, rope = (bridge["prices"][kind] for kind in ("road", "wood", "steel", "rope"))
+    assert rope[3] is True and not (road[3] or wood[3] or steel[3])
+    assert steel[1] > 2 * wood[1] and steel[0] > 2 * wood[0] and steel[2] > wood[2]        # much stronger, dearer, heavier
+    assert rope[2] < wood[2] / 3 and rope[1] > wood[1]                                     # light and strong
+    # rope under the road, as props, holds up nothing: the bridge is the bare road. Hung from the towers it carries the truck.
+    assert bridge["rope"]["below"] == [True, True, False, False, False]
+    assert bridge["rope"]["above"][:4] == [True] * 4
+    # the circus' bridge carries the herd; with its steel swapped for wood it is cheaper and carries the horse
+    assert bridge["steel"]["steel"][0] == [True] * 5
+    assert sum(bridge["steel"]["wood"][0]) < 5 and bridge["steel"]["wood"][1] < bridge["steel"]["steel"][1]
+
+
+def test_three_at_a_time_are_three_bodies_and_weigh_three_times_as_much(games):
+    convoy = games["bridge"]["convoy"]
+    assert convoy["bodies"] == 3 and convoy["wheels"] == 9 and convoy["weight"] == [126, 42]
+    assert convoy["apart"] == 30 and convoy["onTheBank"] is True
+
+
 def test_small_builders_are_asked_for_less_and_given_more(games):
     asked = games["bridge"]["asked"]
-    assert asked["4"] == {"loads": 3, "idea": True, "more": 1.5}
-    assert asked["6"]["loads"] == 4 and asked["8"]["loads"] == 5 and asked["12"] == {"loads": 5, "idea": False, "more": 1}
+    assert asked["4"] == {"loads": 3, "idea": True, "more": 1.5, "sites": 4}
+    assert asked["6"]["loads"] == 4 and asked["8"] == {"loads": 5, "idea": False, "more": 1.1, "sites": 4}
+    assert asked["12"] == {"loads": 5, "idea": False, "more": 1, "sites": 12}
     assert [asked[str(L)]["more"] for L in (4, 6, 8, 12)] == sorted([asked[str(L)]["more"] for L in (4, 6, 8, 12)], reverse=True)
-
+    # the score: twenty stars are everything for a child (the first four places), a third of everything for a grown-up
+    assert games["bridge"]["scores"] == [100, 100, 33, 100, 60]

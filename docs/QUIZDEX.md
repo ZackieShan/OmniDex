@@ -81,7 +81,7 @@ Each player plays at their own level, so a small child and a grown-up can play e
 |---|---|---|
 | Trace Race | a letter each; whoever writes theirs faster takes the round | big easy letters with arrows, or small ones without |
 | Dot Dash | join the dots in order and a picture appears; the faster one takes the round | counting 1, 2, 3 with the next dot shown, or in 2s, 5s, 10s, or a times table |
-| Paint Battle | a sheet each, seven seconds each, one finger: who covers more of theirs? | the younger hand holds the wider brush |
+| Paint Battle | a sheet each, seven seconds each, one finger, a smaller brush every round: who covers more of theirs? | the younger hand holds the wider brush |
 
 What keeps the turns fair:
 
@@ -133,25 +133,64 @@ of memory: on a llama-swap server, give it an entry of its own in a group that s
 
 ### Bridge Builder
 
-There is a gap with water under it, and bolts in the rock. The player draws a bridge: **road**
-to drive on, **wood** to hold it up; a line that ends on a bolt, or on another line, is joined
-there. There is only so much of each. Then five things try to cross, each heavier than the
-last: a walker, a horse, a car, a truck, a train. While something is on the bridge every piece
-shows how hard it is working, green to red, and a piece worked past its strength snaps. A star
-for each crossing; four places, each wider than the last (the third has a rock in the middle,
-the fourth has rock high above both ends). The bridge left at a place is still there next time.
+There is a gap with water under it, and bolts in the rock. The player draws a bridge; a line
+that ends on a bolt, or on another line, is joined there. Then five things try to cross, each
+harder to carry than the last. While something is on the bridge every piece shows how hard it
+is working, green to red, and a piece worked past its strength snaps. A star for each crossing.
+The bridge left at a place is still there next time (kept on the screen, as the stars are).
+
+**Four things to build with**, each with a price for its length:
+
+| | What it does | Price |
+|---|---|---|
+| Road | things drive on it | 2 |
+| Wood | holds the road up; cheap, not very strong | 1 |
+| Steel | as wood, nearly three times as strong, twice as heavy | 3 |
+| Rope | only pulls: it holds what hangs from it and goes slack when pushed; light and strong | 1.4 |
+
+A place has only so many **coins**, and a bridge costs coins by the length of its pieces. Each
+place also has a **par**: a bridge that carries all five for no more than par wins a coin medal,
+and the cheapest bridge that carried all five is kept as the player's best there.
+
+**Twelve places**, each with its own rock to build from and its own trouble:
+
+| | Place | What is new there |
+|---|---|---|
+| 1 to 3 | The Creek, The River, The Canyon | road and wood; wider each time; a rock in the middle |
+| 4 | The Gorge | rope, and bolts up on two towers to hang the road from |
+| 5 | The Towers | nothing to stand on below: road and rope only |
+| 6 | The Step | the far bank is higher, the road has to climb |
+| 7 | The Twin Rocks | a long way on little money |
+| 8 | The Harbor | steel; a ship needs room in the middle, and nothing may be built in it |
+| 9 | The Iron Works | hardly a bolt to stand on, and a goods train to carry |
+| 10 | The Circus | heavy and slow: an elephant, then three of them at once |
+| 11 | Rush Hour | they come three at a time; one mast in the middle |
+| 12 | The Chasm | a climb, a ship, one rock, one tower and the goods train |
+
+The first four ask for what they always did (a walker, a horse, a car, a truck, a train). The
+later ones have their own five, from a list that also has a tractor, a bus, a fire engine, an
+elephant, a big rig, a goods train, and three cars, trucks or elephants at a time.
+
+For a player who wants to get a bridge just right: a tap on one of the five waiting things sends
+that one alone, as a try that wins no star; the purse shows, while something crosses, how hard
+the hardest-worked piece is working; ⏩ runs the crossing three times as fast; and a tap on the
+place's name lists all twelve with the stars and medals won.
 
 How a bridge behaves is in `static/js/bridgephys.js`, which draws nothing and can be run
 without a browser: joints, pieces that keep their length, and wheels that roll on road. A drawn
-line is a row of short pieces, and a row is a beam: it has an unseen second edge laced to it,
-so bending it stretches one edge and squeezes the other, and it cracks where that is too much.
-That is why a bare plank carries the walker and the horse everywhere and snaps under the car,
-a prop under each end carries the car, and the train wants triangles. The numbers (weights,
-strengths, the four places) are at the top of that file, and `tests/quiz_harness.js` builds
-bridges and runs every load over them, so a change to a number shows at once what it does.
+line is a row of short pieces, and a row of road, wood or steel is a beam: it has an unseen
+second edge laced to it, so bending it stretches one edge and squeezes the other, and it cracks
+where that is too much. That is why a bare plank carries the walker and the horse and snaps
+under the car, a prop under each end carries the car, and a train wants triangles. Rope has no
+such edge and never pushes. The numbers (weights, strengths, prices, the places with their coins
+and par) are at the top of that file. `tests/bridge_solutions.js` holds a bridge for every place
+that carries all five at or under par, and `tests/quiz_harness.js` builds each of them (and a
+bare road, and the place's own idea) and runs every load over it: a change to a number shows at
+once what it does, and no place can be left without an answer.
 
 A small builder (level 4) is shown an idea in dashes to draw over, is asked for three
-crossings, and has half as much wood again; from level 7 all five are asked for.
+crossings, and has half as many coins again; from level 7 all five are asked for. A child's
+score is counted over the first four places, a grown-up's (level 10 and up) over all twelve.
 
 ## The voice
 

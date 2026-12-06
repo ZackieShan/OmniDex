@@ -74,6 +74,7 @@ run(js('bridge.js'));
   ];
   out.duel.order = [DG.order(0, 0), DG.order(1, 0), DG.order(2, 0), DG.order(0, 1), DG.order(1, 1)];
   out.duel.timings = { arm: DG.turnsFor.arm, race: DG.turnsFor.race, dots: DG.turnsFor.dots, paint: DG.paintFor.seconds };
+  out.duel.brushes = [3, 5, 8, 12].map(L => [0, 1, 2, 3].map(round => DG.brush(L, round)));      // the brush, round by round
   out.duel.deals = { rounds: 0, same: 0, twice: 0 };
   for (let a = 3; a <= 14; a++) {
     for (let b = a; b <= 14; b++) {
@@ -238,32 +239,70 @@ run(js('bridge.js'));
 
   // ---- Bridge Builder: bridges built here, and everything that crosses run over them ----
   const BP = globalThis.BridgePhys, BR = globalThis.Bridge;
+  const solutions = require('./bridge_solutions.js')(BP);
   const straight = (a, b) => Array.from({ length: 15 }, (_, i) => [a[0] + (b[0] - a[0]) * i / 14, a[1] + (b[1] - a[1]) * i / 14 + (i % 2 ? 1.2 : -1.2)]);   // a line as a finger draws it, a little unsteady
-  out.bridge = { sites: {}, asked: {}, order: BP.ORDER };
+  out.bridge = { sites: {}, asked: {}, order: BP.ORDER, places: BP.SITES.map(s => s.id), kinds: Object.keys(BP.KINDS), scores: [[20, 5], [20, 8], [20, 12], [60, 12], [12, 4]].map(([stars, L]) => BR.score(stars, L)) };
   for (let L = 4; L <= 14; L++) out.bridge.asked[L] = BR.asked(L);
   BP.SITES.forEach(site => {
-    const built = lines => { const d = BP.blank(site); lines.forEach(([kind, pts]) => BP.addLine(site, d, straight(pts[0], pts[1]), kind)); return d; };
-    const run = d => BP.ORDER.map(load => BP.cross(site, d, load).state);
-    const [l, r] = site.gap;
-    const plank = built([['road', [[l, site.deck], [r, site.deck]]]]);
+    const built = lines => { const d = BP.blank(site); const why = []; lines.forEach(([kind, pts]) => { const got = BP.tryLine(site, d, straight(pts[0], pts[1]), kind); if (!got.added) why.push(got.why); }); d.refused = why; return d; };
+    const run = d => BP.loadsOf(site).map(load => BP.cross(site, d, load).state);
+    const [l, r] = site.gap, high = BP.rightOf(site), across = [[l, site.deck], [r, high]];
+    const plank = built([['road', across]]);
     const idea = built(BP.idea(site));
-    const half = built([['road', [[l, site.deck], [(l + r) / 2, site.deck]]]]);
-    const loose = built([['road', [[l + 30, site.deck - 40], [r - 30, site.deck - 40]]]]);      // a road that is fixed to nothing
-    const shortOfWood = BP.addLine(site, built([['road', [[l, site.deck], [r, site.deck]]]]), straight([l, site.deck - 20], [l + site.road, site.deck - 20]), 'road');
+    const solved = built(solutions[site.id](site).map(([kind, a, b]) => [kind, [a, b]]));
+    const half = built([['road', [[l, site.deck], [(l + r) / 2, (site.deck + high) / 2]]]]);
+    const loose = built([['road', [[l + 30, site.deck - 40], [r - 30, high - 40]]]]);      // a road that is fixed to nothing
+    // a line that costs more than the coins there are is not laid
+    const poor = Object.assign({}, site, { coins: Math.round(BP.cost(plank)) + 3 });
+    const spent = built([['road', across]]);
+    const tooMuch = BP.tryLine(poor, spent, straight([l, site.deck - 30], [r, high - 30]), 'road');
     const rubbed = built(BP.idea(site));
     const before = rubbed.pieces.length;
-    const took = BP.rubOut(rubbed, (l + r) / 2, site.deck, 12);
-    out.bridge.sites[site.id] = {
-      nothing: run(BP.blank(site)), plank: run(plank), idea: run(idea), half: run(half), loose: run(loose),
+    const took = BP.rubOut(rubbed, (l + r) / 2, (site.deck + high) / 2, 12);
+    const none = Object.keys(BP.KINDS).find(kind => !site.kinds.includes(kind));
+    const found = {
+      nothing: run(BP.blank(site)), plank: run(plank), idea: run(idea), half: run(half), loose: run(loose), solution: run(solved),
+      loads: BP.loadsOf(site), known: BP.loadsOf(site).every(name => !!BP.LOADS[name]), kinds: site.kinds,
       fixed: plank.joints.filter(j => j.fixed).length, anchors: site.anchors.length,
       plankEnds: [plank.pieces[0].a, plank.pieces[plank.pieces.length - 1].b].map(i => plank.joints[i].fixed),
-      road: Math.round(BP.length(plank, 'road')), gap: r - l, ideaWood: Math.round(BP.length(idea, 'wood')), wood: site.wood,
-      tooMuchRoad: shortOfWood, rubbed: [before, took, rubbed.pieces.length],
-      joined: idea.pieces.filter(p => p.kind === 'wood').every(p => idea.joints[p.a] && idea.joints[p.b]) && idea.joints.length < plank.joints.length + 12,
+      road: Math.round(BP.length(plank, 'road')), across: Math.round(Math.hypot(r - l, high - site.deck)),
+      coins: site.coins, par: site.par, ideaCost: BP.cost(idea), solutionCost: BP.cost(solved), plankCost: BP.cost(plank),
+      refused: { idea: idea.refused, solution: solved.refused }, tooMuch: [tooMuch.added, tooMuch.why],
+      ideaKinds: BP.idea(site).every(([kind]) => site.kinds.includes(kind)), solutionKinds: solved.pieces.every(p => site.kinds.includes(p.kind)),
+      wrongKind: none ? BP.tryLine(site, BP.blank(site), straight(across[0], across[1]), none).why : 'kind',
+      rubbed: [before, took, rubbed.pieces.length], tip: typeof site.tip === 'string' && site.tip.length > 10,
+      joined: idea.pieces.every(p => idea.joints[p.a] && idea.joints[p.b]) && idea.joints.length < plank.joints.length + 20,
+      kept: BR.fits(site, JSON.parse(JSON.stringify({ joints: solved.joints, pieces: solved.pieces }))),
     };
+    if (site.keep) {                                   // the ship's room: a line through it is not laid, the road over it is
+      const [x0, x1, y0] = site.keep;
+      const through = BP.tryLine(site, BP.blank(site), straight([x0 - 40, y0 + 50], [x1 + 40, y0 + 50]), 'wood');
+      const into = BP.tryLine(site, built([['road', across]]), straight([l, site.anchors[2][1]], [(x0 + x1) / 2, (site.deck + high) / 2]), 'wood');
+      found.room = [through.why, into.why, plank.refused.length];
+    }
+    out.bridge.sites[site.id] = found;
   });
   // the same bridge and the same load always end the same way
   const again = BP.SITES[1], twice = [0, 1].map(() => { const d = BP.blank(again); BP.addLine(again, d, straight([again.gap[0], again.deck], [again.gap[1], again.deck]), 'road'); return JSON.stringify(BP.cross(again, d, 'car')); });
   out.bridge.same = twice[0] === twice[1];
+  // rope only pulls: as a prop from below it holds nothing up, hung from above it does
+  {
+    const site = BP.SITES.find(s => s.id === 'gorge'), [l, r] = site.gap, w = r - l, y = site.deck;
+    const with_ = (from, to) => { const d = BP.blank(site); BP.addLine(site, d, straight([l, y], [r, y]), 'road'); [0.2, 0.4].forEach(f => BP.addLine(site, d, straight(from[0], [l + w * f, y]), 'rope')); [0.6, 0.8].forEach(f => BP.addLine(site, d, straight(from[1], [l + w * f, y]), 'rope')); return BP.loadsOf(site).map(load => BP.cross(site, d, load).state === 'crossed'); };
+    out.bridge.rope = { below: with_([site.anchors[2], site.anchors[3]]), above: with_([site.anchors[4], site.anchors[5]]) };
+  }
+  // steel holds what wood does not: the circus' bridge, and the same bridge with its steel swapped for wood
+  {
+    const site = BP.SITES.find(s => s.id === 'circus');
+    const of = swap => { const d = BP.blank(site); solutions.circus(site).forEach(([kind, a, b]) => BP.addLine(Object.assign({}, site, { coins: 9999 }), d, straight(a, b), swap && kind === 'steel' ? 'wood' : kind)); return [BP.loadsOf(site).map(load => BP.cross(site, d, load).state === 'crossed'), BP.cost(d)]; };
+    out.bridge.steel = { steel: of(false), wood: of(true) };
+  }
+  // several at a time: each is a body of its own, one behind the other, and all of them weigh on the bridge
+  {
+    const site = BP.SITES.find(s => s.id === 'rush'), w = BP.world(site, BP.blank(site), 'trucks'), one = BP.world(site, BP.blank(site), 'truck');
+    const weight = world => Math.round(world.wheels.reduce((sum, b) => sum + 1 / b.w, 0));
+    out.bridge.convoy = { bodies: w.bodies.length, wheels: w.wheels.length, weight: [weight(w), weight(one)], apart: Math.round(w.wheels[0].x - w.wheels[w.bodies[1].first + w.bodies[1].count - 1].x), onTheBank: w.wheels.every(b => b.x < site.gap[0]) };
+  }
+  out.bridge.prices = Object.fromEntries(Object.entries(BP.KINDS).map(([kind, k]) => [kind, [k.price, k.strength, k.weight, !!k.pull]]));
   console.log(JSON.stringify(out));
 })().catch(e => { console.log(JSON.stringify({ errors: ['the harness stopped: ' + (e && e.stack || e)] })); });

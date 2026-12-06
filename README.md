@@ -36,11 +36,11 @@ Born on the shoulder of Long Island Sound.
 - **QuizDex** — the games' own world: 27 games that start at each player's
   age and can always be made harder, eight of them made for learning (first
   sounds, letters, writing them stroke by stroke, counting, patterns, sums,
-  science, words), three drawn with a finger by two players at once, **Doodle
-  Bug** (a shape to turn into a thing: the drawing comes alive and is judged)
-  and **Bridge Builder** (draw a bridge, then a walker, a horse, a car, a
-  truck and a train try to cross it), with a voice for players who cannot
-  read yet. See [docs/QUIZDEX.md](docs/QUIZDEX.md).
+  science, words), three drawn with a finger by two players taking turns,
+  **Doodle Bug** (a shape to turn into a thing: the drawing comes alive and
+  is judged) and **Bridge Builder** (draw a bridge of road, wood, steel and
+  rope at twelve places, then five things try to cross it), with a voice for
+  players who cannot read yet. See [docs/QUIZDEX.md](docs/QUIZDEX.md).
   On a box that also runs a voice engine, the games can speak in a voice
   somebody in the house recorded ([docs/VOICE.md](docs/VOICE.md)).
 

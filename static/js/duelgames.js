@@ -201,7 +201,7 @@
   /** A game for two, one player at a time.
    *  game: { rounds,
    *          deal(round)          what the round is played with,
-   *          line(i, dealt)       what the card that hands the screen over asks of player i,
+   *          line(i, dealt, round)   what the card that hands the screen over asks of player i,
    *          play(i, o)           a promise of that turn's result (null if the game was left);
    *                               o: { round, rounds, wins, dealt, rival (the other's result, if they have played) }
    *          wins(results)        0, 1 or -1 (a tie),
@@ -215,7 +215,7 @@
       const dealt = game.deal(round), results = [null, null];
       for (const i of order(round, lead)) {
         const rival = results[1 - i];
-        const ready = await handOver(ctx, i, { round, rounds, wins, line: game.line(i, dealt), beat: rival ? game.dare(rival, ctx.sides[1 - i].name) : '' });
+        const ready = await handOver(ctx, i, { round, rounds, wins, line: game.line(i, dealt, round), beat: rival ? game.dare(rival, ctx.sides[1 - i].name) : '' });
         if (!ready) return;
         results[i] = await game.play(i, { round, rounds, wins, dealt, rival });
         if (!results[i] || !ctx.alive()) return;
@@ -570,12 +570,14 @@
   // The sheet is counted on a board of small squares.
   // ==========================================================================
   const COLS = 60, ROWS = 48;
-  /** The younger the hand, the wider the brush (in squares of the board). */
-  const brush = L => (L <= 4 ? 4.4 : (L <= 6 ? 3.4 : (L <= 9 ? 2.6 : 2.1)));
+  /** The younger the hand, the wider the brush (in squares of the board); and the brush is
+   *  smaller in every round, so the last one is the hardest to cover a sheet with. */
+  const SHRINK = [1, 0.75, 0.55];
+  const brush = (L, round) => (L <= 4 ? 4.4 : (L <= 6 ? 3.4 : (L <= 9 ? 2.6 : 2.1))) * SHRINK[Math.min(round || 0, SHRINK.length - 1)];
 
   QuizDex.register({
     id: 'paint', title: 'Paint Battle', icon: '🎨', subject: 'world', min: 3, max: 14, two: true,
-    blurb: 'A sheet each, seven seconds each, one player at a time. Who covers more of theirs?',
+    blurb: 'A sheet each, seven seconds each, one player at a time, and a smaller brush every round. Who covers more of theirs?',
     start(ctx) {
       let live = null;                                 // rids the screen of the turn being played
       this.stop = () => { if (live) live(); };
@@ -583,7 +585,7 @@
       turns(ctx, {
         rounds: 3,
         deal: () => null,
-        line: () => 'Paint as much of the sheet as you can, with one finger.',
+        line: (i, dealt, round) => ['Paint as much of the sheet as you can, with one finger.', 'A smaller brush this round. Paint as much as you can!', 'The smallest brush of all. Paint as much as you can!'][Math.min(round, 2)],
         wins: results => (results[0].share === results[1].share ? -1 : (results[0].share > results[1].share ? 0 : 1)),
         shows: r => r.share + '%',
         dare: (r, name) => `${name} covered ${r.share}%. Can you beat it?`,
@@ -598,18 +600,22 @@
             });
             const canvas = root.querySelector('canvas'), c = canvas.getContext('2d');
             const face = root.querySelector('.qg-turn-clock'), bar = root.querySelector('.qg-bar i'), meter = root.querySelector('.qg-meter i');
-            const cell = canvas.width / COLS, r = brush(s.level);
-            const board = new Uint8Array(COLS * ROWS);          // which squares have paint on them
+            const cell = canvas.width / COLS, r = brush(s.level, o.round);
+            // which squares have paint on them: counted on squares half the size of the brush's own unit,
+            // so that the thin brush of the last round is counted as fairly as the wide one of the first
+            const FINE = 2, across = COLS * FINE, deep = ROWS * FINE;
+            const board = new Uint8Array(across * deep);
             let covered = 0, open = false, over = false, tick = 0;
             let finger = null, last = null, movedAt = 0;        // one finger paints: the first one down
             c.fillStyle = '#12161c'; c.fillRect(0, 0, canvas.width, canvas.height);
 
             const share = () => Math.round(100 * covered / board.length);
-            const dab = (x, y) => {                              // one dab of the brush, in squares
-              for (let yy = Math.max(0, Math.floor(y - r)); yy <= Math.min(ROWS - 1, Math.ceil(y + r)); yy++) {
-                for (let xx = Math.max(0, Math.floor(x - r)); xx <= Math.min(COLS - 1, Math.ceil(x + r)); xx++) {
-                  if ((xx + 0.5 - x) ** 2 + (yy + 0.5 - y) ** 2 > r * r || board[yy * COLS + xx]) continue;
-                  board[yy * COLS + xx] = 1; covered += 1;
+            const dab = (x, y) => {                              // one dab of the brush
+              const fx = x * FINE, fy = y * FINE, fr = r * FINE;
+              for (let yy = Math.max(0, Math.floor(fy - fr)); yy <= Math.min(deep - 1, Math.ceil(fy + fr)); yy++) {
+                for (let xx = Math.max(0, Math.floor(fx - fr)); xx <= Math.min(across - 1, Math.ceil(fx + fr)); xx++) {
+                  if ((xx + 0.5 - fx) ** 2 + (yy + 0.5 - fy) ** 2 > fr * fr || board[yy * across + xx]) continue;
+                  board[yy * across + xx] = 1; covered += 1;
                 }
               }
               c.beginPath(); c.arc(x * cell, y * cell, r * cell, 0, 7); c.fillStyle = COLORS[i]; c.fill();
@@ -649,7 +655,7 @@
               canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up);
             };
             live = () => { live = null; over = true; shut(); resolve(null); };
-            note(ctx, 'One finger. Ready?');
+            note(ctx, ['One finger. Ready?', 'A smaller brush. Ready?', 'The smallest brush. Ready?'][Math.min(o.round, 2)]);
 
             countdown(ctx).then(go => {
               if (!go || over) return;

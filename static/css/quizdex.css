@@ -316,28 +316,46 @@
 
 /* ---- Bridge Builder: the place, what is left to build with, the tools ----------------------- */
 .qg-bridge-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.qg-bridge-name { flex: 1 1 auto; text-align: center; }
-.qg-bridge-name b { display: block; font-size: 19px; color: var(--text-bright); }
-.qg-bridge-stars { font-size: 18px; letter-spacing: 2px; color: #3a3f46; }
+.qg-bridge-name { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 2px 10px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.16); background: #1b2028; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.qg-bridge-name b { display: block; font-size: 18px; line-height: 1.2; color: var(--text-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qg-bridge-stars { font-size: 17px; line-height: 1.1; letter-spacing: 2px; color: #3a3f46; }
 .qg-bridge-stars .won { color: var(--accent-yellow); }
-.qg-bridge-sheet { width: 100%; aspect-ratio: 16 / 10; border-radius: 20px; border: 3px solid rgba(255,255,255,0.14); overflow: hidden; background: #0d1826; }
-.qg-bridge-line { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; font-size: 30px; line-height: 1.2; }
-.qg-bridge-line span { opacity: 0.45; filter: grayscale(0.6); transition: transform 0.2s; }
-.qg-bridge-line span.now { opacity: 1; filter: none; transform: scale(1.25); }
-.qg-bridge-line span.over { opacity: 1; filter: none; }
-.qg-bridge-line span.over::after { content: "✓"; margin-left: 2px; font-size: 15px; color: #4ade80; }
+.qg-bridge-stars .coin { margin-left: 4px; font-size: 15px; letter-spacing: 0; }
+.qg-bridge-sheet { position: relative; width: 100%; aspect-ratio: 16 / 10; border-radius: 20px; border: 3px solid rgba(255,255,255,0.14); overflow: hidden; background: #0d1826; }
+/* all the places, laid over the sheet to choose from */
+.qg-bridge-list { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; overflow-y: auto; background: rgba(10,14,20,0.96); }
+.qg-bridge-list[hidden] { display: none; }
+.qg-bridge-places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; width: 100%; }
+.qg-bridge-places button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 74px; padding: 5px 4px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.16); background: #1b2028; color: var(--text); font: inherit; cursor: pointer; }
+.qg-bridge-places button.on { border-color: var(--accent-yellow); background: #2a2f37; }
+.qg-bridge-places b { max-width: 100%; font-size: 14.5px; line-height: 1.2; color: var(--text-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qg-bridge-places .qg-bridge-stars { font-size: 14px; letter-spacing: 1px; }
+.qg-bridge-places .qg-bridge-stars .coin { font-size: 13px; }
+.qg-bridge-places small { display: flex; align-items: center; gap: 3px; font-size: 13px; line-height: 1.2; white-space: nowrap; }
+.qg-bridge-places small i { width: 10px; height: 5px; border-radius: 3px; background: var(--ink); }
+.qg-bridge-line { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; font-size: 30px; line-height: 1.2; }
+.qg-bridge-line button { position: relative; min-width: 46px; min-height: 44px; padding: 0 4px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; line-height: 1.2; cursor: pointer; opacity: 0.5; filter: grayscale(0.6); transition: transform 0.2s; }
+.qg-bridge-line button:disabled { cursor: default; }
+.qg-bridge-line button.now { opacity: 1; filter: none; transform: scale(1.25); }
+.qg-bridge-line button.over { opacity: 1; filter: none; }
+.qg-bridge-line button.over::after { content: "✓"; margin-left: 2px; font-size: 15px; color: #4ade80; }
+.qg-bridge-line button small { position: absolute; right: 0; bottom: 0; padding: 0 4px; border-radius: 8px; background: #1b2028; font-size: 12px; font-weight: 800; line-height: 1.4; color: var(--accent-yellow); }
 .qg-bridge-line i { font-style: normal; font-size: 16px; color: var(--text-dim); }
-.qg-bridge-left { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
-.qg-bridge-left span { position: relative; height: 22px; border-radius: 11px; background: #2a2f37; overflow: hidden; }
-.qg-bridge-left i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: #7d8792; transition: width 0.2s; }
-.qg-bridge-left [data-left="wood"] i { background: #a8703c; }
-.qg-bridge-left b { position: relative; display: block; text-align: center; font-size: 12.5px; line-height: 22px; color: #fff; text-shadow: 0 1px 2px #000; }
-.qg-bridge-left span.out { animation: qg-out 0.5s ease; }
+/* the purse: the coins that are left; while something crosses, how hard the hardest-worked piece is working */
+.qg-bridge-left { position: relative; height: 24px; margin-top: 8px; border-radius: 12px; background: #2a2f37; overflow: hidden; }
+.qg-bridge-left i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: #8a6d1c; transition: width 0.2s; }
+.qg-bridge-left.work i { transition: none; opacity: 0.75; }
+.qg-bridge-left b { position: relative; display: block; text-align: center; font-size: 13px; line-height: 24px; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qg-bridge-left.out { animation: qg-out 0.5s ease; }
 @keyframes qg-out { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .qg-bridge-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
-.qg-tool { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px; border-radius: 23px; border: 2px solid rgba(255,255,255,0.2); background: #1b2028; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
-.qg-tool i { width: 26px; height: 7px; border-radius: 4px; background: var(--ink); }
+.qg-bridge-kinds { display: contents; }
+.qg-tool { display: inline-flex; align-items: center; gap: 7px; min-height: 46px; padding: 0 13px; border-radius: 23px; border: 2px solid rgba(255,255,255,0.2); background: #1b2028; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.qg-tool i { width: 24px; height: 7px; border-radius: 4px; background: var(--ink); }
+.qg-tool small { padding: 1px 6px; border-radius: 9px; background: rgba(255,203,5,0.16); font-size: 12px; font-weight: 800; color: var(--accent-yellow); }
 .qg-tool.on { border-color: var(--accent-yellow); background: #2a2f37; color: #fff; }
+.qg-bridge-fast { min-width: 46px; padding: 0 10px; }
+.qg-bridge-fast.on { border-color: var(--accent-yellow); background: #2a2f37; }
 .qg-bridge-tools button:disabled, .qg-bridge-top button:disabled { opacity: 0.4; }
 .qg-bridge .qg-foot { margin-top: 8px; }
 
