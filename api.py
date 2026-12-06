@@ -1500,7 +1500,9 @@ async def get_tide() -> Optional[Dict[str, Any]]:
     reached and an Aegis home server is linked (aegis.py), Aegis's own prediction."""
     found = None
     try:
-        found = _tide.fetch()
+        # NOAA can take ten seconds and more to answer, or to say nothing: asked in a thread, so
+        # that every other screen and request is not kept waiting meanwhile
+        found = await asyncio.to_thread(_tide.fetch)
     except Exception as e:
         logger.debug("Tide endpoint error: %s", e)
     if not found and _aegis.enabled:
