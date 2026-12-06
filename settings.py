@@ -255,6 +255,18 @@ SPEC: Dict[str, Dict[str, Any]] = {
     "quiz_enabled": {
         "default": True, "type": "bool", "group": "Fun", "restart": False,
         "label": "Quiz button", "help": "Show the Professor's Quiz button."},
+
+    # --- Grown-ups ---------------------------------------------------------
+    "games_locked": {
+        "default": False, "type": "bool", "group": "Grown-ups", "restart": False,
+        "label": "Games need a grown-up",
+        "help": "The games are locked on every screen until the PIN is typed there. It opens them on "
+                "that screen for 15, 30 or 60 minutes, or until they are locked again (the menu has Lock now)."},
+    "pin_by_date": {
+        "default": False, "type": "bool", "group": "Grown-ups", "restart": False,
+        "label": "The PIN is today's date",
+        "help": "Day, then month: on 6 December the PIN is 0612. It then opens this page, wakes a sleeping "
+                "screen and opens the games, and the usual PIN no longer does. Off: the usual PIN."},
 }
 
 

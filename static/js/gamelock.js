@@ -1,0 +1,192 @@
+/* OmniDex gamelock.js — the games wait for a grown-up.
+ *
+ * With "Games need a grown-up" switched on (Admin Panel), the games are locked on every screen.
+ * The grown-ups' PIN, the same one that opens the Admin Panel and wakes a sleeping screen, opens
+ * them on the screen it was typed on: for a quarter of an hour, half an hour, an hour, or until
+ * somebody locks them again (the menu has Lock now). Two minutes before the time is up the
+ * screen says so; when it is up, the game on the screen is closed and the lock is back.
+ *
+ * It is a child lock, not security: the PIN is in the page, and the time is kept on the screen
+ * itself (so it outlasts a reload and a restart of the server).
+ *
+ * The same file says what the PIN is on a given day: the usual one, or, when the house has
+ * switched that on, the day's date (pinAt).
+ */
+(function () {
+  'use strict';
+
+  const KEY = 'omnidex_games_open';                 // kept on this screen: { until: a time in ms, or 'ever' }
+  // how long a grown-up may open the games for, in minutes (0: until they are locked again)
+  const TIMES = [[15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [0, 'Until they are locked again']];
+  // three wrong tries rest the pad; nobody choosing a time locks it again; the warning before the end;
+  // how often the clock is looked at; how old the house's switches may be before they are read again
+  const waits = { rest: 30000, choose: 25000, warn: 120000, tick: 5000, fresh: 20000, said: 60000 };
+  const SAYS = {
+    locked: 'The games are locked. Ask a grown-up to open them.',
+    soon: 'Two minutes of game time left.',
+    over: 'Game time is over.',
+  };
+  let buf = '', wrong = 0, restUntil = 0, warned = 0, read = 0, spoke = 0, chooseTimer = 0, restTimer = 0, memory = null, storeless = false;
+
+  const setting = (key, fallback) => { try { return typeof getSetting === 'function' ? getSetting(key, fallback) : fallback; } catch (e) { return fallback; } };
+
+  /** The grown-ups' PIN on a given day: the usual one, or (`byDate`) that day's date, day then
+   *  month: on the 6th of December it is 0612. */
+  function pinAt(date, byDate, usual) {
+    if (!byDate) return usual || '';
+    return String(date.getDate()).padStart(2, '0') + String(date.getMonth() + 1).padStart(2, '0');
+  }
+  function pin() {
+    let usual = '';
+    try { usual = typeof ADMIN_PIN === 'string' ? ADMIN_PIN : ''; } catch (e) { usual = ''; }
+    return pinAt(new Date(), !!setting('pin_by_date', false), usual);
+  }
+
+  /** What is left of a kept opening at a moment: Infinity (until locked again), milliseconds, or 0. */
+  function leftAt(kept, now) {
+    if (!kept) return 0;
+    if (kept.until === 'ever') return Infinity;
+    const until = Number(kept.until);
+    return until > now ? until - now : 0;
+  }
+  function kept() {
+    if (storeless) return memory;
+    let raw;
+    try { raw = localStorage.getItem(KEY); } catch (e) { return memory; }    // a screen that keeps nothing: what this page remembers
+    try { const k = JSON.parse(raw || 'null'); return k && typeof k === 'object' ? k : null; } catch (e) { return null; }
+  }
+  /** The house has the lock switched on. With no PIN to be had there is no lock: one that
+   *  nobody can open would be worse than none. */
+  function on() { return !!setting('games_locked', false) && !!pin(); }
+  function left() { return on() ? leftAt(kept(), Date.now()) : Infinity; }
+  function locked() { return on() && leftAt(kept(), Date.now()) <= 0; }
+
+  function open(minutes) {
+    memory = { until: minutes > 0 ? Date.now() + minutes * 60000 : 'ever' };
+    try { localStorage.setItem(KEY, JSON.stringify(memory)); storeless = false; } catch (e) { storeless = true; }   // kept by this page alone, then
+    warned = 0;
+  }
+  function lock() {
+    memory = null;
+    try { localStorage.removeItem(KEY); } catch (e) { /* nothing was kept */ }
+    warned = 0;
+  }
+
+  /** Time left, in words. */
+  function minutes(ms) { const m = Math.max(1, Math.ceil(ms / 60000)); return m === 1 ? '1 more minute' : m + ' more minutes'; }
+  const inGames = () => { try { return SkyDex.currentView === 'games'; } catch (e) { return false; } };
+  const say = text => { try { if (window.Speak) window.Speak.say(text); } catch (e) { /* no voice here */ } };
+  const toast = text => { try { if (typeof showToast === 'function') showToast(text); } catch (e) { /* no toasts here */ } };
+  const beep = () => { try { if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep(); } catch (e) { /* no sound */ } };
+  /** Show the games' screen again as it now is (locked, or open), if it is the one on show. */
+  function redraw() { try { if (inGames() && window.QuizDex) window.QuizDex.showHub(); } catch (e) { /* not there */ } }
+
+  /** The house's switches, read again if what this screen knows is old. */
+  async function fresh() {
+    if (Date.now() - read < waits.fresh || typeof loadSkySettings !== 'function') return;
+    read = Date.now();
+    try { await loadSkySettings(); } catch (e) { /* what it knew stands */ }
+  }
+
+  /** The line above the games while they are open on this screen ('' where there is no lock). */
+  function line() {
+    if (!on() || locked()) return '';
+    const l = left();
+    return `<div class="qd-open" id="qd-open"><b>${l === Infinity ? '🔓 The games are open on this screen' : '🔓 Games open: ' + minutes(l)}</b><small>To lock them now: the menu (the gear).</small></div>`;
+  }
+
+  // ---- the lock, drawn where the games would be -------------------------------------------
+  function card(el, then) {
+    if (!el) return;
+    clearTimeout(chooseTimer);
+    clearInterval(restTimer);
+    buf = '';
+    el.innerHTML = `
+      <div class="qd-lock">
+        <div class="qd-lock-icon" aria-hidden="true">🔒</div>
+        <b class="qd-lock-title">The games are locked</b>
+        <span class="qd-lock-line">A grown-up opens them with the PIN.</span>
+        <div class="qd-lock-pad" role="group" aria-label="The grown-ups' PIN">
+          <div class="qd-lock-dots" aria-live="polite"></div>
+          <div class="qd-lock-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-key="${n}">${n}</button>`).join('')}<button type="button" class="word" data-key="clear">clear</button><button type="button" data-key="0">0</button><span></span></div>
+          <div class="qd-lock-note" aria-live="polite"></div>
+        </div>
+      </div>`;
+    const box = el.querySelector('.qd-lock'), dots = el.querySelector('.qd-lock-dots'), note = el.querySelector('.qd-lock-note');
+    const show = text => { dots.textContent = text !== undefined ? text : '●'.repeat(buf.length); };
+    const resting = () => {
+      const rest = Math.ceil((restUntil - Date.now()) / 1000);
+      box.classList.toggle('resting', rest > 0);
+      note.textContent = rest > 0 ? `Not now. Try again in ${rest} seconds.` : '';
+      return rest > 0;
+    };
+    const countDown = () => {
+      clearInterval(restTimer);
+      restTimer = setInterval(() => { if (!el.contains(box) || !resting()) clearInterval(restTimer); }, 1000);
+    };
+    if (resting()) countDown();
+    el.querySelectorAll('[data-key]').forEach(b => b.addEventListener('click', () => {
+      if (resting()) return;
+      beep();
+      const key = b.dataset.key, want = pin();
+      if (key === 'clear') { buf = ''; show(); return; }
+      buf += key;
+      show();
+      if (buf.length < want.length) return;
+      if (buf === want) { buf = ''; wrong = 0; choose(el, then); return; }
+      buf = '';
+      wrong += 1;
+      show('nope');
+      if (wrong >= 3) { wrong = 0; restUntil = Date.now() + waits.rest; }
+      setTimeout(() => { if (el.contains(box)) { show(); if (resting()) countDown(); } }, 700);
+    }));
+    if (Date.now() - spoke > waits.said) { spoke = Date.now(); say(SAYS.locked); }
+  }
+
+  // the PIN was right: for how long? Nobody choosing locks it again, so that a PIN typed and
+  // left does not hand the choice to whoever comes next.
+  function choose(el, then) {
+    clearTimeout(chooseTimer);
+    clearInterval(restTimer);
+    el.innerHTML = `
+      <div class="qd-lock open">
+        <div class="qd-lock-icon" aria-hidden="true">🔓</div>
+        <b class="qd-lock-title">Open the games for…</b>
+        <div class="qd-lock-times">${TIMES.map(([m, label]) => `<button type="button" class="quiz-big ${m ? '' : 'plain'}" data-minutes="${m}">${label}</button>`).join('')}</div>
+        <span class="qd-lock-line">When the time is up the games lock themselves. To lock them sooner: the menu (the gear).</span>
+      </div>`;
+    el.querySelectorAll('[data-minutes]').forEach(b => b.addEventListener('click', () => {
+      clearTimeout(chooseTimer);
+      beep();
+      open(Number(b.dataset.minutes));
+      try { if (window.Speak) window.Speak.ahead([SAYS.soon, SAYS.over, SAYS.locked]); } catch (e) { /* no voice here */ }
+      if (then) then();
+    }));
+    chooseTimer = setTimeout(() => { if (el.querySelector('.qd-lock.open')) card(el, then); }, waits.choose);
+  }
+
+  // ---- the clock: a warning two minutes before the end, and the lock when the time is up ----
+  function tick() {
+    if (!on()) return;
+    const k = kept();
+    if (!k || k.until === 'ever') return;
+    const l = leftAt(k, Date.now()), playing = inGames();
+    if (l <= 0) {
+      lock();
+      if (playing) { toast(SAYS.over); say(SAYS.over); redraw(); }
+      return;
+    }
+    const shown = document.querySelector('#qd-open b');
+    if (shown) shown.textContent = '🔓 Games open: ' + minutes(l);
+    if (l <= waits.warn && warned !== k.until && playing) {
+      warned = k.until;
+      toast(SAYS.soon);
+      say(SAYS.soon);
+    }
+  }
+  let clock = 0;
+  function watch() { clearInterval(clock); clock = setInterval(tick, waits.tick); }
+  try { if (typeof document !== 'undefined' && document.addEventListener) watch(); } catch (e) { /* no page here */ }
+
+  window.GameLock = { on, locked, left, open, lock, card, line, fresh, redraw, pin, pinAt, leftAt, minutes, watch, waits, TIMES, SAYS, _tick: tick };
+})();

@@ -333,6 +333,46 @@ def test_name_that_deals_a_fair_board_to_every_table(games):
     assert told["names"][3:] == [namethat.slug("a Tasmanian devil"), namethat.slug("Tyrannosaurus rex"), namethat.slug("a Saint Bernard")]
 
 
+def test_the_games_wait_for_a_grown_up_only_where_the_house_says_so(games):
+    """gamelock.js under Node, with a made-up PIN: switched on, opened for a while, locked again."""
+    told = games["lock"]
+    steps = told["steps"]
+    assert steps["off"] == {"on": False, "locked": False, "left": "ever"}        # not switched on: nothing is locked
+    assert steps["switchedOn"] == {"on": True, "locked": True, "left": 0} and steps["line0"] == ""
+    assert steps["opened"] == {"on": True, "locked": False, "left": 15} and steps["kept"] is True
+    assert "15 more minutes" in steps["line15"] and "menu" in steps["line15"]
+    assert steps["lockedAgain"] == {"on": True, "locked": True, "left": 0}
+    assert steps["ever"] == {"on": True, "locked": False, "left": "ever"} and "open on this screen" in steps["lineEver"]
+    assert steps["ranOut"]["locked"] is True                                     # the time ran out by itself
+    assert steps["spoiled"]["locked"] is True                                    # what it kept cannot be read: locked, not open
+    assert told["times"] == [15, 30, 60, 0] and told["waits"]["warn"] == 120000 and told["says"] is True
+    assert told["left"] == [0, True, 0, 60000, 0, 0]
+    assert told["minutes"] == ["1 more minute", "1 more minute", "2 more minutes", "15 more minutes"]
+
+
+def test_the_pin_can_be_the_days_date_and_is_the_usual_one_unless_the_house_says_so(games):
+    told = games["lock"]
+    # the usual one; then the 6th of December, the 9th of January, the 31st of October; and no PIN at all
+    assert told["pins"] == ["1357", "0612", "0901", "3110", ""]
+    assert told["steps"]["pinUsual"] is True and told["steps"]["pinByDate"] is True
+    import settings as settings_mod
+    for key in ("games_locked", "pin_by_date"):
+        spec = settings_mod.SPEC[key]
+        assert spec["default"] is False and spec["type"] == "bool" and spec["group"] == "Grown-ups" and not spec.get("restart")
+        assert len(spec["help"]) > 60
+    assert "Lock now" in settings_mod.SPEC["games_locked"]["help"] and "0612" in settings_mod.SPEC["pin_by_date"]["help"]
+
+
+def test_every_screen_is_told_whether_the_games_are_locked(tmp_path):
+    import settings as settings_mod
+    kept = settings_mod.Settings(path=tmp_path / "settings.json")
+    assert kept.client_values()["games_locked"] is False and kept.client_values()["pin_by_date"] is False
+    assert kept.set_many({"games_locked": True})["applied"] == {"games_locked": True}
+    assert settings_mod.Settings(path=tmp_path / "settings.json").client_values()["games_locked"] is True
+    page = (ROOT / "templates" / "index.html").read_text()
+    assert page.index("js/controls.js") < page.index("js/gamelock.js") < page.index("js/quizdex.js")   # the PIN, then the lock, then the games
+
+
 def test_the_games_grow_with_the_level(games):
     assert games["sums"]["5"] == ["n + n"]                         # level 5: adding, and nothing else
     assert any("×" in s for s in games["sums"]["8"]) and any("÷" in s for s in games["sums"]["8"])

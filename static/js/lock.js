@@ -26,9 +26,13 @@
   function asleep() { return root.classList.contains('asleep'); }
   if (flagged()) root.classList.add('asleep');                     // before anything is drawn
 
-  // The PIN is the Admin Panel's (controls.js). With none to be had, a touch wakes the screen:
-  // a lock nobody can open would be worse than no lock.
-  function pin() { try { return typeof ADMIN_PIN === 'string' ? ADMIN_PIN : ''; } catch (e) { return ''; } }
+  // The PIN is the Admin Panel's (controls.js), which may be the day's date where the house has
+  // switched that on (gamelock.js). With none to be had, a touch wakes the screen: a lock nobody
+  // can open would be worse than no lock.
+  function pin() {
+    try { if (typeof grownUpPin === 'function') return grownUpPin() || ''; } catch (e) { /* the usual one, then */ }
+    try { return typeof ADMIN_PIN === 'string' ? ADMIN_PIN : ''; } catch (e) { return ''; }
+  }
 
   function sounding() {
     var playing = false;

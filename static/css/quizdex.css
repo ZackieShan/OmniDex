@@ -606,6 +606,29 @@
   .qg-sum { font-size: 40px; }
 }
 
+/* ---- the games wait for a grown-up (gamelock.js): the lock, drawn where the games would be ---- */
+.qd-locked { display: flex; justify-content: center; padding: 18px 0 30px; }
+.qd-lock { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(430px, 100%); padding: 26px 22px 24px; border-radius: 28px; border: 3px solid rgba(255,255,255,0.14); background: #1b2028; text-align: center; }
+.qd-lock.open { border-color: rgba(255,203,5,0.6); }
+.qd-lock-icon { font-size: 62px; line-height: 1.1; }
+.qd-lock-title { font-size: 27px; font-weight: 900; line-height: 1.15; color: #fff; }
+.qd-lock-line { max-width: 340px; font-size: 16px; line-height: 1.4; color: var(--text); }
+.qd-lock-pad { width: min(300px, 100%); margin-top: 8px; }
+.qd-lock-dots { min-height: 36px; font-size: 26px; letter-spacing: 10px; color: var(--accent-yellow); }
+.qd-lock-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+.qd-lock-keys button { min-height: 66px; border-radius: 18px; border: 2px solid rgba(255,255,255,0.16); background: #232a35; color: var(--text-bright); font: inherit; font-size: 27px; font-weight: 800; cursor: pointer; transition: transform 0.1s ease; }
+.qd-lock-keys button.word { font-size: 16px; font-weight: 700; color: var(--text); }
+.qd-lock-keys button:active { transform: scale(0.94); background: #2d3542; }
+.qd-lock.resting .qd-lock-keys { opacity: 0.25; pointer-events: none; }
+.qd-lock-note { min-height: 24px; margin-top: 10px; font-size: 15px; color: var(--text); }
+.qd-lock-times { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; margin: 12px 0 8px; }
+.qd-lock-times .quiz-big { min-height: 66px; padding: 0 8px; border-radius: 20px; font-size: 18px; }
+.qd-lock-times .quiz-big.plain { grid-column: 1 / -1; min-height: 56px; font-size: 16px; }
+/* while they are open on this screen: how long for */
+.qd-open { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; padding: 8px 14px; border-radius: 14px; background: rgba(255,203,5,0.1); border: 1px solid rgba(255,203,5,0.35); }
+.qd-open b { font-size: 15px; color: var(--accent-yellow); }
+.qd-open small { font-size: 13px; color: var(--text-dim); }
+
 /* ---- Name That!: a board of categories and points, a fact as a clue, answers to tap --------
    One player at a time: everything of a turn wears that player's colour (--mine). */
 .qg-nt { width: 100%; max-width: 660px; margin-left: auto; margin-right: auto; display: flex; flex-direction: column; gap: 12px; }

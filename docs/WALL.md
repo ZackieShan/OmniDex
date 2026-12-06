@@ -108,3 +108,25 @@ A page cannot switch a tablet's backlight off. A sleeping page stops asking the 
 awake, so the tablet's own screen timeout turns the glass off after a while; set that timeout
 in the tablet's settings. A tablet set never to sleep shows black and stays lit.
 (`static/js/lock.js`, loaded in the page's head so that a sleeping screen shows no flash of the page.)
+
+## The games wait for a grown-up
+
+The Admin Panel has a group **Grown-ups**. With **Games need a grown-up** switched on there, the
+games are locked on every screen: where the games would be there is a lock and a number pad, and
+no game can be started. The grown-ups' PIN opens them on the screen it was typed on, and asks
+for how long: 15 minutes, 30 minutes, an hour, or until they are locked again (which suits a
+grown-up's own phone). Three wrong tries and the pad rests for half a minute; a PIN typed and
+then left alone locks itself again.
+
+While the games are open a line above them says how long for, and the menu (the gear) has
+**Lock now**, which needs no PIN. Two minutes before the time is up the screen says so, in
+words and aloud. When it is up, the game on the screen is closed and the lock is back.
+
+The opening is kept on the screen itself, so it outlasts a reload and a restart of the server.
+Like Screen off, it is a child lock, not security. (`static/js/gamelock.js`)
+
+### The PIN by date
+
+The same group has **The PIN is today's date**, which is off. Switched on, the PIN is the day
+and then the month (on the 6th of December: 0612), and the usual PIN no longer works. It is the
+one PIN everywhere: it opens the Admin Panel, wakes a sleeping screen and opens the games.

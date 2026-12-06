@@ -437,9 +437,22 @@ const QuizDex = (function () {
     if (now) leave();
     view.classList.remove('in-game');
     await refresh();
+    // the games may be waiting for a grown-up (gamelock.js): then the lock is shown where they would be
+    const guard = window.GameLock || null;
+    if (guard) await guard.fresh();
+    if (guard && guard.locked()) {
+      el.innerHTML = `
+      <div class="qd-hub"><div class="qd-locked"></div></div>
+      <div id="game-top" class="qd-top" hidden></div>
+      <div id="game-stage"></div>`;
+      guard.card(el.querySelector('.qd-locked'), showHub);
+      view.scrollTop = 0;
+      who();
+      return;
+    }
     const shelves = [['you', '⭐', 'For you'], ['two', '🤝', 'Together']].concat(Object.keys(SUBJECTS).map(s => [s, SUBJECTS[s][0], SUBJECTS[s][1]]));
     el.innerHTML = `
-      <div class="qd-hub">
+      <div class="qd-hub">${guard ? guard.line() : ''}
         <div class="qd-whose"><span>Who is playing?</span>${cards.map(c =>
           `<button class="qd-chip ${c.name === _player ? 'on' : ''}" data-pick="${_esc(c.name)}"><span class="qd-av">${avatar(c)}</span>${_esc(c.name)}</button>`).join('')}</div>
         <div class="qd-shelves" role="tablist">${shelves.map(([key, icon, name]) =>
@@ -483,6 +496,7 @@ const QuizDex = (function () {
     const view = document.getElementById('view-games');
     const stage = document.getElementById('game-stage');
     if (!game || !view || !stage) return;
+    if (window.GameLock && window.GameLock.locked()) { showHub(); return; }   // waiting for a grown-up: the lock is shown instead
     Speak.unlock();
     Sfx.tap();
     if (now) leave();

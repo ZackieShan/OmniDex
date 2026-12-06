@@ -48,7 +48,8 @@ Born on the shoulder of Long Island Sound.
   somebody in the house recorded ([docs/VOICE.md](docs/VOICE.md)).
 
 A screen can be put to sleep from its menu, black and silent, until a grown-up
-gives the PIN ([docs/WALL.md](docs/WALL.md)).
+gives the PIN, and the games can be kept locked until a grown-up opens them
+for a while ([docs/WALL.md](docs/WALL.md)).
 
 Plus per-kid **trophies** and progress, 130+ **achievements**, and daily /
 weekly **challenges**.

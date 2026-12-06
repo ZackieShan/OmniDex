@@ -213,7 +213,7 @@ function renderDrawer() {
     <div class="drawer-row sleep-row" onclick="ScreenLock.sleep()">
       <span>&#127769; Screen off</span>
       <span class="drawer-pill">PIN TO WAKE</span>
-    </div>` + voiceRow() + DRAWER_TOGGLES.map(([key, label, def]) => {
+    </div>` + gamesRow() + voiceRow() + DRAWER_TOGGLES.map(([key, label, def]) => {
     const on = !!getSetting(key, def !== undefined ? def : true);
     return `<div class="drawer-row" onclick="drawerFlip('${key}')">
       <span>${label}</span>
@@ -223,6 +223,25 @@ function renderDrawer() {
     <div class="drawer-row" onclick="openAdminPin()">
       <span>&#128295; Admin Panel</span>
       <span class="drawer-pill">PIN</span>
+    </div>`;
+}
+
+// ============================================
+// THE GAMES' LOCK — where the house keeps the games waiting for a grown-up (gamelock.js), this
+// row says how they stand on this screen, and locks them again at a tap. Opening needs the PIN.
+// ============================================
+function gamesRow() {
+  if (!window.GameLock || !GameLock.on()) return '';
+  if (GameLock.locked()) {
+    return `<div class="drawer-row" onclick="toggleDrawer();setMode('quiz')">
+      <span>&#128274; Games locked</span>
+      <span class="drawer-pill">PIN TO OPEN</span>
+    </div>`;
+  }
+  const left = GameLock.left();
+  return `<div class="drawer-row" onclick="GameLock.lock();GameLock.redraw();renderDrawer()">
+      <span>&#128275; Games open${left === Infinity ? '' : ': ' + GameLock.minutes(left)}</span>
+      <span class="drawer-pill on">LOCK NOW</span>
     </div>`;
 }
 
@@ -279,6 +298,13 @@ async function pickVoice(name) {
 const ADMIN_PIN = '2874';
 let _pinBuf = '';
 
+/** The grown-ups' PIN at this moment: the one above or, when the house has switched that on
+ *  (Admin Panel), today's date, day then month. It opens the Admin Panel, wakes a sleeping
+ *  screen (lock.js) and opens the games (gamelock.js). */
+function grownUpPin() {
+  return window.GameLock ? GameLock.pin() : ADMIN_PIN;
+}
+
 function openAdminPin() {
   _pinBuf = '';
   const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
@@ -301,8 +327,9 @@ function pinPress(n) {
   if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
   _pinBuf += String(n);
   pinShow();
-  if (_pinBuf.length < ADMIN_PIN.length) return;
-  if (_pinBuf === ADMIN_PIN) {
+  const want = grownUpPin();
+  if (_pinBuf.length < want.length) return;
+  if (_pinBuf === want) {
     location.href = '/admin';
   } else {
     _pinBuf = '';

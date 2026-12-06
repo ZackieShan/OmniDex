@@ -28,6 +28,9 @@ run(`let _player = 'Guest'; let _profiles = []; const GAME_LABELS = {}; const AV
      function _shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }`);
 const js = name => fs.readFileSync(path.join(__dirname, '..', 'static', 'js', name), 'utf8');
 run(js('quizdex.js'));
+// what controls.js gives gamelock.js: the house's switches, and a PIN (made up here)
+run(`const _houseSays = {}; globalThis._houseSays = _houseSays; function getSetting(key, fallback) { return key in _houseSays ? _houseSays[key] : fallback; } const ADMIN_PIN = '1357';`);
+run(js('gamelock.js'));
 run(js('strokes.js'));
 run(js('quizgames.js'));
 run(js('duelgames.js'));
@@ -433,6 +436,48 @@ run(js('namethat.js'));
       names: [NT.plain('a Tasmanian devil'), NT.plain('an Arctic tern'), NT.plain('Tyrannosaurus rex'), NT.slug('a Tasmanian devil'), NT.slug('Tyrannosaurus rex'), NT.slug("a Saint Bernard")],
       apart: [pair('birds', 'an owl', 'a snowy owl'), pair('animals', 'an okapi', 'a giraffe'), pair('cats', 'a Siamese', 'a Ragdoll'), pair('dinosaurs', 'Tyrannosaurus rex', 'Carnotaurus'),
         pair('animals', 'a lion', 'a tiger'), pair('dogs', 'a Poodle', 'a Beagle')],
+    };
+  }
+  // ---- the games wait for a grown-up: what the lock says with a made-up PIN and made-up days ----
+  {
+    const GL = globalThis.GameLock;
+    const house = globalThis._houseSays;                                      // what getSetting() answers here
+    const day = (y, m, d) => new Date(y, m - 1, d, 15, 30);
+    const state = () => ({ on: GL.on(), locked: GL.locked(), left: GL.left() === Infinity ? 'ever' : Math.round(GL.left() / 60000) });
+    const steps = {};
+    Object.keys(house).forEach(k => delete house[k]);
+    GL.lock();
+    steps.off = state();                                                      // the house has not switched it on
+    house.games_locked = true;
+    steps.switchedOn = state();
+    steps.line0 = GL.line();
+    GL.open(15);
+    steps.opened = state();
+    steps.line15 = GL.line();
+    steps.kept = JSON.parse(localStorage.getItem('omnidex_games_open')).until > Date.now();
+    GL.lock();
+    steps.lockedAgain = state();
+    GL.open(0);
+    steps.ever = state();
+    steps.lineEver = GL.line();
+    // the time runs out by itself: an opening that ended a second ago is no opening
+    localStorage.setItem('omnidex_games_open', JSON.stringify({ until: Date.now() - 1000 }));
+    steps.ranOut = state();
+    localStorage.setItem('omnidex_games_open', 'not json at all');
+    steps.spoiled = state();
+    GL.lock();
+    house.pin_by_date = true;
+    const today = new Date();
+    steps.pinByDate = GL.pin() === String(today.getDate()).padStart(2, '0') + String(today.getMonth() + 1).padStart(2, '0');
+    house.pin_by_date = false;
+    steps.pinUsual = GL.pin() === '1357';
+    delete house.games_locked;
+    out.lock = {
+      steps,
+      pins: [GL.pinAt(day(2026, 12, 6), false, '1357'), GL.pinAt(day(2026, 12, 6), true, '1357'), GL.pinAt(day(2027, 1, 9), true, '1357'), GL.pinAt(day(2027, 10, 31), true, '1357'), GL.pinAt(day(2027, 3, 4), false, '')],
+      left: [GL.leftAt(null, 1000), GL.leftAt({ until: 'ever' }, 1000) === Infinity, GL.leftAt({ until: 900 }, 1000), GL.leftAt({ until: 61000 }, 1000), GL.leftAt({ until: 'soon' }, 1000), GL.leftAt({}, 1000)],
+      minutes: [GL.minutes(1), GL.minutes(60000), GL.minutes(60001), GL.minutes(14.2 * 60000)],
+      times: GL.TIMES.map(t => t[0]), waits: GL.waits, says: Object.values(GL.SAYS).every(s => s.length <= 220 && /[.!]$/.test(s)),
     };
   }
   console.log(JSON.stringify(out));

@@ -271,6 +271,12 @@ page on Wikimedia Commons states.
 To add a thing, add its line (with a picture you have looked at) and run the tests. The board is
 six columns wide, so a seventh category needs the board changed too.
 
+## Locked until a grown-up says so
+
+Where the house has switched it on, the games are locked on every screen until a grown-up types
+the PIN, and they lock themselves again when the time is up. See
+[WALL.md](WALL.md#the-games-wait-for-a-grown-up).
+
 ## The voice
 
 A player who cannot read is spoken to. The page uses the screen's own voice (the natural one a
