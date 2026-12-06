@@ -13,6 +13,10 @@ Two kinds of settings:
 A setting marked "secret" (somebody's key to an outside service) is write-only for
 a browser: it is saved and the server uses it, but no page is ever sent it back,
 only whether one is saved. The file is kept readable by its owner alone.
+
+A setting marked "private" (where somebody works) is shown and changed on the admin
+page like any other, but is left out of what every screen fetches: only the server
+has a use for it.
 """
 
 from __future__ import annotations
@@ -125,6 +129,24 @@ SPEC: Dict[str, Dict[str, Any]] = {
         "default": True, "type": "bool", "group": "Road", "restart": False,
         "label": "NYC highway speeds",
         "help": "Live speed detectors on the drive-to-the-city corridors (I-95/Cross Bronx, Hutch, Bruckner) via your NYC DOT key."},
+
+    "commute_1": {
+        "default": "", "type": "str", "group": "Road", "restart": False, "private": True,
+        "label": "Commute: place 1",
+        "help": "A place somebody drives to, as: Name | address | be there by | leave for home at. The two times are optional. For example: Office | 100 Main St, Springfield | 8:30 | 5pm. The Road view then shows the drive with live traffic, the other ways of driving it, and the best time to leave."},
+    "commute_2": {
+        "default": "", "type": "str", "group": "Road", "restart": False, "private": True,
+        "label": "Commute: place 2", "help": "Another place, written the same way. Leave empty for none."},
+    "commute_3": {
+        "default": "", "type": "str", "group": "Road", "restart": False, "private": True,
+        "label": "Commute: place 3", "help": "Another place, written the same way. Leave empty for none."},
+    "commute_4": {
+        "default": "", "type": "str", "group": "Road", "restart": False, "private": True,
+        "label": "Commute: place 4", "help": "Another place, written the same way. Leave empty for none."},
+    "car_mpg": {
+        "default": 25.0, "type": "float", "group": "Road", "restart": False,
+        "label": "Car: miles per gallon",
+        "help": "Used to say what a commute costs in fuel at this week's pump price. 0 = do not show a cost."},
 
     # --- Music ----------------------------------------------------------------
     "spotify_client_id": {
@@ -331,10 +353,11 @@ class Settings:
         return {"values": values, "spec": items}
 
     def client_values(self) -> Dict[str, Any]:
-        """What the kiosk frontend polls: every setting, with a key shown only as saved or not."""
+        """What the kiosk frontend polls: every setting, with a key shown only as saved or not,
+        and without the ones only the server has a use for."""
         with self._lock:
             return {k: (bool(self._values.get(k, s["default"])) if is_secret(k) else self._values.get(k, s["default"]))
-                    for k, s in SPEC.items()}
+                    for k, s in SPEC.items() if not s.get("private")}
 
     def apply_to_config(self, config):
         """Overlay restart-class settings onto the frozen config dataclasses.

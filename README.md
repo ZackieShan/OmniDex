@@ -24,7 +24,9 @@ Born on the shoulder of Long Island Sound.
 - **AtmoDex** — a live weather station, 10-day forecast, animated wind map,
   the ISS and satellite passes, NASA's photo of the day, and StormDex history.
 - **LandDex** — Metro-North & Amtrak boards, a live train map, and drive-time
-  road trips.
+  road trips. With a TomTom key the Road view opens on the household's own
+  commutes (the drive right now against the usual one, the other ways, when to
+  leave) and says whether this is a week to fill the tank or to wait.
 - **EtherDex** — the invisible radio neighborhood: wireless sensors (rtl_433),
   Bluetooth & WiFi presence, a world-radio dart game, ham streams, local
   scanner feeds, and iSpy (guess-the-webcam). With a Spotify account the radio

@@ -838,7 +838,7 @@ class TomTomTraffic:
     from TomTom with the household's own key (saved in /admin; never in a reply or a log).
 
     The free allowance (TomTom's price list, late 2026) is counted by the MONTH: 20,000 routes,
-    2,500 incident look-ups, 2,500 reachable ranges and 200,000 map tiles. Everything asked of
+    2,500 incident look-ups, 2,500 reachable ranges, 2,500 address look-ups and 200,000 map tiles. Everything asked of
     TomTom is counted here, month by month and day by day, in a small file. This stops asking
     at nine tenths of a month's allowance, and at a thirty-first of that in any one day, so a
     screen left open on the Road view cannot use the month up in its first weeks; the older
@@ -850,7 +850,7 @@ class TomTomTraffic:
     INCIDENT_TTL = 20 * 60
     REACH_TTL = 30 * 60
     TILE_TTL = 180
-    ALLOWANCE = {"routing": 20000, "incidents": 2500, "reach": 2500, "tiles": 200000}
+    ALLOWANCE = {"routing": 20000, "incidents": 2500, "reach": 2500, "tiles": 200000, "search": 2500}
     SPACING = 0.25                                           # seconds between two requests that are not tiles
     KEEP_TILES = 400
     # The corridor: the Bronx to New Haven along the shore (about 6,000 km²; TomTom's limit is 10,000).
@@ -948,6 +948,14 @@ class TomTomTraffic:
                 return False
             self._count(what)
             return True
+
+    def room(self, what: str) -> int:
+        """How many more requests of this kind may be made today (the month's allowance and the
+        day's share of it both count)."""
+        with self._lock:
+            self._turn()
+            month = 0.9 * self.ALLOWANCE[what]
+            return int(max(0, min(month - self._usage["m"][what], max(1, int(month / 31)) - self._usage["d"][what])))
 
     def pace(self) -> None:
         """Wait for this request's turn: requests other than tiles go out a quarter of a second apart."""

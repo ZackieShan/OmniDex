@@ -2435,6 +2435,71 @@ def api_road_flow(z: int, x: int, y: int) -> Any:
     return Response(content=png, media_type="image/png", headers={"Cache-Control": "max-age=120"})
 
 
+# ---- the household's own commutes, and whether to fill the tank ----------------------
+import commute as commute_module  # noqa: E402
+import fuel as fuel_module  # noqa: E402
+from landdex import TomTomTraffic  # noqa: E402
+
+_fuel = fuel_module.Fuel()
+_own_tomtom: Optional[TomTomTraffic] = None
+
+
+def _home_position() -> Optional[Any]:
+    return (float(_config.location.lat), float(_config.location.lon)) if _config is not None else None
+
+
+def _tomtom_counter() -> TomTomTraffic:
+    """The one count of what is asked of TomTom: the Road view's own, or, with LandDex switched
+    off, one kept here."""
+    global _own_tomtom
+    if _land is not None:
+        return _land.tomtom
+    if _own_tomtom is None:
+        _own_tomtom = TomTomTraffic(home=_home_position())
+    return _own_tomtom
+
+
+_commute = commute_module.Commute(
+    lines=lambda: [str(settings.get("commute_%d" % n) or "") for n in (1, 2, 3, 4)],
+    key=lambda: str(settings.get("tomtom_key") or "").strip(),
+    tomtom=_tomtom_counter, home=_home_position)
+
+
+@app.get("/api/commute")
+def api_commute(way: str = "auto") -> Dict[str, Any]:
+    """The drives to the places named in /admin, as they are right now and as they usually go
+    by leaving time. `way`: "to" (work), "home", or "auto" (by the hour). Sync def: a stale
+    drive is asked of TomTom again before the answer."""
+    try:
+        mpg = float(settings.get("car_mpg") or 0)
+    except (TypeError, ValueError):
+        mpg = 0.0
+    out = _commute.snapshot(way, price=_fuel.price(), mpg=mpg)
+    # the train, where a place is close to a station the board already follows
+    if out.get("way") == "to" and _land is not None and out.get("places"):
+        try:
+            rides = _land.gtfs.next_rides()
+        except Exception as e:
+            logger.debug("commute: no train times (%s)", type(e).__name__)
+            rides = {}
+        for entry in out["places"]:
+            if not entry.get("at"):
+                continue
+            name, lat, lon = min(TVC_TARGETS, key=lambda t: commute_module.km((t[1], t[2]), tuple(entry["at"])))
+            away = commute_module.km((lat, lon), tuple(entry["at"]))
+            ride = rides.get(name)
+            if ride and away <= 3.0:
+                entry["train"] = {"station": name, "minutes": ride["minutes"], "depart": ride["depart"], "miles_on": round(away / 1.609344, 1)}
+    return out
+
+
+@app.get("/api/fuel")
+def api_fuel() -> Dict[str, Any]:
+    """Fill up now, or wait: what the pump price is likely to do in the next two weeks, from the
+    government's weekly price survey and the wholesale price (fuel.py)."""
+    return _fuel.snapshot()
+
+
 @app.get("/api/land/stations")
 def get_land_stations() -> List[Dict[str, Any]]:
     """Every Metro-North station (coords + line) for the tappable map."""

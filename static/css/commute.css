@@ -1,0 +1,119 @@
+/* The Road view's first two pages (static/js/commute.js): the household's commutes, and
+   "fill up or wait". Sized for the wall tablet: read from across a room. */
+
+/* ---- the commute -------------------------------------------------------------- */
+.cm-box { display: flex; flex-direction: column; gap: 8px; }
+.cm-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cm-pick { display: flex; gap: 6px; flex: 0 0 auto; }
+.cm-pick .rt-btn { flex: 0 0 auto; padding: 0 16px; min-height: 38px; font-size: 13px; }
+.cm-key { font-size: 11px; color: var(--text-dim); text-align: right; min-width: 0; }
+
+.cm-card {
+  background: var(--screen-light, #3a3a3a);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 7px 12px 6px;
+  min-width: 0;
+}
+.cm-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.cm-name { font-size: 13px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: var(--accent-blue); white-space: nowrap; }
+.cm-far { font-size: 11.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+.cm-main { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.cm-big { font-size: 34px; font-weight: bold; color: var(--accent-yellow); line-height: 1.05; display: flex; align-items: center; gap: 9px; min-width: 0; }
+.cm-big small { font-size: 15px; margin-left: -5px; align-self: flex-end; padding-bottom: 4px; }
+.cm-chip { font-size: 12px; font-weight: bold; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); color: var(--text); white-space: nowrap; }
+.cm-chip.slow { background: rgba(255, 107, 107, 0.2); color: #ffa0a0; }
+.cm-chip.quick { background: rgba(74, 222, 128, 0.16); color: #7df0ac; }
+.cm-under { font-size: 11.5px; font-weight: normal; color: var(--text-dim); line-height: 1.25; }
+.cm-when { text-align: right; flex: 0 1 auto; min-width: 0; }
+.cm-when b { display: block; font-size: 20px; color: var(--text-bright, #fff); white-space: nowrap; }
+.cm-when span { font-size: 11.5px; color: var(--text-dim); }
+.cm-when.late b { color: #ffa0a0; }
+
+.cm-ways { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; }
+.cm-way { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16); color: var(--text-dim); white-space: nowrap; }
+.cm-way b { color: var(--text); }
+.cm-way.best { border-color: var(--accent-yellow); color: var(--text); }
+
+.cm-bars { display: block; width: 100%; height: auto; margin-top: 4px; touch-action: manipulation; }
+.cm-bar { fill: #527f9a; }
+.cm-bar.picked { fill: #9bd0ec; }
+.cm-bar.now { fill: var(--accent-yellow); }
+.cm-bar.leave { stroke: #fff; stroke-width: 1.6; }
+.cm-num, .cm-hour { font-size: 10px; text-anchor: middle; fill: var(--text-dim); }
+.cm-num { fill: var(--text); font-weight: bold; }
+.cm-hit { fill: transparent; cursor: pointer; }
+.cm-read { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--text-dim); }
+.cm-read b { color: var(--text); }
+.cm-marks { flex: 0 0 auto; white-space: nowrap; font-size: 11px; }
+.cm-marks i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 4px 0 8px; vertical-align: -1px; }
+.cm-marks i.now { background: var(--accent-yellow); }
+.cm-marks i.leave { background: #527f9a; outline: 1.5px solid #fff; outline-offset: -1px; }
+
+.cm-trouble, .cm-clear { margin-left: auto; font-size: 12px; white-space: nowrap; }
+.cm-trouble { color: #ffbe8c; }
+.cm-trouble b { color: #ffd9bd; }
+.cm-clear { color: #7df0ac; }
+.cm-trouble.left, .cm-clear.left { margin-left: 0; margin-right: auto; }
+/* four places: closer cards (commute.js draws them with lower bars and no row of other ways) */
+.places-4 .cm-card { padding: 5px 12px 4px; }
+.places-4 .cm-bars { margin-top: 1px; }
+.cm-note { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+.cm-note.wide { margin: 0; }
+
+.cm-fuel {
+  flex: 0 1 auto; min-width: 0; min-height: 38px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--screen-light, #3a3a3a); color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px;
+  padding: 0 12px; font-size: 13px; font-family: inherit;
+}
+.cm-fuel b { color: var(--text-bright, #fff); }
+.cm-fuel.wait b { color: #7df0ac; }
+.cm-fuel.fill b { color: #ffbe8c; }
+.leaflet-tooltip.cm-pin { background: #101418; color: #fff; border: 1px solid #fff; border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: bold; box-shadow: none; }
+.leaflet-tooltip.cm-pin::before { display: none; }
+
+/* ---- fill up or wait ------------------------------------------------------------ */
+.fu-card {
+  background: var(--screen-light, #3a3a3a);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.fu-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.fu-word { min-width: 0; }
+.fu-head { font-size: 28px; font-weight: bold; color: var(--text-bright, #fff); line-height: 1.1; }
+.fu-card.wait .fu-head { color: #7df0ac; }
+.fu-card.fill .fu-head { color: #ffbe8c; }
+.fu-says { font-size: 14px; color: var(--text); margin-top: 5px; }
+.fu-worth { font-size: 12.5px; color: var(--text-dim); margin-top: 2px; }
+.fu-price { display: flex; flex-direction: column; text-align: right; flex: 0 0 auto; max-width: 48%; }
+.fu-price b { font-size: 30px; color: var(--accent-yellow); line-height: 1.05; }
+.fu-price span { font-size: 11.5px; color: var(--text-dim); white-space: nowrap; }
+.fu-price i { font-style: normal; font-weight: bold; }
+.fu-price i.down { color: #7df0ac; }
+.fu-price i.up { color: #ffa0a0; }
+
+.fu-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 11.5px; color: var(--text-dim); margin-top: 10px; }
+.fu-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.fu-legend i.pump { background: var(--accent-yellow); }
+.fu-legend i.whole { background: var(--accent-blue); }
+.fu-chart { display: block; width: 100%; height: auto; margin-top: 4px; touch-action: pan-y; }
+.fu-grid { stroke: rgba(255, 255, 255, 0.08); stroke-width: 1; }
+.fu-tick { font-size: 10px; fill: var(--text-dim); }
+.fu-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.fu-line.pump { stroke: var(--accent-yellow); }
+.fu-line.whole { stroke: var(--accent-blue); }
+.fu-end { stroke: var(--screen-light, #3a3a3a); stroke-width: 2; }
+.fu-end.pump { fill: var(--accent-yellow); }
+.fu-end.whole { fill: var(--accent-blue); }
+.fu-name { font-size: 10.5px; fill: var(--text-dim); }
+.fu-val { font-size: 12px; font-weight: bold; fill: var(--text); }
+.fu-cross { stroke: rgba(255, 255, 255, 0.5); stroke-width: 1; }
+.fu-hit { fill: transparent; cursor: crosshair; }
+.fu-read { font-size: 12px; color: var(--text-dim); min-height: 17px; }
+.fu-read b { color: var(--text); }
+.fu-why { font-size: 13px; color: var(--text); margin-top: 8px; line-height: 1.4; }
+.fu-why b { color: var(--accent-yellow); }
+.fu-note { font-size: 11px; color: var(--text-dim); margin-top: 10px; line-height: 1.4; }

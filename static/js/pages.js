@@ -8,7 +8,9 @@
  * first section on its page.
  *
  * A view that fits is left exactly as it is. A single section that is longer than the screen
- * (a collection, a log) still scrolls: it is one list, not a stack.
+ * (a collection, a log) still scrolls: it is one list, not a stack. A section whose title is
+ * marked data-wall-break always starts a page of its own, however much room the page before
+ * it has left (the commute, then the fuel price, then the rest of the Road view).
  *
  * Nothing is moved or rebuilt. Sections that are not on the page being shown are only hidden,
  * so whatever the other scripts keep hold of (maps, players, timers) stays as it was. The row
@@ -90,7 +92,7 @@
       var starts = blocks ? el.matches(blocks.each)
         : (isTitle(el) || (inner && cur && cur.els.length > (cur.titled ? 1 : 0)));
       if (!cur || starts) {
-        cur = { els: [], name: inner ? inner.textContent : '', titled: isTitle(el) };
+        cur = { els: [], name: inner ? inner.textContent : '', titled: isTitle(el), fresh: !!(inner && inner.hasAttribute('data-wall-break')) };
         out.push(cur);
       }
       cur.els.push(el);
@@ -108,7 +110,7 @@
   function deal(sections, room) {
     var pages = [], page = null;
     sections.forEach(function (section) {
-      if (!page || (page.h + section.h > room && page.sections.length)) {
+      if (!page || section.fresh || (page.h + section.h > room && page.sections.length)) {
         page = { sections: [], h: 0, name: section.name };
         pages.push(page);
       }

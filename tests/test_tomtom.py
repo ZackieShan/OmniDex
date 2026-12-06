@@ -162,7 +162,7 @@ def test_the_count_kept_in_its_first_form_is_still_read(tmp_path):
     month = traffic(tmp_path, Web(), clock)._month()
     (tmp_path / "usage.json").write_text(json.dumps({"month": month, "incidents": 7, "tiles": 300}))
     t = traffic(tmp_path, Web(), clock)
-    assert t.usage()["this_month"] == {"routing": 0, "incidents": 7, "reach": 0, "tiles": 300} and t.usage()["today"]["incidents"] == 0
+    assert t.usage()["this_month"] == {"routing": 0, "incidents": 7, "reach": 0, "tiles": 300, "search": 0} and t.usage()["today"]["incidents"] == 0
 
 
 def test_requests_that_are_not_tiles_go_out_a_quarter_of_a_second_apart(tmp_path):

@@ -327,11 +327,23 @@ function openTrain(trainNum) {
 // ============================================
 async function fetchLandRoad() {
   const el = document.getElementById('road-content');
+  // the commutes and the fuel price come first and do not wait for the rest (commute.js)
+  if (el && window.RoadHome) { RoadHome.shell(el); RoadHome.open(); }
   try {
     renderRoad(await (await fetch('/api/land/road')).json());
   } catch (e) {
-    if (el) el.innerHTML = '<div class="ds-empty">Road data unavailable.</div>';
+    _roadRest('<div class="ds-empty">Road data unavailable.</div>');
   }
+}
+
+/** Draw everything that comes under the commutes and the fuel price (they are left as they are). */
+function _roadRest(html) {
+  const el = document.getElementById('road-content');
+  if (!el) return;
+  const mark = document.getElementById('road-rest-mark');
+  if (!mark) { el.innerHTML = html; return; }
+  while (mark.nextSibling) mark.nextSibling.remove();
+  mark.insertAdjacentHTML('afterend', html);
 }
 
 /** Live I-95 corridor map: real route line NYC -> New Haven, the NYC approach
@@ -417,9 +429,31 @@ function _buildRoadMap(d) {
       }
     }).catch(() => { /* the map is whole without it */ });
   }
+  _commuteOnMap();
   setTimeout(() => { if (_roadMap) _roadMap.invalidateSize(); }, 80);
 }
 const REACH_TINTS = { 15: '#4ade80', 30: '#FFCB05', 60: '#ff9f43' };
+
+/** The household's own drives on the corridor map: a dotted line for each (the traffic colours
+ *  show between the dots) and a pin with the place's name and the minutes right now. */
+let _commuteLayer = null;
+function _commuteOnMap() {
+  const d = window.RoadHome && RoadHome.places();
+  if (!_roadMap || !window.L) return;
+  if (_commuteLayer) { try { _commuteLayer.remove(); } catch (e) { /* its map has gone */ } _commuteLayer = null; }
+  if (!d || !(d.places || []).length) return;
+  _commuteLayer = L.layerGroup().addTo(_roadMap);
+  d.places.forEach(p => {
+    if (p.line && p.line.length > 1) {
+      L.polyline(p.line, { color: '#101418', weight: 4, opacity: 0.85, dashArray: '1 9', lineCap: 'round', interactive: false }).addTo(_commuteLayer);
+    }
+    if (p.at) {
+      L.circleMarker(p.at, { radius: 6, color: '#101418', weight: 2, fillColor: '#ffffff', fillOpacity: 1 }).addTo(_commuteLayer)
+        .bindTooltip(_esc(p.name) + (p.minutes != null ? ' · ' + p.minutes + ' min' : ''), { permanent: true, direction: 'top', offset: [0, -6], className: 'cm-pin' });
+    }
+  });
+}
+if (window.RoadHome) RoadHome.onPlaces = _commuteOnMap;
 
 function _driveGrid(list) {
   return '<div class="rec-grid">' + (list || []).map(c => {
@@ -445,7 +479,7 @@ function renderRoad(d) {
   if (scanBtn) scanBtn.style.display = d.scanner_url ? '' : 'none';
   window._scannerUrl = d.scanner_url || '';
 
-  let html = `<div class="dex-section-title">Drive Times — FROM home</div>`;
+  let html = `<div class="dex-section-title" data-wall-break>Drive Times — FROM home</div>`;
   html += _driveGrid(d.commutes_to);
   html += `<div class="dex-section-title">Getting HOME — the drive back</div>`;
   html += _driveGrid(d.commutes_from);
@@ -501,8 +535,8 @@ function renderRoad(d) {
     html += `<div class="board-note" style="margin-top:8px;">Want highway chatter? Paste a Broadcastify stream URL
       (CT State Police Troop G covers I-95 here) into /admin → Road, and a Scanner button appears up top.</div>`;
   }
-  el.innerHTML = html;
-  _buildRoadMap(d);   // the innerHTML swap recreated #roadmap — mount the live map
+  _roadRest(html);
+  _buildRoadMap(d);   // the swap recreated #roadmap — mount the live map
 }
 
 function toggleScanner() {

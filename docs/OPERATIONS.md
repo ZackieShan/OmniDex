@@ -87,6 +87,28 @@ write-only for a browser: the form shows "saved" and never the value.
   a month's allowance or a thirty-first of that in one day, and falls back on the older
   sources. `GET /api/road/usage` shows the count. TomTom's fuel prices are not part of the
   free plan (a free key finds the stations, without prices), so there are none here.
+- **The commute** (the Road view's first page; needs the TomTom key). Up to four places are
+  named on the admin page under Road, a line each: `Name | address | be there by | leave for
+  home at` (the two times are optional; a position such as `41.2000, -73.4000` may stand in
+  for the address). For each place the page shows the drive right now against the usual one
+  and an empty road, the other ways of driving it, what is slow on the way, when to leave to
+  be there on time, and a row of bars: the usual drive by leaving time on this day of the
+  week. An address is looked up once and kept in `~/.skydex/commute_places.json`; the usual
+  drives are learnt in the background, a request for each quarter of an hour, and kept five
+  weeks in `~/.skydex/commute_usual.json` (about forty requests for a place, once, each way
+  and for each working day as that day comes up). A drive right now is one request, kept five
+  minutes in the hours people travel and twenty otherwise, longer as the day's allowance runs
+  down. All of it goes through the count above. The places are not sent to any screen: only
+  the admin page shows them. `GET /api/commute?way=to|home`.
+- **Fill up or wait** (the Road view's second page; needs no key). Read from two history
+  pages of the U.S. Energy Information Administration, a few times a day at most: the New
+  England average pump price (surveyed each Monday; Connecticut is not surveyed on its own)
+  and the New York Harbor wholesale price. The pump follows wholesale, late, and `fuel.py`
+  says from that which way the pump price is likely to move in the next two weeks, how often
+  that rule has been right over the last ten years of the same history, and what the
+  household's drives cost at this week's price (the car's miles per gallon is a setting
+  under Road). What was read is kept in `~/.skydex/fuel.json`. It says when to buy, not
+  where: nobody gives away the price at each station. `GET /api/fuel`.
 - **Spotify**: see [SPOTIFY.md](SPOTIFY.md).
 
 ## SD-card longevity (recommended, one-time)
