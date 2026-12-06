@@ -21,7 +21,7 @@ LEVEL_MIN, LEVEL_MAX = 3, 14
 BOOST_MIN, BOOST_MAX = -11, 11       # enough to reach any level from any age
 GAME_KEY = "g:"                       # a step kept for one game: "g:math"
 DEFAULT_LEVEL = 8                 # a player who has not said how old they are
-AGE_MIN, AGE_MAX = 2, 110
+AGE_MIN, AGE_MAX = 1, 110
 
 # What a player can be marked on, one thing at a time (a letter, a sum, a question).
 SKILLS = ("sounds", "letters", "count", "trace", "add", "sub", "mul", "div", "science", "words")

@@ -253,6 +253,12 @@ html.wall.wall-narrow .action-row .day-summary-btn svg { margin-right: 4px !impo
 html.wall .qd-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* 615: the family's tablet at its ordinary size gives these pages 632 (or 646, as its browser
    feels), and one size step up gives 602. The ordinary size keeps the full tiles. */
+/* seven shelves on one line: on the tablet the little pictures give way to the words */
+@container (max-width: 700px) {
+  html.wall .qd-shelves { flex-wrap: nowrap; }
+  html.wall .qd-shelf { min-width: 0; padding: 0 6px; }
+  html.wall .qd-shelf span { display: none; }
+}
 @container (max-width: 615px) {
   html.wall .qd-tile { min-height: 0; padding: 8px 8px 7px; column-gap: 8px; }
   html.wall .qd-tile small { display: none; }

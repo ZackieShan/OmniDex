@@ -2284,7 +2284,7 @@ body.sea-mode #sea-extra-stats { display: block; }
   background: #10141a;
   border: 2px solid var(--screen-border, #444);
   border-radius: 12px;
-  z-index: 300;
+  z-index: 1100;                /* above a map on the page: a map's own layers go up to 1000 */
   padding: 10px;
   box-shadow: 0 8px 30px rgba(0,0,0,0.6);
 }
@@ -2900,7 +2900,7 @@ body.night-dim #pokedex-device {
   position: absolute;
   inset: 0;
   background: rgba(0, 0, 0, 0.72);
-  z-index: 600;
+  z-index: 1300;               /* above the menu (1100) and a map's own layers (up to 1000) */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4413,3 +4413,39 @@ body.sea-mode #kbdr-btn, body.sea-mode #replay-btn { display: none; }  /* air-on
 .ai-card-facts { margin: 2px 0 0 16px; padding: 0; }
 .ai-card-facts li { margin: 2px 0; }
 .ai-card-wonder summary { cursor: pointer; font-weight: 600; }
+
+/* ============================================================
+   SCREEN OFF (static/js/lock.js): a sleeping screen is black and silent;
+   the grown-ups' PIN wakes it. The pad is dim on purpose: it is used in a dark room.
+   ============================================================ */
+html.asleep, html.asleep body { background: #000 !important; }
+html.asleep body > *:not(#sleep-screen) { visibility: hidden !important; }
+#sleep-screen {
+  position: fixed; inset: 0; z-index: 2147483000; background: #000;
+  display: flex; align-items: center; justify-content: center;
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: default;
+}
+.sleep-pad { width: min(300px, 82vw); color: #6f7783; text-align: center; font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif; }
+.sleep-pad[hidden] { display: none; }
+.sleep-title { font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px; }
+.sleep-dots { min-height: 34px; font-size: 24px; letter-spacing: 10px; color: #9aa3af; }
+.sleep-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }
+.sleep-keys button {
+  min-height: 62px; border-radius: 14px; border: 1px solid #262b33; background: #0d1014; color: #8b94a1;
+  font: 600 24px/1 system-ui, "Segoe UI", Roboto, Arial, sans-serif; cursor: pointer;
+}
+.sleep-keys button.word { font-size: 15px; }
+.sleep-keys button:active { background: #1b2028; }
+.sleep-pad.resting .sleep-keys { opacity: 0.25; pointer-events: none; }
+.sleep-note { min-height: 22px; margin-top: 10px; font-size: 14px; }
+
+/* ---- the menu's Voice window ---- */
+.voice-pick { display: flex; flex-direction: column; gap: 10px; }
+.voice-opt {
+  display: block; width: 100%; padding: 12px 14px; text-align: left; border-radius: 14px; cursor: pointer;
+  border: 2px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.04); color: var(--text, #e6e9ee); font-family: inherit;
+}
+.voice-opt b { display: block; font-size: 16px; color: var(--text-bright, #fff); }
+.voice-opt small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.35; color: var(--text-dim, #9aa3af); }
+.voice-opt.on { border-color: var(--accent-yellow, #FFCB05); background: rgba(255,203,5,0.10); }
+.voice-note { margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: var(--text-dim, #9aa3af); }

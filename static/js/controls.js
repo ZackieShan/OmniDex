@@ -209,7 +209,11 @@ function toggleDrawer() {
 function renderDrawer() {
   const body = document.getElementById('drawer-body');
   if (!body) return;
-  body.innerHTML = DRAWER_TOGGLES.map(([key, label, def]) => {
+  body.innerHTML = `
+    <div class="drawer-row sleep-row" onclick="ScreenLock.sleep()">
+      <span>&#127769; Screen off</span>
+      <span class="drawer-pill">PIN TO WAKE</span>
+    </div>` + voiceRow() + DRAWER_TOGGLES.map(([key, label, def]) => {
     const on = !!getSetting(key, def !== undefined ? def : true);
     return `<div class="drawer-row" onclick="drawerFlip('${key}')">
       <span>${label}</span>
@@ -220,6 +224,52 @@ function renderDrawer() {
       <span>&#128295; Admin Panel</span>
       <span class="drawer-pill">PIN</span>
     </div>`;
+}
+
+// ============================================
+// THE GAMES' VOICE — this screen's own, or one recorded on this box (housevoice.py).
+// The row is there only when the box has a recorded voice to offer.
+// ============================================
+const voiceName = name => name.charAt(0).toUpperCase() + name.slice(1);
+
+function voiceRow() {
+  const speak = window.Speak;
+  if (!speak || !speak.recorded().length) return '';
+  const chosen = speak.house();
+  return `
+    <div class="drawer-row" onclick="openVoicePicker()">
+      <span>&#128483; Voice</span>
+      <span class="drawer-pill on">${chosen ? _esc(voiceName(chosen)).toUpperCase() : 'THIS SCREEN'}</span>
+    </div>`;
+}
+
+function openVoicePicker() {
+  const speak = window.Speak;
+  if (!speak) return;
+  const chosen = speak.house();
+  const option = (name, title, note) =>
+    `<button type="button" class="voice-opt ${name === chosen ? 'on' : ''}" data-voice="${encodeURIComponent(name)}"><b>${title}</b><small>${note}</small></button>`;
+  showInfoModal('Voice',
+    `<div class="voice-pick">` +
+    option('', 'This screen\'s own voice', 'The voice built into this tablet or phone.') +
+    speak.recorded().map(name => option(name, _esc(voiceName(name)), 'A voice recorded on this box. The games speak in it, on every screen.')).join('') +
+    `<p class="voice-note">A line is made the first time it is needed, which takes a moment, and is kept after that.</p></div>`);
+  document.querySelectorAll('#info-modal-body .voice-opt').forEach(b =>
+    b.addEventListener('click', () => pickVoice(decodeURIComponent(b.dataset.voice))));
+}
+
+async function pickVoice(name) {
+  const speak = window.Speak;
+  speak.unlock();                                   // inside the tap, so the sample may be played
+  await saveSetting('game_voice', name);
+  await speak.refresh(true);
+  renderDrawer();
+  openVoicePicker();
+  // the sample is worth waiting for: the first line in a voice can take the engine some seconds to make
+  const note = document.querySelector('#info-modal-body .voice-note');
+  if (name && note) note.textContent = 'One moment: the voice is being woken…';
+  await speak.say(name ? 'Hello! This is how the games will sound.' : 'Hello! This is my own voice.', { always: true, patient: true });
+  if (name && note) note.textContent = 'A line is made the first time it is needed, which takes a moment, and is kept after that.';
 }
 
 // ============================================

@@ -148,6 +148,14 @@ SPEC: Dict[str, Dict[str, Any]] = {
         "default": True, "type": "bool", "group": "Voice", "restart": False,
         "label": "Voice announcements",
         "help": "The kiosk speaks (Piper TTS or espeak-ng — see docs). Rare catches, ISS passes, Acelas, emergencies."},
+    "game_voice": {
+        "default": "", "type": "str", "group": "Voice", "restart": False,
+        "label": "Voice for the games",
+        "help": "Empty: each screen speaks with its own voice. Or the name of a voice recorded on this box, when a voice engine runs here: the menu (the gear) lists them under Voice."},
+    "voice_engine_url": {
+        "default": "http://127.0.0.1:9090", "type": "str", "group": "Voice", "restart": False,
+        "label": "Voice engine address",
+        "help": "Where this box's own voice engine answers (an OpenAI-style /v1/audio/speech server with recorded voices). Empty: none. See docs/VOICE.md."},
     "voice_quiet_start_hour": {
         "default": 21, "type": "int", "group": "Voice", "restart": False,
         "label": "Quiet hours start (0-23)", "help": "No talking after this local hour."},

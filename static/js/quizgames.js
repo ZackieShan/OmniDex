@@ -150,6 +150,8 @@
         `<div class="qg-round">${q.html}<div class="qg-foot"><button type="button" class="qg-again">🔊 ${q.quiet ? 'Read it to me' : 'Again'}</button><div class="qg-say" aria-live="polite"></div></div></div>`;
       const round = ctx.stage.querySelector('.qg-round');
       const line = round.querySelector('.qg-say'), foot = round.querySelector('.qg-foot');
+      // what will be said later in this round: a recorded voice makes it while the question is being read
+      ctx.ahead([q.praise].concat(q.names ? [...round.querySelectorAll('[data-name]')].map(el => el.dataset.name) : []).filter(x => typeof x === 'string'));
       const choices = Array.from(round.querySelectorAll('[data-choice]'));
 
       // the question; then, for a player who cannot read them, each choice by name, lit as it is named
@@ -342,145 +344,107 @@
   // ==========================================================================
   // TRACE IT
   // ==========================================================================
-  const GRID = 64;            // the drawing is checked on a 64 x 64 board laid over the letter
+  // How a level changes the writing of a letter (Trace It, and each side of Trace Race).
+  //   pool: what may be asked · tol: how far from the line still counts · stray: how far a finger may
+  //   wander off before the stroke begins again · arrows: the way is drawn on the stroke that is
+  //   next · watch: a ball writes it first.
+  // Up to level 5 every help is on; after that the numbered starts stay and the arrows come back
+  // for a while whenever the finger is lost.
+  function tracing(L) {
+    const digits = '0123456789'.split(''), upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), lower = 'abcdefghijklmnopqrstuvwxyz'.split('');
+    const pool = L <= 3 ? '12345LTIOCVX'.split('') : (L === 4 ? digits.concat(upper) : (L === 5 ? lower.concat(digits) : lower.concat(upper)));
+    return { pool, tol: L <= 3 ? 13 : (L === 4 ? 12 : (L === 5 ? 10.5 : 9)), stray: L <= 4 ? 30 : (L === 5 ? 20 : 12), arrows: L <= 5, watch: L <= 4 };
+  }
+  /** What a letter or number is called aloud: "big B", "small B", "the number 7". */
+  function glyphName(glyph) {
+    return /\d/.test(glyph) ? `the number ${glyph}` : (glyph === glyph.toUpperCase() ? `big ${glyph}` : `small ${glyph.toUpperCase()}`);
+  }
+  function glyphPraise(glyph) {
+    if (/\d/.test(glyph)) return `That is ${glyph}!`;
+    const word = BANK[glyph.toLowerCase()] ? BANK[glyph.toLowerCase()][0].word : '';
+    return `That is ${glyph.toUpperCase()}!${word ? ` ${glyph.toUpperCase()} is for ${word}.` : ''}`;
+  }
+  const TRACE_SAYS = { watch: 'Watch how it is written.', you: 'Now you. Start at the green dot.', lost: 'Start at the green dot, and follow the arrows.' };
+
   QuizDex.register({
     id: 'trace', title: 'Trace It', icon: '✏️', subject: 'letters', min: 3, max: 6,
-    blurb: 'Draw the letter or number with your finger.',
+    blurb: 'Write the letter or number the way it is written: start at the dot, follow the arrows.',
     async start(ctx) {
-      const L = ctx.level, rounds = 5;
+      const L = ctx.level, rounds = 5, how = tracing(L);
       const seen = (await ctx.learned()).trace || {};
       if (!ctx.alive()) return;
-      const digits = '0123456789'.split(''), upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), lower = 'abcdefghijklmnopqrstuvwxyz'.split('');
-      const pool = L <= 3 ? '12345LTIOCVX'.split('') : (L === 4 ? digits.concat(upper) : (L === 5 ? lower.concat(digits) : lower.concat(upper)));
-      const glyphs = byNeed(pool, seen, g => g, rounds);
-      const enough = [0.6, 0.68, 0.75, 0.8][L - 3] || 0.8;        // how much of the letter must be covered
-      const spill = L <= 4 ? 2.2 : 1.2;                          // how much scribbling outside it is let pass
+      const glyphs = byNeed(how.pool.filter(g => Strokes.has(g)), seen, g => g, rounds);
       const state = { round: 0, stars: 0 };
-      let cleanup = null;
-      this.stop = () => { if (cleanup) { cleanup(); cleanup = null; } };
+      let pad = null;
+      this.stop = () => { if (pad) { pad.destroy(); pad = null; } };
+      ctx.ahead(glyphs.map(g => `Write ${glyphName(g)}.`).concat(glyphs.map(glyphPraise), Object.values(TRACE_SAYS), ['Now number 2.', 'Now number 3.', 'Now number 4.']));
 
       const next = () => {
-        if (cleanup) { cleanup(); cleanup = null; }
+        if (pad) { pad.destroy(); pad = null; }
         if (!ctx.alive()) return;
         if (state.round >= rounds) return ctx.finish(100 * state.stars / rounds);
         const glyph = glyphs[state.round];
-        const isNumber = /\d/.test(glyph);
-        const word = isNumber || !BANK[glyph.toLowerCase()] ? '' : BANK[glyph.toLowerCase()][0].word;
-        const name = isNumber ? `the number ${glyph}` : (glyph === glyph.toUpperCase() ? `big ${glyph}` : `small ${glyph.toUpperCase()}`);
+        const name = glyphName(glyph), ask = `Write ${name}.`;
+        const strokes = Strokes.shape(glyph).strokes.length;
         ctx.stage.innerHTML = ctx.head(state.round, rounds, state.stars) +
           `<div class="qg-round">
-             <div class="qg-ask">Trace <b>${_esc(name)}</b> with your finger</div>
-             <div class="qg-trace"><canvas class="qg-canvas" width="600" height="600" aria-label="A large ${_esc(glyph)} to draw over"></canvas></div>
-             <div class="qg-bar"><i></i></div>
-             <div class="qg-foot"><button type="button" class="qg-again">🔊 Again</button><button type="button" class="qg-clear">Start over</button><button type="button" class="qg-skip">Skip</button><div class="qg-say" aria-live="polite"></div></div>
+             <div class="qg-ask">Write <b>${_esc(name)}</b>: start at the green dot</div>
+             <div class="qg-trace"><canvas class="qg-canvas" width="600" height="600" aria-label="A large ${_esc(glyph)} to write over, stroke by stroke"></canvas></div>
+             <div class="qg-strokes" aria-hidden="true">${strokes > 1 ? Array.from({ length: strokes }, (_, i) => `<i>${i + 1}</i>`).join('') : ''}</div>
+             <div class="qg-foot"><button type="button" class="qg-again">🔊 Again</button><button type="button" class="qg-watch">👀 Show me</button><button type="button" class="qg-clear">Start over</button><button type="button" class="qg-skip">Skip</button><div class="qg-say" aria-live="polite"></div></div>
            </div>`;
-        const canvas = ctx.stage.querySelector('canvas');
-        const bar = ctx.stage.querySelector('.qg-bar i');
         const line = ctx.stage.querySelector('.qg-say');
-        const pen = canvas.getContext('2d');
-        const S = canvas.width;
-        const face = 'system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-
-        // where the letter is, on the small board
-        const board = document.createElement('canvas');
-        board.width = board.height = GRID;
-        const small = board.getContext('2d', { willReadFrequently: true });
-        small.font = `bold ${Math.round(GRID * 0.82)}px ${face}`;
-        small.textAlign = 'center'; small.textBaseline = 'middle';
-        small.fillText(glyph, GRID / 2, GRID * 0.54);
-        const ink = small.getImageData(0, 0, GRID, GRID).data;
-        const want = new Uint8Array(GRID * GRID), near = new Uint8Array(GRID * GRID);
-        let needed = 0;
-        for (let i = 0; i < GRID * GRID; i++) if (ink[i * 4 + 3] > 90) { want[i] = 1; needed += 1; }
-        for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {       // the letter and a finger's width around it
-          let close = 0;
-          for (let dy = -4; dy <= 4 && !close; dy++) for (let dx = -4; dx <= 4; dx++) {
-            const yy = y + dy, xx = x + dx;
-            if (yy >= 0 && yy < GRID && xx >= 0 && xx < GRID && want[yy * GRID + xx]) { close = 1; break; }
-          }
-          near[y * GRID + x] = close;
-        }
-        const painted = new Uint8Array(GRID * GRID);
-        let covered = 0, spilled = 0, done = false, last = null;
-
-        const guide = color => {
-          pen.clearRect(0, 0, S, S);
-          pen.font = `bold ${Math.round(S * 0.82)}px ${face}`;
-          pen.textAlign = 'center'; pen.textBaseline = 'middle';
-          pen.fillStyle = color || 'rgba(255,255,255,0.10)';
-          pen.fillText(glyph, S / 2, S * 0.54);
-          if (!color) {
-            pen.setLineDash([S * 0.02, S * 0.02]); pen.lineWidth = S * 0.008; pen.strokeStyle = 'rgba(255,203,5,0.8)';
-            pen.strokeText(glyph, S / 2, S * 0.54); pen.setLineDash([]);
-          }
-        };
-        const reset = () => { painted.fill(0); covered = 0; spilled = 0; last = null; bar.style.width = '0%'; guide(); };
-
-        const touch = (x, y) => {                      // one point of the finger's path, in board squares
-          const r = 3;
-          for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-            if (dx * dx + dy * dy > r * r) continue;
-            const xx = Math.round(x + dx), yy = Math.round(y + dy);
-            if (xx < 0 || yy < 0 || xx >= GRID || yy >= GRID) continue;
-            const i = yy * GRID + xx;
-            if (painted[i]) continue;
-            painted[i] = 1;
-            if (want[i]) covered += 1; else if (!near[i]) spilled += 1;
-          }
-        };
+        const pips = Array.from(ctx.stage.querySelectorAll('.qg-strokes i'));
+        let done = false, told = 0;
+        const light = at => pips.forEach((pip, i) => { pip.className = i < at ? 'done' : (i === at ? 'here' : ''); });
         const finish = async traced => {
           if (done) return;
           done = true;
           ctx.mark('trace', glyph, traced);
           if (traced) {
             state.stars += 1;
-            guide('#4ade80');
             ctx.sound(true);
-            const praise = isNumber ? `That is ${glyph}!` : `That is ${glyph.toUpperCase()}!${word ? ` ${glyph.toUpperCase()} is for ${word}.` : ''}`;
-            line.textContent = praise;
-            await tell(ctx, praise, 1200);
+            line.textContent = glyphPraise(glyph);
+            await tell(ctx, glyphPraise(glyph), 1200);
           }
           if (!ctx.alive()) return;
           state.round += 1;
           next();
         };
-        const draw = event => {
-          if (done) return;
-          const box = canvas.getBoundingClientRect();
-          const u = (event.clientX - box.left) / box.width, v = (event.clientY - box.top) / box.height;
-          const from = last || [u, v];
-          pen.lineCap = 'round'; pen.lineJoin = 'round'; pen.lineWidth = S * 0.085;
-          pen.strokeStyle = '#30A7D7'; pen.shadowColor = '#7fd4ff'; pen.shadowBlur = S * 0.02;
-          pen.beginPath(); pen.moveTo(from[0] * S, from[1] * S); pen.lineTo(u * S, v * S); pen.stroke();
-          pen.shadowBlur = 0;
-          const steps = Math.max(1, Math.ceil(Math.hypot(u - from[0], v - from[1]) * GRID));
-          for (let s = 0; s <= steps; s++) touch((from[0] + (u - from[0]) * s / steps) * GRID, (from[1] + (v - from[1]) * s / steps) * GRID);
-          last = [u, v];
-          const share = covered / Math.max(1, needed);
-          bar.style.width = Math.min(100, Math.round(share / enough * 100)) + '%';
-          if (spilled > needed * spill) {               // scribbling everywhere is not tracing
-            line.textContent = 'Stay on the letter. Try again!';
-            ctx.say('Stay on the letter. Try again!');
-            reset();
-          } else if (share >= enough) finish(true);
+        const mine = pad = Strokes.pad(ctx.stage.querySelector('canvas'), {
+          tol: how.tol, stray: how.stray, arrows: how.arrows, numbers: true,
+          onStroke(i) {
+            light(i + 1);
+            ctx.pop();
+            if (i + 1 < strokes && L <= 5) ctx.say(`Now number ${i + 2}.`);
+          },
+          onDone() { light(strokes); finish(true); },
+          onLost() {
+            if (Date.now() - told < 7000) return;                 // said once, then left alone for a while
+            told = Date.now();
+            line.textContent = TRACE_SAYS.lost;
+            ctx.say(TRACE_SAYS.lost);
+          },
+        });
+        pad.set(glyph);
+        light(0);
+        const show = async first => {
+          if (done || mine !== pad) return;
+          if (first && !(await ctx.say(ask))) return;
+          if (done || mine !== pad || !ctx.alive()) return;
+          line.textContent = TRACE_SAYS.watch;
+          if (first) ctx.say(TRACE_SAYS.watch);
+          mine.watch(() => {
+            if (done || mine !== pad || !ctx.alive()) return;
+            line.textContent = TRACE_SAYS.you;
+            ctx.say(TRACE_SAYS.you);
+          });
         };
-        const down = event => { event.preventDefault(); last = null; if (canvas.setPointerCapture) { try { canvas.setPointerCapture(event.pointerId); } catch (e) { /* not held */ } } draw(event); };
-        const move = event => { if (event.buttons || event.pointerType === 'touch') { event.preventDefault(); draw(event); } };
-        const up = () => { last = null; };
-        canvas.addEventListener('pointerdown', down);
-        canvas.addEventListener('pointermove', move);
-        canvas.addEventListener('pointerup', up);
-        canvas.addEventListener('pointercancel', up);
-        cleanup = () => {
-          canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move);
-          canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up);
-        };
-        const ask = `Trace ${name}.`;
-        ctx.stage.querySelector('.qg-clear').addEventListener('click', reset);
+        ctx.stage.querySelector('.qg-clear').addEventListener('click', () => { mine.again(); light(0); });
         ctx.stage.querySelector('.qg-skip').addEventListener('click', () => finish(false));
         ctx.stage.querySelector('.qg-again').addEventListener('click', () => ctx.say(ask, { always: true }));
-        reset();
-        ctx.say(ask);
+        ctx.stage.querySelector('.qg-watch').addEventListener('click', () => { mine.again(); light(0); show(false); });
+        if (how.watch) show(true); else ctx.say(ask);
       };
       next();
     },
@@ -1098,5 +1062,5 @@
   });
 
   // for tests, and for the Progress page
-  window.QuizGames = { sum, decoys, pattern, need, BANK, END_BANK, SCIENCE, WORDS, plain, sameSound, alike, FIRST_LETTERS };
+  window.QuizGames = { sum, decoys, pattern, need, BANK, END_BANK, SCIENCE, WORDS, plain, sameSound, alike, FIRST_LETTERS, tracing, glyphName, glyphPraise };
 })();

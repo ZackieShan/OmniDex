@@ -43,7 +43,7 @@ def test_a_player_can_always_make_a_subject_harder_or_easier():
 def test_what_counts_as_an_age():
     assert quizdex.clean_age(5) == (True, 5) and quizdex.clean_age("8") == (True, 8)
     assert quizdex.clean_age(None) == (True, None) and quizdex.clean_age("") == (True, None)   # "forget my age"
-    for odd in (0, 1, 111, -3, "six", 4.5, True, [4]):
+    for odd in (0, 111, -3, "six", 4.5, True, [4]):
         assert quizdex.clean_age(odd)[0] is False, odd
 
 
@@ -244,7 +244,7 @@ def test_the_quizdex_sheet_styles_nothing_outside_quizdex():
     sheet = (ROOT / "static" / "css" / "quizdex.css").read_text()
     sheet = re.sub(r"/\*.*?\*/", "", sheet, flags=re.S)
     sheet = re.sub(r"@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", sheet)
-    sheet = re.sub(r"@media[^{]+\{", "", sheet)
+    sheet = re.sub(r"@(?:media|container)[^{]+\{", "", sheet)
     allowed = (".qd-", ".qg-", ".quiz-big", "#mode-quiz", "#view-games", "#view-qd-", "#game-stage", ".game-ask", ".game-note")
     selectors = [s.strip() for block in re.findall(r"([^{}]+)\{", sheet) for s in block.split(",")]
     assert len(selectors) > 150
@@ -280,8 +280,9 @@ def test_every_sum_pattern_picture_and_question_holds_together(games):
 
 def test_every_game_can_be_scored_and_every_mark_can_be_kept(games):
     ids = [g["id"] for g in games["games"]]
-    assert len(ids) == len(set(ids)) == 22
-    assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science"]
+    assert len(ids) == len(set(ids)) == 25
+    assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science", "race", "dots", "paint"]
+    assert [g["id"] for g in games["games"] if g["two"]] == ["race", "dots", "paint"] and [g["id"] for g in games["games"] if g["solo"]] == ["dots"]
     unscored = {"wx"}                                              # the daily weather guess keeps its own score
     assert set(ids) - unscored <= api.GAMES, set(ids) - unscored - api.GAMES
     assert set(games["skills"]) <= set(quizdex.SKILLS)
@@ -331,4 +332,30 @@ def test_pictures_and_questions_cover_every_level(games):
     assert sum(1 for total, plain in games["bank"].values() if plain >= 2) >= 22
     assert set(games["words"]) == {str(level) for level in range(6, 15)} and min(games["words"].values()) >= 8
     assert set(games["science"]) == {str(level) for level in range(4, 15)} and min(games["science"].values()) >= 8
-    assert games["asked"] == ["/api/profiles"]                     # loading the games asks for nothing else
+    # loading the games asks which voice to speak in (without waking a voice engine) and for the players: nothing else
+    assert games["asked"] == ["/api/voice?wake=0", "/api/profiles"]
+
+
+# ---- the games for two ---------------------------------------------------------------------------
+
+def test_each_side_of_a_game_for_two_plays_at_its_own_level(games):
+    levels = games["duel"]["levels"]
+    # writing: the youngest are shown the letter, have arrows, a wide line and room to wander; none of it at the top
+    assert levels["3"]["watch"] and levels["4"]["watch"] and not levels["5"]["watch"]
+    assert levels["5"]["arrows"] and not levels["6"]["arrows"]
+    assert [levels[str(L)]["tol"] for L in (3, 4, 5, 6)] == sorted([levels[str(L)]["tol"] for L in (3, 4, 5, 6)], reverse=True)
+    assert [levels[str(L)]["stray"] for L in (3, 4, 5, 6)] == sorted([levels[str(L)]["stray"] for L in (3, 4, 5, 6)], reverse=True)
+    # dots: the youngest count in ones and are shown the next dot; later it is times tables and no help
+    assert levels["3"]["steps"] == [1] and levels["5"]["steps"] == [1] and levels["4"]["hint"] > 0
+    assert levels["8"]["steps"] == [2, 5, 10] and levels["8"]["hint"] == 0
+    assert set(levels["12"]["steps"]) == {3, 4, 6, 7, 8, 9}
+    assert levels["3"]["dots"][1] < levels["5"]["dots"][1] < levels["7"]["dots"][1]
+    # paint: the younger the hand, the wider the brush
+    brushes = [levels[str(L)]["brush"] for L in range(3, 15)]
+    assert brushes == sorted(brushes, reverse=True) and brushes[0] > brushes[-1]
+
+
+def test_a_baby_may_have_a_card_and_plays_at_the_lowest_level():
+    assert quizdex.clean_age(1) == (True, 1) and quizdex.clean_age(0)[0] is False
+    assert quizdex.level_for(1) == quizdex.LEVEL_MIN
+

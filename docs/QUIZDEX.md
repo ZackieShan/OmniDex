@@ -33,7 +33,7 @@ Eight are made for learning, and get harder level by level:
 |---|---|---|---|
 | First Sounds | Letters | 3–7 | which picture starts like this one; later which letter; later ending sounds |
 | Letter Hunt | Letters | 3–6 | find the letter you hear: capitals, then small letters and lookalikes |
-| Trace It | Letters | 3–6 | draw the letter or number with a finger |
+| Trace It | Letters | 3–6 | write the letter or number the way it is written: stroke by stroke, each from its start |
 | Word Lab | Letters | 6–14 | what words mean, then the Greek and Latin roots they are built from |
 | Count It | Numbers | 3–7 | tap each one to count aloud; later add two groups, later take away |
 | What Comes Next? | Numbers | 3–14 | patterns of things, then number rules |
@@ -48,12 +48,48 @@ only a first-try answer earns the star. Every letter, sum, word and question is 
 wrong, so **Progress** can show what is known, and so a game brings back what was missed more
 often than what is known.
 
+### Writing a letter (Trace It)
+
+A letter is not a picture from a font here. `static/js/strokes.js` holds the strokes a hand
+makes for every digit and letter, in the order and direction they are taught (plain print: start
+at the top, pull down, circles go back and round). On the pad:
+
+- a numbered dot marks where each stroke starts, and the one that is next is green and beats;
+- arrows run along the stroke that is next;
+- up to level 4 a ball writes the whole letter first ("Show me" does it again at any level);
+- the finger is followed **along** the stroke: it has to start at the stroke's start, go the
+  right way, and take the strokes in order. A wobble is let pass. Wandering far off the line
+  makes that stroke begin again, so scribbling over the letter does not write it.
+
+Each level is a little stricter (`tracing()` in `quizgames.js`): the line gets narrower, the
+room to wander smaller, and from level 6 the arrows show only when the finger is lost. A school
+that teaches a letter another way: its strokes are one line of data in `strokes.js`.
+
+### Games for two
+
+The **Together** shelf has three games drawn with a finger, played by two people at one screen
+(`static/js/duelgames.js`). Each side plays at its own player's level, so a small child and a
+grown-up can play each other:
+
+| Game | What it is | How the level shows |
+|---|---|---|
+| Trace Race | a letter each; the first to write theirs takes the round | big easy letters with arrows, or small ones without |
+| Dot Dash | join the dots in order and a picture appears | counting 1, 2, 3 with the next dot shown, or in 2s, 5s, 10s, or a times table |
+| Paint Battle | one sheet, a colour each, fifteen seconds: who covers more? | the younger hand holds the wider brush |
+
+Dot Dash can be played alone ("Just me"). A game for two is registered with `two: true`, is
+handed `ctx.sides` (`[{ name, level, avatar }]`) and ends with `ctx.finishDuel(wins, rounds)`;
+each player's share of the rounds is kept as that player's score.
+
 ## The voice
 
 A player who cannot read is spoken to. The page uses the screen's own voice (the natural one a
-phone or tablet has), in the language asked for, which is also what Guess the Language now
+phone or tablet has), in the language asked for, which is also what Guess the Language
 speaks with. Only a screen with no voice for a language falls back to the server's `espeak-ng`
 (`/api/tts`). The speaker button in a game's bar switches the voice off.
+
+A box that also runs a voice engine with a recorded voice can have the games speak in that
+voice instead: the menu (the gear) then has a **Voice** row. See [VOICE.md](VOICE.md).
 
 ## Adding a game
 
@@ -67,7 +103,8 @@ QuizDex.register({
 });
 ```
 
-`ctx` also gives `say(text)` (resolves when said), `mark(skill, item, right)`, `sound(right)`,
+`ctx` also gives `say(text)` (resolves when said), `ahead([texts])` (lines it will say soon,
+so that a recorded voice has them ready), `mark(skill, item, right)`, `sound(right)`,
 `head(round, total, stars)` for the line of dots, `alive()` (false once the player has left)
 and `learned()` (what this player got right and wrong before). Add the id to `GAMES` in
 `api.py` so its score can be kept, and a skill to `SKILLS` in `quizdex.py` if it marks one.
@@ -75,4 +112,6 @@ and `learned()` (what this player got right and wrong before). Add the id to `GA
 ## Checks
 
 `tests/test_quizdex.py`: the level rules, the database, the routes, the page, and (under Node)
-every sum, pattern, picture and question the games can produce.
+every sum, pattern, picture and question the games can produce. `tests/test_strokes.py` writes
+every digit and letter with a made-up finger: the right way, backwards, out of order, with a
+wobbly hand, and by scribbling.

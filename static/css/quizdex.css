@@ -113,7 +113,7 @@
 
 .qg-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; }
 .qg-say { flex: 1 1 220px; min-height: 26px; font-size: 17px; line-height: 1.4; color: var(--text-bright); text-align: center; }
-.qg-again, .qg-clear, .qg-skip {
+.qg-again, .qg-watch, .qg-clear, .qg-skip {
   min-height: 44px; padding: 0 16px; border-radius: 22px; white-space: nowrap;
   border: 1px solid rgba(255,255,255,0.2); background: #1b2028; color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
 }
@@ -192,6 +192,79 @@
 .qg-trace { width: 100%; max-width: 460px; aspect-ratio: 1; margin: 0 auto; border-radius: 24px; border: 3px solid rgba(255,255,255,0.14); background: #12161c; overflow: hidden; }
 .qg-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 .qg-bar { max-width: 460px; height: 12px; margin: 10px auto 0; border-radius: 6px; background: #2a2f37; overflow: hidden; }
+/* Trace It: one pip for each stroke of the letter, lit as it is written */
+.qg-strokes { display: flex; justify-content: center; gap: 8px; min-height: 28px; margin: 10px auto 0; }
+.qg-strokes i { width: 28px; height: 28px; border-radius: 50%; background: #2a2f37; color: var(--text-dim); font: 700 14px/28px system-ui, sans-serif; text-align: center; }
+.qg-strokes i.here { background: #4ade80; color: #0b1a10; }
+.qg-strokes i.done { background: var(--accent-blue); color: #fff; }
+
+/* ---- games for two ------------------------------------------------------------------------ */
+.qd-tile.two .qd-tile-level { background: #3b2f57; color: #dccdff; }
+.qd-versus { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: auto 0; text-align: center; }
+.qd-versus-icon { font-size: 54px; line-height: 1; }
+.qd-versus-blurb { max-width: 460px; font-size: 16px; line-height: 1.4; color: var(--text); }
+.qd-versus-side { width: 100%; max-width: 580px; }
+.qd-versus-side > b { display: block; margin-bottom: 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
+.qd-versus-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.qd-versus-vs { font-size: 15px; font-weight: 800; color: var(--accent-yellow); }
+.qd-versus .quiz-big:disabled { opacity: 0.4; }
+
+.qg-duel { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: auto 0; }
+.qg-duel.alone { grid-template-columns: minmax(0, 480px); justify-content: center; }
+.qg-side { min-width: 0; padding: 8px; border-radius: 20px; border: 3px solid var(--mine); background: rgba(255,255,255,0.03); }
+.qg-side-head { display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: 8px; }
+.qg-side-head b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; color: var(--text-bright); }
+.qg-wins { display: inline-flex; flex: 0 0 auto; gap: 4px; }
+.qg-wins i { width: 12px; height: 12px; border-radius: 50%; background: #2a2f37; }
+.qg-wins i.won { background: var(--accent-yellow); }
+.qg-side .qg-trace { max-width: none; border-radius: 16px; }
+.qg-side-note { min-height: 22px; margin-top: 8px; font-size: 15px; font-weight: 600; line-height: 1.35; text-align: center; color: var(--text); }
+.qg-side-note.won { color: var(--accent-yellow); }
+.qg-side-note.miss { color: #fca5a5; }
+.qg-count { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  font-size: 120px; font-weight: 900; color: #fff; text-shadow: 0 0 6px #000, 0 6px 34px rgba(0,0,0,0.9); }
+.qg-count[hidden] { display: none; }
+.qg-count.beat { animation: qg-beat 0.55s ease-out; }
+@keyframes qg-beat { from { transform: scale(1.7); opacity: 0.15; } to { transform: scale(1); opacity: 1; } }
+
+.qg-paint-names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+.qg-paint-names > div { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; border-radius: 14px; border: 3px solid var(--mine); }
+.qg-paint-names > div.won { background: rgba(255,203,5,0.14); }
+.qg-paint-names b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-bright); }
+.qg-paint-names em { flex: 0 0 auto; min-width: 42px; text-align: right; font-style: normal; font-weight: 800; color: var(--mine); }
+.qg-paint-sheet { position: relative; width: 100%; aspect-ratio: 5 / 4; border-radius: 20px; border: 3px solid rgba(255,255,255,0.14); overflow: hidden; }
+.qg-paint .qg-bar { max-width: none; }
+.qg-paint .qg-say { margin-top: 10px; }
+
+.qd-duel-result { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 14px 0 4px; }
+.qd-duel-result > div { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.15); font-size: 17px; color: var(--text-bright); }
+.qd-duel-result > div.won { border-color: var(--accent-yellow); background: rgba(255,203,5,0.1); }
+.qd-duel-result b { margin-left: 4px; font-size: 24px; color: var(--accent-yellow); }
+/* a phone: the sheet to write on is no taller than the room there is, so the buttons under it stay in reach */
+@container (max-width: 520px) {
+  .qg-round > .qg-trace { max-width: max(220px, min(100%, calc(100dvh - 500px))); }
+  .qg-strokes { margin-top: 6px; }
+  .qg-strokes:empty { display: none; }
+}
+/* a phone: the two sides stay next to each other, smaller, so that both players see their own without scrolling */
+@container (max-width: 520px) {
+  .qg-duel { gap: 6px; }
+  .qg-side { padding: 5px; border-width: 2px; border-radius: 14px; }
+  .qg-side .qg-trace { border-radius: 10px; border-width: 2px; }
+  .qg-side-head { gap: 5px; margin-bottom: 4px; }
+  .qg-side-head .qd-av { width: 22px; height: 22px; }
+  .qg-side-head b { font-size: 13px; }
+  .qg-wins { gap: 3px; }
+  .qg-wins i { width: 8px; height: 8px; }
+  .qg-side-note { margin-top: 4px; min-height: 34px; font-size: 12.5px; }
+  .qg-count { font-size: 84px; }
+  .qg-paint-names { gap: 6px; }
+  .qg-paint-names > div { padding: 4px 6px; gap: 5px; border-width: 2px; }
+  .qg-paint-names .qd-av { width: 22px; height: 22px; }
+  .qg-paint-names b { font-size: 13px; }
+  .qg-paint-names .qg-wins { display: none; }
+}
+
 .qg-bar i { display: block; width: 0; height: 100%; background: var(--accent-yellow); transition: width 0.15s linear; }
 
 /* written answers */

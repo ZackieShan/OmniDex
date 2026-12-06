@@ -1902,7 +1902,8 @@ FAMILY = [n.strip() for n in os.environ.get("SKYDEX_FAMILY", "").split(",") if n
 
 # Every game scores from 0 to 100 (see the endGame() calls in static/js/games.js).
 GAMES = {"plane", "flags", "match", "what", "ispy", "tune", "lang", "years", "morse", "clouds", "storm", "mapm", "post", "quiz",
-         "sounds", "letters", "count", "trace", "words", "math", "next", "science"}
+         "sounds", "letters", "count", "trace", "words", "math", "next", "science",
+         "race", "dots", "paint"}
 
 
 @app.get("/api/family")
@@ -2015,6 +2016,53 @@ def api_tts(voice: str = "", text: str = "") -> Any:
     if not wav:
         return Response(status_code=503)
     return Response(content=wav, media_type="audio/wav")
+
+
+# ---- a voice recorded on this box, for the games (housevoice.py, docs/VOICE.md) ----
+import housevoice as housevoice_module  # noqa: E402
+
+_house_voice = housevoice_module.HouseVoice(engine=lambda: str(settings.get("voice_engine_url") or ""))
+
+
+def _game_voice(names: List[str]) -> str:
+    """The recorded voice chosen for the games, if the engine still has it."""
+    chosen = str(settings.get("game_voice") or "")
+    return chosen if chosen in names else ""
+
+
+@app.get("/api/voice")
+def api_voice(wake: int = 1) -> Dict[str, Any]:
+    """Which recorded voices this box can speak in, and which one the games use ('' = each
+    screen's own). Asking wakes the voice engine, which is what a page wants when the games
+    open; a page that is only being loaded asks with wake=0 and is told what was last known."""
+    names = _house_voice.names() if wake else _house_voice.known()
+    return {"voices": names, "chosen": _game_voice(names)}
+
+
+@app.get("/api/voice/say")
+def api_voice_say(text: str = "", voice: str = "", wait: float = 0.0) -> Any:
+    """One line in a recorded voice: the clip (200), "being made, use your own voice this
+    once" (202), or no such line or voice (404)."""
+    how, clip = _house_voice.ask(voice, text, max(0.0, min(float(wait), 5.0)))
+    if how == "ready" and clip:
+        # the same line in the same voice is always the same clip: a screen may keep it
+        return Response(content=clip, media_type="audio/wav", headers={"Cache-Control": "private, max-age=86400"})
+    if how == "making":
+        return Response(status_code=202, headers={"Cache-Control": "no-store"})
+    return Response(status_code=404, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/voice/ahead")
+async def api_voice_ahead(request: Request) -> Dict[str, Any]:
+    """Lines a game is about to need: made while nobody waits, so they are ready when wanted."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    if not isinstance(body, dict):
+        return {"taken": 0}
+    taken = await asyncio.to_thread(_house_voice.ahead, str(body.get("voice") or ""), body.get("texts"))
+    return {"taken": taken}
 
 
 # ============================================================================

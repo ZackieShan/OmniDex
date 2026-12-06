@@ -28,14 +28,41 @@ run(`let _player = 'Guest'; let _profiles = []; const GAME_LABELS = {}; const AV
      function _shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }`);
 const js = name => fs.readFileSync(path.join(__dirname, '..', 'static', 'js', name), 'utf8');
 run(js('quizdex.js'));
+run(js('strokes.js'));
 run(js('quizgames.js'));
+run(js('duelgames.js'));
 
 (async () => {
   const QD = globalThis.QuizDex, QG = globalThis.QuizGames;
   const out = { errors: [] };
   const bad = (what, detail) => out.errors.push(what + (detail === undefined ? '' : ': ' + JSON.stringify(detail)));
 
-  out.games = QD._games.map(g => ({ id: g.id, subject: g.subject, min: g.min, max: g.max, steps: g.steps || null, classic: !!g.classic }));
+  out.games = QD._games.map(g => ({ id: g.id, subject: g.subject, min: g.min, max: g.max, steps: g.steps || null, classic: !!g.classic, two: !!g.two, solo: !!g.solo }));
+
+  // ---- the games for two: what each level is handed ----
+  const DG = globalThis.DuelGames;
+  out.duel = { pictures: DG.PICTURES.map(p => ({ name: p[0], dots: p[2].length })), levels: {} };
+  DG.PICTURES.forEach(p => {
+    if (typeof p[0] !== 'string' || !p[1] || p[2].length < 4) bad('a dot picture is not whole', p[0]);
+    p[2].forEach((d, i) => {
+      if (!(d[0] >= 5 && d[0] <= 95 && d[1] >= 5 && d[1] <= 95)) bad('a dot is off the sheet', [p[0], i + 1, d]);
+      const next = p[2][(i + 1) % p[2].length];
+      if (Math.hypot(d[0] - next[0], d[1] - next[1]) < 11) bad('two dots that follow each other are too close to tell apart', [p[0], i + 1]);
+      p[2].forEach((e, j) => { if (j > i && Math.hypot(d[0] - e[0], d[1] - e[1]) < 11) bad('two dots sit too close to each other for their numbers', [p[0], i + 1, j + 1]); });
+    });
+  });
+  for (let L = 3; L <= 14; L++) {
+    const how = DG.dotting(L), trace = QG.tracing(Math.min(L, 6));
+    const fit = DG.PICTURES.filter(p => p[2].length >= how.dots[0] && p[2].length <= how.dots[1]);
+    out.duel.levels[L] = { dots: how.dots, steps: how.steps, hint: how.hint, pictures: fit.length, brush: DG.brush(L), tol: trace.tol, stray: trace.stray, arrows: trace.arrows, watch: trace.watch, pool: trace.pool.length };
+    if (fit.length < 3) bad('too few dot pictures for a level', [L, fit.length]);
+    trace.pool.forEach(g => { if (!globalThis.Strokes.has(g)) bad('a letter to write has no strokes', [L, g]); });
+    how.steps.forEach(step => { if (!/^Count/.test(DG.ruleOf(step))) bad('a way of counting has no words', [L, step]); });
+  }
+  ['0', 'A', 'a', '7', 'Q', 'q'].forEach(g => {
+    if (!/^(the number \d|big [A-Z]|small [A-Z])$/.test(QG.glyphName(g))) bad('a letter has no name to say', [g, QG.glyphName(g)]);
+    if (!/^That is /.test(QG.glyphPraise(g))) bad('a letter has no praise', g);
+  });
   out.labels = Object.keys(run('GAME_LABELS'));
 
   // ---- levels, for each made-up player ----

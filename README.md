@@ -31,10 +31,16 @@ Born on the shoulder of Long Island Sound.
   page also plays Spotify, and the screen becomes a speaker music can be sent
   to ([docs/SPOTIFY.md](docs/SPOTIFY.md)).
 
-- **QuizDex** — the games' own world: 22 games that start at each player's
+- **QuizDex** — the games' own world: 25 games that start at each player's
   age and can always be made harder, eight of them made for learning (first
-  sounds, letters, tracing, counting, patterns, sums, science, words), with a
+  sounds, letters, writing them stroke by stroke, counting, patterns, sums,
+  science, words) and three drawn with a finger by two players at once, with a
   voice for players who cannot read yet. See [docs/QUIZDEX.md](docs/QUIZDEX.md).
+  On a box that also runs a voice engine, the games can speak in a voice
+  somebody in the house recorded ([docs/VOICE.md](docs/VOICE.md)).
+
+A screen can be put to sleep from its menu, black and silent, until a grown-up
+gives the PIN ([docs/WALL.md](docs/WALL.md)).
 
 Plus per-kid **trophies** and progress, 130+ **achievements**, and daily /
 weekly **challenges**.

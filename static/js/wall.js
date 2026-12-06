@@ -272,8 +272,9 @@
   function idleFor() { return Date.now() - lastTouch; }
 
   // ---- stay awake --------------------------------------------------------
+  var resting = false;      // the screen was put to sleep (lock.js): the tablet may turn its glass off
   function keepAwake() {
-    if (lock || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+    if (resting || lock || !navigator.wakeLock || document.visibilityState !== 'visible') return;
     navigator.wakeLock.request('screen').then(function (got) {
       lock = got;
       got.addEventListener('release', function () { lock = null; });
@@ -425,8 +426,17 @@
   setInterval(ping, 20000);
   setInterval(tick, 15000);
 
+  /** Asleep: let go of the tablet's screen, so its own timeout can turn the glass off. Awake: hold it again. */
+  function rest(on) {
+    resting = !!on;
+    if (!resting) { keepAwake(); return; }
+    var held = lock;
+    lock = null;
+    if (held) { try { var let_go = held.release(); if (let_go && let_go.catch) let_go.catch(function () { /* gone already */ }); } catch (e) { /* gone already */ } }
+  }
+
   window.Wall = {
-    on: true, size: size, setSize: setSize, step: step, steps: STEPS.slice(), drawerRows: drawerRows,
+    on: true, size: size, setSize: setSize, step: step, steps: STEPS.slice(), drawerRows: drawerRows, rest: rest,
     // for tests and for looking at it by hand
     _viewportFor: viewportFor, _tick: tick, _ping: ping, _describe: describe, _hello: hello, _fit: fit, _state: function () {
       return { misses: misses, stale: stale, idle: idleFor(), awake: !!lock, leaving: leaving, zoom: zoom, laidOut: laidOut };

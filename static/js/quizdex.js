@@ -31,6 +31,14 @@ const Speak = (function () {
   let misses = 0;            // times in a row the screen's own voice stayed silent
   let unlocked = false;
   let held = null;           // what is being said: some browsers forget a sentence nothing holds on to
+  let hushed = false;        // the screen is asleep: nothing is said at all
+
+  // ---- a voice recorded on this box (the server makes each line once and keeps it) ----
+  let house = '';            // the recorded voice the games speak in; '' = this screen's own
+  let recorded = [];         // the recorded voices this box has
+  let asked = 0;             // when the server was last asked which
+  const clips = new Map();   // "voice\nline" -> a clip this page holds, newest last
+  const player = (function () { try { return new Audio(); } catch (e) { return null; } })();
 
   function load() { try { voices = synth ? (synth.getVoices() || []) : []; } catch (e) { voices = []; } }
   load();
@@ -77,9 +85,84 @@ const Speak = (function () {
 
   /** A browser lets a page speak only after a touch. Called from the first tap on a game. */
   function unlock() {
-    if (unlocked || !synth) return;
+    if (unlocked) return;
     unlocked = true;
-    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } catch (e) { /* it will ask again */ }
+    try { if (synth) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } } catch (e) { /* it will ask again */ }
+    try {                                              // and the player of recorded lines: a moment of silence, inside the tap
+      if (!player || clip === player) return;
+      const quiet = new Uint8Array(44 + 800);          // a twentieth of a second of nothing, as a clip
+      const view = new DataView(quiet.buffer);
+      [[0, 0x52494646], [8, 0x57415645], [12, 0x666d7420], [36, 0x64617461]].forEach(([at, word]) => view.setUint32(at, word));
+      view.setUint32(4, 36 + 800, true); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, 8000, true); view.setUint32(28, 16000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+      view.setUint32(40, 800, true);
+      player.src = URL.createObjectURL(new Blob([quiet], { type: 'audio/wav' }));
+      player.volume = 0;
+      const begun = player.play();
+      if (begun && begun.catch) begun.catch(() => { /* a later tap will do */ });
+    } catch (e) { /* no player here */ }
+  }
+
+  /** Ask the server which recorded voice the games speak in. Asking also wakes the voice
+   *  engine, so this is called when the games open. Resolves with the voice ('' = the screen's own). */
+  function refresh(force, quietly) {
+    if (!force && Date.now() - asked < 60000) return Promise.resolve(house);
+    if (!quietly) asked = Date.now();
+    return fetch('/api/voice' + (quietly ? '?wake=0' : '')).then(r => r.json()).then(d => {
+      recorded = Array.isArray(d.voices) ? d.voices : [];
+      house = recorded.includes(d.chosen) ? d.chosen : '';
+      return house;
+    }).catch(() => house);
+  }
+
+  /** Lines a game is about to say: the server makes them now, so they are ready when wanted. */
+  function ahead(texts) {
+    if (!house || !Array.isArray(texts)) return;
+    const wanted = [...new Set(texts.filter(x => x && typeof x === 'string' && x.length <= 220 && !clips.has(house + '\n' + x)))];
+    if (!wanted.length) return;
+    try {
+      fetch('/api/voice/ahead', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voice: house, texts: wanted.slice(0, 200) }) }).catch(() => { /* next time */ });
+    } catch (e) { /* next time */ }
+  }
+
+  // Say a line in the recorded voice. If the server has not made it yet (or cannot), the screen's
+  // own voice says it this once, and the server has it ready for the next time. A `patient`
+  // caller would rather wait for the recorded voice (the sample heard when a voice is chosen):
+  // it asks again while the line is being made, for a quarter of a minute at most.
+  function recordedSay(text, mine, done, own, patient) {
+    const key = house + '\n' + text;
+    const play = url => {
+      if (mine !== turn) return;
+      clip = player;
+      player.onended = () => { if (clip === player) clip = null; if (mine === turn) done(true); };
+      player.onerror = () => { if (clip === player) clip = null; if (mine === turn) own(); };
+      try {
+        player.src = url;
+        player.volume = volume();
+        const begun = player.play();
+        if (begun && begun.catch) begun.catch(() => { if (clip === player) clip = null; if (mine === turn) own(); });
+      } catch (e) { clip = null; own(); }
+    };
+    if (clips.has(key)) return play(clips.get(key));
+    let asks = 0;
+    const ask = () => fetch('/api/voice/say?voice=' + encodeURIComponent(house) + '&wait=' + (patient ? 5 : 2.5) + '&text=' + encodeURIComponent(text))
+      .then(r => {
+        asks += 1;
+        if (r.status === 202 && patient && asks < 4 && mine === turn) return ask();     // still being made: ask again
+        return r.status === 200 ? r.blob() : null;
+      });
+    ask()
+      .then(blob => {
+        if (!blob) { if (mine === turn) own(); return; }
+        const url = URL.createObjectURL(blob);
+        clips.set(key, url);
+        if (clips.size > 160) {                          // the oldest goes, unless it is the one playing
+          const old = clips.keys().next().value;
+          if (clips.get(old) !== player.src) { URL.revokeObjectURL(clips.get(old)); clips.delete(old); }
+        }
+        play(url);
+      })
+      .catch(() => { if (mine === turn) own(); });
   }
 
   /** Say something. Resolves true once it has been said (or at once when the voice is off),
@@ -92,41 +175,57 @@ const Speak = (function () {
     return new Promise(resolve => {
       let finished = false;
       const done = ok => { if (finished) return; finished = true; if (pending === done) pending = null; resolve(ok !== false); };
-      if (!text || (!on() && !opts.always)) return done(true);
+      if (hushed || !text || (!on() && !opts.always)) return done(true);
       text = String(text);
       pending = done;
-      setTimeout(() => done(true), 12000);                       // never leave a game waiting on a voice
-      if (!synth || misses >= 2 || (voices.length && !voiceFor(lang))) return robot(text, lang, mine, done);
-      const speak = () => {
-        if (mine !== turn) return;
-        let started = false;
-        try {
-          const u = new SpeechSynthesisUtterance(text);
-          const voice = voiceFor(lang);
-          if (voice) u.voice = voice;
-          u.lang = lang;
-          u.rate = opts.rate || 0.92;
-          u.pitch = opts.pitch || 1.05;
-          u.volume = volume();
-          u.onstart = () => { started = true; misses = 0; };
-          u.onend = () => { if (started) misses = 0; if (mine === turn) done(true); };
-          u.onerror = () => { if (mine !== turn) return; if (started) done(true); else { misses += 1; robot(text, lang, mine, done); } };
-          held = u;
-          synth.speak(u);
-          // A screen that claims a voice and stays silent: after a while the stand-in speaks.
-          setTimeout(() => {
-            if (mine !== turn || started || finished) return;
-            misses += 1;
-            try { synth.cancel(); } catch (e) { /* nothing to cancel */ }
-            robot(text, lang, mine, done);
-          }, misses ? 2500 : 4000);
-        } catch (e) { robot(text, lang, mine, done); }
+      setTimeout(() => done(true), opts.patient ? 30000 : 12000);  // never leave a game waiting on a voice
+
+      // this screen's own voice (or, where it has none, the server's stand-in)
+      const own = afterStop => {
+        if (finished || mine !== turn) return;
+        if (!synth || misses >= 2 || (voices.length && !voiceFor(lang))) return robot(text, lang, mine, done);
+        const speak = () => {
+          if (mine !== turn) return;
+          let started = false;
+          try {
+            const u = new SpeechSynthesisUtterance(text);
+            const voice = voiceFor(lang);
+            if (voice) u.voice = voice;
+            u.lang = lang;
+            u.rate = opts.rate || 0.92;
+            u.pitch = opts.pitch || 1.05;
+            u.volume = volume();
+            u.onstart = () => { started = true; misses = 0; };
+            u.onend = () => { if (started) misses = 0; if (mine === turn) done(true); };
+            u.onerror = () => { if (mine !== turn) return; if (started) done(true); else { misses += 1; robot(text, lang, mine, done); } };
+            held = u;
+            synth.speak(u);
+            // A screen that claims a voice and stays silent: after a while the stand-in speaks.
+            setTimeout(() => {
+              if (mine !== turn || started || finished) return;
+              misses += 1;
+              try { synth.cancel(); } catch (e) { /* nothing to cancel */ }
+              robot(text, lang, mine, done);
+            }, misses ? 2500 : 4000);
+          } catch (e) { robot(text, lang, mine, done); }
+        };
+        if (afterStop) setTimeout(speak, 70); else speak();      // some browsers drop what is said straight after a stop
       };
-      if (wasBusy) setTimeout(speak, 70); else speak();          // some browsers drop what is said straight after a stop
+
+      // English lines are said in the recorded voice when one is chosen; another language keeps the screen's own
+      if (house && player && /^en/i.test(lang) && text.length <= 220) return recordedSay(text, mine, done, () => own(false), opts.patient);
+      own(wasBusy);
     });
   }
 
-  return { say, stop, on, set, unlock, _voiceFor: voiceFor };
+  /** The screen is put to sleep, or woken: asleep, nothing is said. */
+  function hush(quiet) { hushed = !!quiet; if (hushed) stop(); }
+
+  refresh(true, true);                                             // which voice, without waking the engine for a page nobody plays on
+  return {
+    say, stop, on, set, unlock, ahead, refresh, hush,
+    house: () => house, recorded: () => recorded.slice(), _voiceFor: voiceFor,
+  };
 })();
 
 // ============================================================================
@@ -314,15 +413,16 @@ const QuizDex = (function () {
 
   // ---- the shelf of games ---------------------------------------------------------
   function shelfGames() {
-    if (shelf !== 'you') return games.filter(g => g.subject === shelf);
-    const mine = games.filter(fits);
-    return (mine.length ? mine : games).slice(0, 12);
+    if (shelf === 'two') return games.filter(g => g.two);
+    if (shelf !== 'you') return games.filter(g => g.subject === shelf && !g.two);
+    const mine = games.filter(g => fits(g) && !g.two);          // the games for two have a shelf of their own
+    return (mine.length ? mine : games.filter(g => !g.two)).slice(0, 12);
   }
 
   function tile(game) {
-    const l = gameLevel(game), right = fits(game);
-    const note = right ? 'Level ' + l : (l < game.min ? 'from level ' + game.min : 'up to level ' + game.max);
-    return `<button class="qd-tile s-${game.subject} ${right ? 'fits' : 'off'}" data-game="${game.id}">
+    const l = gameLevel(game), right = game.two || fits(game);
+    const note = game.two ? '2 players' : (right ? 'Level ' + l : (l < game.min ? 'from level ' + game.min : 'up to level ' + game.max));
+    return `<button class="qd-tile s-${game.subject} ${right ? 'fits' : 'off'} ${game.two ? 'two' : ''}" data-game="${game.id}">
         <span class="qd-tile-icon" aria-hidden="true">${game.icon}</span>
         <b>${_esc(game.title)}</b>
         <small>${_esc(game.blurb)}</small>
@@ -337,7 +437,7 @@ const QuizDex = (function () {
     if (now) leave();
     view.classList.remove('in-game');
     await refresh();
-    const shelves = [['you', '⭐', 'For you']].concat(Object.keys(SUBJECTS).map(s => [s, SUBJECTS[s][0], SUBJECTS[s][1]]));
+    const shelves = [['you', '⭐', 'For you'], ['two', '🤝', 'Together']].concat(Object.keys(SUBJECTS).map(s => [s, SUBJECTS[s][0], SUBJECTS[s][1]]));
     el.innerHTML = `
       <div class="qd-hub">
         <div class="qd-whose"><span>Who is playing?</span>${cards.map(c =>
@@ -361,13 +461,13 @@ const QuizDex = (function () {
     if (!bar || !now) return;
     const g = now.game, c = card();
     const up = stepTo(g, now.level, 1), down = stepTo(g, now.level, -1);
-    const stepper = tiers(g).length > 1;
+    const stepper = !now.sides && tiers(g).length > 1;
     const base = ageLevel(c);
     const mark = !c || c.age == null || now.level === base ? '' : (now.level > base ? ' <i title="above your age">▲</i>' : ' <i title="below your age">▼</i>');
     bar.hidden = false;
     bar.innerHTML = `
       <button class="qd-back" data-do="hub" aria-label="Back to the games">&#8249; Games</button>
-      <div class="qd-now"><span aria-hidden="true">${g.icon}</span><b>${_esc(g.title)}</b>${c ? `<small>${_esc(c.name)}</small>` : ''}</div>
+      <div class="qd-now"><span aria-hidden="true">${g.icon}</span><b>${_esc(g.title)}</b>${now.sides ? `<small>${now.sides.map(s => _esc(s.name)).join(' and ')}</small>` : (c ? `<small>${_esc(c.name)}</small>` : '')}</div>
       ${stepper ? `<div class="qd-level" role="group" aria-label="How hard">
         <button data-do="easier" aria-label="Easier" ${down == null ? 'disabled' : ''}>&minus;</button>
         <span>Level <b>${now.level}</b>${mark}</span>
@@ -378,7 +478,7 @@ const QuizDex = (function () {
     bar.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => act[b.dataset.do]()));
   }
 
-  function play(id) {
+  function play(id, sides) {
     const game = games.find(g => g.id === id);
     const view = document.getElementById('view-games');
     const stage = document.getElementById('game-stage');
@@ -386,13 +486,111 @@ const QuizDex = (function () {
     Speak.unlock();
     Sfx.tap();
     if (now) leave();
+    if (game.two && !sides) return versus(game);
     // a game is played at the player's level, kept inside what the game has to offer
-    now = { game, level: clamp(game.min, game.max, gameLevel(game)), marks: [] };
+    now = { game, level: clamp(game.min, game.max, gameLevel(game)), marks: [], sides: sides || null };
     view.classList.add('in-game');
     view.scrollTop = 0;
     stage.innerHTML = '';
     top();
     game.start(context());
+  }
+
+  // ---- a game for two: who plays whom ------------------------------------------------------
+  const PAIR = 'quiz_pair';
+  /** One side of a game for two: the player's name and the level that player plays this game at. */
+  function side(game, name) {
+    const c = cards.find(k => k.name === name) || null;
+    return { name, level: clamp(game.min, game.max, gameLevel(game, c)), avatar: avatar(c), card: !!c };
+  }
+
+  function versus(game) {
+    const view = document.getElementById('view-games');
+    const stage = document.getElementById('game-stage');
+    const bar = document.getElementById('game-top');
+    if (!view || !stage || !bar) return;
+    const names = cards.map(c => c.name);
+    let pair = [];
+    try { pair = JSON.parse(localStorage.getItem(PAIR) || '[]'); } catch (e) { pair = []; }
+    let first = names.includes(_player) ? _player : (names.includes(pair[0]) ? pair[0] : names[0]);
+    let second = names.includes(pair[1]) && pair[1] !== first ? pair[1] : (names.includes(pair[0]) && pair[0] !== first ? pair[0] : names.find(n => n !== first));
+    if (game.solo && pair[1] === '') second = '';
+    now = null;
+    view.classList.add('in-game');
+    view.scrollTop = 0;
+    bar.hidden = false;
+    bar.innerHTML = `<button class="qd-back" data-do="hub" aria-label="Back to the games">&#8249; Games</button>
+      <div class="qd-now"><span aria-hidden="true">${game.icon}</span><b>${_esc(game.title)}</b><small>a game for two</small></div>`;
+    bar.querySelector('[data-do]').addEventListener('click', showHub);
+
+    const draw = () => {
+      const chips = (chosen, n) => names.map(name =>
+        `<button class="qd-chip ${name === chosen ? 'on' : ''}" data-side="${n}" data-name="${_esc(name)}"><span class="qd-av">${avatar(cards.find(c => c.name === name))}</span>${_esc(name)}</button>`).join('');
+      stage.innerHTML = `
+        <div class="qd-versus">
+          <div class="qd-versus-icon" aria-hidden="true">${game.icon}</div>
+          <div class="qd-versus-blurb">${_esc(game.blurb)}</div>
+          <div class="qd-versus-side"><b>Player 1</b><div class="qd-versus-names">${chips(first, 0)}</div></div>
+          <div class="qd-versus-vs" aria-hidden="true">${second === '' ? 'on my own' : 'against'}</div>
+          <div class="qd-versus-side"><b>Player 2</b><div class="qd-versus-names">${chips(second, 1)}${game.solo ? `<button class="qd-chip ${second === '' ? 'on' : ''}" data-side="1" data-name="">Just me</button>` : ''}</div></div>
+          <button class="quiz-big" data-do="go" ${first && (second || second === '') && second !== undefined ? '' : 'disabled'}>Start!</button>
+        </div>`;
+      stage.querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => {
+        const name = b.dataset.name;
+        Sfx.tap();
+        if (b.dataset.side === '0') { if (name === second) second = first; first = name; }
+        else { if (name === first) first = second || names.find(n => n !== name); second = name; }
+        draw();
+      }));
+      stage.querySelector('[data-do="go"]').addEventListener('click', () => {
+        if (!first || second === undefined) return;
+        try { localStorage.setItem(PAIR, JSON.stringify([first, second])); } catch (e) { /* this time only */ }
+        if (second === '' && first !== _player) {            // played alone: its score and marks are that player's
+          _player = first;
+          try { localStorage.setItem('skydex_player', first); } catch (e) { /* this time only */ }
+          who();
+        }
+        play(game.id, second === '' ? [side(game, first)] : [side(game, first), side(game, second)]);
+      });
+    };
+    draw();
+  }
+
+  /** The end of a game for two: who won, and each player's share of the rounds kept as a score. */
+  async function endDuel(game, wins, rounds) {
+    const stage = document.getElementById('game-stage');
+    const mine = now;
+    if (!now || !now.sides || now.sides.length < 2) return;
+    const sides = now.sides, played = now.game;
+    now.over = true;
+    flush();
+    rounds = Math.max(1, rounds);
+    sides.forEach((s, i) => {
+      if (s.card) post('/api/game/score', { name: s.name, game, score: clamp(0, 100, Math.round(100 * wins[i] / rounds)) }).catch(() => { /* shown all the same */ });
+    });
+    if (!stage || now !== mine) return;
+    const tie = wins[0] === wins[1], won = wins[0] > wins[1] ? 0 : 1;
+    const cheer = tie ? 'It is a tie!' : `${sides[won].name} wins!`;
+    const bits = Array.from({ length: 16 }, (_, i) =>
+      `<i style="--x:${(i * 37 + 11) % 100}%;--d:${(i % 5) * 0.12}s;--t:${1.5 + (i % 4) * 0.25}s">${['⭐', '✨', '🎈', '🎉'][i % 4]}</i>`).join('');
+    stage.innerHTML = `
+      <div class="qd-over duel">
+        <div class="qd-confetti" aria-hidden="true">${bits}</div>
+        <div class="qd-over-cheer">${tie ? '🤝' : '🏆'} ${_esc(cheer)}</div>
+        <div class="qd-duel-result">${sides.map((s, i) =>
+          `<div class="${!tie && i === won ? 'won' : ''}"><span class="qd-av">${s.avatar}</span><span>${_esc(s.name)}</span><b>${wins[i]}</b></div>`).join('')}</div>
+        <div class="qd-over-next">
+          <button class="quiz-big" data-do="again">Play again</button>
+          <button class="quiz-big plain" data-do="pair">Change players</button>
+          <button class="quiz-big plain" data-do="hub">Other games</button>
+        </div>
+      </div>`;
+    const act = { again: () => play(played.id, sides.map(s => side(played, s.name))), pair: () => play(played.id), hub: showHub };
+    stage.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => act[b.dataset.do]()));
+    Sfx.win();
+    Speak.say(cheer);
+    const view = document.getElementById('view-games');
+    if (view) view.scrollTop = 0;
   }
 
   function leave() {
@@ -407,9 +605,14 @@ const QuizDex = (function () {
     const mine = now;
     return {
       level: mine.level, player: _player,
+      /** A game for two: its sides, [{ name, level, avatar }] (one side when played alone). */
+      sides: mine.sides,
+      finishDuel: (wins, rounds) => { if (now === mine) endDuel(mine.game.id, wins, rounds); },
       stage: document.getElementById('game-stage'),
       alive: () => now === mine && !mine.over,                   // false once the player has left, restarted or finished
       say: (text, opts) => (now === mine ? Speak.say(text, opts) : Promise.resolve(false)),
+      /** Lines the game will say soon: a recorded voice gets them ready. */
+      ahead: texts => Speak.ahead(texts),
       mark, sound, pop: Sfx.pop, head,
       /** What this player has got right and wrong before: { skill: { thing: { right, wrong, streak } } }. */
       learned: () => (card() ? fetch('/api/skills?name=' + encodeURIComponent(_player)).then(r => r.json()).then(d => d.skills || {}).catch(() => ({})) : Promise.resolve({})),
@@ -499,7 +702,7 @@ const QuizDex = (function () {
         <button class="qd-age wide ${me.age != null && me.age >= 18 ? 'on' : ''}" data-age="${me.age != null && me.age >= 18 ? me.age : 18}">Grown-up</button>
       </div>
       <div class="qd-age-fine">
-        <button class="qd-step" data-age-by="-1" aria-label="A year younger" ${me.age == null || me.age <= 2 ? 'disabled' : ''}>&minus;</button>
+        <button class="qd-step" data-age-by="-1" aria-label="A year younger" ${me.age == null || me.age <= 1 ? 'disabled' : ''}>&minus;</button>
         <b>${me.age != null ? me.age : '?'}</b>
         <button class="qd-step" data-age-by="1" aria-label="A year older" ${me.age != null && me.age >= 110 ? 'disabled' : ''}>+</button>
         <span>${me.age != null ? 'Games start at the level made for this age. Birthdays count themselves.' : 'Tap your age. Games are then made for it.'}</span>
@@ -524,7 +727,7 @@ const QuizDex = (function () {
     each('[data-pick]', b => pick(b.dataset.pick));
     each('[data-avatar]', b => pickAvatar(b.dataset.avatar));
     each('[data-age]', b => setAge(b.dataset.age === '' ? null : Number(b.dataset.age)));
-    each('[data-age-by]', b => setAge(clamp(2, 110, (me.age != null ? me.age : 5) + Number(b.dataset.ageBy))));
+    each('[data-age-by]', b => setAge(clamp(1, 110, (me.age != null ? me.age : 5) + Number(b.dataset.ageBy))));
     each('[data-step]', async b => { await saveBoost(b.dataset.step, (boostsOf(me)[b.dataset.step] || 0) + Number(b.dataset.by)); Sfx.tap(); showPlayers(); });
     each('[data-reset]', async b => { await saveBoost('g:' + b.dataset.reset, 0); Sfx.tap(); showPlayers(); });
   }
@@ -651,6 +854,7 @@ const QuizDex = (function () {
   /** Called whenever a view is shown: draws the QuizDex ones, and leaves a game that was left. */
   function shown(view) {
     if (view !== 'games' && now) leave();
+    if (/^(games|qd-)/.test(view)) Speak.refresh();              // which voice the games speak in (and wake it)
     if (view === 'games') showHub();
     else if (view === 'qd-players') showPlayers();
     else if (view === 'qd-trophies') showTrophies();

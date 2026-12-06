@@ -92,3 +92,19 @@ the server restarts. `GET /api/wall/screens` shows the list.
   `GET /api/wall/screens` lists them.
 - Tests: `tests/test_wall.py` (the page's script runs against a made-up tablet under Node;
   those tests are skipped where Node is not installed).
+
+## Screen off
+
+The first row of the menu (the gear) is **Screen off**. It puts this one screen to sleep: black
+and silent. The radio, Spotify, the games' voice and every sound stop, and music sent to the
+screen while it sleeps is stopped again. A touch brings up a dim number pad, and the grown-ups'
+PIN (the one that opens the Admin Panel) wakes it. Three wrong tries and the pad rests for half
+a minute.
+
+It is a child lock, not security. The sleep is kept on the screen itself, so it outlasts a
+reload and a restart of the server.
+
+A page cannot switch a tablet's backlight off. A sleeping page stops asking the tablet to stay
+awake, so the tablet's own screen timeout turns the glass off after a while; set that timeout
+in the tablet's settings. A tablet set never to sleep shows black and stays lit.
+(`static/js/lock.js`, loaded in the page's head so that a sleeping screen shows no flash of the page.)
