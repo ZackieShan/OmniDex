@@ -355,6 +355,31 @@ def test_each_side_of_a_game_for_two_plays_at_its_own_level(games):
     assert brushes == sorted(brushes, reverse=True) and brushes[0] > brushes[-1]
 
 
+def test_two_players_take_turns_and_the_better_turn_takes_the_round(games):
+    duel = games["duel"]
+    # a finished turn beats an unfinished one; two times are compared as they are shown; else who got further
+    assert duel["faster"] == [0, 1, -1, 1, 0, -1]
+    # who goes first changes with every round, and the next game of the same two is started by the other one
+    assert duel["order"] == [[0, 1], [1, 0], [0, 1], [1, 0], [0, 1]]
+    # the button of the card that hands the screen over sleeps for a moment: a finger still busy with the
+    # turn before cannot start the next one. No turn lasts for ever.
+    assert duel["timings"]["arm"] >= 800
+    assert 20000 <= duel["timings"]["race"] <= 60000 and duel["timings"]["dots"] <= 120000 and 4 <= duel["timings"]["paint"] <= 15
+    page = (ROOT / "static" / "js" / "quizdex.js").read_text()
+    assert "2 players, in turns" in page and "One at a time" in page
+
+
+def test_each_player_of_dot_dash_gets_a_picture_of_their_own_with_as_many_dots(games):
+    deals = games["duel"]["deals"]
+    # every pair of levels, a dozen games each: in a round the two pictures have the same number of dots
+    # (the harness says so in its errors), are never the same picture, and no picture comes twice in a game
+    assert deals["rounds"] == 78 * 12 * 3 and deals["same"] == 0 and deals["twice"] == 0
+    counts = {}
+    for picture in games["duel"]["pictures"]:
+        counts[picture["dots"]] = counts.get(picture["dots"], 0) + 1
+    assert sum(1 for n in counts.values() if n >= 2) >= 8, counts
+
+
 def test_a_baby_may_have_a_card_and_plays_at_the_lowest_level():
     assert quizdex.clean_age(1) == (True, 1) and quizdex.clean_age(0)[0] is False
     assert quizdex.level_for(1) == quizdex.LEVEL_MIN

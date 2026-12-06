@@ -421,7 +421,7 @@ const QuizDex = (function () {
 
   function tile(game) {
     const l = gameLevel(game), right = game.two || fits(game);
-    const note = game.two ? '2 players' : (game.party ? '1 to 4 players' : (right ? 'Level ' + l : (l < game.min ? 'from level ' + game.min : 'up to level ' + game.max)));
+    const note = game.two ? '2 players, in turns' : (game.party ? '1 to 4 players' : (right ? 'Level ' + l : (l < game.min ? 'from level ' + game.min : 'up to level ' + game.max)));
     return `<button class="qd-tile s-${game.subject} ${right ? 'fits' : 'off'} ${game.two || game.party ? 'two' : ''}" data-game="${game.id}">
         <span class="qd-tile-icon" aria-hidden="true">${game.icon}</span>
         <b>${_esc(game.title)}</b>
@@ -531,6 +531,7 @@ const QuizDex = (function () {
         <div class="qd-versus">
           <div class="qd-versus-icon" aria-hidden="true">${game.icon}</div>
           <div class="qd-versus-blurb">${_esc(game.blurb)}</div>
+          ${second === '' ? '' : '<div class="qd-versus-turns">One at a time: the screen is handed from one player to the other. Who goes first changes every round.</div>'}
           <div class="qd-versus-side"><b>Player 1</b><div class="qd-versus-names">${chips(first, 0)}</div></div>
           <div class="qd-versus-vs" aria-hidden="true">${second === '' ? 'on my own' : 'against'}</div>
           <div class="qd-versus-side"><b>Player 2</b><div class="qd-versus-names">${chips(second, 1)}${game.solo ? `<button class="qd-chip ${second === '' ? 'on' : ''}" data-side="1" data-name="">Just me</button>` : ''}</div></div>

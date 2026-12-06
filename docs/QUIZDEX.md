@@ -67,19 +67,43 @@ that teaches a letter another way: its strokes are one line of data in `strokes.
 
 ### Games for two
 
-The **Together** shelf has three games drawn with a finger, played by two people at one screen
-(`static/js/duelgames.js`). Each side plays at its own player's level, so a small child and a
-grown-up can play each other:
+The **Together** shelf has three games drawn with a finger for two people at one screen
+(`static/js/duelgames.js`). They are played **one player at a time**: two people at one screen
+at once get in each other's way. A round is two turns. The whole screen is the first player's;
+then a card in the second player's colour says whose turn it is and what there is to beat, and
+waits for a tap; then the screen is the second player's; then the two turns are shown side by
+side and the better one takes the round. Three rounds make a game. Who goes first changes with
+every round, and a game played straight after another is started by the other player.
+
+Each player plays at their own level, so a small child and a grown-up can play each other:
 
 | Game | What it is | How the level shows |
 |---|---|---|
-| Trace Race | a letter each; the first to write theirs takes the round | big easy letters with arrows, or small ones without |
-| Dot Dash | join the dots in order and a picture appears | counting 1, 2, 3 with the next dot shown, or in 2s, 5s, 10s, or a times table |
-| Paint Battle | one sheet, a colour each, fifteen seconds: who covers more? | the younger hand holds the wider brush |
+| Trace Race | a letter each; whoever writes theirs faster takes the round | big easy letters with arrows, or small ones without |
+| Dot Dash | join the dots in order and a picture appears; the faster one takes the round | counting 1, 2, 3 with the next dot shown, or in 2s, 5s, 10s, or a times table |
+| Paint Battle | a sheet each, seven seconds each, one finger: who covers more of theirs? | the younger hand holds the wider brush |
+
+What keeps the turns fair:
+
+- The button of the card that hands the screen over stays asleep for a moment after the card
+  appears, so a finger still busy with the turn before cannot start the next one.
+- A turn starts with "3, 2, 1, Go!", and nothing can be written or painted before "Go!".
+- The second player of a round sees what there is to beat: the time, with a bar that runs out as
+  that time goes by, or the share of the sheet, as a mark on a meter. When the time has run out
+  the player is told to finish all the same.
+- In Dot Dash each player gets a picture of their own with the same number of dots, so neither
+  has further to go and the second has not just watched theirs being drawn.
+- In Trace Race the two letters are about the same length.
+- A turn of writing ends after 40 seconds at the latest and a turn of dots after 90; a turn that
+  was not finished loses to one that was.
+- While something of the house covers the game (a weather warning, a rare catch on its stage),
+  a turn's clock stands still.
 
 Dot Dash can be played alone ("Just me"). A game for two is registered with `two: true`, is
 handed `ctx.sides` (`[{ name, level, avatar }]`) and ends with `ctx.finishDuel(wins, rounds)`;
-each player's share of the rounds is kept as that player's score.
+each player's share of the rounds is kept as that player's score. `turns()` in `duelgames.js`
+runs the rounds: a game gives it what a round is played with, how one turn is played, and which
+of two turns is the better.
 
 ### Doodle Bug
 

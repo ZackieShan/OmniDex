@@ -62,6 +62,36 @@ run(js('bridge.js'));
     trace.pool.forEach(g => { if (!globalThis.Strokes.has(g)) bad('a letter to write has no strokes', [L, g]); });
     how.steps.forEach(step => { if (!/^Count/.test(DG.ruleOf(step))) bad('a way of counting has no words', [L, step]); });
   }
+  // two players take turns: how a round is settled, who goes first, and what each is dealt
+  const turn = (done, ms, at, of) => ({ done, ms, at: at || 0, of: of || 1 });
+  out.duel.faster = [
+    DG.faster([turn(true, 6400), turn(true, 8200)]),                    // the first was faster
+    DG.faster([turn(true, 8200), turn(true, 6400)]),                    // the second was
+    DG.faster([turn(true, 6440), turn(true, 6360)]),                    // both are shown as 6.4 s: a tie
+    DG.faster([turn(false, 40000, 2, 3), turn(true, 39000)]),           // only the second finished
+    DG.faster([turn(false, 40000, 2, 3), turn(false, 40000, 1, 3)]),    // neither finished: the first got further
+    DG.faster([turn(false, 40000, 1, 2), turn(false, 40000, 2, 4)]),    // neither finished, and as far as each other
+  ];
+  out.duel.order = [DG.order(0, 0), DG.order(1, 0), DG.order(2, 0), DG.order(0, 1), DG.order(1, 1)];
+  out.duel.timings = { arm: DG.turnsFor.arm, race: DG.turnsFor.race, dots: DG.turnsFor.dots, paint: DG.paintFor.seconds };
+  out.duel.deals = { rounds: 0, same: 0, twice: 0 };
+  for (let a = 3; a <= 14; a++) {
+    for (let b = a; b <= 14; b++) {
+      const hows = [DG.dotting(a), DG.dotting(b)];
+      const most = Math.min(hows[0].dots[1], hows[1].dots[1]), least = Math.min(hows[0].dots[0], hows[1].dots[0]);
+      const fit = DG.PICTURES.filter(p => p[2].length >= least && p[2].length <= most);
+      for (let n = 0; n < 12; n++) {
+        const dealt = DG.deal(fit, 3), seen = new Set();
+        if (dealt.length !== 3) bad('a game of dots for two was not dealt three rounds', [a, b, dealt.length]);
+        dealt.forEach(pair => {
+          out.duel.deals.rounds += 1;
+          if (pair[0][2].length !== pair[1][2].length) bad('two players were dealt pictures with different numbers of dots', [a, b, pair[0][0], pair[1][0]]);
+          if (pair[0] === pair[1]) out.duel.deals.same += 1;
+          new Set(pair).forEach(p => { if (seen.has(p[0])) out.duel.deals.twice += 1; seen.add(p[0]); });
+        });
+      }
+    }
+  }
   ['0', 'A', 'a', '7', 'Q', 'q'].forEach(g => {
     if (!/^(the number \d|big [A-Z]|small [A-Z])$/.test(QG.glyphName(g))) bad('a letter has no name to say', [g, QG.glyphName(g)]);
     if (!/^That is /.test(QG.glyphPraise(g))) bad('a letter has no praise', g);

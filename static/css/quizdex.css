@@ -203,14 +203,15 @@
 .qd-versus { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: auto 0; text-align: center; }
 .qd-versus-icon { font-size: 54px; line-height: 1; }
 .qd-versus-blurb { max-width: 460px; font-size: 16px; line-height: 1.4; color: var(--text); }
+.qd-versus-turns { max-width: 460px; padding: 6px 14px; border-radius: 14px; background: #3b2f57; color: #dccdff; font-size: 14px; font-weight: 700; line-height: 1.35; }
 .qd-versus-side { width: 100%; max-width: 580px; }
 .qd-versus-side > b { display: block; margin-bottom: 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
 .qd-versus-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .qd-versus-vs { font-size: 15px; font-weight: 800; color: var(--accent-yellow); }
 .qd-versus .quiz-big:disabled { opacity: 0.4; }
 
-.qg-duel { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: auto 0; }
-.qg-duel.alone { grid-template-columns: minmax(0, 480px); justify-content: center; }
+/* a game for two played alone: one sheet in the middle */
+.qg-duel { position: relative; display: grid; grid-template-columns: minmax(0, 480px); justify-content: center; margin: auto 0; }
 .qg-side { min-width: 0; padding: 8px; border-radius: 20px; border: 3px solid var(--mine); background: rgba(255,255,255,0.03); }
 .qg-side-head { display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: 8px; }
 .qg-side-head b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; color: var(--text-bright); }
@@ -227,14 +228,52 @@
 .qg-count.beat { animation: qg-beat 0.55s ease-out; }
 @keyframes qg-beat { from { transform: scale(1.7); opacity: 0.15; } to { transform: scale(1); opacity: 1; } }
 
-.qg-paint-names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
-.qg-paint-names > div { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; border-radius: 14px; border: 3px solid var(--mine); }
-.qg-paint-names > div.won { background: rgba(255,203,5,0.14); }
-.qg-paint-names b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-bright); }
-.qg-paint-names em { flex: 0 0 auto; min-width: 42px; text-align: right; font-style: normal; font-weight: 800; color: var(--mine); }
-.qg-paint-sheet { position: relative; width: 100%; aspect-ratio: 5 / 4; border-radius: 20px; border: 3px solid rgba(255,255,255,0.14); overflow: hidden; }
-.qg-paint .qg-bar { max-width: none; }
-.qg-paint .qg-say { margin-top: 10px; }
+/* two players, one at a time. Everything of a turn wears that player's colour (--mine). */
+.qg-pass, .qg-turn, .qg-settled { width: 100%; max-width: 580px; margin-left: auto; margin-right: auto; }
+.qg-score { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.qg-score > div { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; border-radius: 14px; border: 3px solid var(--mine); }
+.qg-score b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-bright); }
+/* whose turn it is: a card that waits for that player's tap */
+.qg-pass { display: flex; flex-direction: column; gap: 14px; }
+.qg-pass-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 18px 24px; border-radius: 28px; border: 4px solid var(--mine);
+  background: color-mix(in srgb, var(--mine) 16%, #12161c); text-align: center; }
+.qg-pass-av { display: inline-flex; align-items: center; justify-content: center; width: 132px; height: 132px; border-radius: 50%; border: 5px solid var(--mine); background: #1b2028; color: var(--accent-yellow); }
+.qg-pass-av svg { width: 78px; height: 78px; }
+.qg-pass-name { max-width: 100%; font-size: 46px; font-weight: 900; line-height: 1.05; color: #fff; overflow-wrap: anywhere; }
+.qg-pass-turn { font-size: 25px; font-weight: 800; color: var(--mine); }
+.qg-pass-line { max-width: 440px; font-size: 17px; line-height: 1.4; color: var(--text); }
+.qg-pass-beat { padding: 6px 14px; border-radius: 16px; background: rgba(255,203,5,0.14); color: var(--accent-yellow); font-size: 17px; font-weight: 800; line-height: 1.3; }
+.quiz-big.qg-pass-go { margin-top: 12px; min-width: 250px; min-height: 78px; border-radius: 39px; font-size: 25px; background: var(--mine); color: #0b0f14; }
+.quiz-big.qg-pass-go:disabled { opacity: 0.3; }
+.quiz-big.qg-pass-go.awake { animation: qg-wake 1.3s ease-in-out infinite; }
+@keyframes qg-wake { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+.qg-pass-other { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--text-dim); }
+/* a turn: the player's name and the clock, the time there is to beat running out, the sheet */
+.qg-turn-head { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 8px; padding: 7px 14px 7px 8px; border-radius: 18px; border: 3px solid var(--mine);
+  background: color-mix(in srgb, var(--mine) 20%, #12161c); }
+.qg-turn-head .qd-av { width: 40px; height: 40px; }
+.qg-turn-head .qd-av svg { width: 24px; height: 24px; }
+.qg-turn-head > b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 23px; color: #fff; }
+.qg-turn-beat { flex: 0 0 auto; font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.qg-turn-beat b { font-size: 17px; color: var(--accent-yellow); }
+.qg-turn-clock { flex: 0 0 auto; min-width: 84px; text-align: right; font-size: 27px; font-weight: 900; font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; }
+.qg-turn .qg-bar { max-width: none; margin: 0 0 8px; }
+.qg-turn .qg-bar.idle { visibility: hidden; }
+.qg-turn-sheet { position: relative; }
+.qg-turn .qg-trace { max-width: min(100%, 540px); border-color: var(--mine); }
+.qg-paint-sheet { width: 100%; aspect-ratio: 5 / 4; border-radius: 20px; border: 3px solid var(--mine); overflow: hidden; }
+.qg-meter { position: relative; height: 18px; margin-top: 10px; border-radius: 9px; background: #2a2f37; overflow: hidden; }
+.qg-meter i { display: block; width: 0; height: 100%; background: var(--mine); transition: width 0.15s linear; }
+.qg-meter u { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #fff; }
+.qg-turn .qg-side-note { min-height: 28px; font-size: 20px; }
+/* a round settled: the two turns side by side */
+.qg-settled { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+.qg-settled-cheer { font-size: 34px; font-weight: 900; line-height: 1.15; color: #fff; }
+.qg-settled-rows { display: grid; gap: 10px; width: 100%; }
+.qg-settled-rows > div { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px 16px; border-radius: 18px; border: 3px solid var(--mine); }
+.qg-settled-rows > div.won { background: rgba(255,203,5,0.14); box-shadow: 0 0 0 3px var(--accent-yellow); }
+.qg-settled-rows b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 21px; color: #fff; }
+.qg-settled-rows em { flex: 0 0 auto; font-style: normal; font-size: 25px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--accent-yellow); white-space: nowrap; }
 
 .qd-duel-result { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 14px 0 4px; }
 .qd-duel-result > div { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.15); font-size: 17px; color: var(--text-bright); }
@@ -308,23 +347,17 @@
   .qg-strokes { margin-top: 6px; }
   .qg-strokes:empty { display: none; }
 }
-/* a phone: the two sides stay next to each other, smaller, so that both players see their own without scrolling */
+/* a phone: one player's turn, smaller */
 @container (max-width: 520px) {
-  .qg-duel { gap: 6px; }
-  .qg-side { padding: 5px; border-width: 2px; border-radius: 14px; }
-  .qg-side .qg-trace { border-radius: 10px; border-width: 2px; }
-  .qg-side-head { gap: 5px; margin-bottom: 4px; }
-  .qg-side-head .qd-av { width: 22px; height: 22px; }
-  .qg-side-head b { font-size: 13px; }
-  .qg-wins { gap: 3px; }
-  .qg-wins i { width: 8px; height: 8px; }
-  .qg-side-note { margin-top: 4px; min-height: 34px; font-size: 12.5px; }
   .qg-count { font-size: 84px; }
-  .qg-paint-names { gap: 6px; }
-  .qg-paint-names > div { padding: 4px 6px; gap: 5px; border-width: 2px; }
-  .qg-paint-names .qd-av { width: 22px; height: 22px; }
-  .qg-paint-names b { font-size: 13px; }
-  .qg-paint-names .qg-wins { display: none; }
+  .qg-pass-card { padding: 16px 12px; border-radius: 22px; }
+  .qg-pass-av { width: 92px; height: 92px; }
+  .qg-pass-av svg { width: 54px; height: 54px; }
+  .qg-pass-name { font-size: 34px; }
+  .qg-turn-head > b { font-size: 18px; }
+  .qg-turn-clock { min-width: 66px; font-size: 22px; }
+  .qg-turn .qg-trace { max-width: max(220px, min(100%, calc(100dvh - 430px))); }
+  .qg-settled-cheer { font-size: 26px; }
 }
 
 .qg-bar i { display: block; width: 0; height: 100%; background: var(--accent-yellow); transition: width 0.15s linear; }
@@ -529,6 +562,6 @@
 @keyframes qd-fall { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(520px) rotate(300deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .qd-dots i.here, .qg-round .right, .qg-round .wrong, .qg-numbers.ready .qg-number, .qd-over-stars span.won,
-  #game-stage .fm-card.pop, .qg-cell.found { animation: none; }
+  #game-stage .fm-card.pop, .qg-cell.found, .quiz-big.qg-pass-go.awake { animation: none; }
   .qd-confetti { display: none; }
 }
