@@ -384,6 +384,13 @@ class Database:
                 target_date TEXT NOT NULL, name TEXT NOT NULL, guess REAL,
                 resolved INTEGER DEFAULT 0, won INTEGER DEFAULT 0, actual REAL,
                 UNIQUE(target_date, name))""")
+            # Bridge Builder's hall of fame: each player's best bridge at each place, what it scored
+            # and why (the loads it carried, what it cost, how hard its hardest-worked piece worked),
+            # and the bridge itself, so that it can be shown.
+            conn.execute("""CREATE TABLE IF NOT EXISTS bridge_fame (
+                name TEXT NOT NULL, site TEXT NOT NULL, score INTEGER NOT NULL,
+                loads INTEGER NOT NULL, cost REAL NOT NULL, worst REAL NOT NULL, pieces INTEGER NOT NULL,
+                design TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY (name, site))""")
 
             # One-time migrations keyed on PRAGMA user_version.
             ver = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -2025,6 +2032,46 @@ class Database:
                      ORDER BY score DESC, played_at ASC LIMIT 3)""",
                 (name, game, name, game))
             return prev is None or score > prev
+
+    # -- Bridge Builder's hall of fame ---------------------------------------
+
+    def bridge_fame_put(self, name: str, site: str, score: int, loads: int, cost: float,
+                        worst: float, pieces: int, design: str) -> Dict[str, Any]:
+        """Keep a bridge if it is this player's best at this place. Says whether it was kept,
+        and where the player now stands there (1 = the best of all)."""
+        with self._transaction() as conn:
+            was = conn.execute("SELECT score FROM bridge_fame WHERE name = ? AND site = ?", (name, site)).fetchone()
+            kept = was is None or score > was["score"]
+            if kept:
+                conn.execute(
+                    """INSERT INTO bridge_fame (name, site, score, loads, cost, worst, pieces, design, at)
+                       VALUES (?,?,?,?,?,?,?,?,?)
+                       ON CONFLICT(name, site) DO UPDATE SET score = excluded.score, loads = excluded.loads,
+                         cost = excluded.cost, worst = excluded.worst, pieces = excluded.pieces,
+                         design = excluded.design, at = excluded.at""",
+                    (name, site, score, loads, cost, worst, pieces, design, time.time()))
+            mine = max(score, was["score"]) if was is not None else score
+            ahead = conn.execute("SELECT COUNT(*) FROM bridge_fame WHERE site = ? AND score > ?", (site, mine)).fetchone()[0]
+            return {"kept": kept, "best": mine, "place": ahead + 1}
+
+    def bridge_fame_top(self, most: int = 5) -> Dict[str, List[Dict[str, Any]]]:
+        """The best bridges at each place, best first (one for each player)."""
+        with self._transaction() as conn:
+            rows = conn.execute(
+                "SELECT name, site, score, loads, cost, worst, pieces, at FROM bridge_fame ORDER BY site, score DESC, at ASC").fetchall()
+        top: Dict[str, List[Dict[str, Any]]] = {}
+        for r in rows:
+            row = top.setdefault(r["site"], [])
+            if len(row) < most:
+                row.append({"name": r["name"], "score": r["score"], "loads": r["loads"], "cost": r["cost"],
+                            "worst": r["worst"], "pieces": r["pieces"], "at": r["at"]})
+        return top
+
+    def bridge_fame_design(self, name: str, site: str) -> Optional[str]:
+        """The bridge a player has in the hall of fame at a place, as it was sent (JSON), or None."""
+        with self._transaction() as conn:
+            row = conn.execute("SELECT design FROM bridge_fame WHERE name = ? AND site = ?", (name, site)).fetchone()
+        return row["design"] if row else None
 
     def get_profiles(self, names: List[str]) -> List[Dict[str, Any]]:
         """Trainer-card bundle for each family member."""

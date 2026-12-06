@@ -255,7 +255,7 @@ run(js('bridge.js'));
     // a line that costs more than the coins there are is not laid
     const poor = Object.assign({}, site, { coins: Math.round(BP.cost(plank)) + 3 });
     const spent = built([['road', across]]);
-    const tooMuch = BP.tryLine(poor, spent, straight([l, site.deck - 30], [r, high - 30]), 'road');
+    const tooMuch = BP.tryLine(poor, spent, straight([l, site.deck - 70], [r, high - 70]), 'road');     // (well clear of the bolts: nearer, and it would be the same road again)
     const rubbed = built(BP.idea(site));
     const before = rubbed.pieces.length;
     const took = BP.rubOut(rubbed, (l + r) / 2, (site.deck + high) / 2, 12);
@@ -304,5 +304,58 @@ run(js('bridge.js'));
     out.bridge.convoy = { bodies: w.bodies.length, wheels: w.wheels.length, weight: [weight(w), weight(one)], apart: Math.round(w.wheels[0].x - w.wheels[w.bodies[1].first + w.bodies[1].count - 1].x), onTheBank: w.wheels.every(b => b.x < site.gap[0]) };
   }
   out.bridge.prices = Object.fromEntries(Object.entries(BP.KINDS).map(([kind, k]) => [kind, [k.price, k.strength, k.weight, !!k.pull]]));
+  out.bridge.names = Object.fromEntries(Object.entries(BP.KINDS).map(([kind, k]) => [kind, k.name]));
+  // fingers are not rulers: a wobbly line is laid straight, an end near a bolt is that bolt, and
+  // what a line would come to can be asked without laying it
+  {
+    const site = BP.SITES[0], [l, r] = site.gap, y = site.deck;
+    const wobbly = (a, b, off) => Array.from({ length: 25 }, (_, i) => [a[0] + (b[0] - a[0]) * i / 24, a[1] + (b[1] - a[1]) * i / 24 + off * Math.sin(i * 1.7)]);
+    const d = BP.blank(site);
+    BP.addLine(site, d, wobbly([l + 20, y - 18], [r - 22, y + 16], 12), 'road');            // ends 27 and 27 from the bolts, 12 off straight on the way
+    const flat = d.pieces.every(p => Math.abs(d.joints[p.a].y - y) < 0.01 && Math.abs(d.joints[p.b].y - y) < 0.01);
+    const far_ = BP.blank(site);
+    BP.addLine(site, far_, wobbly([l + 20, y - 40], [r - 22, y - 40], 0), 'road');          // 45 from the bolts: not theirs
+    const bent = BP.blank(site);
+    BP.addLine(site, bent, [[l, y], [l + 45, y - 60], [l + 90, y]], 'wood');                 // a corner drawn on purpose is kept
+    const before = JSON.stringify(d);
+    const planned = BP.plan(site, d, wobbly([l, site.anchors[2][1]], [l + 62, y + 9], 6), 'wood');
+    const untouched = JSON.stringify(d) === before;
+    const laid = BP.tryLine(site, d, wobbly([l, site.anchors[2][1]], [l + 62, y + 9], 6), 'wood');
+    out.bridge.forgiving = {
+      straight: flat, pieces: d.pieces.filter(p => p.kind === 'road').length, road: Math.round(BP.length(d, 'road')),
+      held: [d.joints[d.pieces[0].a].fixed, far_.joints.filter(j => j.fixed).length === site.anchors.length && far_.pieces.every(p => !far_.joints[p.a].fixed && !far_.joints[p.b].fixed)],
+      corner: bent.joints.some(j => Math.abs(j.x - (l + 45)) < 1 && Math.abs(j.y - (y - 60)) < 1),
+      plan: { untouched, runs: planned.runs.length, price: Math.round(planned.price * 10) / 10, why: planned.why, onto: planned.runs[planned.runs.length - 1].slice(2).map(Math.round), added: Math.round(planned.added) === Math.round(laid.added) },
+    };
+  }
+  // pillars: a column from the bottom of the water (or a tower on a bank), whose top is a bolt
+  {
+    const site = BP.SITES[0], [l, r] = site.gap, y = site.deck, mid = (l + r) / 2;
+    const d = BP.blank(site);
+    BP.addLine(site, d, straight([l, y], [r, y]), 'road');
+    const bare = BP.cost(d);
+    const stood = BP.tryPillar(site, d, mid + 6, y + 5);                                     // near the middle of the road: it holds the road there
+    const top = d.joints.find(j => j.pillar);
+    const carried = BP.loadsOf(site).map(load => BP.cross(site, d, load).state === 'crossed');
+    const again = BP.tryPillar(site, d, mid, y).why;
+    const tower = BP.blank(site);
+    const onBank = BP.tryPillar(site, tower, l - 40, y - 90);
+    const low = BP.tryPillar(site, BP.blank(site), l - 40, y + 30).why;
+    const poor = BP.tryPillar(Object.assign({}, site, { coins: bare + 20 }), JSON.parse(JSON.stringify(d, (k, v) => (k === 'pillar' ? undefined : v))) && (() => { const c = BP.blank(site); BP.addLine(site, c, straight([l, y], [r, y]), 'road'); return c; })(), mid, y).why;
+    const gorge = BP.SITES.find(s => s.id === 'gorge'), harbor = BP.SITES.find(s => s.id === 'harbor');
+    const rubbed = BP.rubOut(d, top.x + 3, top.y + 80, 16);
+    out.bridge.pillar = {
+      tall: stood.added, cost: Math.round((BP.cost(d) + (rubbed ? BP.PILLAR.price * stood.added / 10 : 0) - bare) * 10) / 10, price: BP.PILLAR.price,
+      top: [Math.round(top.x), Math.round(top.y)], carried, again, tower: onBank.added, low, poor,
+      deep: BP.tryPillar(gorge, BP.blank(gorge), 320, 200).why, room: BP.tryPillar(harbor, BP.blank(harbor), 320, 170).why, beside: BP.tryPillar(harbor, BP.blank(harbor), 240, 170).added > 0,
+      rubbed: [rubbed, d.joints.some(j => j.pillar), d.pieces.filter(p => p.kind === 'road').length],
+      places: BP.SITES.filter(s => s.kinds.includes('pillar')).map(s => s.id),
+    };
+  }
+  // what a bridge is worth, for the hall of fame
+  {
+    const site = BP.SITES[1];
+    out.bridge.worth = [BP.worth(site, 5, site.par, 0.5), BP.worth(site, 5, site.par / 2, 0.5), BP.worth(site, 5, site.par * 2, 0.9), BP.worth(site, 2, 52, 0.94), BP.worth(site, 0, 52, 0.2), BP.worth(site, 5, site.par, 1.4)];
+  }
   console.log(JSON.stringify(out));
 })().catch(e => { console.log(JSON.stringify({ errors: ['the harness stopped: ' + (e && e.stack || e)] })); });

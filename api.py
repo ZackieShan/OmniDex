@@ -1991,6 +1991,75 @@ async def api_game_score(request: Request) -> Dict[str, Any]:
     return {"ok": True, "personal_best": _db.log_game_score(name, game, score)}
 
 
+# ---- Bridge Builder's hall of fame ---------------------------------------------------------------
+# The page works out what a bridge is worth (static/js/bridgephys.js: worth()); this keeps each
+# player's best bridge at each place and hands back the best of everybody. It is a household's
+# own board, so what the page says is believed; it is only kept within what a bridge can be.
+
+def _bridge_design(raw: Any) -> Optional[str]:
+    """A bridge as the page sends it, made plain: joints and pieces and nothing else. None if it is not one."""
+    if not isinstance(raw, dict):
+        return None
+    joints, pieces = raw.get("joints"), raw.get("pieces")
+    if not isinstance(joints, list) or not isinstance(pieces, list) or not (2 <= len(joints) <= 600) or not (1 <= len(pieces) <= 900):
+        return None
+    plain_joints: List[Dict[str, Any]] = []
+    for j in joints:
+        if not isinstance(j, dict):
+            return None
+        try:
+            x, y = float(j.get("x")), float(j.get("y"))
+            tall = float(j.get("pillar") or 0)
+        except (TypeError, ValueError):
+            return None
+        if not (-50 <= x <= 700 and -50 <= y <= 500 and 0 <= tall <= 500):
+            return None
+        one: Dict[str, Any] = {"x": round(x, 1), "y": round(y, 1), "fixed": bool(j.get("fixed"))}
+        if tall:
+            one["pillar"] = round(tall, 1)
+        plain_joints.append(one)
+    plain_pieces: List[Dict[str, Any]] = []
+    for p in pieces:
+        if not isinstance(p, dict) or p.get("kind") not in ("road", "wood", "steel", "rope"):
+            return None
+        a, b = p.get("a"), p.get("b")
+        if not (isinstance(a, int) and isinstance(b, int)) or isinstance(a, bool) or isinstance(b, bool):
+            return None
+        if not (0 <= a < len(plain_joints) and 0 <= b < len(plain_joints)) or a == b:
+            return None
+        plain_pieces.append({"a": a, "b": b, "kind": p["kind"]})
+    return json.dumps({"joints": plain_joints, "pieces": plain_pieces}, separators=(",", ":"))
+
+
+@app.post("/api/bridge/fame")
+async def api_bridge_fame_put(request: Request) -> Dict[str, Any]:
+    d = await request.json()
+    name, site = str(d.get("name") or ""), str(d.get("site") or "")
+    design = _bridge_design(d.get("design"))
+    try:
+        score, loads = int(d.get("score")), int(d.get("loads"))
+        cost, worst = float(d.get("cost")), float(d.get("worst"))
+    except (TypeError, ValueError):
+        return {"error": "bad request"}
+    if name not in FAMILY or not (2 <= len(site) <= 12 and site.isalpha() and site.islower()) or design is None:
+        return {"error": "bad request"}
+    if not (0 <= score <= 2000 and 0 <= loads <= 5 and 0 <= cost <= 5000 and 0 <= worst <= 10):   # also turns away NaN
+        return {"error": "bad request"}
+    said = _db.bridge_fame_put(name, site, score, loads, round(cost, 1), round(worst, 3), design.count('"kind"'), design)
+    return {"ok": True, **said}
+
+
+@app.get("/api/bridge/fame")
+def api_bridge_fame() -> Dict[str, Any]:
+    return {"fame": _db.bridge_fame_top()}
+
+
+@app.get("/api/bridge/fame/bridge")
+def api_bridge_fame_bridge(name: str = "", site: str = "") -> Dict[str, Any]:
+    design = _db.bridge_fame_design(name, site) if name in FAMILY else None
+    return {"design": json.loads(design)} if design else {"error": "no such bridge"}
+
+
 @app.get("/api/game/plane")
 def api_game_plane() -> Dict[str, Any]:
     """Who's That Plane — drawn from the family's OWN photographed catches."""

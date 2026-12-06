@@ -139,14 +139,22 @@ harder to carry than the last. While something is on the bridge every piece show
 is working, green to red, and a piece worked past its strength snaps. A star for each crossing.
 The bridge left at a place is still there next time (kept on the screen, as the stars are).
 
-**Four things to build with**, each with a price for its length:
+**Five things to build with**, each with a price for its length:
 
 | | What it does | Price |
 |---|---|---|
 | Road | things drive on it | 2 |
 | Wood | holds the road up; cheap, not very strong | 1 |
 | Steel | as wood, nearly three times as strong, twice as heavy | 3 |
-| Rope | only pulls: it holds what hangs from it and goes slack when pushed; light and strong | 1.4 |
+| Cable | only pulls: it holds what hangs from it and goes slack when pushed; light and strong (in the code its kind is `rope`) | 1.4 |
+| Pillar | a column from the bottom of the water up to where it is put (on a bank or a rock: a tower); its top is a bolt, and a pillar put on the road holds the road there. Only where the water is shallow enough: six of the twelve places | 3 for its height |
+
+**Fingers are not rulers.** A drawn line is laid straight unless it was plainly bent on purpose
+(more than 20 units off straight); an end within 24 units of a joint is that joint, within 32 of
+a bolt that bolt, within 18 of a piece it is joined onto the piece. While the finger is still
+down the sheet shows the line as it would be laid, the joints it would join ringed, and what it
+would cost; the same for a pillar. (`plan()` and `planPillar()` in `bridgephys.js` work that out
+without laying anything.) On the family's tablet a unit is about a quarter of a millimetre.
 
 A place has only so many **coins**, and a bridge costs coins by the length of its pieces. Each
 place also has a **par**: a bridge that carries all five for no more than par wins a coin medal,
@@ -157,8 +165,8 @@ and the cheapest bridge that carried all five is kept as the player's best there
 | | Place | What is new there |
 |---|---|---|
 | 1 to 3 | The Creek, The River, The Canyon | road and wood; wider each time; a rock in the middle |
-| 4 | The Gorge | rope, and bolts up on two towers to hang the road from |
-| 5 | The Towers | nothing to stand on below: road and rope only |
+| 4 | The Gorge | cable, and bolts up on two towers to hang the road from |
+| 5 | The Towers | nothing to stand on below: road and cable only |
 | 6 | The Step | the far bank is higher, the road has to climb |
 | 7 | The Twin Rocks | a long way on little money |
 | 8 | The Harbor | steel; a ship needs room in the middle, and nothing may be built in it |
@@ -176,12 +184,21 @@ that one alone, as a try that wins no star; the purse shows, while something cro
 the hardest-worked piece is working; ⏩ runs the crossing three times as fast; and a tap on the
 place's name lists all twelve with the stars and medals won.
 
+**The hall of fame** (🏆). Every run of all five gives the bridge a score (`worth()` in
+`bridgephys.js`): 200 for each load carried; for thrift, 300 at par, more for less, up to 450;
+for strength in hand, 300 for a bridge whose hardest-worked piece never worked at all down to
+nothing for one at its limit. Thrift and strength count for as much as was carried, so a cheap
+road that carries nothing is worth nothing. The server keeps each player's best bridge at each
+place (`POST /api/bridge/fame`, table `bridge_fame`), and the hall of fame shows the best five at
+the place with what each score is made of, who leads at the other places, and, at a tap, the
+bridge itself. The score is worked out by the page and believed: it is a household's own board.
+
 How a bridge behaves is in `static/js/bridgephys.js`, which draws nothing and can be run
 without a browser: joints, pieces that keep their length, and wheels that roll on road. A drawn
 line is a row of short pieces, and a row of road, wood or steel is a beam: it has an unseen
 second edge laced to it, so bending it stretches one edge and squeezes the other, and it cracks
 where that is too much. That is why a bare plank carries the walker and the horse and snaps
-under the car, a prop under each end carries the car, and a train wants triangles. Rope has no
+under the car, a prop under each end carries the car, and a train wants triangles. Cable has no
 such edge and never pushes. The numbers (weights, strengths, prices, the places with their coins
 and par) are at the top of that file. `tests/bridge_solutions.js` holds a bridge for every place
 that carries all five at or under par, and `tests/quiz_harness.js` builds each of them (and a

@@ -39,7 +39,8 @@ Born on the shoulder of Long Island Sound.
   science, words), three drawn with a finger by two players taking turns,
   **Doodle Bug** (a shape to turn into a thing: the drawing comes alive and
   is judged) and **Bridge Builder** (draw a bridge of road, wood, steel and
-  rope at twelve places, then five things try to cross it), with a voice for
+  cable, on pillars if you like, at twelve places; then five things try to
+  cross it, and the best bridges go into a hall of fame), with a voice for
   players who cannot read yet. See [docs/QUIZDEX.md](docs/QUIZDEX.md).
   On a box that also runs a voice engine, the games can speak in a voice
   somebody in the house recorded ([docs/VOICE.md](docs/VOICE.md)).

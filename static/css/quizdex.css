@@ -333,6 +333,21 @@
 .qg-bridge-places .qg-bridge-stars .coin { font-size: 13px; }
 .qg-bridge-places small { display: flex; align-items: center; gap: 3px; font-size: 13px; line-height: 1.2; white-space: nowrap; }
 .qg-bridge-places small i { width: 10px; height: 5px; border-radius: 3px; background: var(--ink); }
+.qg-bridge-places small i.tall { width: 5px; height: 11px; }
+/* the hall of fame, laid over the sheet like the list of places */
+.qg-bridge-fame { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; }
+.qg-bridge-fame > b { font-size: 17px; color: var(--accent-yellow); }
+.qg-bridge-fame > p { margin: 0; font-size: 13px; line-height: 1.35; color: var(--text); }
+.qg-bridge-famed { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 5px 10px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.16); background: #1b2028; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.qg-bridge-famed.me { border-color: var(--accent-yellow); }
+.qg-bridge-famed i { grid-row: 1 / span 2; width: 28px; height: 28px; border-radius: 50%; background: #2a2f37; font: 800 14px/28px system-ui, sans-serif; text-align: center; color: var(--accent-yellow); }
+.qg-bridge-famed b { font-size: 15px; color: var(--text-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qg-bridge-famed em { font-style: normal; font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--accent-yellow); }
+.qg-bridge-famed small { grid-column: 2 / span 2; font-size: 12px; color: var(--text-dim); }
+.qg-bridge-leaders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; margin-top: 4px; font-size: 12px; color: var(--text-dim); }
+.qg-bridge-leaders span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qg-bridge-leaders span.on { color: var(--text-bright); }
+.qg-bridge-leaders b { color: var(--text); }
 .qg-bridge-line { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; font-size: 30px; line-height: 1.2; }
 .qg-bridge-line button { position: relative; min-width: 46px; min-height: 44px; padding: 0 4px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; line-height: 1.2; cursor: pointer; opacity: 0.5; filter: grayscale(0.6); transition: transform 0.2s; }
 .qg-bridge-line button:disabled { cursor: default; }
@@ -352,6 +367,7 @@
 .qg-bridge-kinds { display: contents; }
 .qg-tool { display: inline-flex; align-items: center; gap: 7px; min-height: 46px; padding: 0 13px; border-radius: 23px; border: 2px solid rgba(255,255,255,0.2); background: #1b2028; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .qg-tool i { width: 24px; height: 7px; border-radius: 4px; background: var(--ink); }
+.qg-tool i.tall { width: 9px; height: 20px; border-radius: 3px; }
 .qg-tool small { padding: 1px 6px; border-radius: 9px; background: rgba(255,203,5,0.16); font-size: 12px; font-weight: 800; color: var(--accent-yellow); }
 .qg-tool.on { border-color: var(--accent-yellow); background: #2a2f37; color: #fff; }
 .qg-bridge-fast { min-width: 46px; padding: 0 10px; }

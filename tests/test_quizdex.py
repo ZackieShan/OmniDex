@@ -429,7 +429,7 @@ def test_there_are_twelve_places_each_with_five_loads_it_knows(games):
     assert games["bridge"]["order"] == ["man", "horse", "car", "truck", "train"]
     for site, found in games["bridge"]["sites"].items():
         assert len(found["loads"]) == 5 == len(set(found["loads"])) and found["known"], site
-        assert found["kinds"][0] == "road" and set(found["kinds"]) <= set(games["bridge"]["kinds"]), site
+        assert found["kinds"][0] == "road" and set(found["kinds"]) <= set(games["bridge"]["kinds"]) | {"pillar"}, site
         assert found["tip"] is True, site
     for site in FIRST_FOUR:                                           # the first four ask for what they always did
         assert games["bridge"]["sites"][site]["loads"] == games["bridge"]["order"], site
@@ -498,6 +498,66 @@ def test_rope_only_pulls_and_steel_holds_what_wood_does_not(games):
     # the circus' bridge carries the herd; with its steel swapped for wood it is cheaper and carries the horse
     assert bridge["steel"]["steel"][0] == [True] * 5
     assert sum(bridge["steel"]["wood"][0]) < 5 and bridge["steel"]["wood"][1] < bridge["steel"]["steel"][1]
+
+
+def test_a_finger_is_not_a_ruler_lines_are_straightened_and_joined_up(games):
+    forgiving = games["bridge"]["forgiving"]
+    # a wobbly road whose ends are a finger's width from the bolts: laid straight, bolt to bolt, in the same six pieces as a ruled one
+    assert forgiving["straight"] is True and forgiving["pieces"] == 6 and forgiving["road"] == 180
+    # near a bolt is that bolt; twice as far is not; a corner drawn on purpose stays a corner
+    assert forgiving["held"] == [True, True] and forgiving["corner"] is True
+    # what a line would come to can be asked for (to show it under the finger) without anything being laid
+    plan = forgiving["plan"]
+    assert plan["untouched"] is True and plan["why"] == "" and plan["runs"] >= 1 and plan["price"] > 0 and plan["added"] is True
+    assert plan["onto"] == [290, 190]                                 # its end is on a joint of the road, not beside it
+    assert games["bridge"]["names"] == {"road": "Road", "wood": "Wood", "steel": "Steel", "rope": "Cable"}
+
+
+def test_a_pillar_stands_on_the_bottom_and_holds_its_top_like_a_bolt(games):
+    pillar = games["bridge"]["pillar"]
+    # stood near the middle of the creek's road: from the road down to the bottom of the water, paid for by its height
+    assert pillar["top"] == [320, 190] and pillar["tall"] == 202 and pillar["cost"] == round(202 * pillar["price"] / 10, 1)
+    assert pillar["carried"] == [True, True, True, True, False]        # a bare road on one pillar: everything but the train
+    assert pillar["again"] == "there" and pillar["low"] == "low" and pillar["poor"] == "coins"
+    assert pillar["tower"] == 90                                       # on a bank it stands on the bank: a tower
+    # none where the water is too deep, none in a ship's room (beside it is fine)
+    assert pillar["deep"] == "kind" and pillar["room"] == "room" and pillar["beside"] is True
+    assert pillar["places"] == ["creek", "river", "canyon", "step", "twins", "harbor"]
+    # a finger over its column rubs it out, and leaves the road
+    assert pillar["rubbed"] == [1, False, 6]
+
+
+def test_a_bridge_is_worth_what_it_carried_what_it_cost_and_what_it_had_in_hand(games):
+    at_par, half_price, dear, two_loads, nothing, overworked = games["bridge"]["worth"]
+    assert at_par == {"loads": 1000, "thrift": 300, "strength": 150, "total": 1450}
+    assert half_price["thrift"] == 450 and half_price["total"] > at_par["total"]              # cheaper is worth more, up to a point
+    assert dear["thrift"] == 150 and dear["strength"] == 30                                   # dear and near its limit: less
+    assert two_loads["loads"] == 400 and two_loads["total"] < 600                             # a cheap road that carries two is not a good bridge
+    assert nothing["total"] == 0 and overworked["strength"] == 0
+
+
+def test_the_hall_of_fame_keeps_each_players_best_bridge_at_each_place(tmp_path, monkeypatch):
+    routes(tmp_path, monkeypatch)
+    bridge = {"joints": [{"x": 230, "y": 190, "fixed": True}, {"x": 410, "y": 190, "fixed": True}, {"x": 320, "y": 190.04, "fixed": True, "pillar": 202}],
+              "pieces": [{"a": 0, "b": 2, "kind": "road", "row": 0}, {"a": 2, "b": 1, "kind": "road", "row": 0}]}
+    send = lambda **over: asyncio.run(api.api_bridge_fame_put(Sent({**{"name": "Kid 1", "site": "creek", "score": 1200, "loads": 5, "cost": 96.6, "worst": 0.86, "design": bridge}, **over})))
+    assert send() == {"ok": True, "kept": True, "best": 1200, "place": 1}
+    assert send(score=900) == {"ok": True, "kept": False, "best": 1200, "place": 1}             # a worse one does not replace it
+    assert send(name="Kid 2", score=1400, cost=60) == {"ok": True, "kept": True, "best": 1400, "place": 1}
+    assert send(score=1300)["place"] == 2
+    top = api.api_bridge_fame()["fame"]
+    assert [(r["name"], r["score"], r["loads"]) for r in top["creek"]] == [("Kid 2", 1400, 5), ("Kid 1", 1300, 5)]
+    assert send(site="river", score=700, loads=3)["place"] == 1 and set(api.api_bridge_fame()["fame"]) == {"creek", "river"}
+    # the bridge itself is kept, plain: joints and pieces and nothing else
+    kept = api.api_bridge_fame_bridge(name="Kid 1", site="creek")["design"]
+    assert kept["joints"][2] == {"x": 320.0, "y": 190.0, "fixed": True, "pillar": 202.0} and kept["pieces"][0] == {"a": 0, "b": 2, "kind": "road"}
+    assert api.api_bridge_fame_bridge(name="Kid 1", site="gorge") == {"error": "no such bridge"}
+    # what is not a bridge, a player or a score is turned away
+    bad = {"error": "bad request"}
+    assert send(name="Stranger") == bad and send(site="The Creek") == bad and send(score=99999) == bad and send(score="lots") == bad
+    assert send(loads=9) == bad and send(worst=float("nan")) == bad and send(design={"joints": [], "pieces": []}) == bad
+    assert send(design={"joints": bridge["joints"], "pieces": [{"a": 0, "b": 7, "kind": "road"}]}) == bad
+    assert send(design={"joints": bridge["joints"], "pieces": [{"a": 0, "b": 1, "kind": "gold"}]}) == bad
 
 
 def test_three_at_a_time_are_three_bodies_and_weigh_three_times_as_much(games):
