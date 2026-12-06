@@ -6,10 +6,12 @@ Also provides a WebSocket endpoint for live aircraft push updates.
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 import logging
 import math
 import os
+import queue
 import subprocess
 import threading
 import time
@@ -18,7 +20,7 @@ import urllib.request
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
@@ -98,6 +100,84 @@ _wikipedia = WikipediaImageClient()
 _commons = CommonsImageClient()
 _classifier = Classifier()
 _schedule = SchedulePredictor()
+
+# ---------------------------------------------------------------------------
+# Outside services are asked off the server's own loop
+# ---------------------------------------------------------------------------
+# A look-up that goes out to the internet can take ten seconds, or never answer. Made on the
+# loop (straight from an "async def" route), it kept every screen and every other request
+# waiting until it was done: a slow tide service once froze the whole house ten seconds a
+# minute. So an async route asks through _outside(): the question waits in that service's own
+# line and is put by that line's own thread. One question at a time per line, in the order
+# they came, as it was when the loop itself made them queue: two screens asking together
+# still make one request (the second finds the first one's answer kept), a metered service is
+# not asked twice over, and a service that is down holds up nobody but those asking for it.
+# tests/test_loop_stays_free.py reads the code for any outside call left on the loop.
+class _Line:
+    """One outside service's waiting line: a thread of its own that puts one question at a
+    time. The thread is a daemon: a server that is stopping does not wait for a service that
+    is slow to answer (a restart stays a matter of seconds)."""
+
+    def __init__(self, name: str):
+        self._waiting: "queue.SimpleQueue[Any]" = queue.SimpleQueue()
+        threading.Thread(target=self._put_them, name="outside-" + name, daemon=True).start()
+
+    def ask(self, question: Callable[[], Any]) -> "asyncio.Future[Any]":
+        loop = asyncio.get_running_loop()
+        answer = loop.create_future()
+        self._waiting.put((loop, answer, question))
+        return answer
+
+    def _put_them(self) -> None:
+        while True:
+            loop, answer, question = self._waiting.get()
+            if answer.cancelled():                # whoever asked has gone: nobody to ask for
+                continue
+            found, failed = None, None
+            try:
+                found = question()
+            except Exception as e:
+                failed = RuntimeError(repr(e)) if isinstance(e, StopIteration) else e      # a future cannot carry StopIteration
+            except BaseException as e:            # the line itself must outlive whatever a question does
+                failed = RuntimeError(repr(e))
+            try:
+                loop.call_soon_threadsafe(self._tell, answer, found, failed)
+            except RuntimeError:                  # that loop has closed meanwhile: the server is stopping
+                pass
+
+    @staticmethod
+    def _tell(answer: "asyncio.Future[Any]", found: Any, failed: Optional[BaseException]) -> None:
+        if answer.cancelled():
+            return
+        if failed is not None:
+            answer.set_exception(failed)
+        else:
+            answer.set_result(found)
+
+
+_lines: Dict[str, _Line] = {}
+
+
+async def _outside(line: str, ask: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    """ask(*args, **kwargs), put in the line of that name, off the loop. What it returns or
+    raises reaches the caller as if it had been called here."""
+    lane = _lines.get(line)
+    if lane is None:
+        lane = _lines[line] = _Line(line)
+    return await lane.ask(functools.partial(ask, *args, **kwargs))
+
+
+async def _adsbdb_aircraft(hex_code: str) -> Dict[str, Any]:
+    """adsbdb's word on an aircraft: the kept answer at once (the live list asks for every
+    contact every second), else asked off the loop."""
+    kept = _adsbdb.kept_hex(hex_code)
+    return kept if kept is not None else await _outside("adsbdb", _adsbdb.lookup_hex, hex_code)
+
+
+async def _adsbdb_route(callsign: str) -> Dict[str, Any]:
+    """adsbdb's word on a flight's route: the kept answer at once, else asked off the loop."""
+    kept = _adsbdb.kept_route(callsign)
+    return kept if kept is not None else await _outside("adsbdb", _adsbdb.lookup_callsign, callsign)
 
 # Proxied photo bytes: hex -> (content_type, bytes) or None (known miss).
 _photo_cache: Dict[str, Any] = {}
@@ -703,13 +783,13 @@ async def get_contacts(in_range_only: bool = True, radius_miles: float | None = 
             }
             extra = {k: v for k, v in extra.items() if v}
         else:
-            extra = _localdb.lookup_hex(hex_code) or _adsbdb.lookup_hex(hex_code)
+            extra = _localdb.lookup_hex(hex_code) or await _adsbdb_aircraft(hex_code)
             if _db and extra:
                 _db.update_airframe(hex_code, **extra)
 
         # Route lookup (per-flight)
         if ac.get("callsign"):
-            route = _checked_route(_adsbdb.lookup_callsign(ac["callsign"]), ac.get("lat"), ac.get("lon"))
+            route = _checked_route(await _adsbdb_route(ac["callsign"]), ac.get("lat"), ac.get("lon"))
             if route:
                 extra.update(route)
 
@@ -904,7 +984,7 @@ async def get_vessel_detail(mmsi: str) -> Dict[str, Any]:
         # then cache the URL + credit on the row so we never look it up again.
         if not vessel.get("photo_url") and not vessel.get("photo_checked") \
                 and (vessel.get("imo") or is_notable_for_photo(vessel.get("category"), vessel.get("length"))):
-            url, credit = _resolve_vessel_photo(vessel)
+            url, credit = await _outside("wikimedia", _resolve_vessel_photo, vessel)
             try:
                 _db.update_vessel(mmsi, photo_url=url or None, photo_credit=credit or None, photo_checked=1)
             except Exception:
@@ -917,7 +997,7 @@ async def get_vessel_detail(mmsi: str) -> Dict[str, Any]:
         wiki = None
         name = (vessel.get("name") or "").strip()
         if name and _wikipedia is not None and vessel.get("category") in ("Superyacht", "Passenger", "HSC", "Government"):
-            wiki = _wikipedia.summary_for(name.title())
+            wiki = await _outside("wikimedia", _wikipedia.summary_for, name.title())
 
         sightings = _db.get_vessel_sightings(mmsi, 12)
         badges = _compute_vessel_badges(vessel, sightings)
@@ -1043,8 +1123,8 @@ async def get_airframe_detail(hex_code: str) -> Dict[str, Any]:
         # Enrich (if missing) — local DBs, then adsbdb, then paid AeroDataBox
         if not airframe.get("model"):
             extra = (_localdb.lookup_hex(hex_code)
-                     or _adsbdb.lookup_hex(hex_code)
-                     or _aerodatabox.lookup_aircraft_info(hex_code))
+                     or await _adsbdb_aircraft(hex_code)
+                     or await _outside("planes", _aerodatabox.lookup_aircraft_info, hex_code))
             if extra:
                 if _db.get_airframe(hex_code):
                     _db.update_airframe(hex_code, **extra)  # non-column keys are ignored
@@ -1057,7 +1137,7 @@ async def get_airframe_detail(hex_code: str) -> Dict[str, Any]:
             # (every catch happens within a few miles of it).
             at_lat = airframe.get("lat") if airframe.get("lat") is not None else _config.location.lat
             at_lon = airframe.get("lon") if airframe.get("lon") is not None else _config.location.lon
-            route = _checked_route(_adsbdb.lookup_callsign(airframe["callsign"]), at_lat, at_lon)
+            route = _checked_route(await _adsbdb_route(airframe["callsign"]), at_lat, at_lon)
             airframe.update({k: v for k, v in route.items() if v})
 
         # Country of registration (offline, from the ICAO hex)
@@ -1078,7 +1158,7 @@ async def get_airframe_detail(hex_code: str) -> Dict[str, Any]:
         # first (with photographer credit), then paid AeroDataBox.
         if not airframe.get("photo_url"):
             reg = airframe.get("registration") or ""
-            photo, credit = _resolve_aircraft_photo(hex_code, reg)
+            photo, credit = await _outside("planes", _resolve_aircraft_photo, hex_code, reg)
             if photo:
                 airframe["photo_url"] = photo
                 if credit:
@@ -1286,7 +1366,7 @@ async def get_weather() -> Optional[Dict[str, Any]]:
     """Current weather."""
     if _weather is None:
         return None
-    return _weather.fetch()
+    return await _outside("weather", _weather.fetch)
 
 
 def _cloud_pct_from(condition: Optional[str]) -> Optional[float]:
@@ -1327,17 +1407,17 @@ async def get_atmo() -> Dict[str, Any]:
     lat, lon = _config.location.lat, _config.location.lon
     w = None
     try:
-        w = _weather.fetch() if _weather else None
+        w = await _outside("weather", _weather.fetch) if _weather else None
     except Exception as e:
         logger.debug("atmo weather failed: %s", e)
-    rep = sky_report(lat, lon, _cloud_pct_from((w or {}).get("condition")))
+    rep = await _outside("sky", sky_report, lat, lon, _cloud_pct_from((w or {}).get("condition")))
     rep["weather"] = w
     try:
-        rep["alerts"] = _weather.fetch_alerts(_config.marine.nws_marine_zone) if _weather else []
+        rep["alerts"] = await _outside("weather", _weather.fetch_alerts, _config.marine.nws_marine_zone) if _weather else []
     except Exception:
         rep["alerts"] = []
     try:
-        rep["tide"] = _tide.fetch()
+        rep["tide"] = await _outside("tide", _tide.fetch)
     except Exception:
         rep["tide"] = None
     return rep
@@ -1348,7 +1428,7 @@ async def get_apod() -> Optional[Dict[str, Any]]:
     """NASA Astronomy Picture of the Day (cached)."""
     if _apod is None:
         return None
-    return _apod.fetch()
+    return await _outside("nasa", _apod.fetch)
 
 
 @app.get("/api/atmo/passes")
@@ -1356,7 +1436,7 @@ async def get_iss_passes() -> Dict[str, Any]:
     """Upcoming ISS passes overhead (cached)."""
     if _sat is None or _config is None:
         return {}
-    return _sat.fetch(_config.atmo.iss_norad_id) or {}
+    return await _outside("satellites", _sat.fetch, _config.atmo.iss_norad_id) or {}
 
 
 @app.get("/api/atmo/launches")
@@ -1364,7 +1444,7 @@ async def get_launches() -> List[Dict[str, Any]]:
     """Upcoming rocket launches (Wallops ones may be visible from CT)."""
     if _launch is None:
         return []
-    return _launch.fetch()
+    return await _outside("launches", _launch.fetch)
 
 
 @app.get("/api/atmo/satellite/{norad}")
@@ -1376,7 +1456,7 @@ async def get_satellite_detail(norad: int) -> Dict[str, Any]:
     passes, position = [], None
     if _sat is not None:
         try:
-            p = _sat.fetch(norad)
+            p = await _outside("satellites", _sat.fetch, norad)
             passes = (p or {}).get("passes") or []
             for pp in passes:                       # build a history as we predict
                 try:
@@ -1387,13 +1467,13 @@ async def get_satellite_detail(norad: int) -> Dict[str, Any]:
         except Exception as e:
             logger.debug("sat detail passes %s failed: %s", norad, e)
         try:
-            position = _sat.position(norad)
+            position = await _outside("satellites", _sat.position, norad)
         except Exception as e:
             logger.debug("sat detail position %s failed: %s", norad, e)
     near = []
     if _nearmiss is not None:
         try:
-            near = _nearmiss.fetch(norad)
+            near = await _outside("near misses", _nearmiss.fetch, norad)
         except Exception as e:
             logger.debug("sat detail near-miss %s failed: %s", norad, e)
     history, total_logged = [], 0
@@ -1415,7 +1495,7 @@ async def get_asteroids() -> List[Dict[str, Any]]:
     if _asteroid is None:
         return []
     try:
-        return _asteroid.fetch()
+        return await _outside("nasa", _asteroid.fetch)      # the same NASA service and key as the picture of the day: one line
     except Exception as e:
         logger.debug("asteroids endpoint error: %s", e)
         return []
@@ -1431,7 +1511,7 @@ async def get_satellites() -> Dict[str, Any]:
     if _sat is not None:
         for norad in _config.atmo.tracked_satellites:
             try:
-                p = _sat.fetch(norad)
+                p = await _outside("satellites", _sat.fetch, norad)
                 pl = (p or {}).get("passes") or []
                 if pl:
                     passes[str(norad)] = pl
@@ -1488,7 +1568,7 @@ async def get_alerts() -> List[Dict[str, Any]]:
         return []
     zone = _config.marine.nws_marine_zone if _config else ""
     try:
-        return _weather.fetch_alerts(zone)
+        return await _outside("weather", _weather.fetch_alerts, zone)
     except Exception as e:
         logger.debug("alerts endpoint error: %s", e)
         return []
@@ -1500,13 +1580,13 @@ async def get_tide() -> Optional[Dict[str, Any]]:
     reached and an Aegis home server is linked (aegis.py), Aegis's own prediction."""
     found = None
     try:
-        # NOAA can take ten seconds and more to answer, or to say nothing: asked in a thread, so
-        # that every other screen and request is not kept waiting meanwhile
-        found = await asyncio.to_thread(_tide.fetch)
+        # NOAA can take ten seconds and more to answer, or to say nothing: asked off the loop
+        # (see _outside), so that every other screen and request is not kept waiting meanwhile
+        found = await _outside("tide", _tide.fetch)
     except Exception as e:
         logger.debug("Tide endpoint error: %s", e)
     if not found and _aegis.enabled:
-        found = await asyncio.to_thread(_aegis.tide, _tide.STATIONS.get(_tide.station_id, {}).get("name", "Bridgeport").split(",")[0])
+        found = await _outside("aegis", _aegis.tide, _tide.STATIONS.get(_tide.station_id, {}).get("name", "Bridgeport").split(",")[0])
     return found
 
 
@@ -1611,7 +1691,7 @@ async def get_marine() -> Optional[Dict[str, Any]]:
     30-minute cache (10 free calls/day budget)."""
     if _stormglass is None:
         return None
-    return _stormglass.fetch()
+    return await _outside("marine", _stormglass.fetch)
 
 
 def _find_aircraft_photo(hex_code: str) -> Optional[tuple]:
@@ -1733,14 +1813,14 @@ def get_vessel_photo(mmsi: str, w: int = 0):
 @app.get("/api/aircraft-photo/{hex_code}")
 async def get_aircraft_photo(hex_code: str) -> Dict[str, Any]:
     """Aircraft photo URL from Aerodatabox."""
-    url = _aerodatabox.lookup_aircraft_photo(hex_code)
+    url = await _outside("planes", _aerodatabox.lookup_aircraft_photo, hex_code)
     return {"hex": hex_code.upper(), "photo_url": url}
 
 
 @app.get("/api/aircraft-info/{hex_code}")
 async def get_aircraft_info(hex_code: str) -> Dict[str, Any]:
     """Aircraft registration, type, operator from Aerodatabox."""
-    return _aerodatabox.lookup_aircraft_info(hex_code)
+    return await _outside("planes", _aerodatabox.lookup_aircraft_info, hex_code)
 
 
 @app.get("/api/acars/plane/{hex_code}")
@@ -1796,7 +1876,7 @@ async def get_acars_recent(n: int = 30) -> Dict[str, Any]:
 @app.get("/api/api-balance")
 async def get_api_balance() -> Dict[str, Any]:
     """Check remaining RapidAPI quota for Aerodatabox."""
-    balance = _aerodatabox.get_api_balance()
+    balance = await _outside("planes", _aerodatabox.get_api_balance)
     return balance or {"error": "Unable to fetch balance"}
 
 

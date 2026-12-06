@@ -30,11 +30,16 @@ class _Cache:
         self._store: Dict[str, Tuple[float, Any]] = {}
 
     def get(self, key: str) -> Any:
-        if key in self._store:
-            ts, value = self._store[key]
-            if time.time() - ts < self._ttl:
-                return value
-            del self._store[key]
+        # Read in one step, and forgotten with pop(): the clients are asked from several threads
+        # (api._outside, and the routes FastAPI runs in threads), and an entry another thread
+        # has just dropped must read as "not kept", not raise.
+        kept = self._store.get(key)
+        if kept is None:
+            return None
+        ts, value = kept
+        if time.time() - ts < self._ttl:
+            return value
+        self._store.pop(key, None)
         return None
 
     def set(self, key: str, value: Any) -> None:
@@ -54,6 +59,19 @@ class AdsbdbClient:
     def __init__(self):
         self._cache = _Cache(ttl_seconds=86400)  # 24h for aircraft metadata
         self._route_cache = _Cache(ttl_seconds=3600)  # 1h for routes
+
+    def kept_hex(self, hex_code: str) -> Optional[Dict[str, Any]]:
+        """What lookup_hex would answer without asking adsbdb (a kept miss is {}), or None
+        when adsbdb would have to be asked. Never goes out: safe on the server's own loop."""
+        return self._cache.get(f"hex:{hex_code.upper().strip()}")
+
+    def kept_route(self, callsign: str) -> Optional[Dict[str, str]]:
+        """What lookup_callsign would answer without asking adsbdb, or None when adsbdb would
+        have to be asked. Never goes out: safe on the server's own loop."""
+        callsign = callsign.upper().strip()
+        if not callsign:
+            return {}
+        return self._route_cache.get(f"cs:{callsign}")
 
     def lookup_hex(self, hex_code: str) -> Dict[str, Any]:
         """Look up aircraft by ICAO 24-bit hex. Returns enrichment dict.

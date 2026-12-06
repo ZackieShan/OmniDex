@@ -171,6 +171,14 @@ curl -s localhost:8000/api/health | python3 -m json.tool
 - "AISStream connected & subscribed" then silence = healthy, quiet water.
 - Dongle "resource busy" → `sudo pkill -9 -f 'AIS-catcher|dump1090|rtl_'`, and
   the udev rule above prevents the kernel DVB driver from grabbing them.
+- Every screen stands still for seconds at a time, then carries on → something
+  is waiting for an outside service on the server's own loop. One loop serves
+  every screen, so a look-up made there (weather, tide, an aircraft's route)
+  holds up everything until the far end answers. Async routes ask through
+  `_outside(line, function, ...)` in `api.py`: off the loop, one question at a
+  time per service, so a service that is slow or down keeps only its own panel
+  waiting. `python3 tests/loop_reader.py` reads the code and names any outside
+  call still made on the loop (the test suite runs it too).
 
 ## Tests
 
