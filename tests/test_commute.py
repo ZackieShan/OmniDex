@@ -316,7 +316,7 @@ def test_with_little_of_the_days_allowance_left_a_drive_is_kept_longer(tmp_path)
     assert house.counter.room("routing") == 99 and house.counter.room("search") >= 1
 
 
-def test_no_answer_keeps_the_old_one_and_a_busy_reply_is_asked_once_more(tmp_path, caplog):
+def test_no_answer_keeps_the_old_one_and_a_busy_reply_is_asked_once_more(tmp_path, caplog, monkeypatch):
     house = House(tmp_path, ["Office | 41.2000, -73.4000"])
     assert house.commute.snapshot("to")["places"][0]["minutes"] == 25
     house.web.away, house.t[0] = True, house.t[0] + 400
@@ -325,11 +325,8 @@ def test_no_answer_keeps_the_old_one_and_a_busy_reply_is_asked_once_more(tmp_pat
     assert old["minutes"] == 25 and old["age_s"] == 400
     assert "a routing request failed (OSError)" in caplog.text and KEY not in caplog.text
     house.web.away, house.web.busy_once = False, True
-    commute.time.sleep = lambda s: None
-    try:
-        assert house.commute.snapshot("to")["places"][0]["age_s"] == 0
-    finally:
-        commute.time.sleep = __import__("time").sleep
+    monkeypatch.setattr(commute.time, "sleep", lambda s: None)       # put back when this test ends: the module is everybody's
+    assert house.commute.snapshot("to")["places"][0]["age_s"] == 0
     assert len(house.web.routing()) == 4                                 # the first, the failed one, the refused one, and once more
 
 

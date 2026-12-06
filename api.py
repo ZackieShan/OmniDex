@@ -29,6 +29,7 @@ from starlette.requests import Request
 from config import SkyDexConfig
 from acars import match_to_contacts as acars_match
 import quizdex
+import namethat
 from database import Database
 from enrichment import AdsbdbClient, LocalDbClient, WeatherClient, TideClient, StormglassClient, AerodataboxClient, AirportResolver, PlanespottersClient, WikipediaImageClient, JetApiClient, CommonsImageClient
 from classifier import Classifier, SchedulePredictor, contrail_likely, flight_phase, rarity_and_reason, rarity_for
@@ -1903,7 +1904,7 @@ FAMILY = [n.strip() for n in os.environ.get("SKYDEX_FAMILY", "").split(",") if n
 # Every game scores from 0 to 100 (see the endGame() calls in static/js/games.js).
 GAMES = {"plane", "flags", "match", "what", "ispy", "tune", "lang", "years", "morse", "clouds", "storm", "mapm", "post", "quiz",
          "sounds", "letters", "count", "trace", "words", "math", "next", "science",
-         "race", "dots", "paint", "bug", "bridge"}
+         "race", "dots", "paint", "bug", "bridge", "namethat"}
 
 
 @app.get("/api/family")
@@ -2165,6 +2166,110 @@ async def api_doodle_keep(request: Request) -> Dict[str, Any]:
 @app.get("/api/doodle/gallery")
 def api_doodle_gallery(most: int = 60) -> Dict[str, Any]:
     return {"doodles": _db.doodle_gallery(most)}
+
+
+# ---- Name That!: the questions, and a picture of each thing --------------------------------
+# A picture is fetched from Wikimedia Commons once, by the name the bank gives it (a file
+# somebody has looked at), and kept beside the other photos. Nothing else is ever asked for.
+_namethat_fill: Dict[str, Any] = {"running": False, "at": 0.0}
+NAMETHAT_AGAIN = 300.0          # seconds before a fill that stopped (no connection) is tried again
+NAMETHAT_GAP = 1.0              # seconds between two fetches, whoever asks: the far end turns a crowd back
+NAMETHAT_REST = 3.0             # when it says "too many requests": this long, then once more
+_namethat_gate = threading.Lock()
+_namethat_last = [0.0]
+
+
+@app.get("/api/namethat")
+def api_namethat() -> Dict[str, Any]:
+    """The categories and what is asked in each."""
+    return namethat.served()
+
+
+def _namethat_kept(file: str) -> bool:
+    try:
+        return _photo_dir is not None and (_photo_dir / "namethat" / _safe_key(file)).is_file()
+    except Exception:
+        return False
+
+
+def _namethat_full(file: str, wait: float = 6.0) -> Optional[tuple]:
+    """A picture as it was fetched: the kept one, or fetched now. One fetch at a time and not
+    too fast; a caller that cannot have its turn within ``wait`` seconds goes without (the
+    game asks again, or shows the name instead)."""
+    hit = _disk_get("namethat", file)
+    if hit:
+        return hit
+    if not _namethat_gate.acquire(timeout=wait):
+        return None
+    try:
+        hit = _disk_get("namethat", file)          # fetched for somebody else while this one waited
+        if hit:
+            return hit
+        rest = NAMETHAT_GAP - (time.time() - _namethat_last[0])
+        if rest > 0:
+            time.sleep(rest)
+        url = namethat.address(file)
+        try:
+            got = _cached_image("namethat", file, url)
+            if not got and _fetch_refused.pop(url, None) == 429:
+                time.sleep(NAMETHAT_REST)
+                got = _cached_image("namethat", file, url)
+            return got
+        finally:
+            _namethat_last[0] = time.time()
+    finally:
+        _namethat_gate.release()
+
+
+def _namethat_fill_run(missing: List[str]) -> int:
+    """Fetch the pictures still missing, one at a time. After a refusal it waits longer each
+    time; four in a row end it: there is no connection, or the far end wants a long rest.
+    Returns how many were fetched."""
+    fetched, failed = 0, 0
+    try:
+        for file in missing:
+            if _namethat_full(file, wait=30.0):
+                fetched, failed = fetched + 1, 0
+            else:
+                failed += 1
+                if failed >= 4:
+                    break
+                time.sleep(NAMETHAT_REST * failed)
+    finally:
+        _namethat_fill["running"] = False
+    return fetched
+
+
+@app.post("/api/namethat/fetch")
+def api_namethat_fetch() -> Dict[str, Any]:
+    """The game has been opened: fetch the pictures that are not kept yet, behind the game."""
+    files = namethat.pictures()
+    missing = [f for f in files if not _namethat_kept(f)]
+    if missing and not _namethat_fill["running"] and time.time() - _namethat_fill["at"] > NAMETHAT_AGAIN:
+        _namethat_fill.update(running=True, at=time.time())
+        threading.Thread(target=_namethat_fill_run, args=(missing,), daemon=True).start()
+    return {"kept": len(files) - len(missing), "of": len(files), "fetching": bool(_namethat_fill["running"])}
+
+
+@app.get("/api/namethat/picture/{category}/{key}")
+def api_namethat_picture(category: str, key: str, w: int = 0):
+    """The picture of one thing: as fetched, or no wider than 480 for an answer among several."""
+    entry = namethat.find(category, key)
+    if not entry or not entry[4]:
+        return Response(status_code=404)
+    file = entry[4]
+    width = namethat.SMALL if 0 < w <= namethat.SMALL else namethat.WIDTH
+    hit = _disk_get(f"namethat-w{width}", file)
+    if hit:
+        return _image_response(hit)
+    full = _namethat_full(file)
+    if not full:
+        return Response(status_code=404, headers={"Cache-Control": "no-store"})
+    data = namethat.small(full[1], width)
+    if not data:
+        return _image_response(full)
+    _disk_put(f"namethat-w{width}", file, data)
+    return _image_response(("image/jpeg", data))
 
 
 @app.post("/api/voice/ahead")

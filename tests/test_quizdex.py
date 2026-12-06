@@ -280,8 +280,8 @@ def test_every_sum_pattern_picture_and_question_holds_together(games):
 
 def test_every_game_can_be_scored_and_every_mark_can_be_kept(games):
     ids = [g["id"] for g in games["games"]]
-    assert len(ids) == len(set(ids)) == 28
-    assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science", "race", "dots", "paint", "bug", "gallery", "bridge"]
+    assert len(ids) == len(set(ids)) == 29
+    assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science", "race", "dots", "paint", "bug", "gallery", "bridge", "namethat"]
     assert [g["id"] for g in games["games"] if g["two"]] == ["race", "dots", "paint"] and [g["id"] for g in games["games"] if g["solo"]] == ["dots"]
     unscored = {"wx", "gallery"}                                   # the daily weather guess keeps its own score; the gallery is to look at
     assert set(ids) - unscored <= api.GAMES, set(ids) - unscored - api.GAMES
@@ -312,6 +312,23 @@ def test_harder_and_easier_always_lead_somewhere_the_game_changes(games):
     assert games["steps"]["tiered"] == [7, 6, None, None, 8, None, 9]
     # a game that changes at every level from 3 to 7
     assert games["steps"]["every"] == [5, 3, None, None]
+
+
+def test_name_that_deals_a_fair_board_to_every_table(games):
+    """280 boards from the real bank, for small players, readers, grown-ups and every mix of
+    them; what makes a board unfair is counted by the harness as an error (see the test above)."""
+    told = games["namethat"]
+    assert told["boards"] == 280 and told["questions"] == 8640
+    assert told["things"] >= 170 and told["offered"] == told["things"]      # nothing in the bank is left out of play
+    assert told["repeats"] == 0                                             # what was asked last time waits its turn
+    assert told["bare"] == ["names"]                                        # without pictures, everything is asked by name
+    assert told["bands"] == ["little"] * 4 + ["reader"] * 3 + ["big"] * 5   # levels 3 to 14
+    assert told["turns"] == [0, 8, 6, 5, 4] and max(n * told["turns"][n] for n in range(1, 5)) <= 18    # never more turns than tiles
+    assert told["values"] == [100, 200, 300]
+    assert told["names"] == ["Tasmanian devil", "Arctic tern", "Tyrannosaurus rex", "tasmanian-devil", "tyrannosaurus-rex", "saint-bernard"]
+    assert told["apart"] == [True, True, True, True, False, False]
+    import namethat
+    assert told["names"][3:] == [namethat.slug("a Tasmanian devil"), namethat.slug("Tyrannosaurus rex"), namethat.slug("a Saint Bernard")]
 
 
 def test_the_games_grow_with_the_level(games):

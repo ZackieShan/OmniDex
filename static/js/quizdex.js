@@ -609,7 +609,8 @@ const QuizDex = (function () {
     draw();
   }
 
-  /** The end of a game played in turns: everyone's points, best first; each kept as a score.
+  /** The end of a game played in turns: everyone's points, best first; each kept as a score
+   *  out of `most` (one number, or one for each player when they played for different stakes).
    *  `shown(el, i)` may draw something for each player (their best drawing). */
   async function endParty(game, totals, most, shown) {
     const stage = document.getElementById('game-stage');
@@ -619,7 +620,8 @@ const QuizDex = (function () {
     now.over = true;
     flush();
     sides.forEach((s, i) => {
-      if (s.card) post('/api/game/score', { name: s.name, game, score: clamp(0, 100, Math.round(100 * totals[i] / Math.max(1, most))) }).catch(() => { /* shown all the same */ });
+      const top = Array.isArray(most) ? most[i] : most;
+      if (s.card) post('/api/game/score', { name: s.name, game, score: clamp(0, 100, Math.round(100 * totals[i] / Math.max(1, top))) }).catch(() => { /* shown all the same */ });
     });
     if (!stage || now !== mine) return;
     const best = Math.max(...totals);

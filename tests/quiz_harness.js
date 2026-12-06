@@ -34,6 +34,7 @@ run(js('duelgames.js'));
 run(js('doodle.js'));
 run(js('bridgephys.js'));
 run(js('bridge.js'));
+run(js('namethat.js'));
 
 (async () => {
   const QD = globalThis.QuizDex, QG = globalThis.QuizGames;
@@ -367,6 +368,70 @@ run(js('bridge.js'));
   {
     const site = BP.SITES[1];
     out.bridge.worth = [BP.worth(site, 5, site.par, 0.5), BP.worth(site, 5, site.par / 2, 0.5), BP.worth(site, 5, site.par * 2, 0.9), BP.worth(site, 2, 52, 0.94), BP.worth(site, 0, 52, 0.2), BP.worth(site, 5, site.par, 1.4)];
+  }
+  // ---- Name That!: boards dealt from the real bank, for every mix of players at the table ----
+  {
+    const NT = globalThis.NameThat;
+    const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'static', 'data', 'namethat.json'), 'utf8'));
+    // as namethat.py serves it: [name, how hard, clue, a stamp when it has a picture]
+    const served = bare => ({ categories: raw.categories.map(c => Object.assign({}, c, { entries: c.entries.map(e => [e[0], e[2], e[3], bare || !e[4] ? '' : 'p']) })) });
+    const bank = NT.ready(served(false));
+    const seeded = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const tables = [['little'], ['reader'], ['big'], ['little', 'reader'], ['little', 'big'], ['reader', 'big'], ['little', 'reader', 'big']];
+    let boards = 0, questions = 0;
+    const offered = {};
+    tables.forEach((bands, t) => {
+      for (let seed = 1; seed <= 40; seed++) {
+        const board = NT.deal(bank, bands, {}, seeded(seed * 97 + t));
+        boards += 1;
+        if (board.length !== 6) bad('a board is not six columns wide', bands);
+        board.forEach(column => {
+          const never = NT.apart(column.category), asked = [];
+          if (column.tiles.length !== NT.VALUES.length) bad('a column is not three tiles high', column.category.id);
+          column.tiles.forEach((tile, row) => bands.forEach(b => {
+            const q = tile[b], how = NT.BANDS[b][row];
+            if (!q) return bad('a tile has nothing to ask', [column.category.id, row, b]);
+            questions += 1;
+            asked.push(q.entry.slug);
+            if (q.entry.rank !== how.rank) bad('a tile asks something of the wrong rank', [column.category.id, row, b, q.entry.name]);
+            if (q.show !== how.show) bad('a tile is not shown the way its row is', [column.category.id, row, b, q.show]);
+            if (q.choices.length !== how.choices) bad('a tile has the wrong number of answers', [column.category.id, row, b, q.choices.length]);
+            if (q.choices.filter(e => e.slug === q.entry.slug).length !== 1) bad('the answer is not among the answers once', [column.category.id, q.entry.name]);
+            if (new Set(q.choices.map(e => e.slug)).size !== q.choices.length) bad('an answer is offered twice', [column.category.id, q.entry.name]);
+            q.choices.forEach(e => {
+              if (e !== q.entry && never(q.entry, e)) bad('two things that must be kept apart are offered together', [q.entry.name, e.name]);
+              if (q.show === 'pictures' && !e.picture) bad('an answer to be tapped as a picture has none', e.name);
+              offered[e.slug] = 1;
+            });
+          }));
+          if (new Set(asked).size !== asked.length) bad('one board asks the same thing twice', [column.category.id, asked]);
+        });
+      }
+    });
+    // what was asked before waits its turn: after one board, the next asks other things while there are any
+    const first = NT.deal(bank, ['reader'], {}, seeded(5));
+    const seen = {};
+    first.forEach(column => { seen[column.category.id] = column.tiles.map(tile => tile.reader.entry.slug); });
+    let repeats = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      NT.deal(bank, ['reader'], seen, seeded(seed)).forEach(column => column.tiles.forEach(tile => { if (seen[column.category.id].includes(tile.reader.entry.slug)) repeats += 1; }));
+    }
+    // a bank without pictures can still be played: everything is asked by name
+    const bare = NT.deal(NT.ready(served(true)), ['little', 'reader'], {}, seeded(3));
+    const shows = new Set();
+    bare.forEach(column => column.tiles.forEach(tile => Object.values(tile).forEach(q => shows.add(q.show))));
+    // the pairs the game keeps apart, by name, for a few that matter
+    const category = id => bank.find(c => c.id === id);
+    const pair = (id, a, b) => { const c = category(id), find = n => c.entries.find(e => e.name === n); return NT.apart(c)(find(a), find(b)); };
+    out.namethat = {
+      boards, questions, repeats, bare: [...shows],
+      things: bank.reduce((n, c) => n + c.entries.length, 0), offered: Object.keys(offered).length,
+      bands: Array.from({ length: 12 }, (_, i) => NT.band(i + 3)),
+      turns: NT.TURNS, values: NT.VALUES,
+      names: [NT.plain('a Tasmanian devil'), NT.plain('an Arctic tern'), NT.plain('Tyrannosaurus rex'), NT.slug('a Tasmanian devil'), NT.slug('Tyrannosaurus rex'), NT.slug("a Saint Bernard")],
+      apart: [pair('birds', 'an owl', 'a snowy owl'), pair('animals', 'an okapi', 'a giraffe'), pair('cats', 'a Siamese', 'a Ragdoll'), pair('dinosaurs', 'Tyrannosaurus rex', 'Carnotaurus'),
+        pair('animals', 'a lion', 'a tiger'), pair('dogs', 'a Poodle', 'a Beagle')],
+    };
   }
   console.log(JSON.stringify(out));
 })().catch(e => { console.log(JSON.stringify({ errors: ['the harness stopped: ' + (e && e.stack || e)] })); });

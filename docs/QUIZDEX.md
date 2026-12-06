@@ -222,6 +222,52 @@ A small builder (level 4) is shown an idea in dashes to draw over, is asked for 
 crossings, and has half as many coins again; from level 7 all five are asked for. A child's
 score is counted over the first four places, a grown-up's (level 10 and up) over all twelve.
 
+### Name That!
+
+A board of six categories (dinosaurs, animals, birds, cat breeds, dog breeds, fish) and three
+rows of points. A tile gives a fact as its clue, which is also read aloud, and the answer is
+tapped, never written. One to four players take turns: a turn is one tile, then the next
+player's button wakes after a moment and the board is theirs. Nobody loses points: a wrong
+answer shows the right one, with its picture.
+
+What a tile asks depends on who picked it, so a small child, a reader and a grown-up can share
+one board:
+
+| Player | 100 | 200 | 300 |
+|---|---|---|---|
+| levels 3 to 6 | something everybody knows: tap the right one of three pictures | the same, of four pictures | something less known, of four pictures |
+| levels 7 to 9 | something everybody knows: its picture is shown, pick its name out of three | something less known, picture shown, four names | less known, four names, and the picture only comes with the answer |
+| level 10 and up | something less known, picture shown, four names | something few know, picture shown | something few know, no picture until the answer |
+
+At level 7 the names are read out as well. Alone a game is eight tiles; two players have six
+each, three have five, four have four. The score kept for a player is their share of the points
+they played for, so a child who picks the 100s and gets them right has a full score.
+
+The things to be named are in `static/data/namethat.json` (173 of them): a name, the Wikipedia
+article it was checked against, how well known it is (1 to 3), a clue, and the name of a
+picture on Wikimedia Commons that somebody has looked at. For a dinosaur that is a drawing of
+the living animal, never a skeleton; no picture shows a hunt, and none is a collage. The rules
+a clue and its answers keep are in `namethat.py` (`problems()` lists what is wrong with a bank,
+and the tests ask it):
+
+- a clue never says a word of the name;
+- two things are never answers to the same question when their names end in the same word (two
+  owls), when the clue of one speaks of the other, or when they are listed together under
+  `kin` because the clue of one would fit the other (a Siamese and a Ragdoll).
+
+`static/js/namethat.js` deals a board: nothing twice on one board, and what this screen asked
+longest ago (it remembers, in `quiz_namethat_seen`) comes first.
+
+The pictures are not part of the project. The running app fetches each one once from Wikimedia
+(`/api/namethat/picture/<category>/<thing>`), one at a time and a second apart, and keeps it in
+its photo folder (`~/.skydex/photos/namethat*`, about 65 MB when it has them all). Opening the
+game fetches whatever is still missing behind it; after that the game needs no connection. A
+thing whose picture cannot be had is asked by name. Each picture has its own licence, which its
+page on Wikimedia Commons states.
+
+To add a thing, add its line (with a picture you have looked at) and run the tests. The board is
+six columns wide, so a seventh category needs the board changed too.
+
 ## The voice
 
 A player who cannot read is spoken to. The page uses the screen's own voice (the natural one a
@@ -250,11 +296,14 @@ so that a recorded voice has them ready), `mark(skill, item, right)`, `sound(rig
 and `learned()` (what this player got right and wrong before). Add the id to `GAMES` in
 `api.py` so its score can be kept, and a skill to `SKILLS` in `quizdex.py` if it marks one.
 A game played in turns by one to four players is registered with `party: true`, is handed
-`ctx.sides`, and ends with `ctx.finishParty(points, most, show)`.
+`ctx.sides`, and ends with `ctx.finishParty(points, most, show)` (`most` is one number, or one
+for each player when they played for different stakes).
 
 ## Checks
 
 `tests/test_quizdex.py`: the level rules, the database, the routes, the page, and (under Node)
-every sum, pattern, picture and question the games can produce. `tests/test_strokes.py` writes
+every sum, pattern, picture and question the games can produce, and 280 Name That! boards for
+every mix of players. `tests/test_namethat.py`: the bank of things and its rules, and the
+routes that fetch and keep a picture (Wikimedia is stood in for). `tests/test_strokes.py` writes
 every digit and letter with a made-up finger: the right way, backwards, out of order, with a
 wobbly hand, and by scribbling.
