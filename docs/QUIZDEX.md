@@ -235,11 +235,14 @@ one board:
 
 | Player | 100 | 200 | 300 |
 |---|---|---|---|
-| levels 3 to 6 | something everybody knows: tap the right one of three pictures | the same, of four pictures | something less known, of four pictures |
-| levels 7 to 9 | something everybody knows: its picture is shown, pick its name out of three | something less known, picture shown, four names | less known, four names, and the picture only comes with the answer |
-| level 10 and up | something less known, picture shown, four names | something few know, picture shown | something few know, no picture until the answer |
+| cannot read the names yet (Letters level 6 or less) | something everybody knows: tap the right one of three pictures | the same, of four pictures | something less known, of four pictures |
+| reads, and plays Science up to level 9 | something everybody knows: its picture is shown, pick its name out of three | something less known, picture shown, four names | less known, four names, and the picture only comes with the answer |
+| reads, and plays Science at level 10 and up | something less known, picture shown, four names | something few know, picture shown | something few know, no picture until the answer |
 
-At level 7 the names are read out as well. Alone a game is eight tiles; two players have six
+Pictures or names goes by how well a player reads (their Letters level on the Players page),
+how hard by how much they know (their Science level): a five-year-old who reads well is given
+names, and nobody is given names they cannot read. At Letters level 7 the names are read out as
+well. Alone a game is eight tiles; two players have six
 each, three have five, four have four. The score kept for a player is their share of the points
 they played for, so a child who picks the 100s and gets them right has a full score.
 

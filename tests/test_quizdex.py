@@ -322,7 +322,9 @@ def test_name_that_deals_a_fair_board_to_every_table(games):
     assert told["things"] >= 170 and told["offered"] == told["things"]      # nothing in the bank is left out of play
     assert told["repeats"] == 0                                             # what was asked last time waits its turn
     assert told["bare"] == ["names"]                                        # without pictures, everything is asked by name
-    assert told["bands"] == ["little"] * 4 + ["reader"] * 3 + ["big"] * 5   # levels 3 to 14
+    assert told["bands"] == ["little"] * 4 + ["reader"] * 3 + ["big"] * 5   # levels 3 to 14, where only one level is known
+    # pictures or names goes by how well a player reads, how hard by how much they know
+    assert told["readers"] == ["reader", "little", "little", "reader", "big", "little", "reader", "big"]
     assert told["turns"] == [0, 8, 6, 5, 4] and max(n * told["turns"][n] for n in range(1, 5)) <= 18    # never more turns than tiles
     assert told["values"] == [100, 200, 300]
     assert told["names"] == ["Tasmanian devil", "Arctic tern", "Tyrannosaurus rex", "tasmanian-devil", "tyrannosaurus-rex", "saint-bernard"]

@@ -2,9 +2,9 @@
    points. A tile gives a fact as a clue, and the answer is tapped, never written. One to four
    players, one at a time: a turn is one tile, then the screen goes to the next player.
 
-   What a tile asks depends on who picked it (see BANDS). A small player hears the clue and taps
-   the right picture. A reader sees the thing's picture on the easier tiles and picks its name;
-   on the hardest tile the picture stays hidden until the answer is in. The things, their clues
+   What a tile asks depends on who picked it (see BANDS). A player who cannot read yet hears the
+   clue and taps the right picture. A reader sees the thing's picture on the easier tiles and
+   picks its name; on the hardest tile the picture stays hidden until the answer is in. The things, their clues
    and their pictures are in static/data/namethat.json, which namethat.py serves. */
 (function () {
   'use strict';
@@ -19,7 +19,10 @@
     reader: [{ rank: 1, show: 'picture', choices: 3 }, { rank: 2, show: 'picture', choices: 4 }, { rank: 2, show: 'names', choices: 4 }],
     big: [{ rank: 2, show: 'picture', choices: 4 }, { rank: 3, show: 'picture', choices: 4 }, { rank: 3, show: 'names', choices: 4 }],
   };
-  const band = level => (level <= 6 ? 'little' : (level <= 9 ? 'reader' : 'big'));
+  // Which of the three a player is: one who cannot read the names yet (a Letters level of 6 or
+  // less) taps pictures, however much they know; a reader is asked by how much they know (the
+  // level they play this game at). `reads` is left out where only one level is known.
+  const band = (level, reads) => ((reads === undefined ? level : reads) <= 6 ? 'little' : (level <= 9 ? 'reader' : 'big'));
   const TURNS = [0, 8, 6, 5, 4];                               // tiles each, by how many play
   const COLORS = ['#30A7D7', '#FF8A3D', '#7BD88F', '#C792EA']; // a player's colour, by place in the order
   const SEEN = 'quiz_namethat_seen';                           // what this screen has asked before, by category
@@ -103,7 +106,7 @@
   }
 
   QuizDex.register({
-    id: 'namethat', title: 'Name That!', icon: '🦕', subject: 'science', min: 3, max: 14, steps: [3, 7, 8, 10], party: true,
+    id: 'namethat', title: 'Name That!', icon: '🦕', subject: 'science', min: 3, max: 14, steps: [3, 10], party: true,
     blurb: 'Dinosaurs, animals, birds, cats, dogs, fish. Pick a category and how many points, hear a fact, tap the answer. One to four players, one at a time.',
     start(ctx) {
       const stage = ctx.stage, sides = ctx.sides || [];
@@ -124,7 +127,7 @@
         if (!alive()) return;
         const bank = ready(sent);
         if (bank.length !== 6 || bank.some(c => !c.entries.length)) throw new Error('no questions');
-        const bands = [...new Set(sides.map(s => band(s.level)))];
+        const bands = [...new Set(sides.map(s => band(s.level, s.reads)))];
         board = deal(bank, bands, remembered());
         // the pictures this board may need, and the lines it may say, are fetched and made while the first tile is chosen
         try { fetch('/api/namethat/fetch', { method: 'POST' }).catch(() => { /* the game asks for each picture as it needs it */ }); } catch (e) { /* the same */ }
@@ -180,10 +183,10 @@
       // ---- a tile: the clue, and the answers to tap ----------------------------------------
       function ask(c, r) {
         const i = who(), s = sides[i], column = board[c], category = column.category, value = VALUES[r];
-        const q = column.tiles[r][band(s.level)];
+        const q = column.tiles[r][band(s.level, s.reads)];
         if (!q) return showBoard();
         const { entry, show, choices } = q;
-        const reads = s.level === 7 && show !== 'pictures';     // a new reader has each name read out, as in the other games
+        const reads = (s.reads === undefined ? s.level : s.reads) === 7 && show !== 'pictures';   // a new reader has each name read out, as in the other games
         let done = false;
         remember(category, entry);
         ctx.ahead([`Yes! It is ${entry.name}.`, `It was ${entry.name}.`]);

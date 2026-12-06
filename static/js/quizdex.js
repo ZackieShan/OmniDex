@@ -499,10 +499,11 @@ const QuizDex = (function () {
 
   // ---- a game for two: who plays whom ------------------------------------------------------
   const PAIR = 'quiz_pair';
-  /** One side of a game for two: the player's name and the level that player plays this game at. */
+  /** One side of a game for two: the player's name, the level that player plays this game at,
+   *  and how well they read (their Letters level), for a game that has names to be read. */
   function side(game, name) {
     const c = cards.find(k => k.name === name) || null;
-    return { name, level: clamp(game.min, game.max, gameLevel(game, c)), avatar: avatar(c), card: !!c };
+    return { name, level: clamp(game.min, game.max, gameLevel(game, c)), reads: level('letters', c), avatar: avatar(c), card: !!c };
   }
 
   function versus(game) {

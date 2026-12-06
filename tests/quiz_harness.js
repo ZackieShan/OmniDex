@@ -427,6 +427,8 @@ run(js('namethat.js'));
       boards, questions, repeats, bare: [...shows],
       things: bank.reduce((n, c) => n + c.entries.length, 0), offered: Object.keys(offered).length,
       bands: Array.from({ length: 12 }, (_, i) => NT.band(i + 3)),
+      // [the level the game is played at, the Letters level]: a small child who reads, a big one who does not, a grown-up
+      readers: [[5, 8], [5, 5], [8, 5], [8, 8], [12, 12], [12, 5], [6, 7], [10, 7]].map(([level, reads]) => NT.band(level, reads)),
       turns: NT.TURNS, values: NT.VALUES,
       names: [NT.plain('a Tasmanian devil'), NT.plain('an Arctic tern'), NT.plain('Tyrannosaurus rex'), NT.slug('a Tasmanian devil'), NT.slug('Tyrannosaurus rex'), NT.slug("a Saint Bernard")],
       apart: [pair('birds', 'an owl', 'a snowy owl'), pair('animals', 'an okapi', 'a giraffe'), pair('cats', 'a Siamese', 'a Ragdoll'), pair('dinosaurs', 'Tyrannosaurus rex', 'Carnotaurus'),
