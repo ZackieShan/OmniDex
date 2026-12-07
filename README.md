@@ -33,16 +33,21 @@ Born on the shoulder of Long Island Sound.
   page also plays Spotify, and the screen becomes a speaker music can be sent
   to ([docs/SPOTIFY.md](docs/SPOTIFY.md)).
 
-- **QuizDex** — the games' own world: 28 games that start at each player's
+- **QuizDex** — the games' own world: 30 games that start at each player's
   age and can always be made harder, eight of them made for learning (first
   sounds, letters, writing them stroke by stroke, counting, patterns, sums,
   science, words), three drawn with a finger by two players taking turns,
   **Doodle Bug** (a shape to turn into a thing: the drawing comes alive and
   is judged), **Bridge Builder** (draw a bridge of road, wood, steel and
   cable, on pillars if you like, at twelve places; then five things try to
-  cross it, and the best bridges go into a hall of fame) and **Name That!**
+  cross it, and the best bridges go into a hall of fame), **Name That!**
   (a board of dinosaurs, animals, birds, cats, dogs and fish: a fact is the
-  clue, the answer is tapped, one to four players in turns), with a voice for
+  clue, the answer is tapped, one to four players in turns), **Circuit
+  Builder** (a board of batteries, bulbs and switches, up to LEDs and
+  capacitors, with the electricity worked out as it is built: twenty-eight
+  circuits to build, mend and work out, and a workbench) and **Tune Builder**
+  (a sheet of squares to build a tune on, six instruments and drums, a
+  songbook of old tunes, and a round of Copy Cat), with a voice for
   players who cannot read yet. See [docs/QUIZDEX.md](docs/QUIZDEX.md).
   On a box that also runs a voice engine, the games can speak in a voice
   somebody in the house recorded ([docs/VOICE.md](docs/VOICE.md)).

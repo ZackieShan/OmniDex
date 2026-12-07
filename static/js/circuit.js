@@ -33,6 +33,7 @@ const Circuit = (function () {
   const BIG = 1.3;                                         // and how much bigger than that a body is drawn
   const SHORT_NAME = { button: 'Button' };
   const PRAISE = ['You did it!', 'That is it!', 'Well done!', 'It works!'];
+  const BUZZ_FOR = 4;                                      // seconds a buzzer is heard at a stretch
 
   const xy = n => [X0 + C.colOf(n) * U, Y0 + C.rowOf(n) * U];
   const mid = p => { const a = xy(p.a), b = xy(p.b); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
@@ -363,8 +364,14 @@ const Circuit = (function () {
       let at = C.MISSIONS.findIndex(m => !mine.done[m.id]);              // the first task not done yet; all done: the workbench
       let mission = null, board = C.blank(), undo = [], tool = 'wire', sel = null, shownFor = null, ghost = null, won = false, gone = false, frame = 0;
       let finger = null, path = null, downAt = null, lastAt = null, moved = false, pressed = null, stroke = null, listed = false;
-      let dirty = true, lastCheck = 0, lastTime = 0, said = null, t = 0, buzz = null, noted = '', notedUntil = -1;
-      this.stop = () => { gone = true; cancelAnimationFrame(frame); sound(false); };
+      let dirty = true, lastCheck = 0, lastTime = 0, said = null, t = 0, buzz = null, buzzing = 0, noted = '', notedUntil = -1, wins = 0, finished = false;
+      this.stop = () => {
+        gone = true; cancelAnimationFrame(frame); sound(false);
+        if (wins && !finished && ctx.player) {            // a task was done and the player simply left: the score is kept all the same
+          finished = true;
+          try { fetch('/api/game/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: ctx.player, game: 'circuit', score: C.score(mine.done, ctx.level) }) }).catch(() => { /* next time */ }); } catch (e) { /* next time */ }
+        }
+      };
       ctx.ahead(C.MISSIONS.slice(Math.max(0, at), Math.max(0, at) + 2).map(m => m.tip));
 
       ctx.stage.innerHTML = `
@@ -375,7 +382,7 @@ const Circuit = (function () {
             <button type="button" class="qg-again" data-do="bench" aria-label="The workbench: build anything">🧰</button>
             <button type="button" class="qg-again" data-do="on" aria-label="The next task">›</button>
           </div>
-          <div class="qg-circuit-ask"></div>
+          <button type="button" class="qg-circuit-ask" data-do="hear" title="Hear it again"><span></span></button>
           <div class="qg-circuit-sheet"><canvas class="qg-canvas" width="1280" height="784" aria-label="The board. Draw from peg to peg to lay wire. Tap a gap to put a part there."></canvas>
             <div class="qg-bridge-list" hidden></div></div>
           <div class="qg-circuit-part"><span class="qg-circuit-what"></span><span class="qg-circuit-acts"></span></div>
@@ -431,7 +438,7 @@ const Circuit = (function () {
       const refresh = () => {
         $('.qg-bridge-name b').textContent = mission.bench ? '🧰 The workbench' : `${at + 1}. ${mission.name}`;
         $('.qg-circuit-sort').textContent = mission.bench ? 'build anything' : `${C.KIND_MARK[mission.kind]} ${C.KIND_WORD[mission.kind]}${mine.done[mission.id] ? ' · ⭐ done' : ''}`;
-        $('.qg-circuit-ask').textContent = mission.tip;
+        $('.qg-circuit-ask span').textContent = mission.tip;
         $('[data-do="back"]').disabled = at <= 0;
         $('[data-do="on"]').disabled = at < 0 || at >= C.MISSIONS.length - 1;
         $('[data-do="bench"]').classList.toggle('on', !!mission.bench);
@@ -522,7 +529,7 @@ const Circuit = (function () {
 
       // ---- a task done ----
       const win = () => {
-        won = true;
+        won = true; wins += 1;
         mine.done[mission.id] = 1; save();
         ghost = null;
         ctx.sound(true);
@@ -633,14 +640,17 @@ const Circuit = (function () {
         clear: () => { remember(); board = mission.bench ? C.blank() : C.startOf(mission); sel = null; shownFor = null; bump(); showPart(); },
         idea: () => { if (mission.bench) return; ghost = ghost ? null : C.idea(mission); refresh(); if (ghost) note('One idea, in dashes.'); },
         numbers: () => { if (forced()) return; mine.numbers = !mine.numbers; save(); refresh(); showPart(); },
-        done: () => ctx.finish(C.score(mine.done, ctx.level)),
+        hear: () => { ctx.say(won ? mission.why : mission.tip); },
+        done: () => { finished = true; ctx.finish(C.score(mine.done, ctx.level)); },
       };
       root.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => act[b.dataset.do]()));
 
       // ---- the board, alive ----
       const loop = now => {
         if (gone) return;
+        if (!ctx.alive()) { sound(false); return; }        // the game is over: its end is on the screen
         frame = requestAnimationFrame(loop);
+        if (lastTime && now - lastTime < (document.documentElement.classList.contains('lite') ? 30 : 14)) return;      // 60 times a second is plenty; 30 on a screen that is saving its strength
         const dt = Math.min(0.05, lastTime ? Math.max(0.001, (now - lastTime) / 1000) : 0.016);
         lastTime = now; t += dt;
         const steps = board.parts.some(p => p.kind === 'cap') ? Math.max(1, Math.min(12, Math.round(dt / C.DT))) : 1;
@@ -652,7 +662,8 @@ const Circuit = (function () {
           if (Math.abs(i) > 5e-5) p.ph = (p.ph || 0) + Math.sign(i) * Math.min(200, 110 * Math.sqrt(Math.abs(i))) * dt;
           if (p.kind === 'fan') p.spin = (p.spin || 0) + Math.max(-40, Math.min(40, 62 * i)) * dt;
         });
-        sound(C.buzzing(board));
+        buzzing = C.buzzing(board) ? buzzing + dt : 0;      // a buzzer left on is heard for a few seconds, then only seen
+        sound(buzzing > 0 && buzzing < BUZZ_FOR);
         if (dirty || now - lastCheck > 250) { lastCheck = now; dirty = false; check(); showPart(); }
         paint(pen, canvas.width / W, board, { t, numbers: numbers(), sel, ghost, path, tool });
       };
