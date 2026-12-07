@@ -38,6 +38,40 @@ than the glass; All games closes its tiles up instead, a step at a time (smaller
 more tile across, then the word under the name goes and a waiting game keeps only its lock),
 until every game fits.
 
+## Badges, and the ticker
+
+Along the bottom of the games runs a ticker: this week's new badges and new personal bests, then
+the household's best score in each game, who holds it and its stars. It scrolls slowly (not at
+all on a screen that asks for less motion), and on the wall it gives way before a shelf would
+have to scroll.
+
+**Badges** are on the Trophies page: its title bar has **Scores** and **Badges**. There are 39,
+in six groups, each with its own colour round the picture:
+
+| Group | Badges for |
+|---|---|
+| Getting going | games finished (1, 10, 50, 100), different games played (5, 15, 25) |
+| Stars | a first star, three stars, 50 and 200 stars, a hundred (once, ten times), three stars in a game that once gave none, one game played ten times |
+| Subjects | fifteen stars in each subject; a star in every subject |
+| Day by day | three and seven days in a row, eight games in one day, twenty days |
+| Game by game | a board game won every round, bridges in the hall of fame (1, 8), five doodles kept, a tune kept, the weather guess won, half of Circuit Builder's tasks, three stars in Name That! and in Trace It |
+| Cryptid Corner | case files filed (1, 10), the professor's friends met (1, 5, 12) |
+
+The earned ones are in colour with a tick; the others are grey, with a bar for how far along. A
+tap on one says what it is for. On the wall the page is one screen: the badges close up where it
+would be taller, and at the last only their pictures are left (a tap still says them).
+
+They are worked out on the server (`badges.py`) from what it keeps already: every game finished
+(`game_plays`), the bridges in the hall of fame, the doodles and tunes kept, the weather guesses
+won. So a badge added later counts everything played before it. A star is what the end of a game
+shows (30 is one, 60 two, 90 three), and a game counts for the subject it is shelved under. Once
+earned a badge stays earned (`game_badges`, stamped with the time). The end of a game shows and
+says the badges that game earned (in a game for several, each player's, by name), and so the
+next game says one earned elsewhere (a doodle kept, a weather guess won). The first time a
+player's badges are looked at, what they had done before is stamped quietly: it is not
+announced, and the ticker does not list it. Cryptid Corner's two counts start once the server
+keeps its case files; until then those badges wait.
+
 ## The games
 
 Eight are made for learning, and get harder level by level:

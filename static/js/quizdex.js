@@ -551,6 +551,7 @@ const QuizDex = (function () {
         <div class="qd-shelves" role="tablist">${shelves.map(([key, icon, name]) =>
           `<button class="qd-shelf ${key === shelf ? 'on' : ''}" role="tab" aria-selected="${key === shelf}" data-shelf="${key}"><span aria-hidden="true">${icon}</span> ${_esc(name)}</button>`).join('')}</div>
         <div class="qd-tiles${all ? ' all' : ''}">${shelfGames().map(g => tile(g, all)).join('')}</div>
+        <div class="qd-ticker-box"><div class="qd-ticker" role="marquee" aria-label="Best scores and news"><div class="qd-ticker-run"></div></div></div>
       </div>
       <div id="game-top" class="qd-top" hidden></div>
       <div id="game-stage"></div>`;
@@ -560,18 +561,56 @@ const QuizDex = (function () {
     fitShelf(view, el.querySelector('.qd-tiles'));
     view.scrollTop = 0;
     who();
+    ticker(el.querySelector('.qd-ticker'));
     if (padWanted) { padWanted = false; if (guard && guard.mode() === 'learn' && guard.shut()) drawPad(); }
   }
 
   /** On the wall a shelf of games is one screen: where it is taller, the tiles' small print is cut to four lines, then three, then two, then left out.
-   *  All games has no small print: its tiles close up instead (smaller pictures, then the word or two under the name go). */
+   *  All games has no small print: its tiles close up instead (smaller pictures, then the word or two under the name go).
+   *  The ticker under the shelf gives way before the shelf would scroll. */
   function fitShelf(view, tiles) {
     if (!tiles || !document.documentElement.classList.contains('wall')) return;
-    const all = tiles.classList.contains('all');
-    for (const tight of all ? ['', 'snug1', 'snug2', 'snug3', 'snug4', 'snug5'] : ['', 'tight4', 'tight3', 'tight2', 'tight0']) {
-      tiles.className = 'qd-tiles' + (all ? ' all' : '') + (tight ? ' ' + tight : '');
-      if (view.scrollHeight <= view.clientHeight + 1) break;
-    }
+    const all = tiles.classList.contains('all'), strip = view.querySelector('.qd-ticker-box');
+    const fit = () => {
+      for (const tight of all ? ['', 'snug1', 'snug2', 'snug3', 'snug4', 'snug5'] : ['', 'tight4', 'tight3', 'tight2', 'tight0']) {
+        tiles.className = 'qd-tiles' + (all ? ' all' : '') + (tight ? ' ' + tight : '');
+        if (view.scrollHeight <= view.clientHeight) return true;
+      }
+      return false;
+    };
+    if (strip) strip.classList.remove('gone');
+    if (!fit() && strip) { strip.classList.add('gone'); fit(); }
+  }
+
+  // ---- the ticker under the games: the household's best in each game, and this week's news ----
+  let tickerKept = null, tickerAt = 0;                           // what /api/game/top said, and when (a minute is fresh enough)
+  function tickerNews() {
+    if (tickerKept && Date.now() - tickerAt < 60000) return Promise.resolve(tickerKept);
+    return fetch('/api/game/top').then(r => r.json())
+      .then(d => { tickerKept = d && typeof d === 'object' && !d.error ? d : null; tickerAt = Date.now(); return tickerKept; })
+      .catch(() => tickerKept);
+  }
+  /** What the ticker says, piece by piece: this week's new badges and new bests first, then the best in each game (in the order of All games). */
+  function tickerLines(d) {
+    const named = id => { const g = games.find(x => x.id === id); return g ? `${g.icon} ${g.title}` : (GAME_LABELS[id] || id); };
+    const order = everyGame().map(g => g.id), at = id => (order.indexOf(id) < 0 ? order.length : order.indexOf(id));
+    const out = [];
+    (d.badges || []).forEach(b => out.push(`🏅 ${b.name} earned ${b.emoji} ${b.title}`));
+    (d.bests || []).forEach(b => out.push(`🎉 ${b.name}: a new best in ${named(b.game)}, ${Math.round(b.score)}`));
+    (d.best || []).slice().sort((a, b) => at(a.game) - at(b.game))
+      .forEach(b => out.push(`🏆 ${named(b.game)}: ${b.name} ${'★'.repeat(starsOf(b.score))} ${Math.round(b.score)}`.replace(/  +/g, ' ')));
+    return out;
+  }
+  async function ticker(box) {
+    if (!box) return;
+    const d = await tickerNews();
+    if (!box.isConnected) return;
+    const lines = d ? tickerLines(d) : [];
+    const once = (lines.length ? lines : ['🏆 Finish a game, and your best score goes up here']).map(t => `<span>${_esc(t)}</span>`).join('');
+    const run = box.querySelector('.qd-ticker-run');
+    run.innerHTML = `<div>${once}</div><div aria-hidden="true">${once}</div>`;          // twice over, so that it runs round without a gap
+    run.style.animationDuration = Math.max(20, Math.round(run.firstElementChild.scrollWidth / 45)) + 's';   // about 45 pixels a second, however long
+    box.classList.add('on');
   }
 
   // ---- the game screen ------------------------------------------------------------------
@@ -804,11 +843,11 @@ const QuizDex = (function () {
     const sides = now.sides, played = now.game;
     now.over = true;
     flush();
-    const got = [];                                               // game time, where this is a learning game
+    const got = [], kept = [];                                    // game time, where this is a learning game; the scores, as they are kept
     sides.forEach((s, i) => {
       const top = Array.isArray(most) ? most[i] : most, score = clamp(0, 100, Math.round(100 * totals[i] / Math.max(1, top)));
       if (!s.card) return;
-      post('/api/game/score', { name: s.name, game, score }).catch(() => { /* shown all the same */ });
+      kept.push(keepScore(s.name, game, score));
       got.push(...reward(played, [s.name], Math.max(sides.length > 1 ? 1 : 0, starsOf(score))));      // (whoever played a game to its end with others has a star at least)
     });
     if (!stage || now !== mine) return;
@@ -835,9 +874,26 @@ const QuizDex = (function () {
     const act = { again: () => play(played.id, sidesFor(played, sides.map(s => s.name))), pair: () => play(played.id), hub: showHub };
     stage.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => act[b.dataset.do]()));
     Sfx.win();
-    Speak.say(cheer);
+    announceBadges(kept, Promise.resolve(Speak.say(cheer)), mine);
     const view = document.getElementById('view-games');
     if (view) view.scrollTop = 0;
+  }
+
+  /** A player's score kept. What it earned comes back: { name, badges } (null where it could not be kept). */
+  function keepScore(name, game, score) {
+    return post('/api/game/score', { name, game, score }).then(r => r.json())
+      .then(d => ({ name, badges: d && Array.isArray(d.badges) ? d.badges : [] })).catch(() => null);
+  }
+  /** The end of a game for several: once their scores are kept, the badges they earned are shown, and said after the cheer. */
+  function announceBadges(kept, cheered, mine) {
+    Promise.all(kept).then(all => {
+      tickerKept = null;                                          // (the ticker has news)
+      const stage = document.getElementById('game-stage'), html = badgesWon(all, true);
+      if (!html || !stage || now !== mine) return;
+      const next = stage.querySelector('.qd-over-next');
+      if (next) next.insertAdjacentHTML('beforebegin', html);
+      cheered.then(ok => { if (ok && now === mine) Speak.say(badgeWords(all, true)); });
+    });
   }
 
   /** The end of a game for two: who won, and each player's share of the rounds kept as a score. */
@@ -849,11 +905,11 @@ const QuizDex = (function () {
     now.over = true;
     flush();
     rounds = Math.max(1, rounds);
-    const got = [];                                               // game time, where this is a learning game
+    const got = [], kept = [];                                    // game time, where this is a learning game; the scores, as they are kept
     sides.forEach((s, i) => {
       const score = clamp(0, 100, Math.round(100 * wins[i] / rounds));
       if (!s.card) return;
-      post('/api/game/score', { name: s.name, game, score }).catch(() => { /* shown all the same */ });
+      kept.push(keepScore(s.name, game, score));
       got.push(...reward(played, [s.name], Math.max(1, starsOf(score))));      // (whoever played it to its end has a star at least)
     });
     if (!stage || now !== mine) return;
@@ -877,7 +933,7 @@ const QuizDex = (function () {
     const act = { again: () => play(played.id, sidesFor(played, sides.map(s => s.name))), pair: () => play(played.id), hub: showHub };
     stage.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => act[b.dataset.do]()));
     Sfx.win();
-    Speak.say(cheer);
+    announceBadges(kept, Promise.resolve(Speak.say(cheer)), mine);
     const view = document.getElementById('view-games');
     if (view) view.scrollTop = 0;
   }
@@ -970,10 +1026,14 @@ const QuizDex = (function () {
     // the stars of a learning game are game time (a game that has tasks has said so itself, task by task)
     const pays = !!played && !played.tasks && kindOf(played) === 'learn' && !!card() && !!keeper() && keeper().mode() === 'learn';
     const got = pays ? reward(played, [_player], stars)[0] : null;
-    let best = false;
+    let best = false, earned = [];
     if (card()) {
-      try { best = !!(await (await post('/api/game/score', { name: _player, game, score })).json()).personal_best; }
-      catch (e) { /* the score is shown all the same */ }
+      try {
+        const kept = await (await post('/api/game/score', { name: _player, game, score })).json();
+        best = !!kept.personal_best;
+        earned = Array.isArray(kept.badges) ? kept.badges : [];  // badges this game earned
+      } catch (e) { /* the score is shown all the same */ }
+      tickerKept = null;                                          // (the ticker has news)
     }
     if (!stage || now !== mine) return;                          // the player left while the score was being kept
     const cheer = stars === 3 ? 'Brilliant!' : (stars === 2 ? 'Well done!' : (stars === 1 ? 'Good try!' : 'Keep going!'));
@@ -991,6 +1051,7 @@ const QuizDex = (function () {
         <div class="qd-over-score">${score}<small> / 100</small></div>
         <div class="qd-over-who">${_esc(_player)}${best ? ' · <b>a new best!</b>' : ''}</div>
         ${got ? timeLine([got]) : (pays ? '<div class="qd-over-time none">No star this time, so no game time. Have another go!</div>' : '')}
+        ${badgesWon([{ name: _player, badges: earned }])}
         <div class="qd-over-next">
           ${played && now ? '<button class="quiz-big" data-do="again">Play again</button>' : ''}
           ${alone ? '<button class="quiz-big plain" data-do="pair">Change players</button>' : ''}
@@ -1001,10 +1062,29 @@ const QuizDex = (function () {
       </div>`;
     const act = { again: () => play(played.id, alone ? sidesFor(played, [alone]) : undefined), pair: () => play(played.id), harder: () => harder(1), easier: () => harder(-1), hub: showHub };
     stage.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => act[b.dataset.do]()));
-    if (stars >= 2) Sfx.win(); else Sfx.tap();
-    Promise.resolve(Speak.say(cheer + (best ? ' A new best!' : ''))).then(said => { if (said && got && got.minutes > 0 && now === mine) Speak.say(gained(got.minutes) + '.'); });
+    if (stars >= 2 || earned.length) Sfx.win(); else Sfx.tap();
+    inTurn([cheer + (best ? ' A new best!' : ''), got && got.minutes > 0 ? gained(got.minutes) + '.' : '', badgeWords([{ name: _player, badges: earned }])], () => now === mine);
     const view = document.getElementById('view-games');
     if (view) view.scrollTop = 0;
+  }
+
+  /** Lines said one after another: each only once the one before has been said to its end, and while `still()`. */
+  function inTurn(lines, still) {
+    lines.filter(Boolean).reduce((before, line, i) => before.then(ok => (ok && (i === 0 || still()) ? Speak.say(line) : false)), Promise.resolve(true));
+  }
+  /** New badges on the screen at the end of a game: [{ name, badges }] (each player's name with them where `named`). '' where there are none. */
+  function badgesWon(list, named) {
+    const won = (list || []).filter(x => x && Array.isArray(x.badges) && x.badges.length);
+    if (!won.length) return '';
+    return `<div class="qd-over-badges"><b class="qd-over-badges-head">🏅 ${won.reduce((n, x) => n + x.badges.length, 0) > 1 ? 'New badges!' : 'A new badge!'}</b>${won.map(x => x.badges.map(b =>
+      `<div class="qd-over-badge"><span aria-hidden="true">${_esc(b.emoji)}</span><b>${named ? _esc(x.name) + ': ' : ''}${_esc(b.title)}</b><small>${_esc(b.what)}</small></div>`).join('')).join('')}</div>`;
+  }
+  /** What is said about them: "A new badge: Three Stars!"; with names, "Kid 1 has a new badge: Explorer!". */
+  function badgeWords(list, named) {
+    const won = (list || []).filter(x => x && Array.isArray(x.badges) && x.badges.length);
+    const titles = x => x.badges.map(b => String(b.title).replace(/!+$/, ''));
+    const and = t => (t.length > 1 ? t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] : t[0]);
+    return won.map(x => (named ? `${x.name} has ${x.badges.length > 1 ? 'new badges' : 'a new badge'}` : (x.badges.length > 1 ? 'New badges' : 'A new badge')) + `: ${and(titles(x))}!`).join(' ');
   }
 
   // ---- Players ------------------------------------------------------------------------------
@@ -1086,6 +1166,8 @@ const QuizDex = (function () {
     const el = document.getElementById('qd-trophies');
     if (!el) return;
     await refresh();
+    trophyModes();
+    if (trophyTab === 'badges') return showBadges(el);
     const starsOf = s => (s >= 90 ? 3 : (s >= 60 ? 2 : (s >= 30 ? 1 : 0)));
     const ids = [];
     games.forEach(g => { if (cards.some(c => (c.best || {})[g.id] != null)) ids.push(g.id); });
@@ -1115,6 +1197,66 @@ const QuizDex = (function () {
       `<div class="dex-section-title">${title}</div>${table(list.map(row).join(''))}`).join('') +
       `<div class="dex-section-title">Altogether</div>${table(foot('Games played', 'plays') + foot('Spotter calls', 'credits') + foot('Weather wins', 'wx_wins'))}
        <div class="qd-note">Best score out of 100 in each game. A gold square is the family's best.</div>`;
+  }
+
+  // ---- Badges (on the Trophies page): every badge there is, the ones a player has earned in colour ----
+  let trophyTab = 'scores';          // the Trophies page shows the best scores, or the badges
+  let badgesOf = null;               // whose badges are being looked at
+  let badgeTurn = 0;                 // the last badges asked for (an older answer that comes late is not drawn)
+  /** The two buttons in the Trophies page's title bar, and the line under its title. */
+  function trophyModes() {
+    const box = document.getElementById('qd-trophy-modes'), sub = document.getElementById('qd-trophies-sub');
+    if (sub) sub.textContent = trophyTab === 'badges' ? 'Badges to collect' : 'Best scores, game by game';
+    if (!box) return;
+    box.innerHTML = [['scores', '🏆', 'Scores'], ['badges', '🏅', 'Badges']].map(([key, icon, name]) =>
+      `<button class="qd-tab ${key === trophyTab ? 'on' : ''}" role="tab" aria-selected="${key === trophyTab}" data-trophies="${key}"><span aria-hidden="true">${icon}</span> ${name}</button>`).join('');
+    box.querySelectorAll('[data-trophies]').forEach(b => b.addEventListener('click', () => {
+      if (trophyTab === b.dataset.trophies) return;
+      trophyTab = b.dataset.trophies;
+      Sfx.tap();
+      showTrophies();
+    }));
+  }
+  async function showBadges(el) {
+    if (!badgesOf || !cards.some(c => c.name === badgesOf)) badgesOf = card() ? _player : ((cards[0] || {}).name || '');
+    const mine = ++badgeTurn;
+    let got = null;
+    try { got = badgesOf ? await (await fetch('/api/game/badges?name=' + encodeURIComponent(badgesOf))).json() : null; } catch (e) { got = null; }
+    if (mine !== badgeTurn || trophyTab !== 'badges') return;
+    const list = got && Array.isArray(got.badges) ? got.badges : [];
+    const earned = list.filter(b => b.earned).length;
+    const line = list.length ? `${_esc(badgesOf)}: ${earned} of ${list.length} badges` : 'No badges to show yet';
+    el.innerHTML = `
+      <div class="qd-chips">${cards.map(c => `<button class="qd-chip ${c.name === badgesOf ? 'on' : ''}" data-badges-of="${_esc(c.name)}" style="--mine:${colour(c)}"><span class="qd-av">${avatar(c)}</span>${_esc(c.name)}</button>`).join('')}</div>
+      <div class="qd-badge-line" aria-live="polite"><b>${line}</b><span>Tap a badge to hear what it is for.</span></div>
+      <div class="qd-badges">${list.map((b, i) => `
+        <button class="qd-badge g-${_esc(b.group)} ${b.earned ? 'got' : ''}" data-badge="${i}" aria-label="${_esc(b.title)}${b.earned ? ', earned' : ''}">
+          <span class="qd-badge-icon" aria-hidden="true">${_esc(b.emoji)}</span><b${String(b.title).length >= 16 ? ' class="long"' : ''}>${_esc(b.title)}</b>
+          ${b.earned ? '' : `<i class="qd-badge-bar" aria-hidden="true"><i style="width:${Math.round(100 * Math.min(1, (Number(b.have) || 0) / Math.max(1, Number(b.need) || 1)))}%"></i></i>`}
+        </button>`).join('')}</div>`;
+    el.querySelectorAll('[data-badges-of]').forEach(b => b.addEventListener('click', () => { badgesOf = b.dataset.badgesOf; Sfx.tap(); showTrophies(); }));
+    const say = el.querySelector('.qd-badge-line');
+    el.querySelectorAll('[data-badge]').forEach(b => b.addEventListener('click', () => {
+      const one = list[Number(b.dataset.badge)];
+      if (!one) return;
+      el.querySelectorAll('.qd-badge.picked').forEach(x => x.classList.remove('picked'));
+      b.classList.add('picked');
+      const when = one.earned && one.at ? new Date(one.at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
+      const how = one.earned ? (when ? `Earned on ${when}.` : 'Earned!') : `${Math.min(one.have, one.need)} of ${one.need} so far.`;
+      say.innerHTML = `<b>${_esc(one.emoji)} ${_esc(one.title)}</b><span>${_esc(one.what)} ${_esc(how)}</span>`;
+      Speak.unlock();
+      Speak.say(`${String(one.title).replace(/!+$/, '')}. ${one.what}${one.earned ? ' You have it!' : ''}`);
+    }));
+    requestAnimationFrame(() => fitBadges(el.querySelector('.qd-badges')));       // (after the page splitter has put the view back as it was)
+  }
+  /** On the wall the badges are one screen: where they would be taller, they close up, and at the last their names go (a tap still says them). */
+  function fitBadges(grid) {
+    const view = document.getElementById('view-qd-trophies');
+    if (!grid || !view || !grid.isConnected || !document.documentElement.classList.contains('wall')) return;
+    for (const tight of ['', 'snug1', 'snug2', 'snug3']) {
+      grid.className = 'qd-badges' + (tight ? ' ' + tight : '');
+      if (view.scrollHeight <= view.clientHeight) break;
+    }
   }
 
   // ---- Progress: what a player has practised ---------------------------------------------------------
@@ -1204,6 +1346,7 @@ const QuizDex = (function () {
     _games: games, _now: () => now, _stepTo: stepTo, _tiers: tiers, _gameLevel: gameLevel, _cards: () => cards,
     /** The games a shelf shows, by id (for the tests). */
     _shelf: key => { const was = shelf; shelf = key; try { return shelfGames().map(g => g.id); } finally { shelf = was; } },
+    _tickerLines: tickerLines, _badgeWords: badgeWords, _badgesWon: badgesWon,
     _colourKey: colourKey, _sidesFor: sidesFor, _skillOf: skillOf, _setSkill: setSkill,
   };
 })();

@@ -36,7 +36,9 @@ other screen is affected. To switch it off again, open the main page with `?wall
   single long lists still scroll: the collections, the storm log, the day's roster.
 - **A shelf of games is one screen.** Where a shelf would be taller than the glass its tiles
   lose their small print a line at a time; **All games** (every game at once) closes its tiles
-  up instead, step by step, until all of them fit (`fitShelf()` in `static/js/quizdex.js`).
+  up instead, step by step, until all of them fit (`fitShelf()` in `static/js/quizdex.js`). The
+  ticker of best scores along the bottom is the first thing to go where even that is not enough.
+  The badges on the Trophies page close up the same way (`fitBadges()`).
 - **The live view is a frame** on a screen hung upright: the list is as tall as what is in it
   and the map has the rest (never less than 300 high). On a busy day the cards close up to
   two lines each, and only when even those do not fit does the list scroll inside itself.

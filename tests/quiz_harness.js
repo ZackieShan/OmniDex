@@ -56,6 +56,16 @@ run(js('boardgames.js'));
 
   out.games = QD._games.map(g => ({ id: g.id, subject: g.subject, min: g.min, max: g.max, steps: g.steps || null, classic: !!g.classic, two: !!g.two, solo: !!g.solo }));
   out.allShelf = QD._shelf('all');                       // the All games shelf, in its order
+  // badges: what the end of a game says about them, and what the ticker under the games says
+  out.badges = {
+    one: QD._badgeWords([{ name: 'Kid 1', badges: [{ title: 'Three Stars!' }] }]),
+    two: QD._badgeWords([{ name: 'Kid 1', badges: [{ title: 'First Game' }, { title: 'First Star' }, { title: 'Perfect!' }] }]),
+    named: QD._badgeWords([{ name: 'Kid 1', badges: [{ title: 'Explorer' }] }, { name: 'Kid 2', badges: [] }, null, { name: 'Kid 3', badges: [{ title: 'First Game' }, { title: 'Perfect!' }] }], true),
+    none: QD._badgeWords([{ name: 'Kid 1', badges: [] }]) + '|' + QD._badgesWon([{ name: 'Kid 1', badges: [] }]),
+    shown: QD._badgesWon([{ name: 'Kid <1>', badges: [{ title: 'Explorer', emoji: '🧭', what: 'Play five different games.' }] }], true),
+    ticker: QD._tickerLines({ best: [{ game: 'words', name: 'Kid 2', score: 61 }, { game: 'sounds', name: 'Kid 1', score: 95 }, { game: 'math', name: 'Kid 1', score: 12 }],
+      bests: [{ name: 'Kid 2', game: 'words', score: 61.4 }], badges: [{ name: 'Kid 1', emoji: '🌟', title: 'Three Stars!' }] }),
+  };
 
   // ---- the games for two: what each level is handed ----
   const DG = globalThis.DuelGames;

@@ -410,6 +410,11 @@ class Database:
                 id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, creature TEXT NOT NULL,
                 friend TEXT NOT NULL DEFAULT '', found REAL NOT NULL, case_json TEXT NOT NULL, at REAL NOT NULL)""")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_cryptid_found ON cryptid_cases(name, found)")
+            # QuizDex badges (badges.py): when each player earned each badge. `quiet`: stamped the
+            # first time the player's badges were looked at, for what they had done before (not news).
+            conn.execute("""CREATE TABLE IF NOT EXISTS game_badges (
+                name TEXT NOT NULL, id TEXT NOT NULL, at REAL NOT NULL, quiet INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (name, id))""")
 
             # One-time migrations keyed on PRAGMA user_version.
             ver = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -2170,6 +2175,84 @@ class Database:
         with self._transaction() as conn:
             rows = conn.execute("SELECT name, COUNT(*) AS c, COUNT(DISTINCT NULLIF(friend, '')) AS f FROM cryptid_cases GROUP BY name").fetchall()
         return {r["name"]: {"cases": r["c"], "friends": r["f"]} for r in rows}
+
+    # -- QuizDex badges (badges.py), and the ticker under the games -----------------
+
+    def game_badge_rows(self, name: str) -> Tuple[List[Tuple[str, float, float]], Dict[str, int]]:
+        """What one player's badges are worked out from: every game they finished, as
+        (game, score, when), in the order played; and how many of the other kept things are
+        theirs. (Cryptid Corner's two counts join these when its cabinet keeps case files.)"""
+        with self._transaction() as conn:
+            plays = [(r["game"], r["score"], r["played_at"]) for r in conn.execute(
+                "SELECT game, score, played_at FROM game_plays WHERE name = ? ORDER BY played_at, id", (name,)).fetchall()]
+
+            def how_many(sql: str) -> int:
+                return int(conn.execute(sql, (name,)).fetchone()[0] or 0)
+            kept = {"doodles": how_many("SELECT COUNT(*) FROM doodles WHERE name = ?"),
+                    "tunes": how_many("SELECT COUNT(*) FROM tunes WHERE name = ?"),
+                    "bridges": how_many("SELECT COUNT(*) FROM bridge_fame WHERE name = ? AND loads > 0"),
+                    "wx_wins": how_many("SELECT COUNT(*) FROM wx_guesses WHERE name = ? AND won = 1"),
+                    "cryptid_cases": 0, "cryptid_friends": 0}
+        return plays, kept
+
+    def game_badges_earned(self, name: str) -> Dict[str, Dict[str, Any]]:
+        """The badges stamped for a player: id -> {at, quiet}."""
+        with self._transaction() as conn:
+            return {r["id"]: {"at": r["at"], "quiet": bool(r["quiet"])} for r in conn.execute(
+                "SELECT id, at, quiet FROM game_badges WHERE name = ?", (name,)).fetchall()}
+
+    def stamp_game_badges(self, name: str, ids: List[str], quiet: bool = False) -> List[str]:
+        """Stamp these badges as earned now, those not stamped already. Returns the ones that were new."""
+        now, new = time.time(), []
+        with self._transaction() as conn:
+            for badge in ids:
+                if conn.execute("INSERT OR IGNORE INTO game_badges (name, id, at, quiet) VALUES (?,?,?,?)",
+                                (name, badge, now, 1 if quiet else 0)).rowcount:
+                    new.append(badge)
+        return new
+
+    def recent_game_badges(self, names: List[str], since: float, most: int = 12) -> List[Dict[str, Any]]:
+        """Badges earned since then by these players (not the quiet ones), newest first."""
+        if not names:
+            return []
+        marks = ",".join("?" * len(names))
+        with self._transaction() as conn:
+            return [{"name": r["name"], "id": r["id"], "at": r["at"]} for r in conn.execute(
+                f"SELECT name, id, at FROM game_badges WHERE quiet = 0 AND at >= ? AND name IN ({marks}) ORDER BY at DESC LIMIT ?",
+                (since, *names, max(1, int(most)))).fetchall()]
+
+    def game_best_holders(self, names: List[str]) -> List[Dict[str, Any]]:
+        """Each game's best score among these players, and who got it first: [{game, name, score, at}]."""
+        if not names:
+            return []
+        marks = ",".join("?" * len(names))
+        with self._transaction() as conn:
+            rows = conn.execute(f"SELECT name, game, score, played_at FROM kid_scores WHERE name IN ({marks}) "
+                                "ORDER BY game, score DESC, played_at ASC", tuple(names)).fetchall()
+        out: Dict[str, Dict[str, Any]] = {}
+        for r in rows:
+            out.setdefault(r["game"], {"game": r["game"], "name": r["name"], "score": r["score"], "at": r["played_at"]})
+        return list(out.values())
+
+    def game_new_bests(self, names: List[str], since: float, most: int = 12) -> List[Dict[str, Any]]:
+        """Personal bests beaten since then: a game finished with a higher score than that player
+        had ever got in it before (a first go is not one). Newest first: [{name, game, score, was, at}]."""
+        if not names:
+            return []
+        marks = ",".join("?" * len(names))
+        with self._transaction() as conn:
+            rows = conn.execute(f"SELECT name, game, score, played_at FROM game_plays WHERE name IN ({marks}) "
+                                "ORDER BY played_at, id", tuple(names)).fetchall()
+        best: Dict[Tuple[str, str], float] = {}
+        out: List[Dict[str, Any]] = []
+        for r in rows:
+            key, score = (r["name"], r["game"]), float(r["score"])
+            was = best.get(key)
+            if was is not None and score > was and r["played_at"] >= since:
+                out.append({"name": r["name"], "game": r["game"], "score": score, "was": was, "at": r["played_at"]})
+            if was is None or score > was:
+                best[key] = score
+        return out[::-1][:max(1, int(most))]
 
     # -- Bridge Builder's hall of fame ---------------------------------------
 

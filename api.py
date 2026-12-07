@@ -2085,7 +2085,71 @@ async def api_game_score(request: Request) -> Dict[str, Any]:
         return {"error": "bad request"}
     if not (0.0 <= score <= 100.0):                      # also turns away NaN and infinity
         return {"error": "bad score"}
-    return {"ok": True, "personal_best": _db.log_game_score(name, game, score)}
+    try:
+        _badges_before(name)                             # what was done before badges were kept is not news
+    except Exception as e:                               # (a score is never lost over a badge)
+        logger.warning("badges before a score: %s", type(e).__name__)
+    best = _db.log_game_score(name, game, score)
+    try:
+        earned = _badges_new(name)                       # what this game earned: the end of the game says so
+    except Exception as e:
+        logger.warning("badges after a score: %s", type(e).__name__)
+        earned = []
+    return {"ok": True, "personal_best": best, "badges": earned}
+
+
+# ---- QuizDex badges (badges.py), and the ticker under the games ------------------------------------
+import badges as badges_module  # noqa: E402
+
+TICKER_DAYS = 7                 # how long a new best or a new badge is news on the ticker
+
+
+def _badge_stats(name: str) -> Dict[str, int]:
+    plays, kept = _db.game_badge_rows(name)
+    return badges_module.count(plays, kept)
+
+
+def _badges_before(name: str) -> Dict[str, Dict[str, Any]]:
+    """The first time a player's badges are looked at, what they had done already is stamped
+    quietly: it is not news (no game end says it, the ticker does not list it). Returns what is stamped."""
+    earned = _db.game_badges_earned(name)
+    if "_before" not in earned:
+        _db.stamp_game_badges(name, badges_module.unlocked(_badge_stats(name)) + ["_before"], quiet=True)
+        earned = _db.game_badges_earned(name)
+    return earned
+
+
+def _badges_new(name: str) -> List[Dict[str, Any]]:
+    """The badges a player has earned since their badges were last stamped: stamped now, and
+    handed back to be shown and said."""
+    earned = _db.game_badges_earned(name)
+    new = _db.stamp_game_badges(name, [b for b in badges_module.unlocked(_badge_stats(name)) if b not in earned])
+    return [one for one in (badges_module.one(b) for b in new) if one]
+
+
+@app.get("/api/game/badges")
+def api_game_badges(name: str = "") -> Dict[str, Any]:
+    """One player's badges: every badge, earned or how far along, in the order they are shown."""
+    if name not in FAMILY:
+        return {"error": "unknown name"}
+    # (a badge stamped quietly has no day it was earned on: it was earned some time before)
+    earned = {k: (None if v["quiet"] else v["at"]) for k, v in _badges_before(name).items() if not k.startswith("_")}
+    shown = badges_module.compute(_badge_stats(name), earned)
+    return {"name": name, "badges": shown, "earned": sum(1 for b in shown if b["earned"]), "total": len(shown),
+            "groups": [list(g) for g in badges_module.GROUPS]}
+
+
+@app.get("/api/game/top")
+def api_game_top() -> Dict[str, Any]:
+    """What the ticker under the games says: the household's best in each game and who holds it,
+    and this week's news: personal bests beaten, badges earned."""
+    since = time.time() - TICKER_DAYS * 86400
+    news = []
+    for row in _db.recent_game_badges(FAMILY, since):
+        one = badges_module.one(row["id"])
+        if one:
+            news.append(dict(one, name=row["name"], at=row["at"]))
+    return {"best": _db.game_best_holders(FAMILY), "bests": _db.game_new_bests(FAMILY, since), "badges": news}
 
 
 # ---- Bridge Builder's hall of fame ---------------------------------------------------------------

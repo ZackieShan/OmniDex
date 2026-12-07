@@ -92,6 +92,29 @@
 #view-games .qd-tiles.all.snug5 .qd-tile.held::after { content: '🔒'; position: absolute; top: 2px; right: 3px; font-size: 11px; line-height: 1; }
 #view-games .qd-tiles.all.snug5 .qd-tile.mini { border-radius: 10px; border-top-width: 3px; }
 
+/* ---- the ticker under the games: the best in each game and this week's news, scrolling slowly.
+   The games page is a column, so that the ticker sits along its bottom however few games there are;
+   on the wall it goes before a shelf would scroll (fitShelf() in quizdex.js). ---- */
+#view-games.active:not(.in-game) { display: flex; flex-direction: column; }
+#view-games:not(.in-game) #games-content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+#view-games:not(.in-game) .qd-hub { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.qd-ticker-box { flex: 0 0 auto; margin-top: auto; padding-top: 10px; }
+.qd-ticker-box.gone { display: none; }
+.qd-ticker {
+  position: relative; height: 34px; overflow: hidden;
+  border-radius: 17px; border: 1px solid rgba(255,203,5,0.3); background: #12161c;
+}
+.qd-ticker::before, .qd-ticker::after { content: ''; position: absolute; top: 0; bottom: 0; width: 26px; z-index: 1; pointer-events: none; }
+.qd-ticker::before { left: 0; background: linear-gradient(90deg, #12161c, rgba(18,22,28,0)); }
+.qd-ticker::after { right: 0; background: linear-gradient(270deg, #12161c, rgba(18,22,28,0)); }
+.qd-ticker-run { display: flex; width: max-content; height: 100%; opacity: 0; animation: qd-ticker 60s linear infinite; }
+.qd-ticker.on .qd-ticker-run { opacity: 1; transition: opacity 0.4s; }
+.qd-ticker-run > div { display: flex; align-items: center; }
+.qd-ticker-run span { padding: 0 26px 0 0; white-space: nowrap; font-size: 14px; font-weight: 700; color: var(--text-bright); }
+.qd-ticker-run span::after { content: '·'; padding-left: 26px; color: var(--accent-yellow); }
+@keyframes qd-ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .qd-ticker-run { animation: none; } }
+
 /* ---- a game being played: the hub goes, the game has the whole view ---- */
 #view-games.in-game .qd-header, #view-games.in-game .qd-hub { display: none; }
 #view-games:not(.in-game) #game-top, #view-games:not(.in-game) #game-stage { display: none; }
@@ -605,6 +628,19 @@
 .qd-over-who { font-size: 15px; color: var(--text); margin-bottom: 18px; }
 .qd-over-who b { color: var(--accent-green); }
 .qd-over-next { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+/* a badge the game earned (or, at the end of a game for several, each player's) */
+.qd-over-badges { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 8px; margin: -4px auto 16px; max-width: 600px; }
+.qd-over.duel .qd-over-badges { margin-top: 12px; }
+.qd-over-badges-head { flex: 1 1 100%; font-size: 15px; font-weight: 800; color: var(--accent-yellow); letter-spacing: 0.03em; }
+.qd-over-badge {
+  display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; max-width: 290px; padding: 8px 14px 8px 10px;
+  border-radius: 16px; border: 2px solid rgba(255,203,5,0.55); background: rgba(255,203,5,0.1); text-align: left;
+  animation: qd-badge-in 0.6s cubic-bezier(.2,1.6,.4,1) 0.5s backwards;
+}
+.qd-over-badge span { grid-row: 1 / span 2; font-size: 34px; line-height: 1; }
+.qd-over-badge b { font-size: 16px; color: var(--text-bright); line-height: 1.2; }
+.qd-over-badge small { font-size: 12.5px; color: var(--text-dim); line-height: 1.3; }
+@keyframes qd-badge-in { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .qd-confetti { position: absolute; inset: 0; pointer-events: none; }
 .qd-confetti i { position: absolute; top: -40px; left: var(--x); font-style: normal; font-size: 24px; animation: qd-fall var(--t) ease-in var(--d) forwards; }
 
@@ -661,6 +697,48 @@
 .qd-empty span { font-size: 60px; }
 .qd-empty b { font-size: 20px; color: var(--text-bright); }
 .qd-empty small { font-size: 14px; color: var(--text-dim); }
+
+/* ---- Badges, on the Trophies page: every badge there is, the earned ones in colour with a tick, the
+   others grey with how far along. Each group of badges has its own colour round the picture.
+   On the wall they close up until they fit (fitBadges() in quizdex.js): snug1, snug2, then snug3,
+   where the names go and a tap still says them. ---- */
+.qd-trophy-modes { display: flex; gap: 6px; flex: 0 0 auto; }
+.qd-trophy-modes .qd-tab { min-height: 40px; padding: 0 14px; }
+.qd-badge-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-height: 24px; margin: 0 0 10px; }
+.qd-badge-line b { font-size: 15.5px; color: var(--text-bright); }
+.qd-badge-line span { font-size: 13px; color: var(--text-dim); }
+.qd-badges { --cell: 96px; --icon: 28px; --name: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cell), 1fr)); gap: 8px; }
+.qd-badge {
+  --ring: var(--accent-yellow);
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px 4px 7px;
+  border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); background: #1b2028; color: var(--text); font: inherit; text-align: center; cursor: pointer;
+}
+.qd-badge.g-start { --ring: #30A7D7; }
+.qd-badge.g-stars { --ring: #FFD23F; }
+.qd-badge.g-subjects { --ring: #B57BFF; }
+.qd-badge.g-days { --ring: #3DDC84; }
+.qd-badge.g-games { --ring: #FF8A3D; }
+.qd-badge.g-cryptid { --ring: #C99A6B; }
+.qd-badge-icon {
+  display: flex; align-items: center; justify-content: center; width: calc(var(--icon) * 1.65); height: calc(var(--icon) * 1.65);
+  border-radius: 50%; border: 3px solid var(--ring); background: color-mix(in srgb, var(--ring) 20%, #12161c); font-size: var(--icon); line-height: 1;
+}
+.qd-badge b { font-size: var(--name); line-height: 1.15; color: var(--text-bright); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.qd-badge b.long { font-size: calc(var(--name) * 0.88); }
+.qd-badge.got::after { content: '✓'; position: absolute; top: 3px; right: 7px; font-size: 13px; font-weight: 900; color: var(--accent-green); }
+.qd-badge:not(.got) { background: #171b22; }
+.qd-badge:not(.got) .qd-badge-icon { filter: grayscale(1); opacity: 0.5; border-color: #3a414c; background: #20262f; }
+.qd-badge:not(.got) b { color: var(--text-dim); }
+.qd-badge-bar { display: block; width: 72%; height: 5px; margin-top: auto; border-radius: 3px; background: #2a2f37; overflow: hidden; }
+.qd-badge-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent-green); }
+.qd-badge.picked { outline: 3px solid var(--accent-yellow); outline-offset: -1px; }
+.qd-badges.snug1 { --cell: 84px; --icon: 24px; gap: 6px; }
+.qd-badges.snug1 .qd-badge { padding: 6px 3px 5px; }
+.qd-badges.snug2 { --cell: 76px; --icon: 21px; --name: 11px; gap: 5px; }
+.qd-badges.snug2 .qd-badge { padding: 5px 2px 4px; gap: 3px; }
+.qd-badges.snug3 { --cell: 62px; --icon: 20px; gap: 4px; }
+.qd-badges.snug3 .qd-badge { padding: 4px 2px; gap: 3px; }
+.qd-badges.snug3 .qd-badge b { display: none; }
 
 /* ---- Progress ---- */
 .qd-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }

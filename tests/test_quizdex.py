@@ -493,6 +493,29 @@ def test_the_all_games_shelf_has_every_game_once_a_subject_at_a_time(games):
         assert step in script                                     # on the wall it closes up until it fits
 
 
+def test_the_badges_know_each_games_subject_as_the_shelf_does(games):
+    import badges
+    hub = {g["id"]: g["subject"] for g in games["games"]}
+    for game, subject in badges.SUBJECT_OF.items():
+        assert hub[game] == subject, game                         # a star in a game counts for the subject it is shelved under
+    assert set(hub) - set(badges.SUBJECT_OF) == {"wx", "gallery"}      # (the two that keep no score)
+
+
+def test_new_badges_are_shown_and_said_and_the_ticker_has_its_lines(games):
+    said = games["badges"]
+    assert said["one"] == "A new badge: Three Stars!"
+    assert said["two"] == "New badges: First Game, First Star and Perfect!"
+    assert said["named"] == "Kid 1 has a new badge: Explorer! Kid 3 has new badges: First Game and Perfect!"
+    assert said["none"] == "|"                                    # nothing new: nothing on the screen, nothing said
+    assert "Kid &lt;1&gt;: Explorer" in said["shown"] and "🧭" in said["shown"] and "A new badge!" in said["shown"]
+    assert said["ticker"] == ["🏅 Kid 1 earned 🌟 Three Stars!", "🎉 Kid 2: a new best in 📚 Word Lab, 61",
+                              "🏆 🐝 First Sounds: Kid 1 ★★★ 95", "🏆 📚 Word Lab: Kid 2 ★★ 61", "🏆 🛫 Number Flight: Kid 1 12"]
+    page = (ROOT / "templates" / "index.html").read_text()
+    assert 'id="qd-trophy-modes"' in page and 'id="qd-trophies-sub"' in page    # Scores or Badges, in the Trophies title bar
+    script = (ROOT / "static" / "js" / "quizdex.js").read_text()
+    assert 'class="qd-ticker"' in script and "strip.classList.add('gone')" in script     # the ticker gives way before a shelf scrolls
+
+
 def test_every_screen_is_told_whether_learning_games_come_first(tmp_path):
     import settings as settings_mod
     kept = settings_mod.Settings(path=tmp_path / "settings.json")
