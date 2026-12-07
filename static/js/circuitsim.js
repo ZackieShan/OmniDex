@@ -3,8 +3,10 @@
  * No drawing and no page in here: only the board, the parts on it, and how electricity gets
  * round them. (That is what lets the tests build circuits and run them without a browser.)
  *
- * THE BOARD is a grid of pegs, eight across and five down. A part sits between two pegs that
- * are next to each other, one part to a gap:
+ * THE BOARD is a grid of pegs. A task's board is eight across and five down; the sandbox's is
+ * thirty-two by twenty (SAND); a board says its own size (`cols`, `rows`; none said: a task's).
+ * A peg's number is row * 64 + column on every board, whatever its size. A part sits between
+ * two pegs that are next to each other, one part to a gap:
  *
  *   WIRE        lets everything through
  *   BATTERY     pushes: 1.5 volts a cell, out of its plus end (in the code its kind is 'cell',
@@ -16,17 +18,33 @@
  *               for themselves; an LED lights, and pops with more than a few hundredths of an amp
  *   CAPACITOR   fills up and gives back, by its farads
  *   FAN, BUZZER turn, and sound, by what flows through them
+ *   CLOCK       a switch that closes and opens by itself: so many seconds closed, as many open
+ *   RELAY       in pieces that belong together by their letter: a COIL, and CONTACTS, which let
+ *               everything through while the coil has current, and OPENERS, which do while it
+ *               has none. A relay takes a moment to pull in and a moment to drop out.
+ *   COUNTER     counts each time current begins to flow through it
  *
- * HOW IT IS WORKED OUT. Every part is, for the length of one small step of time, a way through
- * with a certain ease (1 / ohms) and, for some, a push of its own: I = ease x (Va - Vb) + push.
- * A battery is its volts behind a small resistance of its own; a capacitor is what it would be
- * if it had to change its volts within the step; an LED that is conducting is its own volts
- * behind a few ohms, and one that is not conducting is a gap. What flows into every peg must
- * flow out of it again: that gives one line of sums for each peg, and solving them all at once
- * gives the volts at every peg (`solve()`). Which LEDs and diodes conduct is found by trying:
- * solve, look for one that is in the wrong state (conducting backwards, or blocking more than
- * its volts), change the first such one, solve again. Wires have a thousandth of an ohm, so
- * that the amps in each piece of wire are known and can be shown moving.
+ * HOW IT IS WORKED OUT. Pegs joined by what lets everything through (wire, a closed switch or
+ * push button, a clock or a relay's piece while it is closed) are one PLACE as far as volts go.
+ * Every other part is, for the length of one small step of time, a way from one place to
+ * another with a certain ease (1 / ohms) and, for some, a push of its own:
+ * I = ease x (Va - Vb) + push. A battery is its volts behind a small resistance of its own; a
+ * capacitor is what it would be if it had to change its volts within the step; an LED that is
+ * conducting is its own volts behind a few ohms, and one that is not conducting is a gap. What
+ * flows into every place must flow out of it again: that gives one line of sums for each place,
+ * and solving them all at once gives the volts at every place (`solve()`). The lines are taken
+ * one at a time, a place with few neighbours first, so that a board of many small loops, or of
+ * one long rail with a hundred things hanging from it, costs hardly more than it has parts.
+ * Which LEDs and diodes conduct is found by trying: solve, look for those in the wrong state
+ * (conducting backwards, or blocking more than their volts), change them, solve again.
+ *
+ * A part with both ends in one place has no volts across it; a battery in that state gives all
+ * it can, its volts over its own small resistance, which is how a short circuit shows.
+ *
+ * Then the amps in every piece of wire, because the screen shows them moving. Inside one place
+ * the wires are followed out from a peg as a tree, and each piece carries what the pegs beyond
+ * it take or give (what the other parts put into each peg is known by then). A piece that only
+ * closes a ring of wire carries nothing.
  *
  * THE TASKS (`MISSIONS`) each start from a board, say what is to be done, and know when it has
  * been done (`goal(board)`: true, or a sentence that says what is still missing, or false).
@@ -35,35 +53,51 @@
 const CircuitSim = (function () {
   'use strict';
 
-  const COLS = 8, ROWS = 5;
-  const WIRE = 0.001;                 // ohms of one piece of wire, or of a closed switch
-  const LEAK = 1e-7;                  // every peg leaks this little to nowhere: keeps the sums solvable when something hangs loose
-  const DT = 1 / 240;                 // one step of time, in seconds
-  const POP_AFTER = 0.25;             // how long a bulb or an LED stands too much before it pops
-  const SHORT = 3;                    // amps out of a battery that mean a short circuit
+  const COLS = 8, ROWS = 5;             // a task's board
+  const STRIDE = 64;                    // a peg's number is row * STRIDE + column, on a board of any size
+  const MOST_COLS = 64, MOST_ROWS = 40; // the biggest board there can be
+  const MOST_PARTS = 1500;              // the most parts a board that was kept may have
+  const SAND = { cols: 32, rows: 20 };  // the sandbox's board
+  const LEAK = 1e-7;                    // every place leaks this little to nowhere: keeps the sums solvable when something hangs loose
+  const DT = 1 / 240;                   // one step of time, in seconds
+  const POP_AFTER = 0.25;               // how long a bulb or an LED stands too much before it pops
+  const SHORT = 3;                      // amps out of a battery that mean a short circuit
+  const RELAYS = ['A', 'B', 'C', 'D'];  // the relays there can be: a coil and its contacts go by the same letter
+  const PULLS = 0.02;                   // amps through a coil that pull its relay
+  const PULL_TIME = 0.04;               // seconds a relay takes to pull in, and as long to drop out
+  const COUNTS = 0.005;                 // amps through a counter that it takes for "on"
+  const COUNT_MOST = 9999;
 
   const KINDS = {
-    wire:   { name: 'Wire' },
-    cell:   { name: 'Battery', way: true, values: [1.5, 3, 4.5, 6, 9], value: 1.5 },
-    bulb:   { name: 'Bulb', ohms: 5, watts: 0.45, most: 0.7, load: true },
-    switch: { name: 'Switch' },
-    button: { name: 'Push button' },
-    res:    { name: 'Resistor', values: [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000], value: 100 },
-    led:    { name: 'LED', way: true, ohms: 5, rated: 0.02, most: 0.04, values: ['red', 'yellow', 'green', 'blue'], value: 'red', load: true },
-    diode:  { name: 'Diode', way: true, ohms: 0.5, drop: 0.6 },
-    cap:    { name: 'Capacitor', values: [0.001, 0.0047, 0.1, 0.47, 1], value: 0.0047 },
-    fan:    { name: 'Fan', ohms: 10, load: true },
-    buzzer: { name: 'Buzzer', ohms: 30, load: true },
+    wire:    { name: 'Wire' },
+    cell:    { name: 'Battery', way: true, values: [1.5, 3, 4.5, 6, 9], value: 1.5 },
+    bulb:    { name: 'Bulb', ohms: 5, watts: 0.45, most: 0.7, load: true, values: ['white', 'red', 'yellow', 'green', 'blue'], value: 'white' },      // (its colour is only how it looks)
+    switch:  { name: 'Switch' },
+    button:  { name: 'Push button' },
+    res:     { name: 'Resistor', values: [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000], value: 100 },
+    led:     { name: 'LED', way: true, ohms: 5, rated: 0.02, most: 0.04, values: ['red', 'yellow', 'green', 'blue'], value: 'red', load: true },
+    diode:   { name: 'Diode', way: true, ohms: 0.5, drop: 0.6 },
+    cap:     { name: 'Capacitor', values: [0.001, 0.0047, 0.1, 0.47, 1], value: 0.0047 },
+    fan:     { name: 'Fan', ohms: 10, load: true },
+    buzzer:  { name: 'Buzzer', ohms: 30, load: true, values: [262, 330, 392, 523], value: 392 },       // (the note it sounds, in hertz)
+    clock:   { name: 'Clock', values: [0.25, 0.5, 1, 2], value: 0.5 },                                  // seconds closed, then as long open
+    coil:    { name: 'Relay coil', ohms: 30, values: RELAYS, value: 'A' },
+    contact: { name: 'Relay contact', values: RELAYS, value: 'A' },
+    opener:  { name: 'Relay opener', values: RELAYS, value: 'A' },
+    count:   { name: 'Counter', ohms: 100 },
   };
   const LED_DROP = { red: 1.8, yellow: 2.0, green: 2.2, blue: 3.0 };      // the volts an LED keeps for itself, by its colour
   const BUZZES = 0.02;                // amps that make a buzzer sound
+  const OPENS = { switch: true, button: true, clock: true, contact: true, opener: true };      // what is a piece of wire while it is `on`, and a gap while it is not
+  const RUNS = { clock: true, contact: true, opener: true };                                     // ... and of those, what opens and closes by itself
 
   // ---- pegs ----
-  const peg = (col, row) => row * COLS + col;
-  const colOf = n => n % COLS;
-  const rowOf = n => Math.floor(n / COLS);
-  const onBoard = n => Number.isInteger(n) && n >= 0 && n < COLS * ROWS;
-  const near = (a, b) => onBoard(a) && onBoard(b) && Math.abs(colOf(a) - colOf(b)) + Math.abs(rowOf(a) - rowOf(b)) === 1;
+  const peg = (col, row) => row * STRIDE + col;
+  const colOf = n => n % STRIDE;
+  const rowOf = n => Math.floor(n / STRIDE);
+  /** Is this peg on the board? (A board that says no size is a task's: eight by five.) */
+  const inside = (board, n) => Number.isInteger(n) && n >= 0 && colOf(n) < ((board && board.cols) || COLS) && rowOf(n) < ((board && board.rows) || ROWS);
+  const near = (a, b) => Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b >= 0 && Math.abs(colOf(a) - colOf(b)) + Math.abs(rowOf(a) - rowOf(b)) === 1;
   const key = (a, b) => (a < b ? a + '-' + b : b + '-' + a);
 
   // ---- a part ----
@@ -76,80 +110,213 @@ const CircuitSim = (function () {
     return KINDS[p.kind].ohms || 0;
   }
 
-  /** How a part lets electricity through during one step: [ease, push], or null for a gap. */
-  function model(p, dt) {
+  let push = 0;                                        // (the second thing ease() says)
+  /** How a part that is not a piece of wire lets electricity through during one step: its ease (0 for a gap), and in `push` its own push. */
+  function ease(p, dt) {
+    push = 0;
     switch (p.kind) {
-      case 'wire': return [1 / WIRE, 0];
-      case 'switch': case 'button': return p.on ? [1 / WIRE, 0] : null;
-      case 'cell': { const g = 1 / ohmsOf(p); return [g, g * valueOf(p)]; }
-      case 'bulb': return p.blown ? null : [1 / KINDS.bulb.ohms, 0];
-      case 'res': return [1 / valueOf(p), 0];
-      case 'fan': case 'buzzer': return [1 / KINDS[p.kind].ohms, 0];
+      case 'cell': push = 30; return 30 / valueOf(p);                    // its volts behind a twentieth of an ohm a cell: ease x volts is always 30
+      case 'bulb': return p.blown ? 0 : 1 / KINDS.bulb.ohms;
+      case 'res': return 1 / valueOf(p);
+      case 'fan': case 'buzzer': case 'coil': case 'count': return 1 / KINDS[p.kind].ohms;
       case 'led': case 'diode': {
-        if (p.blown || !p.cond) return null;
+        if (p.blown || !p.cond) return 0;
         const g = 1 / KINDS[p.kind].ohms;
-        return [g, -g * dropOf(p)];
+        push = -g * dropOf(p);
+        return g;
       }
-      case 'cap': { const g = valueOf(p) / dt; return [g, -g * (p.vc || 0)]; }
-      default: return null;
+      case 'cap': { const g = valueOf(p) / dt; push = -g * (p.vc || 0); return g; }
+      default: return 0;
     }
   }
 
-  /** Rows of sums, one for each peg, solved in place: the last column is what each row adds up to. */
-  function gauss(M, N) {
-    for (let c = 0; c < N; c++) {
-      let best = c, size = Math.abs(M[c][c]);
-      for (let r = c + 1; r < N; r++) { const s = Math.abs(M[r][c]); if (s > size) { size = s; best = r; } }
-      if (size < 1e-18) continue;
-      if (best !== c) { const t = M[c]; M[c] = M[best]; M[best] = t; }
-      const row = M[c], d = row[c];
-      for (let r = c + 1; r < N; r++) {
-        const other = M[r], f = other[c] / d;
-        if (f === 0) continue;
-        for (let k = c; k <= N; k++) other[k] -= f * row[k];
+  // ---- the sums' scratch paper: kept from one step to the next, so that a step leaves nothing behind to be cleared away ----
+  const PEGS = STRIDE * MOST_ROWS;                     // no peg has a number as big as this
+  const seenAt = new Int32Array(PEGS), numberOf = new Int32Array(PEGS);      // a peg's number among the pegs in use (good while seenAt says "this solve")
+  const up = new Int32Array(PEGS);                     // which peg a peg hangs under, in its place (the one at the top hangs under itself)
+  const placeOf = new Int32Array(PEGS);                // a peg in use -> the number of its place
+  const into = new Float64Array(PEGS);                 // the amps the parts that are not wire put into each peg
+  const first = new Int32Array(PEGS + 1), slotAt = new Int32Array(PEGS), line = new Int32Array(PEGS);
+  const parentPeg = new Int32Array(PEGS), parentWire = new Int32Array(PEGS);
+  const headOf = new Int32Array(PEGS), degree = new Int32Array(PEGS), order = new Int32Array(PEGS), rank = new Int32Array(PEGS);
+  const done = new Uint8Array(PEGS);
+  const markAt = new Int32Array(PEGS), slotOf = new Int32Array(PEGS);        // while one place's chain is being added to: where its entry for each other place is
+  const diag = new Float64Array(PEGS), rhs = new Float64Array(PEGS), volt = new Float64Array(PEGS);
+  const stack = [];
+  let solves = 0, marks = 0;
+  let room = 0, endA = null, endB = null, through = null, easeOf = null, pushOf = null, oneWay = null, wiresAt = null;     // one entry for each part
+  function makeRoom(P) {
+    if (P <= room) return;
+    room = Math.max(256, 2 * P);
+    endA = new Int32Array(room); endB = new Int32Array(room); through = new Uint8Array(room);
+    easeOf = new Float64Array(room); pushOf = new Float64Array(room); oneWay = new Int32Array(room); wiresAt = new Int32Array(2 * room);
+  }
+  // what two places have in common, as short chains in one pool: for place m, headOf[m] -> entries (toOf, valOf) -> nextOf
+  let pool = 1024, used = 0, toOf = new Int32Array(pool), valOf = new Float64Array(pool), nextOf = new Int32Array(pool);
+  /** One more entry at the head of place m's chain. */
+  function entry(m, to, val) {
+    if (used === pool) {
+      pool *= 2;
+      const t = new Int32Array(pool), v = new Float64Array(pool), x = new Int32Array(pool);
+      t.set(toOf); v.set(valOf); x.set(nextOf);
+      toOf = t; valOf = v; nextOf = x;
+    }
+    toOf[used] = to; valOf[used] = val; nextOf[used] = headOf[m]; headOf[m] = used; used += 1;
+    degree[m] += 1;
+  }
+  /** A part between two places: added to what the first has in common with the second. */
+  function add(m, to, val) {
+    for (let e = headOf[m]; e >= 0; e = nextOf[e]) if (toOf[e] === to) { valOf[e] += val; return; }
+    entry(m, to, val);
+  }
+  function top(x) { while (up[x] !== x) { up[x] = up[up[x]]; x = up[x]; } return x; }
+
+  /**
+   * The lines of sums solved: the volts of each of M places into `volt`. A place is taken out of
+   * the sums when it has two neighbours or fewer (that costs its neighbours nothing new), and
+   * when no such place is left, the one with the fewest.
+   */
+  function work(M) {
+    let count = 0;
+    stack.length = 0;
+    for (let m = 0; m < M; m++) if (degree[m] <= 2) stack.push(m);
+    while (count < M) {
+      let x = -1;
+      while (stack.length) { const c = stack.pop(); if (!done[c] && degree[c] <= 2) { x = c; break; } }
+      if (x < 0) {
+        let fewest = 1e9;
+        for (let m = 0; m < M; m++) if (!done[m] && degree[m] < fewest) { fewest = degree[m]; x = m; }
+      }
+      done[x] = 1; rank[x] = count; order[count] = x; count += 1;
+      const d = diag[x] > 0 ? diag[x] : LEAK;
+      diag[x] = d;
+      for (let e = headOf[x]; e >= 0; e = nextOf[e]) {
+        const m = toOf[e];
+        if (done[m]) continue;
+        const f = valOf[e] / d;
+        rhs[m] -= f * rhs[x];
+        diag[m] -= f * valOf[e];
+        degree[m] -= 1;
+        // x's other neighbours become m's (those that were not already): first where m's entries are, then each of x's is looked up at once
+        marks += 1;
+        for (let c = headOf[m]; c >= 0; c = nextOf[c]) { markAt[toOf[c]] = marks; slotOf[toOf[c]] = c; }
+        for (let e2 = headOf[x]; e2 >= 0; e2 = nextOf[e2]) {
+          const m2 = toOf[e2];
+          if (m2 === m || done[m2]) continue;
+          if (markAt[m2] === marks) valOf[slotOf[m2]] -= f * valOf[e2];
+          else entry(m, m2, -f * valOf[e2]);
+        }
+        if (degree[m] <= 2) stack.push(m);
       }
     }
-    const x = new Float64Array(N);
-    for (let r = N - 1; r >= 0; r--) {
-      let sum = M[r][N];
-      for (let k = r + 1; k < N; k++) sum -= M[r][k] * x[k];
-      x[r] = Math.abs(M[r][r]) < 1e-18 ? 0 : sum / M[r][r];
+    for (let q = M - 1; q >= 0; q--) {                 // and back: the last place taken out is known first
+      const x = order[q];
+      let sum = rhs[x];
+      for (let e = headOf[x]; e >= 0; e = nextOf[e]) { const m = toOf[e]; if (rank[m] > q) sum -= valOf[e] * volt[m]; }
+      volt[x] = sum / diag[x];
     }
-    return x;
   }
 
   /** The volts across every part (`v`, from a to b) and the amps through it (`i`, from a to b), for one step of `dt` seconds. */
   function solve(board, dt) {
-    const parts = board.parts, index = new Map();
-    const use = n => { let k = index.get(n); if (k === undefined) { k = index.size; index.set(n, k); } return k; };
-    const ends = parts.map(p => [use(p.a), use(p.b)]);
-    const N = index.size;
-    if (!N) return;
-    const oneWay = [];
-    parts.forEach((p, k) => { if ((p.kind === 'led' || p.kind === 'diode') && !p.blown) oneWay.push(k); });
-    for (let pass = 0; pass < 4 * oneWay.length + 8; pass++) {
-      const M = Array.from({ length: N }, () => new Float64Array(N + 1));
-      for (let n = 0; n < N; n++) M[n][n] = LEAK;
-      const how = parts.map(p => model(p, dt));
-      how.forEach((m, k) => {
-        if (!m) return;
-        const a = ends[k][0], b = ends[k][1], g = m[0], j = m[1];
-        M[a][a] += g; M[b][b] += g; M[a][b] -= g; M[b][a] -= g;
-        M[a][N] -= j; M[b][N] += j;
-      });
-      const volts = gauss(M, N);
-      parts.forEach((p, k) => {
-        p.v = volts[ends[k][0]] - volts[ends[k][1]];
-        p.i = how[k] ? how[k][0] * p.v + how[k][1] : 0;
-      });
-      // an LED or a diode in the wrong state: the first such one changes, and the sums are done again
-      let wrong = -1;
-      for (const k of oneWay) {
-        const p = parts[k];
-        if (p.cond ? p.i < -1e-9 : p.v > dropOf(p) + 1e-9) { wrong = k; break; }
+    const parts = board.parts, P = parts.length;
+    if (!P) return;
+    makeRoom(P);
+    solves += 1;
+    if (solves > 2000000000) { seenAt.fill(0); solves = 1; }
+    if (marks > 2000000000) { markAt.fill(0); marks = 0; }
+    const t = board.t || 0, pulled = board.pulled || null;
+    // the pegs in use; what runs by itself, set for this moment; and what lets everything through makes its two pegs one place
+    let n = 0, ways = 0;
+    for (let k = 0; k < P; k++) {
+      const p = parts[k], a = p.a, b = p.b, kind = p.kind;
+      if (!(a >= 0 && a < PEGS && b >= 0 && b < PEGS)) { endA[k] = -1; through[k] = 0; p.v = 0; p.i = 0; continue; }       // (a part that is nowhere)
+      if (seenAt[a] !== solves) { seenAt[a] = solves; numberOf[a] = n; up[n] = n; into[n] = 0; n += 1; }
+      if (seenAt[b] !== solves) { seenAt[b] = solves; numberOf[b] = n; up[n] = n; into[n] = 0; n += 1; }
+      const x = numberOf[a], y = numberOf[b];
+      endA[k] = x; endB[k] = y;
+      if (kind === 'clock') p.on = Math.floor(t / valueOf(p) + 1e-9) % 2 === 0;
+      else if (kind === 'contact') p.on = !!(pulled && pulled[valueOf(p)]);
+      else if (kind === 'opener') p.on = !(pulled && pulled[valueOf(p)]);
+      if (kind === 'wire' || (OPENS[kind] === true && p.on)) {
+        through[k] = 1; p.v = 0; p.i = 0;
+        const tx = top(x), ty = top(y);
+        if (tx !== ty) up[tx] = ty;
+      } else {
+        through[k] = 0;
+        if ((kind === 'led' || kind === 'diode') && !p.blown) { oneWay[ways] = k; ways += 1; }
       }
-      if (wrong < 0) break;
-      parts[wrong].cond = !parts[wrong].cond;
+    }
+    let M = 0;
+    for (let x = 0; x < n; x++) if (up[x] === x) { placeOf[x] = M; M += 1; }
+    for (let x = 0; x < n; x++) if (up[x] !== x) placeOf[x] = placeOf[top(x)];
+
+    for (let pass = 0, most = 4 * ways + 16; pass < most; pass++) {
+      used = 0;
+      for (let m = 0; m < M; m++) { headOf[m] = -1; degree[m] = 0; done[m] = 0; diag[m] = LEAK; rhs[m] = 0; }
+      for (let k = 0; k < P; k++) {
+        if (through[k] || endA[k] < 0) continue;
+        const g = ease(parts[k], dt);
+        easeOf[k] = g; pushOf[k] = push;
+        if (g === 0) continue;
+        const a = placeOf[endA[k]], b = placeOf[endB[k]];
+        if (a === b) continue;                         // both ends in one place: no volts across it, and nothing for the sums
+        add(a, b, -g); add(b, a, -g);
+        diag[a] += g; diag[b] += g;
+        rhs[a] -= push; rhs[b] += push;
+      }
+      work(M);
+      for (let k = 0; k < P; k++) {
+        if (through[k] || endA[k] < 0) continue;
+        const p = parts[k], a = placeOf[endA[k]], b = placeOf[endB[k]];
+        p.v = a === b ? 0 : volt[a] - volt[b];
+        p.i = easeOf[k] ? easeOf[k] * p.v + pushOf[k] : 0;
+      }
+      // LEDs and diodes in the wrong state change, and the sums are done again. (All of them at once for the first dozen
+      // times, which is quick where they have little to do with each other; after that the first one only, which is slow and sure.)
+      let wrong = 0;
+      for (let q = 0; q < ways; q++) {
+        const p = parts[oneWay[q]];
+        if (p.cond ? p.i < -1e-9 : p.v > dropOf(p) + 1e-9) { p.cond = !p.cond; wrong += 1; if (pass >= 12) break; }
+      }
+      if (!wrong) break;
+    }
+
+    // the amps in each piece of wire: what the other parts put into each peg ...
+    let wires = 0;
+    for (let x = 0; x <= n; x++) first[x] = 0;
+    for (let k = 0; k < P; k++) {
+      if (endA[k] < 0) continue;
+      if (through[k]) { first[endA[k] + 1] += 1; first[endB[k] + 1] += 1; wires += 1; continue; }
+      const i = parts[k].i;
+      if (i) { into[endA[k]] -= i; into[endB[k]] += i; }
+    }
+    if (!wires) return;
+    for (let x = 0; x < n; x++) { first[x + 1] += first[x]; slotAt[x] = first[x]; parentWire[x] = -2; }       // (-2: this peg has not been come to yet)
+    for (let k = 0; k < P; k++) {
+      if (!through[k] || endA[k] < 0) continue;
+      wiresAt[slotAt[endA[k]]] = k; slotAt[endA[k]] += 1;
+      wiresAt[slotAt[endB[k]]] = k; slotAt[endB[k]] += 1;
+    }
+    // ... and the wires of each place followed out from one of its pegs as a tree; then, from the tips back, each piece carries what lies beyond it
+    for (let s = 0; s < n; s++) {
+      if (parentWire[s] !== -2 || first[s] === first[s + 1]) continue;
+      let head = 0, tail = 0;
+      line[tail] = s; tail += 1; parentWire[s] = -1;
+      while (head < tail) {
+        const x = line[head]; head += 1;
+        for (let w = first[x]; w < first[x + 1]; w++) {
+          const k = wiresAt[w], other = endA[k] === x ? endB[k] : endA[k];
+          if (parentWire[other] !== -2) continue;      // come to already: by this very piece, or else this piece closes a ring and carries nothing
+          parentWire[other] = k; parentPeg[other] = x;
+          line[tail] = other; tail += 1;
+        }
+      }
+      for (let q = tail - 1; q > 0; q--) {
+        const x = line[q], k = parentWire[x], flow = into[x];        // what x and all beyond it give must go on towards the peg they hang from
+        parts[k].i = endA[k] === x ? flow : -flow;
+        into[parentPeg[x]] += flow;
+      }
     }
   }
 
@@ -157,17 +324,37 @@ const CircuitSim = (function () {
   function step(board, dt) {
     dt = dt || DT;
     solve(board, dt);
-    const events = [];
-    board.parts.forEach(p => {
-      if (p.kind === 'cap') p.vc = p.v;
-      const most = KINDS[p.kind].most;
-      if (!most || p.blown) return;
-      const much = p.kind === 'led' ? p.i : Math.abs(p.i);
+    const events = [], parts = board.parts;
+    let live = null;                                    // the relays that have current in a coil just now
+    for (let k = 0; k < parts.length; k++) {
+      const p = parts[k], kind = p.kind;
+      if (kind === 'wire') continue;
+      if (kind === 'cap') { p.vc = p.v; continue; }
+      if (kind === 'coil') { if (Math.abs(p.i) >= PULLS) (live = live || {})[valueOf(p)] = true; continue; }
+      if (kind === 'count') {                           // one more each time the current begins
+        const on = Math.abs(p.i) >= COUNTS;
+        if (on && !p.was) p.n = Math.min(COUNT_MOST, (p.n || 0) + 1);
+        p.was = on;
+        continue;
+      }
+      const most = KINDS[kind].most;
+      if (!most || p.blown) continue;
+      const much = kind === 'led' ? p.i : Math.abs(p.i);
       if (much > most) {
         p.over = (p.over || 0) + dt;
         if (p.over >= POP_AFTER) { p.blown = true; p.over = 0; p.i = 0; p.cond = false; events.push({ what: 'pop', part: p }); }
       } else if (p.over) p.over = Math.max(0, p.over - dt);
-    });
+    }
+    // a relay pulls in when a coil of its letter has had current for a moment, and drops out a moment after the last one lost it
+    // (`held` is how far it has got: it rises while there is current and falls while there is none, and between the two ends the relay stays as it is)
+    const held = board.held || (board.held = {}), pulled = board.pulled || (board.pulled = {});
+    for (let r = 0; r < RELAYS.length; r++) {
+      const letter = RELAYS[r], was = held[letter] || 0;
+      const now = live !== null && live[letter] === true ? Math.min(PULL_TIME, was + dt) : Math.max(0, was - dt);
+      held[letter] = now;
+      if (now >= PULL_TIME - 1e-9) pulled[letter] = true;
+      else if (now <= 1e-9 || pulled[letter] === undefined) pulled[letter] = false;
+    }
     board.t = (board.t || 0) + dt;
     return events;
   }
@@ -201,12 +388,21 @@ const CircuitSim = (function () {
   const flowing = board => board.parts.some(p => KINDS[p.kind].load && !p.blown && Math.abs(p.i || 0) > 5e-4);
 
   // ---- building ----
-  const blank = () => ({ parts: [] });
-  function at(board, a, b) { const k = key(a, b); return board.parts.find(p => key(p.a, p.b) === k) || null; }
+  /** An empty board: a task's (eight by five) when no size is said, else of that size (as far as a board can go). */
+  function blank(cols, rows) {
+    if (cols === undefined && rows === undefined) return { v: 2, parts: [] };
+    const fit = (n, least, most, usual) => (Number.isInteger(n) ? Math.max(least, Math.min(most, n)) : usual);
+    return { v: 2, cols: fit(cols, 2, MOST_COLS, COLS), rows: fit(rows, 2, MOST_ROWS, ROWS), parts: [] };
+  }
+  function at(board, a, b) {
+    const parts = board.parts;
+    for (let k = 0; k < parts.length; k++) { const p = parts[k]; if ((p.a === a && p.b === b) || (p.a === b && p.b === a)) return p; }
+    return null;
+  }
 
   /** Put a part between two pegs. A wire never pushes another part out; a part that is fixed stays. */
   function put(board, kind, a, b, more) {
-    if (!KINDS[kind] || !near(a, b)) return { ok: false, why: 'where' };
+    if (!KINDS[kind] || !inside(board, a) || !inside(board, b) || !near(a, b)) return { ok: false, why: 'where' };
     const was = at(board, a, b);
     if (was && was.fixed) return { ok: false, why: 'fixed' };
     if (was && kind === 'wire') return { ok: false, why: 'taken' };
@@ -236,34 +432,75 @@ const CircuitSim = (function () {
     return to >= 0 && to < values.length ? values[to] : null;
   }
   function mend(p) { p.blown = false; p.over = 0; p.cond = false; return p; }
+  /** A counter set back to nothing. */
+  function zero(p) { p.n = 0; return p; }
 
-  const KEPT = ['value', 'on', 'blown', 'fixed', 'tag'];
-  /** A board as it was built: the parts and how they are set, without what is flowing just now. */
+  const KEPT = ['value', 'on', 'blown', 'fixed', 'tag', 'n'];
+  /**
+   * A board as it was built: its size, the parts and how they are set (a counter's count too),
+   * without what is going on just now: no capacitor holds anything, no relay is pulled, every
+   * clock starts again, and which way those stood is not written down.
+   */
   function copyOf(board) {
-    return { parts: board.parts.map(p => { const c = { a: p.a, b: p.b, kind: p.kind }; KEPT.forEach(k => { if (p[k] !== undefined) c[k] = p[k]; }); return c; }) };
+    const copy = { v: 2 };
+    if (board.cols !== undefined || board.rows !== undefined) { copy.cols = board.cols || COLS; copy.rows = board.rows || ROWS; }
+    copy.parts = board.parts.map(p => {
+      const c = { a: p.a, b: p.b, kind: p.kind };
+      for (let k = 0; k < KEPT.length; k++) { const name = KEPT[k]; if (p[name] !== undefined && !(name === 'on' && RUNS[p.kind] === true)) c[name] = p[name]; }
+      return c;
+    });
+    return copy;
   }
-  const sign = board => board.parts.map(p => [p.a, p.b, p.kind, p.value === undefined ? '' : p.value, p.on ? 1 : 0, p.blown ? 1 : 0].join(',')).join(';');
+  /** The board as it was built, in one line: the same for as long as nothing on it is changed by hand (or pops). */
+  function sign(board) {
+    const parts = board.parts;
+    let line = (board.cols || COLS) + 'x' + (board.rows || ROWS) + ':';
+    for (let k = 0; k < parts.length; k++) {
+      const p = parts[k];
+      line += p.a + ',' + p.b + ',' + p.kind + ',' + (p.value === undefined ? '' : p.value) + ',' + (p.on && RUNS[p.kind] !== true ? 1 : 0) + ',' + (p.blown ? 1 : 0) + ';';
+    }
+    return line;
+  }
 
-  /** A board somebody kept, made plain: only parts that can be, one to a gap. Null if it is no board. */
+  /**
+   * A board somebody kept, made plain: its size (said, or a task's), only parts that can be, on
+   * the board, one to a gap. Null if it is no board. Its pegs are taken to be numbered as they
+   * are now: a board from before that goes through fromOld() first.
+   */
   function plain(sent) {
-    if (!sent || !Array.isArray(sent.parts) || sent.parts.length > 2 * COLS * ROWS) return null;
-    const board = blank(), seen = new Set();
+    if (!sent || !Array.isArray(sent.parts)) return null;
+    const sized = sent.cols !== undefined || sent.rows !== undefined;
+    const cols = sent.cols === undefined ? COLS : sent.cols, rows = sent.rows === undefined ? ROWS : sent.rows;
+    if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 2 || cols > MOST_COLS || rows < 2 || rows > MOST_ROWS) return null;
+    if (sent.parts.length > Math.min(MOST_PARTS, 2 * cols * rows)) return null;
+    const board = sized ? blank(cols, rows) : blank(), seen = new Set();
     for (const p of sent.parts) {
-      if (!p || !KINDS[p.kind] || !near(p.a, p.b) || seen.has(key(p.a, p.b))) return null;
+      if (!p || !KINDS[p.kind] || !inside(board, p.a) || !inside(board, p.b) || !near(p.a, p.b) || seen.has(key(p.a, p.b))) return null;
       seen.add(key(p.a, p.b));
       const one = { a: p.a, b: p.b, kind: p.kind };
       const values = KINDS[p.kind].values;
       if (p.value !== undefined) { if (!values || !values.includes(p.value)) return null; one.value = p.value; }
-      if (p.on) one.on = true;
+      if (p.on && RUNS[p.kind] !== true) one.on = true;
       if (p.blown && KINDS[p.kind].most) one.blown = true;
+      if (p.kind === 'count' && p.n !== undefined) { if (!Number.isInteger(p.n) || p.n < 0 || p.n > COUNT_MOST) return null; one.n = p.n; }
       board.parts.push(one);
     }
     return board;
   }
+  /**
+   * A board kept before boards could be of any size: it says no `v`, and its pegs are numbered
+   * row * 8 + column. Handed back in the numbering there is now (a task's size), marked `v: 2`
+   * like every board made since, so that it is not turned a second time.
+   */
+  function fromOld(sent) {
+    if (!sent || !Array.isArray(sent.parts) || sent.v) return sent;
+    const turned = n => (Number.isInteger(n) && n >= 0 ? peg(n % 8, Math.floor(n / 8)) : n);
+    return { v: 2, parts: sent.parts.map(p => (p && typeof p === 'object' ? Object.assign({}, p, { a: turned(p.a), b: turned(p.b) }) : p)) };
+  }
 
-  /** A board from a list: [kind, col, row, col, row, more] for a part, ['run', [[col, row], ...], more] for wire laid from corner to corner. */
-  function build(list, fixed) {
-    const board = blank();
+  /** A board from a list: [kind, col, row, col, row, more] for a part, ['run', [[col, row], ...], more] for wire laid from corner to corner. (A task's size, unless one is said.) */
+  function build(list, fixed, cols, rows) {
+    const board = blank(cols, rows);
     const lay = (kind, a, b, more) => {
       const got = put(board, kind, a, b, Object.assign(fixed ? { fixed: true } : {}, more || {}));
       if (!got.ok) throw new Error('cannot build ' + kind + ' at ' + a + '-' + b + ': ' + got.why);
@@ -351,7 +588,7 @@ const CircuitSim = (function () {
     const ways = new Map();
     let cell = false;
     board.parts.forEach(p => {
-      if (p === part || p.blown || p.kind === 'cap' || ((p.kind === 'switch' || p.kind === 'button') && !p.on)) return;
+      if (p === part || p.blown || p.kind === 'cap' || (OPENS[p.kind] === true && !p.on)) return;
       [[p.a, p.b], [p.b, p.a]].forEach(([from, to]) => { if (!ways.has(from)) ways.set(from, []); ways.get(from).push([to, p]); });
     });
     const seen = new Set([part.a]), next = [part.a];
@@ -366,22 +603,40 @@ const CircuitSim = (function () {
     return cell;
   }
 
+  const WHY_TRIES = 6000;                              // why() builds the board again for each part it tries turned round: parts times tries, and no more than this
+  /** What trying the board out says about why nothing flows on it, or '' when that says nothing. */
+  function tried(board) {
+    const parts = board.parts;
+    // A clock in its open half, a relay's contact open: nothing is wrong, it is only not that part's moment. (Would
+    // something flow if all of those let everything through? Then that is all there is to it.)
+    if (parts.some(p => RUNS[p.kind] === true)) {
+      const b = copyOf(board);
+      b.parts.forEach(p => { if (RUNS[p.kind] === true) p.kind = 'wire'; });
+      settle(b, 0.1);
+      if (flowing(b)) return 'waits';
+    }
+    const open = parts.filter(p => (p.kind === 'switch' || p.kind === 'button') && !p.on);
+    if (open.length && flowing(tryOut(board, { on: true }, 0.1))) return open.some(p => p.kind === 'switch') ? 'switch' : 'button';
+    const cells = [], oneWay = [];
+    parts.forEach((p, k) => { if (p.kind === 'cell') cells.push(k); else if ((p.kind === 'led' || p.kind === 'diode') && !p.blown) oneWay.push(k); });
+    const turns = (cells.length > 1 ? cells : []).concat(oneWay);
+    if (parts.length * turns.length > WHY_TRIES) return 'unsure';         // too big a board to try so many ways: better nothing said than a guess
+    for (const k of turns) {
+      if (flowing(tryOut(board, { on: true, turn: [k] }, 0.1))) return parts[k].kind === 'cell' ? 'against' : (parts[k].kind === 'led' ? 'ledback' : 'diodeback');
+    }
+    return '';
+  }
   /** In a word, what the board is doing, or why it is doing nothing. The words are in SAYS. */
   function why(board) {
     const parts = board.parts;
-    const cells = parts.filter(p => p.kind === 'cell');
     if (short(board)) return 'short';
     if (parts.some(p => p.kind === 'bulb' && p.blown)) return 'popped';
     if (parts.some(p => p.kind === 'led' && p.blown)) return 'ledpopped';
     if (!parts.some(p => KINDS[p.kind].load)) return 'noload';
-    if (!cells.length) return 'nocell';
+    if (!parts.some(p => p.kind === 'cell')) return 'nocell';
     if (flowing(board)) return 'flows';
-    const open = parts.filter(p => (p.kind === 'switch' || p.kind === 'button') && !p.on);
-    if (open.length && flowing(tryOut(board, { on: true }, 0.1))) return open.some(p => p.kind === 'switch') ? 'switch' : 'button';
-    if (cells.length > 1) for (let k = 0; k < parts.length; k++) if (parts[k].kind === 'cell' && flowing(tryOut(board, { on: true, turn: [k] }, 0.1))) return 'against';
-    for (let k = 0; k < parts.length; k++) {
-      if ((parts[k].kind === 'led' || parts[k].kind === 'diode') && !parts[k].blown && flowing(tryOut(board, { on: true, turn: [k] }, 0.1))) return parts[k].kind === 'led' ? 'ledback' : 'diodeback';
-    }
+    const found = once(board, 'why', () => tried(board));                 // (worked out once, and kept until the board is changed)
+    if (found) return found;
     if (parts.some(p => p.kind === 'led' && !p.blown && (p.v || 0) > 0.3 && joined(board, p))) return 'morepush';
     if (parts.some(p => p.kind === 'cap' && Math.abs(p.vc || 0) > 0.2)) return 'capfull';
     return 'gap';
@@ -400,6 +655,8 @@ const CircuitSim = (function () {
     diodeback: 'The diode is the wrong way round. Tap it, then turn it round.',
     morepush: 'The LED needs more push than that.',
     capfull: 'The capacitor is full, so nothing more flows.',
+    waits: '',
+    unsure: '',
     gap: 'Nothing flows yet. The electricity needs a way all the way round.',
   };
 
@@ -416,12 +673,16 @@ const CircuitSim = (function () {
   function ohms(x) { return x >= 1000 ? trim(x / 1000, 1) + ' kΩ' : trim(x, x < 10 ? 2 : 0) + ' Ω'; }
   function farads(x) { return x < 0.05 ? trim(x * 1e6, 0) + ' µF' : trim(x, 2) + ' F'; }
   function watts(x) { const w = Math.abs(x || 0); return (w < 0.0005 ? '0' : trim(w, w < 0.1 ? 3 : 2)) + ' W'; }
-  /** A part's value in words: "3 V", "200 Ω", "4700 µF", "green". */
+  /** A part's value in words: "3 V", "200 Ω", "4700 µF", "green", "0.5 s", "relay A", "392 Hz", and a counter's count. */
   function valueWords(p) {
     const v = valueOf(p);
     if (p.kind === 'cell') return volts(v);
     if (p.kind === 'res') return ohms(v);
     if (p.kind === 'cap') return farads(v);
+    if (p.kind === 'clock') return trim(v, 2) + ' s';
+    if (p.kind === 'coil' || p.kind === 'contact' || p.kind === 'opener') return 'relay ' + v;
+    if (p.kind === 'buzzer') return v + ' Hz';
+    if (p.kind === 'count') return String(p.n || 0);
     return v === undefined ? '' : String(v);
   }
 
@@ -814,13 +1075,14 @@ const CircuitSim = (function () {
     return marks;
   }
 
-  /** What a level is asked for and how much help it is given: how many of the tasks count for its score, whether the idea is shown from the start, whether the numbers are. */
+  const BENCH = ['wire', 'cell', 'bulb', 'switch', 'button', 'res', 'led', 'diode', 'cap', 'fan', 'buzzer', 'clock', 'coil', 'contact', 'opener', 'count'];
+  /** What a level is asked for and how much help it is given: how many of the tasks count for its score, whether the idea is shown from the start, whether the numbers are; and what the sandbox hands out. */
   function asked(L) {
-    const basics = ['wire', 'cell', 'bulb', 'switch', 'button', 'fan', 'buzzer'];
-    if (L <= 5) return { count: 10, idea: true, numbers: false, bench: basics };
-    if (L <= 7) return { count: 15, idea: false, numbers: false, bench: basics };
-    if (L <= 9) return { count: 20, idea: false, numbers: true, bench: basics.concat(['res', 'led']) };
-    return { count: MISSIONS.length, idea: false, numbers: true, bench: basics.concat(['res', 'led', 'diode', 'cap']) };
+    const bench = BENCH.slice();                        // the sandbox hands out every kind of part there is, at every level
+    if (L <= 5) return { count: 10, idea: true, numbers: false, bench };
+    if (L <= 7) return { count: 15, idea: false, numbers: false, bench };
+    if (L <= 9) return { count: 20, idea: false, numbers: true, bench };
+    return { count: MISSIONS.length, idea: false, numbers: true, bench };
   }
   /** The score for the tasks done, of those that count for the level. */
   function score(done, L) {
@@ -828,8 +1090,8 @@ const CircuitSim = (function () {
     return Math.min(100, Math.round(100 * MISSIONS.slice(0, count).filter(m => done[m.id]).length / count));
   }
 
-  return { COLS, ROWS, DT, SHORT, BUZZES, KINDS, LED_DROP, MISSIONS, PARTS, KIND_MARK, KIND_WORD, SAYS,
-    peg, colOf, rowOf, near, key, valueOf, dropOf, ohmsOf, blank, at, put, rub, turn, stepValue, mend, copyOf, sign, plain, build, apply,
+  return { COLS, ROWS, STRIDE, SAND, MOST_COLS, MOST_ROWS, MOST_PARTS, DT, SHORT, BUZZES, PULLS, PULL_TIME, COUNTS, RELAYS, KINDS, LED_DROP, MISSIONS, PARTS, KIND_MARK, KIND_WORD, SAYS,
+    peg, colOf, rowOf, inside, near, key, valueOf, dropOf, ohmsOf, blank, at, put, rub, turn, stepValue, mend, zero, copyOf, sign, plain, fromOld, build, apply,
     solve, step, settle, glow, lit, bright, of, tagged, short, out, buzzing, flowing, once, setAll, tryOut, why,
     volts, amps, ohms, farads, watts, valueWords, startOf, solved, perform, idea, asked, score };
 })();

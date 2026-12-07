@@ -711,6 +711,7 @@ CIRCUIT_TASKS = ["glow", "loop", "gap", "switch", "row", "side", "push", "agains
                  "amps", "fewer", "resistor", "ohm", "share",
                  "led", "ledway", "ledpick", "oneway", "redgreen",
                  "cap", "fade", "flash"]
+BENCH = ["wire", "cell", "bulb", "switch", "button", "res", "led", "diode", "cap", "fan", "buzzer", "clock", "coil", "contact", "opener", "count"]
 
 
 def test_every_circuit_task_starts_undone_and_its_own_answer_does_it(games):
@@ -770,13 +771,13 @@ def test_what_can_be_put_on_the_board_and_what_cannot(games):
     assert rules["bulb"] is True                                               # but a part takes the place of a wire
     assert rules["fixed"] == ["fixed", None] and rules["rubbed"] is True       # what a task has fixed stays; the rest can be rubbed out
     assert rules["turned"] == [4, 3, -1.5, -0.2]
-    assert rules["values"] == [200, 50, None, 0.1, None, "yellow"]
+    assert rules["values"] == [200, 50, None, 0.1, "red", "yellow"]            # (a bulb has colours to step through, as an LED has)
     # a workbench that was kept is made plain before it is used again
     assert plain["kept"] and plain["again"] and all(plain["notOne"]) and plain["strips"] == "a,b,kind,on"
     # fingers: which peg, which gap, and which way round a part put down with a tap faces
-    assert page["pegs"] == [0, 1, None, 39, None]
-    assert page["gaps"] == [[0, 1, 4], [0, 8, 2], [11, 12, 34]]
-    assert page["tapped"] == [[8, 0], [0, 1], [0, 8], [0, 1]]                  # a battery's plus end is up
+    assert page["pegs"] == [0, 1, None, 263, None]                             # (a peg's number is row * 64 + column)
+    assert page["gaps"] == [[0, 1, 4], [0, 64, 2], [67, 68, 34]]
+    assert page["tapped"] == [[0, 8], [0, 1], [0, 8], [0, 1]]                  # (pegs 0 and 8 lie in one row now, so this battery lies flat)
     assert page["numbers"] == [["1.5 V", "0.3 A"], ["200 Ω", "2 V · 10 mA"], ["popped"], [], ["4700 µF", "2.5 V"]]
     assert page["describe"] == ["Bulb: 0.3 A through it, 1.48 V across it", "Bulb", "Switch: closed", "LED: popped. Tap it for a new one.", "Battery: 3 V, giving 30 mA"]
 
@@ -786,8 +787,123 @@ def test_a_level_is_asked_for_as_much_of_the_circuit_game_as_fits_it(games):
     assert [asked[str(L)]["count"] for L in (4, 5, 6, 7, 8, 9, 10, 14)] == [10, 10, 15, 15, 20, 20, 28, 28]
     assert asked["5"]["idea"] is True and asked["6"]["idea"] is False         # the smallest are shown where the wire goes
     assert asked["7"]["numbers"] is False and asked["8"]["numbers"] is True   # the numbers come with the third part
-    assert "res" not in asked["7"]["bench"] and "res" in asked["8"]["bench"] and "cap" not in asked["9"]["bench"] and "cap" in asked["10"]["bench"]
+    assert all(found["bench"] == BENCH for found in asked.values())           # the sandbox hands every kind of part to every level, in this order
+    assert set(games["circuit"]["kinds"]) == set(BENCH)                       # ... and there is no kind of part it leaves out
     assert scores == [0, 40, 14, 100, 0]                                      # a task that does not count for the level adds nothing to its score
+
+
+def test_a_board_is_as_big_as_it_says_and_a_peg_keeps_its_number(games):
+    sizes = games["circuit"]["sizes"]
+    assert sizes["stride"] == 64 and sizes["sand"] == [32, 20]
+    assert sizes["pegs"] == [0, 7, 64, 263, 1247, 31, 19]                     # row * 64 + column, on a board of any size
+    assert sizes["inside"] == [True, False, False, True, False, False, False, False]
+    assert sizes["near"] == [True, True, False, False, False]                 # next to each other: not across a corner, not round the end of a row
+    assert sizes["blank"] == [True, [32, 20], [2, 40]]                        # a board that says no size is a task's: eight by five
+    assert sizes["put"] == ["where", "where", True, True, "where", "where", "where"]       # a part goes only where the board is
+    assert sizes["copy"] == [32, 20, 2, 2, True, 2, True, False]              # a copy keeps the size, and boards of two sizes never sign alike
+    plain = sizes["plain"]
+    assert plain["far"] == [32, 20, 6, [["count", 12]], True]                 # a big board that was kept comes back as it was, a counter's count too
+    assert plain["on"] == ["switch"] and plain["runs"] == "a,b,kind,value"    # how a switch stood is kept; which way a clock or a relay stood is not
+    assert plain["most"] == [1228, 1500, None, None]                          # every gap of the sandbox may be full; 1500 parts at the most, and never more than two to a peg
+    assert plain["sizes"] == [[2, 2], [64, 40], None, None, None, None, None, None, [12, 5], [8, 9]]
+    assert plain["outside"] == [True, True, False]                            # one part past the edge and it is no board (on a board one wider it is)
+    assert plain["counts"] == [False, False, True, True, True, True]          # a count is a whole number from 0 to 9999
+
+
+def test_a_board_kept_before_is_turned_into_the_numbers_of_today_once(games):
+    old = games["circuit"]["sizes"]["old"]
+    assert old["pegs"] == [[0, 64], [0, 1], [262, 263], [199, 263]] and old["v"] == 2      # they were row * 8 + column
+    assert old["kept"] == [["cell", 3, False], ["wire", None, False], ["switch", None, True], ["bulb", None, False]]
+    assert old["plain"] == [4, True]                                          # now it is a board; with its old numbers it was none
+    assert old["once"] is True and old["now"] is True                         # it is not turned a second time, and a board made now not at all
+    assert old["not"] == [None, "x"]                                          # what is no board is handed back as it came
+
+
+def test_pegs_joined_by_wire_are_one_place_and_every_piece_of_wire_knows_its_amps(games):
+    places = games["circuit"]["places"]
+    close = lambda amps: pytest.approx(amps, abs=1e-6)
+    count, out, (least, most), bulb, forwards, backwards = places["long"]
+    assert count == 98 and out == close(1.5 / 5.05)                           # nothing is lost in wire, however long it is
+    assert [least, most, forwards, backwards] == [close(bulb), close(bulb), close(bulb), close(-bulb)]     # every piece carries the bulb's amps, from its `a` to its `b`
+    tree = places["tree"]
+    one = tree["bulbs"][0]
+    assert tree["bulbs"] == [close(one)] * 3 and tree["out"] == close(3 * one)
+    assert tree["down"] == [close(one)] * 3 and tree["back"] == [close(one)] * 3      # the wires to a bulb carry that bulb's amps
+    assert tree["rail"] == [close(3 * one), close(2 * one), close(one), 0]            # and the rail what the bulbs further along take
+    amps, ring = places["ring"]
+    assert ring == [0, 0, close(amps), close(amps)]                           # the amps go one way round a ring: the piece that only closes it carries nothing
+    assert places["lasso"] == [close(amps), [0, 0, 0, 0]]                     # and a ring that hangs from the loop by one peg carries nothing at all
+    first, volts, second, bright, lit, round_it = places["bridged"]
+    assert [first, round_it] == [close(1.5 / 5.05)] * 2 and [volts, second, bright, lit] == [0, 0, True, False]     # a bulb with a wire round it: no volts, no amps
+    assert places["short"] == [30, [30, 30], 5]                               # a short: all a battery can give, in every piece of wire on the way
+    assert places["row"][1:] == [close(places["row"][0])] * 4                 # in a row: the same amps in the battery, both bulbs and every wire
+    assert places["side"][1] == close(places["side"][0])                      # side by side: the battery gives what the two bulbs take
+    assert max(places["outBy"]) < 1e-6                                        # at every peg, what flows in flows out (to a millionth of an amp)
+    assert places["volts"] == [0, 0, 0]                                       # and there are no volts across a piece of wire
+
+
+def test_a_clock_closes_and_opens_by_itself(games):
+    clock = games["circuit"]["clock"]
+    assert clock["values"] == [0.25, 0.5, 1, 2] and clock["usual"] == 0.5
+    for seconds in ("0.25", "0.5", "1", "2"):                                 # closed for so long, then open for as long: the bulb behind it lit, then dark
+        assert clock["seen"][seconds] == ["closed lit", "closed lit", "open dark", "open dark", "closed lit", "open dark"], seconds
+    assert clock["changes"] == {"0.25": 31, "0.5": 15, "1": 7, "2": 3}        # in eight seconds
+    why = clock["why"]
+    assert why["alone"] == ["flows", "waits"] and why["says"] == ["", ""]     # in its open half nothing is wrong, and nothing is said
+    assert why["gap"] == ["gap", "gap"] and why["switch"] == ["switch", "switch"]     # but what is wrong besides is said as ever, in both halves
+
+
+def test_a_relay_pulls_in_holds_itself_buzzes_and_keeps_to_its_letter(games):
+    relay = games["circuit"]["relay"]
+    assert relay["letters"] == ["A", "B", "C", "D"] and relay["pulls"] == 0.02 and relay["time"] == 0.04
+    moment = 10                                                               # 0.04 s in steps of a 240th of a second: the tenth step is the first to reach it
+    assert relay["before"] is True and relay["rest"] == "-B" and relay["restWhy"] == "flows"       # at rest the opener's bulb is lit
+    # the button pressed: a moment later the contact closes and the opener opens. Let go: a moment later they change back.
+    assert relay["pressed"] == ["-B"] * moment + ["M-"] * (24 - moment)
+    assert relay["letGo"] == ["M-"] * moment + ["-B"] * (24 - moment)
+    assert relay["coil"] == 0.0499 and relay["pulled"] == {"A": True, "B": False, "C": False, "D": False}
+    assert relay["other"] is False                                            # the contact of relay B never moved
+    assert relay["afresh"] == [True, True, False, False, True]                # a board built again starts with nothing pulled
+    assert relay["waits"] == "waits"                                          # a contact that is open: the board waits
+    assert relay["enough"] == [[0.0115, False], [0.0231, True], [-0.0499, True]]      # 20 mA pull it, whichever way round the coil is
+    assert relay["latch"] == ["--", "A-", "A-", "-B", "--"]                   # it holds itself in when the button is let go, until B's opener breaks its loop
+    buzz, half, quarter, slowed = relay["buzz"]
+    assert all(15 <= pulls <= 30 for pulls in (buzz, half, quarter))          # through its own opener it buzzes: about a dozen times a second, however fine the steps
+    assert slowed < buzz / 1.5                                                # and a capacitor across the coil slows it
+    assert relay["either"] == [False, True, False, True, True]                # two coils of one letter: either pulls
+
+
+def test_a_counter_counts_each_time_the_current_begins(games):
+    counter = games["circuit"]["counter"]
+    assert counter["untouched"] == 0 and counter["presses"] == [1, 2, 3]      # three presses of a push button
+    assert counter["held"] == 4                                               # held down a second and a half: one more, not more
+    assert counter["amps"] == 0.015 and counter["turned"] == 6                # (measuring was a press too); the other way round it counts as well
+    assert counter["words"] == "6" and counter["kept"] == [6, 6]              # a copy keeps the count, and so does a board that was kept
+    assert counter["zero"] == [0, 1]                                          # set back to nothing, it starts again
+    assert counter["little"] == [0.00136, 0]                                  # under 5 mA is nothing to count
+    assert counter["clock"] == 4 and counter["most"] == 9999                  # behind a clock it counts the clock; 9999 is as far as it goes
+
+
+def test_the_parts_that_came_with_the_sandbox_have_their_values_and_their_words(games):
+    kinds = games["circuit"]["kinds2"]
+    letters = ["A", "B", "C", "D"]
+    assert kinds["values"] == {"bulb": [["white", "red", "yellow", "green", "blue"], "white"], "buzzer": [[262, 330, 392, 523], 392], "clock": [[0.25, 0.5, 1, 2], 0.5],
+                               "coil": [letters, "A"], "contact": [letters, "A"], "opener": [letters, "A"]}
+    assert kinds["names"] == ["Clock", "Relay coil", "Relay contact", "Relay opener", "Counter"]
+    assert kinds["steps"] == ["red", None, 523, None, 0.25, "B", None, None]
+    assert kinds["words"] == ["0.5 s", "0.25 s", "2 s", "relay A", "relay C", "relay D", "392 Hz", "262 Hz", "white", "green", "0", "41"]
+    assert kinds["ohms"] == [30, 100, 30] and kinds["looks"] == [True, True]  # a bulb's colour and a buzzer's note change nothing about the amps
+
+
+def test_one_step_of_a_full_sandbox_takes_no_time_to_speak_of(games):
+    speed = games["circuit"]["speed"]
+    loops, wires, brim = speed["loops"], speed["wires"], speed["brim"]
+    # thousandths of a second for one step, the best of a few rounds. Measured on the box this was written on: 0.06, 0.12 and 1.5.
+    assert 900 <= loops["parts"] <= 1100 and 240 <= loops["notWire"] <= 270 and loops["ms"] < 4       # a sandbox full of loops
+    assert [wires["parts"], wires["notWire"]] == [3000, 0] and wires["ms"] < 3                        # nothing but wire
+    assert [brim["parts"], brim["notWire"]] == [1228, 1228] and brim["ms"] < 40                       # a resistor in every gap of the sandbox
+    assert speed["works"] == [120, 0, False, True, "flows"]                   # the loops are a board that works: 120 lamps lit, nothing popped, nothing short
+    assert speed["unsure"] == ["unsure", 926, False]                          # too big a board to try every battery and LED turned round: nothing said, rather than a guess
 
 
 def test_the_hall_of_fame_keeps_each_players_best_bridge_at_each_place(tmp_path, monkeypatch):

@@ -652,6 +652,242 @@ run(js('boardgames.js'));
       values: [C.stepValue({ kind: 'res', value: 100 }, 1), C.stepValue({ kind: 'res', value: 100 }, -1), C.stepValue({ kind: 'res', value: 10 }, -1), C.stepValue({ kind: 'cap' }, 1), C.stepValue({ kind: 'bulb' }, 1), C.stepValue({ kind: 'led' }, 1)],
     };
     const bench = C.copyOf(C.solved(C.MISSIONS[25]));
+    // ---- boards of any size: a peg keeps its number, and a board says how big it is ----
+    const sand = C.blank(C.SAND.cols, C.SAND.rows), small = C.blank();
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const again = thing => JSON.parse(JSON.stringify(thing));
+    const old = { parts: [{ a: 0, b: 8, kind: 'cell', value: 3 }, { a: 0, b: 1, kind: 'wire' }, { a: 38, b: 39, kind: 'switch', on: true }, { a: 31, b: 39, kind: 'bulb' }] };     // kept when a peg's number was row * 8 + column
+    const turned = C.fromOld(again(old));
+    const far = C.blank(C.SAND.cols, C.SAND.rows);
+    [['cell', 31, 19, 31, 18, { value: 9 }], ['count', 30, 19, 31, 19, { n: 12 }], ['clock', 8, 0, 9, 0, { value: 2, on: true }], ['coil', 0, 19, 0, 18, { value: 'C' }], ['contact', 20, 10, 21, 10, { value: 'C', on: true }], ['switch', 9, 0, 10, 0, { on: true }]]
+      .forEach(([kind, c1, r1, c2, r2, more]) => { if (!C.put(far, kind, C.peg(c1, r1), C.peg(c2, r2), more).ok) bad('cannot be put on the big board', kind); });
+    const farKept = C.plain(again(C.copyOf(far)));
+    const wiresOn = (cols, rows, count) => {            // so many pieces of wire, each in a gap of its own
+      const parts = [];
+      for (let r = 0; r < rows && parts.length < count; r++) for (let c = 0; c + 1 < cols && parts.length < count; c++) parts.push({ a: C.peg(c, r), b: C.peg(c + 1, r), kind: 'wire' });
+      for (let c = 0; c < cols && parts.length < count; c++) for (let r = 0; r + 1 < rows && parts.length < count; r++) parts.push({ a: C.peg(c, r), b: C.peg(c, r + 1), kind: 'wire' });
+      return { cols, rows, parts };
+    };
+    const sizes = {
+      stride: C.STRIDE, sand: [C.SAND.cols, C.SAND.rows],
+      pegs: [C.peg(0, 0), C.peg(7, 0), C.peg(0, 1), C.peg(7, 4), C.peg(31, 19), C.colOf(C.peg(31, 19)), C.rowOf(C.peg(31, 19))],
+      inside: [C.inside(small, C.peg(7, 4)), C.inside(small, C.peg(8, 0)), C.inside(small, C.peg(0, 5)), C.inside(sand, C.peg(31, 19)), C.inside(sand, C.peg(32, 0)), C.inside(sand, C.peg(0, 20)), C.inside(sand, -1), C.inside(sand, 1.5)],
+      near: [C.near(C.peg(3, 2), C.peg(3, 3)), C.near(C.peg(3, 2), C.peg(4, 2)), C.near(C.peg(3, 2), C.peg(4, 3)), C.near(C.peg(63, 0), C.peg(0, 1)), C.near(C.peg(3, 2), C.peg(3, 2))],
+      blank: [small.cols === undefined && small.rows === undefined, [sand.cols, sand.rows], [C.blank(2, 2).cols, C.blank(64, 40).rows]],
+      // a part goes only where the board is: the small board ends at the eighth column and the fifth row, the big one does not
+      put: [C.put(small, 'wire', C.peg(7, 0), C.peg(8, 0)).why, C.put(small, 'wire', C.peg(0, 4), C.peg(0, 5)).why, C.put(sand, 'wire', C.peg(7, 0), C.peg(8, 0)).ok, C.put(sand, 'bulb', C.peg(31, 18), C.peg(31, 19)).ok,
+        C.put(sand, 'wire', C.peg(31, 19), C.peg(32, 19)).why, C.put(sand, 'wire', C.peg(31, 19), C.peg(31, 20)).why, C.put(sand, 'wire', C.peg(31, 0), C.peg(0, 1)).why],
+      copy: (() => { const c = C.copyOf(sand); return [c.cols, c.rows, c.v, c.parts.length, C.copyOf(small).cols === undefined, C.copyOf(small).v, C.sign(sand) === C.sign(c), C.sign(C.blank()) === C.sign(C.blank(9, 5))]; })(),
+      old: {
+        pegs: turned.parts.map(p => [p.a, p.b]), v: turned.v, kept: turned.parts.map(p => [p.kind, p.value === undefined ? null : p.value, !!p.on]),      // every part where it was, and as it was
+        once: same(C.fromOld(turned), turned) && same(C.fromOld(again(turned)), turned),                                                              // and not turned a second time
+        plain: [(C.plain(turned) || { parts: [] }).parts.length, C.plain(old) === null],                                                                // a board again; left as it was kept, it is none
+        now: (() => { const today = C.copyOf(C.solved(C.MISSIONS[0])); return today.v === 2 && same(C.fromOld(again(today)), today); })(),              // a board made now is left alone
+        not: [C.fromOld(null), C.fromOld({ parts: 'x' }).parts],
+      },
+      plain: {
+        far: farKept && [farKept.cols, farKept.rows, farKept.parts.length, farKept.parts.filter(p => p.n !== undefined).map(p => [p.kind, p.n]), same(C.copyOf(farKept), C.copyOf(far))],
+        // which way a clock or a relay stood is not kept; how a switch stood is
+        on: C.copyOf(far).parts.filter(p => p.on !== undefined).map(p => p.kind),
+        most: [C.plain(wiresOn(32, 20, 9999)).parts.length, C.plain(wiresOn(64, 40, 1500)).parts.length, C.plain(wiresOn(64, 40, 1501)), C.plain({ cols: 32, rows: 20, parts: Array.from({ length: 1281 }, () => ({ a: 0, b: 1, kind: 'wire' })) })],
+        sizes: [{ cols: 2, rows: 2 }, { cols: 64, rows: 40 }, { cols: 1, rows: 5 }, { cols: 65, rows: 5 }, { cols: 8, rows: 1 }, { cols: 8, rows: 41 }, { cols: 8.5, rows: 5 }, { cols: '8', rows: 5 }, { cols: 12 }, { rows: 9 }]
+          .map(size => { const got = C.plain(Object.assign({ parts: [] }, size)); return got && [got.cols, got.rows]; }),
+        outside: [{ cols: 10, rows: 5, parts: [{ a: C.peg(9, 0), b: C.peg(10, 0), kind: 'wire' }] }, { parts: [{ a: C.peg(7, 0), b: C.peg(8, 0), kind: 'wire' }] }, { cols: 9, rows: 5, parts: [{ a: C.peg(7, 0), b: C.peg(8, 0), kind: 'wire' }] }]
+          .map(sent => C.plain(sent) === null),
+        counts: [0, 9999, -1, 1.5, 10000, '3'].map(n => C.plain({ parts: [{ a: 0, b: 1, kind: 'count', n }] }) === null),
+        runs: Object.keys(C.plain({ parts: [{ a: 0, b: 1, kind: 'clock', value: 1, on: true }] }).parts[0]).sort().join(),
+      },
+    };
+
+    // ---- places: pegs joined by wire are one place for the sums, and the amps in each piece of wire are worked out afterwards ----
+    const outBy = b => {                                 // the most any peg is out by: what flows into it, less what flows out of it
+      const net = new Map();
+      b.parts.forEach(p => { net.set(p.a, (net.get(p.a) || 0) - p.i); net.set(p.b, (net.get(p.b) || 0) + p.i); });
+      return Math.max(0, ...[...net.values()].map(Math.abs));
+    };
+    const big = list => { const b = C.build(list, false, C.SAND.cols, C.SAND.rows); C.settle(b, 0.2); return b; };
+    const through = (b, c1, r1, c2, r2) => Math.abs(C.at(b, C.peg(c1, r1), C.peg(c2, r2)).i);
+    const spread = b => { const amps = C.of(b, 'wire').map(w => Math.abs(w.i)); return [Math.min(...amps), Math.max(...amps)]; };      // the least and the most any piece of wire carries
+    // one bulb at the far end of the big board, nearly a hundred pieces of wire away
+    const longRun = big([['cell', 0, 19, 0, 18], ['run', [[0, 18], [0, 0], [31, 0], [31, 9]]], ['bulb', 31, 9, 31, 10], ['run', [[31, 10], [31, 19], [0, 19]]]]);
+    const turnedWire = (() => { const wire = C.at(longRun, C.peg(5, 0), C.peg(6, 0)); C.turn(wire); C.step(longRun); const got = wire.i; C.turn(wire); C.step(longRun); return got; })();
+    // two rails, and three bulbs hanging between them, each on wires of its own
+    const tree = big([['cell', 0, 4, 0, 3], ['run', [[0, 3], [0, 1], [12, 1]]], ['run', [[0, 4], [12, 4]]]].concat(...[3, 6, 9].map(c => [['wire', c, 1, c, 2], ['bulb', c, 2, c, 3], ['wire', c, 3, c, 4]])));
+    // the way to the bulb goes through a ring of four pieces of wire
+    const ring = big([['cell', 0, 3, 0, 2], ['run', [[0, 2], [0, 1], [2, 1]]], ['run', [[2, 1], [3, 1], [3, 2], [2, 2], [2, 1]]], ['run', [[3, 2], [5, 2]]], ['bulb', 5, 2, 5, 3], ['run', [[5, 3], [0, 3]]]]);
+    // a ring of wire that only hangs from the loop by one peg
+    const lasso = big([['cell', 0, 3, 0, 2], ['run', [[0, 2], [0, 1], [2, 1]]], ['bulb', 2, 1, 3, 1], ['run', [[3, 1], [5, 1], [5, 3], [0, 3]]], ['run', [[5, 3], [5, 4], [6, 4], [6, 3], [5, 3]]]]);
+    // two bulbs in a row, and a way of wire round the second
+    const bridged = big([['cell', 0, 3, 0, 2], ['run', [[0, 2], [0, 1], [1, 1]]], ['bulb', 1, 1, 2, 1, { tag: 'first' }], ['bulb', 2, 1, 3, 1, { tag: 'second' }], ['run', [[2, 1], [2, 0], [3, 0], [3, 1]]], ['run', [[3, 1], [4, 1], [4, 3], [0, 3]]]]);
+    const ringAmps = [[2, 1, 3, 1], [3, 1, 3, 2], [3, 2, 2, 2], [2, 2, 2, 1]].map(g => through(ring, ...g)).sort((x, y) => x - y);
+    const places = {
+      // every piece was laid the way the amps go, so every one of them counts them forwards; one laid the other way round counts them backwards
+      long: [C.of(longRun, 'wire').length, C.out(longRun), spread(longRun), Math.abs(C.of(longRun, 'bulb')[0].i), Math.min(...C.of(longRun, 'wire').map(w => w.i)), turnedWire],
+      tree: { out: C.out(tree), bulbs: C.of(tree, 'bulb').map(b => Math.abs(b.i)), down: [3, 6, 9].map(c => through(tree, c, 1, c, 2)), back: [3, 6, 9].map(c => through(tree, c, 3, c, 4)),
+        rail: [[1, 2], [4, 5], [7, 8], [10, 11]].map(([c1, c2]) => through(tree, c1, 1, c2, 1)) },
+      ring: [C.out(ring), ringAmps],
+      lasso: [C.out(lasso), [[5, 3, 5, 4], [5, 4, 6, 4], [6, 4, 6, 3], [6, 3, 5, 3]].map(g => through(lasso, ...g))],
+      bridged: [Math.abs(C.tagged(bridged, 'first').i), C.tagged(bridged, 'second').v, C.tagged(bridged, 'second').i, C.bright(C.tagged(bridged, 'first')), C.lit(C.tagged(bridged, 'second')), through(bridged, 2, 0, 3, 0)],
+      short: [C.of(shorted, 'cell')[0].i, spread(shorted), C.of(shorted, 'wire').length],
+      row: [C.out(two)].concat(C.of(two, 'bulb').map(b => Math.abs(b.i)), spread(two)),
+      side: [C.out(side), taken],
+      outBy: [one, two, side, aiding, shorted, longRun, tree, ring, lasso, bridged].map(outBy),
+      volts: [longRun, tree, ring].map(b => Math.max(...C.of(b, 'wire').map(w => Math.abs(w.v)))),
+    };
+
+    // ---- a clock: closed for so many seconds, open for as many, and so on ----
+    const blink = (value, more) => C.build([['cell', 0, 3, 0, 2], ['wire', 0, 2, 0, 1], ['clock', 0, 1, 1, 1, value ? { value } : undefined], ['bulb', 1, 1, 2, 1], ['run', [[2, 1], [3, 1], [3, 3], [1, 3]]]].concat(more || [['wire', 1, 3, 0, 3]]));
+    const clock = { values: C.KINDS.clock.values, usual: C.valueOf({ kind: 'clock' }), seen: {}, changes: {} };
+    C.KINDS.clock.values.forEach(value => {
+      const b = blink(value), ticker = C.of(b, 'clock')[0], bulb = C.of(b, 'bulb')[0];
+      // looked at half way through its first half, just before and just after each change, and half way through its fourth half
+      clock.seen[value] = [0.5, 0.9, 1.1, 1.9, 2.1, 3.5].map(at => { while ((b.t || 0) < at * value - 1e-9) C.step(b, C.DT); return (ticker.on ? 'closed' : 'open') + (C.lit(bulb) ? ' lit' : ' dark'); });
+      const c = blink(value), other = C.of(c, 'clock')[0];
+      let changes = 0, was = null;
+      for (let n = 0; n < 8 * 240; n++) { C.step(c, C.DT); if (was !== null && other.on !== was) changes += 1; was = other.on; }
+      clock.changes[value] = changes;                   // in eight seconds
+    });
+    // why nothing flows where a part runs by itself: at 0.2 s a clock of half a second is closed, at 0.7 s it is open
+    const halves = b => { const said = []; C.settle(b, 0.2, C.DT); said.push(C.why(b)); C.settle(b, 0.5, C.DT); said.push(C.why(b)); return said; };
+    clock.why = {
+      alone: halves(blink()),
+      gap: halves(blink(0.5, [])),                                                               // a clock, and a gap in the loop besides
+      switch: halves(blink(0.5, [['switch', 1, 3, 0, 3]])),                                      // a clock, and an open switch besides
+      says: [C.SAYS.waits, C.SAYS.unsure],
+    };
+
+    // ---- relays: a coil, and the contacts and openers that go by its letter ----
+    const relays = C.build([
+      ['cell', 0, 3, 0, 2], ['wire', 0, 2, 0, 1], ['button', 0, 1, 1, 1, { tag: 'P' }], ['coil', 1, 1, 1, 2], ['wire', 1, 2, 1, 3], ['wire', 1, 3, 0, 3],                              // a push button and the coil of relay A
+      ['cell', 2, 3, 2, 2], ['wire', 2, 2, 2, 1], ['contact', 2, 1, 3, 1], ['bulb', 3, 1, 3, 2, { tag: 'made' }], ['wire', 3, 2, 3, 3], ['wire', 3, 3, 2, 3],                            // a bulb behind a contact of A
+      ['cell', 4, 3, 4, 2], ['wire', 4, 2, 4, 1], ['opener', 4, 1, 5, 1], ['bulb', 5, 1, 5, 2, { tag: 'broken' }], ['wire', 5, 2, 5, 3], ['wire', 5, 3, 4, 3],                           // a bulb behind an opener of A
+      ['cell', 6, 3, 6, 2], ['wire', 6, 2, 6, 1], ['contact', 6, 1, 7, 1, { value: 'B' }], ['bulb', 7, 1, 7, 2, { tag: 'other' }], ['wire', 7, 2, 7, 3], ['wire', 7, 3, 6, 3]]);       // and one behind a contact of B
+    const litOf = (b, tag) => C.lit(C.tagged(b, tag));
+    let otherEver = false;
+    const watch = steps => { const seen = []; for (let n = 0; n < steps; n++) { C.step(relays, C.DT); otherEver = otherEver || litOf(relays, 'other'); seen.push((litOf(relays, 'made') ? 'M' : '-') + (litOf(relays, 'broken') ? 'B' : '-')); } return seen; };
+    const relay = { letters: C.RELAYS, pulls: C.PULLS, time: C.PULL_TIME, step: C.DT };
+    relay.before = relays.pulled === undefined;
+    relay.rest = watch(48).slice(-1)[0];
+    relay.restWhy = C.why(relays);
+    C.tagged(relays, 'P').on = true;
+    relay.pressed = watch(24);                          // step by step: which of the two bulbs is lit
+    relay.coil = round(Math.abs(C.of(relays, 'coil')[0].i), 4);
+    relay.pulled = Object.assign({}, relays.pulled);
+    const afresh = C.copyOf(relays);                    // built again while the button is held: nothing is pulled yet
+    relay.afresh = [afresh.pulled === undefined, afresh.held === undefined];
+    C.step(afresh, C.DT);
+    relay.afresh.push(afresh.pulled.A, litOf(afresh, 'made'), litOf(afresh, 'broken'));
+    C.tagged(relays, 'P').on = false;
+    relay.letGo = watch(24);
+    relay.other = otherEver;
+    // a contact that is open: nothing is wrong with the board, it waits
+    relay.waits = (() => { const b = C.build([['cell', 0, 3, 0, 2], ['wire', 0, 2, 0, 1], ['button', 0, 1, 1, 1], ['coil', 1, 1, 1, 2], ['wire', 1, 2, 1, 3], ['wire', 1, 3, 0, 3],
+      ['cell', 2, 3, 2, 2], ['wire', 2, 2, 2, 1], ['contact', 2, 1, 3, 1], ['bulb', 3, 1, 3, 2], ['wire', 3, 2, 3, 3], ['wire', 3, 3, 2, 3]]); C.settle(b, 0.2, C.DT); return C.why(b); })();
+    // how much it takes: 1.5 volts through a coil and 100 ohms are not 20 mA, 3 volts are; and the coil may be either way round
+    const pullsWith = (volts, ohms, way) => {
+      const b = C.build([['cell', 0, 3, 0, 2, { value: volts }], ['wire', 0, 2, 0, 1], ohms ? ['res', 0, 1, 1, 1, { value: ohms }] : ['wire', 0, 1, 1, 1], way ? ['coil', 1, 1, 1, 2] : ['coil', 1, 2, 1, 1], ['wire', 1, 2, 1, 3], ['wire', 1, 3, 0, 3]]);
+      C.settle(b, 0.3, C.DT);
+      return [round(C.of(b, 'coil')[0].i, 4), b.pulled.A];
+    };
+    relay.enough = [pullsWith(1.5, 100, true), pullsWith(3, 100, true), pullsWith(1.5, 0, false)];
+    // a relay that holds itself in: its own contact goes round the push button; an opener of relay B breaks the loop
+    const latch = C.build([
+      ['cell', 0, 3, 0, 2], ['wire', 0, 2, 0, 1], ['wire', 0, 1, 1, 1], ['button', 1, 1, 2, 1, { tag: 'P1' }], ['wire', 1, 1, 1, 0], ['contact', 1, 0, 2, 0], ['wire', 2, 0, 2, 1],
+      ['coil', 2, 1, 3, 1], ['opener', 3, 1, 4, 1, { value: 'B' }], ['run', [[4, 1], [4, 3], [0, 3]]],
+      ['cell', 6, 3, 6, 2], ['wire', 6, 2, 6, 1], ['button', 6, 1, 7, 1, { tag: 'P2' }], ['coil', 7, 1, 7, 2, { value: 'B' }], ['wire', 7, 2, 7, 3], ['wire', 7, 3, 6, 3]]);
+    const held = () => (latch.pulled.A ? 'A' : '-') + (latch.pulled.B ? 'B' : '-');
+    relay.latch = [];
+    [[null, null, 0.2], ['P1', true, 0.1], ['P1', false, 1], ['P2', true, 0.15], ['P2', false, 0.5]].forEach(([tag, on, seconds]) => { if (tag) C.tagged(latch, tag).on = on; C.settle(latch, seconds, C.DT); relay.latch.push(held()); });
+    // a relay fed through its own opener switches itself off, and on again, and off: it buzzes. A capacitor across the coil slows it.
+    const buzz = (more, dt) => {
+      const b = C.build([['cell', 0, 3, 0, 2], ['wire', 0, 2, 0, 1], ['opener', 0, 1, 1, 1], ['coil', 1, 1, 2, 1], ['run', [[2, 1], [3, 1], [3, 3], [0, 3]]]].concat(more || []));
+      let pulls = 0, was = false;
+      for (let n = Math.round(2 / dt); n > 0; n--) { C.step(b, dt); if (b.pulled.A && !was) pulls += 1; was = b.pulled.A; }
+      return pulls;                                     // the times it pulls in, in two seconds
+    };
+    relay.buzz = [buzz(null, C.DT), buzz(null, 1 / 120), buzz(null, 1 / 60), buzz([['wire', 1, 1, 1, 2], ['cap', 1, 2, 2, 2], ['wire', 2, 2, 2, 1]], C.DT)];
+    // two coils of one letter: either of them pulls the relay
+    relay.either = (() => {
+      const b = C.build([['cell', 0, 3, 0, 2], ['wire', 0, 2, 0, 1], ['button', 0, 1, 1, 1, { tag: 'P1' }], ['coil', 1, 1, 1, 2], ['wire', 1, 2, 1, 3], ['wire', 1, 3, 0, 3],
+        ['cell', 2, 3, 2, 2], ['wire', 2, 2, 2, 1], ['button', 2, 1, 3, 1, { tag: 'P2' }], ['coil', 3, 1, 3, 2], ['wire', 3, 2, 3, 3], ['wire', 3, 3, 2, 3]]);
+      return [[false, false], [true, false], [false, false], [false, true], [true, true]].map(([p1, p2]) => { C.tagged(b, 'P1').on = p1; C.tagged(b, 'P2').on = p2; C.settle(b, 0.2, C.DT); return b.pulled.A; });
+    })();
+
+    // ---- a counter: one more each time current begins to flow through it ----
+    const counting = C.build([['cell', 0, 3, 0, 2], ['wire', 0, 2, 0, 1], ['button', 0, 1, 1, 1, { tag: 'P' }], ['count', 1, 1, 2, 1], ['run', [[2, 1], [3, 1], [3, 3], [0, 3]]]]);
+    const meter = C.of(counting, 'count')[0];
+    const press = seconds => { C.tagged(counting, 'P').on = true; C.settle(counting, seconds, C.DT); C.tagged(counting, 'P').on = false; C.settle(counting, 0.1, C.DT); return meter.n || 0; };
+    C.settle(counting, 0.2, C.DT);
+    const counter = { untouched: meter.n || 0 };
+    counter.presses = [press(0.1), press(0.1), press(0.1)];
+    counter.held = press(1.5);                          // held down for a second and a half: still one
+    counter.amps = (() => { C.tagged(counting, 'P').on = true; C.settle(counting, 0.05, C.DT); const got = round(Math.abs(meter.i), 4); C.tagged(counting, 'P').on = false; C.settle(counting, 0.1, C.DT); return got; })();
+    counter.turned = (() => { C.turn(meter); const got = press(0.1); C.turn(meter); return got; })();       // the other way round it counts as well
+    counter.words = C.valueWords(meter);
+    counter.kept = [C.of(C.copyOf(counting), 'count')[0].n, C.of(C.plain(again(C.copyOf(counting))), 'count')[0].n];
+    counter.zero = [C.zero(meter).n, press(0.1)];
+    // too little to count: 1.5 volts through a counter and 1000 ohms more are not 5 mA
+    counter.little = (() => { const b = C.build([['cell', 0, 3, 0, 2], ['wire', 0, 2, 0, 1], ['res', 0, 1, 1, 1, { value: 1000 }], ['count', 1, 1, 2, 1], ['run', [[2, 1], [3, 1], [3, 3], [0, 3]]]]); C.settle(b, 0.3, C.DT); return [round(C.of(b, 'count')[0].i, 5), C.of(b, 'count')[0].n || 0]; })();
+    // behind a clock of a quarter of a second it counts the clock: four times in two seconds
+    counter.clock = (() => { const b = C.build([['cell', 0, 3, 0, 2], ['wire', 0, 2, 0, 1], ['clock', 0, 1, 1, 1, { value: 0.25 }], ['count', 1, 1, 2, 1], ['run', [[2, 1], [3, 1], [3, 3], [0, 3]]]]); C.settle(b, 2, C.DT); return C.of(b, 'count')[0].n; })();
+    counter.most = (() => { const b = C.build([['cell', 0, 3, 0, 2], ['wire', 0, 2, 0, 1], ['clock', 0, 1, 1, 1, { value: 0.25 }], ['count', 1, 1, 2, 1, { n: 9999 }], ['run', [[2, 1], [3, 1], [3, 3], [0, 3]]]]); C.settle(b, 1, C.DT); return C.of(b, 'count')[0].n; })();
+
+    // ---- what the new parts can be set to, and how that reads ----
+    const kinds2 = {
+      values: Object.fromEntries(['bulb', 'buzzer', 'clock', 'coil', 'contact', 'opener'].map(kind => [kind, [C.KINDS[kind].values, C.valueOf({ kind })]])),
+      names: ['clock', 'coil', 'contact', 'opener', 'count'].map(kind => C.KINDS[kind].name),
+      steps: [C.stepValue({ kind: 'bulb' }, 1), C.stepValue({ kind: 'bulb' }, -1), C.stepValue({ kind: 'buzzer' }, 1), C.stepValue({ kind: 'buzzer', value: 523 }, 1), C.stepValue({ kind: 'clock' }, -1), C.stepValue({ kind: 'coil' }, 1),
+        C.stepValue({ kind: 'opener', value: 'D' }, 1), C.stepValue({ kind: 'count' }, 1)],
+      words: [C.valueWords({ kind: 'clock' }), C.valueWords({ kind: 'clock', value: 0.25 }), C.valueWords({ kind: 'clock', value: 2 }), C.valueWords({ kind: 'coil' }), C.valueWords({ kind: 'contact', value: 'C' }), C.valueWords({ kind: 'opener', value: 'D' }),
+        C.valueWords({ kind: 'buzzer' }), C.valueWords({ kind: 'buzzer', value: 262 }), C.valueWords({ kind: 'bulb' }), C.valueWords({ kind: 'bulb', value: 'green' }), C.valueWords({ kind: 'count' }), C.valueWords({ kind: 'count', n: 41 })],
+      ohms: ['coil', 'count', 'buzzer'].map(kind => C.ohmsOf({ kind })),
+      // a bulb's colour is only how it looks, a buzzer's note only how it sounds: the amps are the same
+      looks: [C.out(run([['cell', 0, 3, 0, 2]].concat(loop(['bulb', { value: 'green' }])))) === C.out(one), C.out(run([['cell', 0, 3, 0, 2]].concat(loop(['buzzer', { value: 262 }])))) === C.out(run([['cell', 0, 3, 0, 2]].concat(loop(['buzzer']))))],
+    };
+
+    // ---- how long one step takes: a sandbox full of loops, a board of nothing but wire, a sandbox with a resistor in every gap ----
+    const loops = () => {                               // twenty loops: a battery, two rails (the lower one double, so there are rings of wire) and seven rungs: bulbs, switches, LEDs behind resistors, a capacitor
+      const b = C.blank(C.SAND.cols, C.SAND.rows), lay = (kind, c1, r1, c2, r2, more) => { if (!C.put(b, kind, C.peg(c1, r1), C.peg(c2, r2), more).ok) bad('the board for the stopwatch cannot be built', [kind, c1, r1]); };
+      const rungs = [['switch', 'bulb'], ['res', 'led'], ['cap', 'res'], ['bulb', 'wire'], ['switch', 'bulb'], ['res', 'led'], ['bulb', 'wire']];
+      for (let c = 0; c < 32; c += 8) for (let r = 0; r < 20; r += 4) {
+        lay('wire', c, r, c, r + 1); lay('cell', c, r + 2, c, r + 1, { value: 3 }); lay('wire', c, r + 2, c, r + 3);
+        for (let k = 0; k < 7; k++) [0, 2, 3].forEach(row => lay('wire', c + k, r + row, c + k + 1, r + row));
+        rungs.forEach((rung, k) => {
+          lay(rung[0], c + k + 1, r, c + k + 1, r + 1, rung[0] === 'switch' ? { on: true } : (rung[0] === 'cap' ? { value: 0.1 } : undefined));
+          lay(rung[1], c + k + 1, r + 1, c + k + 1, r + 2); lay('wire', c + k + 1, r + 2, c + k + 1, r + 3);
+        });
+        if (c + 8 < 32) [0, 3].forEach(row => lay('wire', c + 7, r + row, c + 8, r + row));       // the loops of one row share their rails
+        if (r + 4 < 20) lay('wire', c, r + 3, c, r + 4);                                          // and each row hangs from the one above
+      }
+      return b;
+    };
+    const brim = () => {                                // every gap of the sandbox a resistor, and one battery: the most there is to work out
+      const b = C.blank(C.SAND.cols, C.SAND.rows);
+      for (let r = 0; r < 20; r++) for (let c = 0; c < 32; c++) {
+        if (c + 1 < 32) b.parts.push({ a: C.peg(c, r), b: C.peg(c + 1, r), kind: 'res' });
+        if (r + 1 < 20) b.parts.push(c === 0 && r === 0 ? { a: C.peg(0, 1), b: C.peg(0, 0), kind: 'cell', value: 9 } : { a: C.peg(c, r), b: C.peg(c, r + 1), kind: 'res' });
+      }
+      return b;
+    };
+    const stopwatch = (b, warm, rounds, steps) => {     // the best of some rounds, in thousandths of a second for one step
+      for (let n = 0; n < warm; n++) C.step(b, C.DT);
+      let best = Infinity;
+      for (let r = 0; r < rounds; r++) {
+        const began = process.hrtime.bigint();
+        for (let n = 0; n < steps; n++) C.step(b, C.DT);
+        best = Math.min(best, Number(process.hrtime.bigint() - began) / 1e6 / steps);
+      }
+      return { parts: b.parts.length, notWire: b.parts.filter(p => p.kind !== 'wire').length, ms: round(best, 4) };
+    };
+    const speed = { loops: stopwatch(loops(), 100, 5, 100), wires: stopwatch(Object.assign(C.blank(64, 40), { parts: wiresOn(64, 40, 3000).parts }), 100, 5, 100), brim: stopwatch(brim(), 10, 3, 20) };
+    speed.works = (() => { const b = loops(); C.settle(b, 0.5); return [b.parts.filter(C.lit).length, b.parts.filter(p => p.blown).length, C.short(b), outBy(b) < 1e-5, C.why(b)]; })();
+    // nothing flows on a board too big to be tried out with every battery and LED turned round: nothing is said, rather than a guess
+    speed.unsure = (() => {                             // (the wire from each battery up to its rail taken out)
+      const b = loops();
+      b.parts = b.parts.filter(p => !(p.kind === 'wire' && p.a % 8 === 0 && p.b === p.a + C.STRIDE && C.rowOf(p.a) % 4 === 0));
+      C.settle(b, 0.2);
+      return [C.why(b), b.parts.length, C.flowing(b)];
+    })();
     out.circuit = {
       order: C.MISSIONS.map(m => m.id), parts: C.PARTS, tasks, size: [C.COLS, C.ROWS], kinds: Object.keys(C.KINDS),
       asked: Object.fromEntries([3, 4, 5, 6, 7, 8, 9, 10, 14].map(L => [L, C.asked(L)])),
@@ -701,6 +937,8 @@ run(js('boardgames.js'));
         describe: [UI.describe({ kind: 'bulb', i: 0.2967, v: 1.48 }, true), UI.describe({ kind: 'bulb', i: 0.2967, v: 1.48 }, false), UI.describe({ kind: 'switch', on: true }, true), UI.describe({ kind: 'led', blown: true }, true), UI.describe({ kind: 'cell', value: 3, i: 0.03 }, true)],
       },
     };
+    // ... and what came with boards of any size, the sums done place by place, and the parts that run by themselves
+    Object.assign(out.circuit, { sizes, places, clock, relay, counter, kinds2, speed });
   }
   // ---- the board games: tic-tac-toe, four in a row, dots and boxes played against themselves ----
   {
