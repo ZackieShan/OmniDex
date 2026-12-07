@@ -770,3 +770,90 @@
   #game-stage .fm-card.pop, .qg-cell.found, .quiz-big.qg-pass-go.awake { animation: none; }
   .qd-confetti { display: none; }
 }
+
+/* ------------------------------------------------------------------------------------------
+   Tune Builder: a sheet of squares (time across, notes up), its instruments, its songs.
+   The game fills the room it has: the sheet takes whatever the rows of buttons leave, so
+   nothing scrolls on a wall and a small player's squares are as big as the screen allows. */
+#game-stage > .qg-round.qg-tunes { flex: 1 1 auto; min-height: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.qg-tunes-top, .qg-tunes-voices, .qg-tunes-keys { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.qg-tunes-keys { justify-content: center; flex-wrap: wrap; }
+.qg-tunes-pages { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.qg-tunes-page {
+  flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 6px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.2);
+  background: #1b2028; color: var(--text); font: inherit; font-size: 17px; font-weight: 800; line-height: 1; cursor: pointer;
+}
+.qg-tunes-page.on { border-color: var(--accent-yellow); background: #2a2f37; color: #fff; }
+.qg-tunes-page.more { border-style: dashed; color: var(--text-dim); }
+.qg-tunes-name { font-size: 19px; color: var(--accent-yellow); white-space: nowrap; }
+.qg-tunes-round { flex: 1 1 auto; }
+.qg-tunes-round .qd-dots { margin: 0; justify-content: flex-end; }
+.qg-tunes-sheet { position: relative; flex: 1 1 0; min-height: 280px; border-radius: 18px; border: 3px solid rgba(255,255,255,0.14); overflow: hidden; background: #0f141d; }
+.qg-tunes-sheet canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.qg-tunes-marks { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.qg-tunes-voice {
+  flex: 0 1 auto; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-width: 52px; min-height: 52px; padding: 2px 6px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.2);
+  background: #1b2028; color: var(--text); font: inherit; cursor: pointer;
+}
+.qg-tunes-voice canvas { width: 28px; height: 28px; }
+.qg-tunes-voice small { font-size: 10.5px; font-weight: 700; line-height: 1.1; white-space: nowrap; color: var(--text-dim); }
+.qg-tunes-voice.on { border-color: var(--accent-yellow); background: #2a2f37; }
+.qg-tunes-voice.on small { color: #fff; }
+.qg-tunes-voice.key { font-size: 24px; font-weight: 900; }
+.qg-tunes.small .qg-tunes-voice { min-width: 66px; min-height: 60px; }
+.qg-tunes.small .qg-tunes-voice canvas { width: 40px; height: 40px; }
+.qg-tunes.small .qg-tunes-voice small { display: none; }
+.qg-tunes-pace { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; }
+.qg-tunes-pace b { min-width: 40px; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; color: var(--text-bright); }
+.qg-tunes.small .qg-tunes-pace .qg-tunes-page { min-width: 54px; min-height: 54px; font-size: 26px; }
+.qg-tunes-keys .quiz-big { min-width: 128px; }
+.qg-tunes-keys .quiz-big.on { background: #ff8787; }
+.qg-tunes-keys button:disabled { opacity: 0.4; }
+.qg-tunes .qg-foot { flex: 0 0 auto; flex-wrap: nowrap; margin-top: 0; }
+.qg-tunes .qg-say { min-height: 50px; display: flex; align-items: center; justify-content: center; }
+
+/* the songbook, the kept tunes and the pictures to pick from lie over the sheet */
+.qg-tunes-list { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; overflow-y: auto; background: rgba(10,14,20,0.97); }
+.qg-tunes-list[hidden] { display: none; }
+.qg-tunes-choice { display: flex; gap: 8px; }
+.qg-tunes-choice .on { border-color: var(--accent-yellow); background: #2a2f37; color: #fff; }
+.qg-tunes-songs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; width: 100%; }
+.qg-tunes-songs button, .qg-tunes-kept button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; min-height: 48px; padding: 4px 8px;
+  border-radius: 14px; border: 2px solid rgba(255,255,255,0.16); background: #1b2028; color: var(--text); font: inherit; cursor: pointer;
+}
+.qg-tunes-songs b, .qg-tunes-kept b { max-width: 100%; font-size: 15px; line-height: 1.2; color: var(--text-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qg-tunes-songs small, .qg-tunes-kept small { font-size: 12px; color: var(--text-dim); }
+/* a tune of the songbook: its picture (for who cannot read its name yet), its name, how long it is */
+.qg-tunes-songs button { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; justify-content: stretch; text-align: left; }
+.qg-tunes-songs span { grid-row: 1 / span 2; font-size: 27px; line-height: 1; }
+.qg-tunes-ours { width: 100%; flex: 1 1 auto; }
+.qg-tunes-ours p { margin: 18px 0; text-align: center; font-size: 16px; color: var(--text); }
+.qg-tunes-kept { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.qg-tunes-kept button { min-height: 84px; }
+.qg-tunes-kept span { font-size: 30px; line-height: 1.1; }
+.qg-tunes-leaves { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; font-size: 13px; color: var(--text-dim); }
+.qg-tunes-cover { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; flex: 1 1 auto; }
+.qg-tunes-cover b { display: block; margin: 0 0 12px; font-size: 18px; color: var(--text-bright); }
+.qg-tunes-covers { display: grid; grid-template-columns: repeat(4, minmax(0, 76px)); gap: 10px; }
+.qg-tunes-covers button { aspect-ratio: 1; border-radius: 18px; border: 2px solid rgba(255,255,255,0.16); background: #1b2028; font-size: 36px; line-height: 1; cursor: pointer; }
+.qg-tunes-covers button:disabled { opacity: 0.5; }
+/* a page laid out narrow (a wall at its biggest size): the instruments lose their words, the
+   buttons their breadth, so that each row stays one row and the sheet keeps the room */
+@container (max-width: 580px) {
+  .qg-tunes-voices, .qg-tunes-keys { gap: 6px; }
+  .qg-tunes-pages { gap: 4px; }
+  .qg-tunes-pages .qg-tunes-page { min-width: 36px; padding: 0 2px; font-size: 15px; }
+  .qg-tunes-marks { gap: 4px; }
+  .qg-tunes-voice { min-width: 44px; min-height: 46px; padding: 2px 4px; }
+  .qg-tunes-voice small { display: none; }
+  .qg-tunes-pace { gap: 4px; }
+  .qg-tunes-pace .qg-tunes-page { min-width: 40px; }
+  .qg-tunes-pace b { min-width: 34px; font-size: 16px; }
+  .qg-tunes.small .qg-tunes-voice { min-width: 58px; min-height: 54px; }
+  .qg-tunes.small .qg-tunes-pace .qg-tunes-page { min-width: 48px; min-height: 48px; font-size: 23px; }
+  .qg-tunes-keys .quiz-big { min-width: 0; min-height: 48px; padding: 0 16px; font-size: 16px; }
+  .qg-tunes-keys .qg-again, .qg-tunes-keys .qg-clear, .qg-tunes-keys .qg-watch { padding: 0 10px; font-size: 13px; }
+  .qg-tunes-keys .quiz-big.hear { min-height: 54px; padding: 0 22px; font-size: 17px; }
+}

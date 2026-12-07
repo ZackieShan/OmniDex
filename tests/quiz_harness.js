@@ -40,6 +40,8 @@ run(js('bridge.js'));
 run(js('namethat.js'));
 run(js('circuitsim.js'));
 run(js('circuit.js'));
+run(js('tunes.js'));
+run(js('tunebuilder.js'));
 
 (async () => {
   const QD = globalThis.QuizDex, QG = globalThis.QuizGames;
@@ -438,6 +440,98 @@ run(js('circuit.js'));
       names: [NT.plain('a Tasmanian devil'), NT.plain('an Arctic tern'), NT.plain('Tyrannosaurus rex'), NT.slug('a Tasmanian devil'), NT.slug('Tyrannosaurus rex'), NT.slug("a Saint Bernard")],
       apart: [pair('birds', 'an owl', 'a snowy owl'), pair('animals', 'an okapi', 'a giraffe'), pair('cats', 'a Siamese', 'a Ragdoll'), pair('dinosaurs', 'Tyrannosaurus rex', 'Carnotaurus'),
         pair('animals', 'a lion', 'a tiger'), pair('dogs', 'a Poodle', 'a Beagle')],
+    };
+  }
+  // ---- Tune Builder: the sheets, the songbook, the clock, and Copy Cat at every level ----
+  {
+    const TU = globalThis.Tunes;
+    let seed = 20261206;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const levels = {}, copy = {};
+    for (let L = 3; L <= 14; L++) {
+      const sh = TU.shape(L);
+      levels[L] = { per: sh.per, pages: sh.pages, rows: sh.rows.length, low: sh.rows[0], high: sh.rows[sh.rows.length - 1], drums: sh.drums, voices: sh.voices, sharps: sh.sharps, small: sh.small,
+        songs: TU.songsFor(L).map(s => s.id) };
+      if (sh.rows.some(m => !TU.isNatural(m)) || sh.rows.some((m, i) => i && m <= sh.rows[i - 1])) bad('a sheet has rows that are not white keys in order', L);
+      // every tune of the level's songbook lies wholly on the level's own sheet
+      TU.songsFor(L).forEach(s => {
+        const tune = TU.fitted(TU.song(s.id), sh);
+        if (!tune || !TU.shows(sh, tune)) bad('a tune of the songbook does not fit the sheet of a level it is offered at', [L, s.id]);
+        else if (!tune.notes.every(n => sh.voices.includes(n[2]))) bad('a tune of the songbook is played on an instrument its level does not have', [L, s.id]);
+      });
+      // Copy Cat: many phrases, each one on its sheet, and marked as it should be
+      const how = TU.copying(L), counts = new Set();
+      let leaps = 0, rests = 0;
+      for (let i = 0; i < 200; i++) {
+        const ph = TU.phrase(L, rnd);
+        counts.add(ph.notes.length);
+        const steps = ph.notes.map(n => n[0]);
+        if (ph.notes.some(n => !ph.rows.includes(n[1]) || n[0] < 0 || n[0] >= ph.length) || steps.some((s, k) => k && s <= steps[k - 1])) bad('a phrase has a note off its sheet, or two at one step', [L, ph.notes]);
+        if (ph.rows.some(m => !sh.rows.includes(m))) bad('a phrase is built on rows its level does not have', L);
+        if (!!ph.given !== how.given || (ph.given && (ph.given[0] !== ph.notes[0][0] || ph.given[1] !== ph.notes[0][1]))) bad('the note that is given is not the first of the phrase', [L, ph.given]);
+        if (!TU.check(ph, ph.notes).right) bad('a phrase built as it was played is not marked right', L);
+        const short = TU.check(ph, ph.notes.slice(1)), spare = ph.rows.find(m => m !== ph.notes[0][1]);
+        const extra = TU.check(ph, ph.notes.concat([[ph.notes[0][0], spare]]));
+        if (short.right || short.missing.length !== 1 || short.wrong.length || extra.right || extra.wrong.length !== 1 || extra.missing.length) bad('a phrase with a note missing or a note too many is marked wrongly', L);
+        const rows = ph.notes.map(n => ph.rows.indexOf(n[1]));
+        if (rows.some((r, k) => k && Math.abs(r - rows[k - 1]) >= 4)) leaps += 1;
+        if (steps.some((s, k) => k && s - steps[k - 1] >= 4)) rests += 1;
+        if (!how.leap && rows.some((r, k) => k && Math.abs(r - rows[k - 1]) > how.reach)) bad('a phrase reaches further than its level allows', [L, rows]);
+      }
+      copy[L] = { count: [...counts].sort(), length: how.length, show: how.show, given: how.given, small: how.small, leaps, rests, tempo: how.tempo };
+    }
+    // the songbook, as written
+    const songs = TU.SONGS.map(s => {
+      const got = TU.read(s.tune), tune = TU.song(s.id);
+      if (!got || !tune) { bad('a tune of the songbook cannot be read', s.id); return { id: s.id }; }
+      const bar = s.bar || TU.BAR;
+      if (!got.bars.every((b, i) => (i === 0 && s.lead ? b === s.lead : b === bar))) bad('a bar of a tune is not full', [s.id, got.bars]);
+      if (typeof s.title !== 'string' || !s.title || typeof s.picture !== 'string' || !s.picture || !TU.VOICES[s.voice]) bad('a tune of the songbook has no name, picture or instrument', s.id);
+      return { id: s.id, from: s.from, steps: tune.length, notes: tune.notes.length, low: Math.min(...tune.notes.map(n => n[1])), high: Math.max(...tune.notes.map(n => n[1])),
+        sharps: tune.notes.filter(n => !TU.isNatural(n[1])).length, opens: tune.notes.slice(0, 7).map(n => TU.nameOf(n[1])).join(' ') };
+    });
+    // a tune is made plain: what is not one is turned away, what is one comes back in order
+    const good = { tempo: 100, length: 16, notes: [[8, 67, 'box'], [0, 60, 'piano'], [0, 64, 'piano'], [0, 61, 'robot']], drums: [[4, 'boom'], [0, 'tick'], [0, 'clap']] };
+    const spoil = change => { const t = JSON.parse(JSON.stringify(good)); change(t); return TU.plain(t) === null; };
+    const plain = {
+      kept: TU.plain(good),
+      refused: [TU.plain(null) === null, TU.plain([]) === null, TU.plain('a tune') === null, spoil(t => { t.length = 12; }), spoil(t => { t.length = 136; }), spoil(t => { t.length = 0; }),
+        spoil(t => { t.notes.push([16, 60, 'piano']); }), spoil(t => { t.notes.push([0, 59, 'piano']); }), spoil(t => { t.notes.push([0, 80, 'piano']); }), spoil(t => { t.notes.push([0, 60, 'kazoo']); }),
+        spoil(t => { t.notes.push([0.5, 60, 'piano']); }), spoil(t => { t.notes.push([0, 60]); }), spoil(t => { t.notes.push('C'); }), spoil(t => { t.drums.push([0, 'gong']); }), spoil(t => { t.drums.push([-1, 'boom']); }),
+        spoil(t => { t.notes = 'none'; }), spoil(t => { t.notes = Array.from({ length: TU.NOTES_MOST + 1 }, () => [0, 60, 'piano']); }), spoil(t => { t.notes.push([0, 60, 'constructor']); })],
+      tempo: [TU.plain(Object.assign({}, good, { tempo: 999 })).tempo, TU.plain(Object.assign({}, good, { tempo: 1 })).tempo, TU.plain(Object.assign({}, good, { tempo: 'fast' })).tempo],
+    };
+    // putting and taking: one note a square, a sharp in its plain note's square
+    const sheet = TU.blank();
+    const edits = [TU.put(sheet, 0, 60, 'piano'), TU.put(sheet, 0, 61, 'box'), sheet.notes.length, JSON.stringify(TU.at(sheet, 0, 60)), TU.put(sheet, 8, 60, 'piano'), TU.put(sheet, 0, 59, 'piano'), TU.put(sheet, 0, 60, 'kazoo'),
+      TU.put(sheet, 0, 60, 'constructor'), TU.putHit(sheet, 3, 'boom'), TU.putHit(sheet, 3, 'boom'), TU.hit(sheet, 3, 'boom'), TU.takeHit(sheet, 3, 'boom'), TU.hit(sheet, 3, 'boom'), JSON.stringify(TU.take(sheet, 0, 60)), TU.take(sheet, 0, 60), TU.empty(sheet)];
+    // pages: a small sheet may have two, and a page that is not empty stays
+    const small = TU.shape(4), paged = TU.blank();
+    const pages = [TU.grow(paged, small), paged.length, TU.grow(paged, small), TU.put(paged, 12, 60, 'piano'), TU.shrink(paged, small), TU.take(paged, 12, 60) !== null, TU.shrink(paged, small), paged.length, TU.shrink(paged, small)];
+    // a tune with high notes, a sharp and a clap, on a small sheet: the sheet is made bigger, nothing is hidden
+    const wide = TU.widen(small, TU.plain({ tempo: 100, length: 32, notes: [[0, 76, 'flute'], [1, 66, 'piano']], drums: [[0, 'clap']] }));
+    const fitted = [TU.fitted(TU.plain({ tempo: 100, length: 24, notes: [[20, 60, 'piano']], drums: [] }), TU.shape(8)).length, TU.fitted(TU.song('rain'), TU.shape(4)).length, TU.fitted({ length: 5 }, small)];
+    // the clock: every step once and in order, however often it is asked; a new pace from the next step
+    const tick = TU.ticker(10, 120), asked = [tick.due(10.6), tick.due(10.6), tick.due(11.01)];
+    tick.pace(60);
+    asked.push(tick.due(12.6), tick.next());
+    const many = TU.ticker(0, 100).due(600);                                   // ten minutes of steps
+    out.tunes = {
+      levels, copy, songs, plain, edits, pages, fitted, asked,
+      book: TU.SONGS.map(s => TU.song(s.id)),
+      limits: { low: TU.LOW, high: TU.HIGH, bar: TU.BAR, steps: TU.STEPS_MOST, notes: TU.NOTES_MOST, hits: TU.HITS_MOST, tempo: TU.TEMPO, tempos: TU.TEMPOS, rounds: TU.ROUNDS, tries: TU.TRIES },
+      wide: { rows: wide.rows.length, high: wide.rows[wide.rows.length - 1], drums: wide.drums, pages: wide.pages, per: wide.per },
+      seconds: [TU.stepSeconds(60), TU.stepSeconds(100), TU.stepSeconds(120), TU.stepSeconds(5), TU.stepSeconds(9999)],
+      drift: [many.length, Math.abs(many[many.length - 1][1] - (many.length - 1) * 0.3) < 1e-6],
+      columns: TU.columns(TU.plain(good)).map(c => [c.notes.length, c.drums.join('+')]).slice(0, 9),
+      meter: [TU.meter(TU.blank(), true), TU.meter(TU.plain({ tempo: 100, length: 8, notes: [[0, 60, 'piano']], drums: [] }), false), TU.meter(TU.song('buns'), true),
+        TU.meter(TU.plain({ tempo: 100, length: 16, notes: Array.from({ length: 12 }, (_, i) => [i, [60, 62, 64, 65, 67][i % 5], i % 2 ? 'piano' : 'box']), drums: [[0, 'boom']] }), true)],
+      points: { small: [1, 2, 3, 9].map(t => TU.points(t, true)), big: [1, 2, 3].map(t => TU.points(t, false)), gaveUp: [TU.points(0, false, 0, 6), TU.points(0, false, 3, 6), TU.points(0, false, 6, 6), TU.points(4, false, 5, 5)],
+        score: [TU.score([100, 70, 40, 100, 13]), TU.score([])] },
+      names: [TU.nameOf(60), TU.nameOf(61), TU.nameOf(79), TU.letter(61), TU.rowOf(61), TU.rowOf(64), TU.canSharp(60), TU.canSharp(64), TU.canSharp(71), TU.canSharp(79), Math.round(TU.freq(69)), Math.round(TU.freq(60) * 100) / 100],
+      covers: [TU.COVERS.length, new Set(TU.COVERS).size], voices: TU.VOICE_ORDER, marks: TU.VOICE_ORDER.map(v => TU.VOICES[v].mark), drums: TU.DRUM_ORDER,
+      game: (() => { const g = QD._games.find(x => x.id === 'tunes'); return g ? { subject: g.subject, min: g.min, max: g.max, steps: g.steps, two: !!g.two, party: !!g.party, blurb: g.blurb.length } : null; })(),
+      builder: typeof globalThis.TuneBuilder === 'object' && typeof globalThis.TuneBuilder.paint === 'function',
     };
   }
   // ---- the games wait for a grown-up: what the lock says with a made-up PIN and made-up days ----

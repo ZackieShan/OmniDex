@@ -397,6 +397,11 @@ class Database:
                 id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, thing TEXT NOT NULL,
                 picture TEXT NOT NULL, move TEXT NOT NULL, says TEXT NOT NULL, shape TEXT NOT NULL,
                 score INTEGER NOT NULL, verdict TEXT NOT NULL, drawing TEXT NOT NULL, at REAL NOT NULL)""")
+            # Tune Builder: the tunes the household chose to keep, each as its notes (which is
+            # what lets any screen play it again), with who made it and the picture it wears.
+            conn.execute("""CREATE TABLE IF NOT EXISTS tunes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, cover TEXT NOT NULL,
+                tune TEXT NOT NULL, at REAL NOT NULL)""")
 
             # One-time migrations keyed on PRAGMA user_version.
             ver = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -2068,6 +2073,35 @@ class Database:
                 continue
             out.append({"id": r["id"], "name": r["name"], "thing": r["thing"], "picture": r["picture"], "move": r["move"], "says": r["says"],
                         "shape": r["shape"], "score": r["score"], "verdict": r["verdict"], "drawing": made, "at": r["at"]})
+        return out
+
+    # -- Tune Builder's kept tunes ---------------------------------------------
+
+    TUNES_MOST = 300                                               # the newest are kept; older ones make room
+
+    def tune_keep(self, name: str, one: Dict[str, Any]) -> int:
+        """Keep a tune. Returns its number. The same tune kept twice in a row by the same
+        player (a second tap) is kept once."""
+        made = json.dumps(one["tune"], separators=(",", ":"))
+        with self._transaction() as conn:
+            last = conn.execute("SELECT id, cover, tune FROM tunes WHERE name = ? ORDER BY id DESC LIMIT 1", (name,)).fetchone()
+            if last is not None and last["tune"] == made and last["cover"] == one["cover"]:
+                return int(last["id"])
+            new = conn.execute("INSERT INTO tunes (name, cover, tune, at) VALUES (?,?,?,?)", (name, one["cover"], made, time.time())).lastrowid
+            conn.execute("DELETE FROM tunes WHERE id NOT IN (SELECT id FROM tunes ORDER BY id DESC LIMIT ?)", (self.TUNES_MOST,))
+            return int(new)
+
+    def tune_list(self, most: int = 120) -> List[Dict[str, Any]]:
+        """The newest kept tunes, newest first, each with its notes."""
+        with self._transaction() as conn:
+            rows = conn.execute("SELECT id, name, cover, tune, at FROM tunes ORDER BY id DESC LIMIT ?", (max(1, min(300, int(most))),)).fetchall()
+        out = []
+        for r in rows:
+            try:
+                made = json.loads(r["tune"])
+            except ValueError:
+                continue
+            out.append({"id": r["id"], "name": r["name"], "cover": r["cover"], "tune": made, "at": r["at"]})
         return out
 
     # -- Bridge Builder's hall of fame ---------------------------------------

@@ -342,6 +342,75 @@ page on Wikimedia Commons states.
 To add a thing, add its line (with a picture you have looked at) and run the tests. The board is
 six columns wide, so a seventh category needs the board changed too.
 
+### Tune Builder
+
+A sheet of squares: across is time, up is how high the note is. A tap on an empty square puts a
+note there and plays it; a tap on a note takes it away; a finger drawn along a row puts a note
+in every square it crosses. Several notes in one column sound together. **Play** sends a bar
+across the sheet, every note sounds as the bar reaches it, and the tune goes round until it is
+stopped (a tune nobody has touched for four minutes stops by itself).
+
+- **The rows** are the white keys from middle C up, each note name in a colour of its own (C is
+  always red, D orange, and so on, in every octave), with the letter at the row's edge; a tap on
+  the letter plays the row. Under them lie the drum rows: a boom, a tick, a clap.
+- **The instruments** are made on the page out of plain tones; nothing is recorded or fetched.
+  Each has a mark, and a note is drawn as the mark of its instrument in the colour of its row:
+  piano ●, music box ◆, robot ✚, marimba ■, flute ▲, strings ⬢.
+- **A step** is half a beat, a bar is eight steps, and a longer tune is more pages of the same
+  sheet; while it plays, the page follows the bar. A tap on a page while it plays sends the bar
+  there.
+
+| Level | The sheet |
+|---|---|
+| 3 and 4 | eight big steps to a page, two pages; five notes that never clash and the C above; three instruments shown as marks alone; two drums; the pace is a turtle, a rabbit or a rocket |
+| 5 | the whole scale from C to C, four pages |
+| 6 to 8 | sixteen steps to a page, two pages; ten notes; three drums; five instruments; the pace as a number with − and + |
+| 9 to 11 | four pages, twelve notes (up to the G above), all six instruments |
+| 12 and up | eight pages, and the ♯ key: with it on, a note goes into its square as the black key above it |
+
+A small player is spoken to and never has to read. A tune is never cut to a sheet: when a tune
+has notes a level's sheet does not show, the sheet is made bigger for it (`widen()`).
+
+**Songs.** The songbook holds thirteen old tunes that everybody may play (the three-note bun
+song for the smallest, up to two with sharps for the top), written out note by note in
+`static/js/tunes.js`; a level is offered the ones its own sheet shows whole. One comes onto the
+sheet to be heard and changed, and Undo brings the player's own tune back. **Keep** puts the
+tune on the server under the player's name, wearing a picture tapped from a row of sixteen
+(nothing is typed): `POST /api/tunes/keep`, table `tunes`, the newest three hundred; **Our
+tunes** shows them to every screen, newest first (`GET /api/tunes`). What the page sends is made
+plain before it is kept (`tunes.py`: steps, notes and drum hits within what the sheet has, and
+nothing else), and what comes back is looked at again before it is drawn or played
+(`Tunes.plain()`). The sheet a player left is also kept on the screen it was made on.
+
+**Copy Cat** is the part with a score. A phrase is played, the player builds it, Listen again is
+free, and five rounds make a game.
+
+| Level | The phrase | How it is shown |
+|---|---|---|
+| 3 to 5 | three notes, then four, each next to the one before | as dotted outlines that stay; each square is marked the moment it is tapped, a wrong one is told kindly and costs nothing but the star |
+| 6 to 8 | four, then five | lit only while it plays; then Check marks what was built, three times at most |
+| 9 to 11 | five, then six, by ear | not at all; the first note is given |
+| 12 and up | seven or eight over two bars, with a leap and a rest | not at all; the first note is given |
+
+A round is worth 100 when it is right at the first Check, 70 at the second, 40 at the third;
+after that the phrase is shown and what was found of it counts for a little. A small player gets
+100, 70, then never less than 50. The game's score is the mean of the five rounds. **I am done**
+in the builder ends the game too: a tune that was only built is not judged, it is measured
+(`meter()`: for trying, for how much there is, for how many different notes, for a second
+instrument or a drum, and for having listened to it), so an empty sheet is 0 and a full, busy
+tune 100.
+
+**In time.** The notes are handed to the browser's audio a little ahead (0.14 s), by the
+audio's own clock, and a look at that clock every 25 ms hands over the steps that have come due
+(`ticker()` says which, each once), so the beat does not depend on how busy the screen is. All
+of a game's sound goes out through one tap that is shut the moment the game is left, finished or
+stopped, notes still to come included. Behind the tap the loud is pressed down and room is left
+above it, so a sheet with every square filled does not crackle (rendered and measured: nine
+sounds on every step at the fastest pace peak at about three quarters of what the audio can
+carry). The page's own sound switch and volume are obeyed; with
+the sound off the bar still runs and the player is told why nothing is heard. If the house's
+radio or music is playing, it is left alone and the player is told once.
+
 ## Locked until a grown-up says so
 
 Where the house has switched it on, the games are locked on every screen until a grown-up types
@@ -386,4 +455,7 @@ every sum, pattern, picture and question the games can produce, 280 Name That! b
 every mix of players, and every Circuit Builder task with its answer. `tests/test_namethat.py`: the bank of things and its rules, and the
 routes that fetch and keep a picture (Wikimedia is stood in for). `tests/test_strokes.py` writes
 every digit and letter with a made-up finger: the right way, backwards, out of order, with a
-wobbly hand, and by scribbling.
+wobbly hand, and by scribbling. `tests/test_tunes.py`: every tune of the songbook in full bars
+and on the sheet of each level it is offered at, what is and is not a tune (on the page and on
+the server, which must agree), the clock, 200 Copy Cat phrases at every level and how they are
+marked, and the routes that keep a tune.

@@ -1986,7 +1986,7 @@ FAMILY = [n.strip() for n in os.environ.get("SKYDEX_FAMILY", "").split(",") if n
 # Every game scores from 0 to 100 (see the endGame() calls in static/js/games.js).
 GAMES = {"plane", "flags", "match", "what", "ispy", "tune", "lang", "years", "morse", "clouds", "storm", "mapm", "post", "quiz",
          "sounds", "letters", "count", "trace", "words", "math", "next", "science",
-         "race", "dots", "paint", "bug", "bridge", "namethat", "circuit"}
+         "race", "dots", "paint", "bug", "bridge", "namethat", "circuit", "tunes"}
 
 
 @app.get("/api/family")
@@ -2248,6 +2248,29 @@ async def api_doodle_keep(request: Request) -> Dict[str, Any]:
 @app.get("/api/doodle/gallery")
 def api_doodle_gallery(most: int = 60) -> Dict[str, Any]:
     return {"doodles": _db.doodle_gallery(most)}
+
+
+# ---- Tune Builder: the tunes the household chose to keep (tunes.py) ----
+import tunes as tunes_module  # noqa: E402
+
+
+@app.post("/api/tunes/keep")
+async def api_tunes_keep(request: Request) -> Dict[str, Any]:
+    """A tune to keep: who made it, the picture it wears, and its notes."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    one = tunes_module.kept(body)
+    name = str(body.get("name") or "") if isinstance(body, dict) else ""
+    if one is None or name not in FAMILY:
+        return {"error": "bad request"}
+    return {"ok": True, "id": _db.tune_keep(name, one)}
+
+
+@app.get("/api/tunes")
+def api_tunes(most: int = 120) -> Dict[str, Any]:
+    return {"tunes": _db.tune_list(most)}
 
 
 # ---- Name That!: the questions, and a picture of each thing --------------------------------

@@ -280,9 +280,9 @@ def test_every_sum_pattern_picture_and_question_holds_together(games):
 
 def test_every_game_can_be_scored_and_every_mark_can_be_kept(games):
     ids = [g["id"] for g in games["games"]]
-    assert len(ids) == len(set(ids)) == 30
+    assert len(ids) == len(set(ids)) == 31
     assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science", "race", "dots", "paint", "bug", "gallery", "bridge", "namethat",
-                                                                     "circuit"]
+                                                                     "circuit", "tunes"]
     assert [g["id"] for g in games["games"] if g["two"]] == ["race", "dots", "paint"] and [g["id"] for g in games["games"] if g["solo"]] == ["dots"]
     unscored = {"wx", "gallery"}                                   # the daily weather guess keeps its own score; the gallery is to look at
     assert set(ids) - unscored <= api.GAMES, set(ids) - unscored - api.GAMES
