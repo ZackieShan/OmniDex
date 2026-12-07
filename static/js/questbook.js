@@ -371,7 +371,7 @@ const QuestBook = (function () {
       whistle: "Now we need everybody here. Play the Society's secret whistle to call them!",
       whistleDone: "Here they all come! And look who has invited himself. RoboDad, of course.",
       think: "Now, Agent. Look at your clues. Think carefully. Who ate my muffins?",
-      solved: "Case closed! Agent {name}, you are a true detective.",
+      solved: "Agent {name}, the whole Society is terribly proud of you.",
       reward: "For solving the case, the Society gives you a proper detective's cap!",
       party: "And look! I baked a fresh batch. Muffins for everybody! Even RoboDad, who cannot eat them.",
       tease: "But what is that strange glow over the mountains? A mystery for another day. Chapter two is coming soon!",

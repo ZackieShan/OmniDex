@@ -661,6 +661,12 @@ const Quest = (function () {
         S.clues = [];
       }
       const clueFrom = from => (S.case && Array.isArray(S.case.clues) ? S.case.clues.find(k => k.from === from) : null);
+      /** The case kept is a sound one (exactly one culprit fits every clue), or a new one is made. */
+      const soundCase = () => {
+        let sound = !!S.case;
+        try { if (sound && window.Whodunit && Whodunit.valid) sound = !!Whodunit.valid(S.case); } catch (e) { sound = false; }
+        if (!sound) newCase();
+      };
       /** A clue found: shown on its card, read out, and written in the notebook. */
       async function showClue(clue, mine) {
         if (!clue || !live(mine)) return;
@@ -682,7 +688,7 @@ const Quest = (function () {
       async function prologue() {
         const first = !S.solved && !S.done[`${ch.id}-briefed`];
         const mine = scenePage({ stop: ch.home, text: '', place: true, scene: { heroMove: 'float' } });
-        if (!S.case) newCase();
+        soundCase();
         S.part = 'prologue'; S.here = ch.home; keep();
         const P = ch.prologue;
         const intro = first ? [fill(P.first, { name: name() })].concat(P.brief) : [P.again].concat(P.brief.slice(1, 3));
@@ -1051,7 +1057,7 @@ const Quest = (function () {
         talk(Fz.think);
         await tapped(ctx.stage, mine);
         if (!live(mine)) return;
-        if (!S.case) newCase();
+        soundCase();
         const result = await challenge({ mini: 'whodunit', subject: 'letters' }, ch.home);
         if (!result || !result.done) return;
         S.done[accuseKey] = true;
