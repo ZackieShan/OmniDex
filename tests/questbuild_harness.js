@@ -1,0 +1,96 @@
+// Runs static/js/questbuild.js outside a browser, with the engines it borrows (bridgephys.js,
+// circuitsim.js, tunes.js), and prints as JSON what its three challenges are at every level: the
+// creek and whether the wand's bridge holds Bigfoot there (and a bare road does not), the fair's
+// task and whether its own answer lights it, the whistle and how playing it back is marked.
+// Used by tests/test_questbuild.py.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+Object.defineProperty(globalThis, 'window', { value: globalThis, configurable: true, writable: true });
+const js = name => vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'static', 'js', name), 'utf8'), { filename: name });
+['bridgephys.js', 'circuitsim.js', 'tunes.js', 'questbuild.js'].forEach(js);
+const P = globalThis.BridgePhys, C = globalThis.CircuitSim, T = globalThis.Tunes, Q = globalThis.QuestBuild;
+
+/** The same random numbers every run, so that a failure can be had again. */
+function seeded(seed) { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+
+const out = { minis: Object.keys(globalThis.QuestMinis || {}).sort(), lines: {}, bridge: [], circuit: [], tune: [], errors: [] };
+const LEVELS = Array.from({ length: 12 }, (_, i) => i + 3);
+
+// ---- every line, at every level ----
+['bridge', 'circuit', 'tune'].forEach(kind => { out.lines[kind] = {}; LEVELS.forEach(L => { out.lines[kind][L] = Q.linesFor(kind, L); }); });
+
+// ---- the bridge: the wand's bridge holds Bigfoot; a road alone, or a road that stops short, does not ----
+LEVELS.forEach(L => {
+  const how = Q.bridgeFor(L), site = how.site;
+  const shown = Q.shownBridge(site), crossed = P.cross(site, shown, 'bigfoot');
+  const road = P.blank(site);
+  P.tryLine(site, road, [[site.gap[0], site.deck], [site.gap[1], site.deck]], 'road');
+  const half = P.blank(site);
+  P.tryLine(site, half, [[site.gap[0], site.deck], [(site.gap[0] + site.gap[1]) / 2, site.deck]], 'road');
+  out.bridge.push({
+    level: L, gap: site.gap, width: site.gap[1] - site.gap[0], coins: site.coins, dashes: how.dashes, purse: how.purse, helpAfter: how.helpAfter, tip: how.tip,
+    shown: crossed.state, shownWorst: crossed.worst, shownCost: Math.round(P.cost(shown) * 10) / 10, shownPieces: shown.pieces.length, idea: P.idea(site).length,
+    road: P.cross(site, road, 'bigfoot').state, roadPieces: road.pieces.length, half: P.cross(site, half, 'bigfoot').state,
+    time: crossed.time,
+  });
+});
+out.bigfoot = P.LOADS.bigfoot || null;
+out.bridgeInOrder = P.ORDER.includes('bigfoot') || P.SITES.some(s => (s.loads || []).includes('bigfoot'));
+out.bridgeScores = { first: Q.bridgeScore(1, false), second: Q.bridgeScore(2, false), third: Q.bridgeScore(3, false), many: Q.bridgeScore(7, false), shown: Q.bridgeScore(4, true) };
+
+// ---- the circuit: the task is not done as it starts, and its own answer (the wand's) does it ----
+LEVELS.forEach(L => {
+  const how = Q.circuitFor(L), m = C.MISSIONS.find(x => x.id === how.id);
+  if (!m) { out.errors.push('no task ' + how.id); return; }
+  const start = C.startOf(m);
+  C.settle(start, 1);
+  const before = m.goal(start);
+  const done = C.solved(m);
+  C.settle(done, 0.5);
+  C.perform(done, m);
+  out.circuit.push({ level: L, id: how.id, dashes: how.dashes, before: before === true, after: m.goal(done) === true, have: m.have, tool: m.tool || '',
+    clueAfter: how.clueAfter, wandAfter: how.wandAfter, clueMoves: how.clueMoves, wandMoves: how.wandMoves, tell: Q.FAIR[how.id].tell });
+});
+out.circuitScores = [0, 1, 2].map(Q.circuitScore);
+
+// ---- the whistle: every phrase lies on its pipes, and playing it back is marked fairly ----
+LEVELS.forEach(L => {
+  for (let seed = 1; seed <= 25; seed++) {
+    const ph = T.phrase(L, seeded(seed * 97 + L));
+    const want = ph.notes.map(n => n[1]);
+    // played back without a slip
+    const clean = Q.copier(ph);
+    let last = null;
+    for (let i = clean.state.at; i < want.length; i++) last = clean.press(want[i]);
+    // a wrong pipe twice before each note: the pipe it wants is lit
+    const slips = Q.copier(ph);
+    const wrongFor = note => ph.rows.find(r => r !== note);
+    let lit = 0, ok = true;
+    for (let i = slips.state.at; i < want.length; i++) {
+      const a = slips.press(wrongFor(want[i])), b = slips.press(wrongFor(want[i]));
+      if (a.right || a.hint || b.right || !b.hint) ok = false;
+      if (b.hint && slips.expect() === want[i]) lit += 1;
+      const c = slips.press(want[i]);
+      if (!c.right) ok = false;
+    }
+    // one slip in all
+    const once = Q.copier(ph);
+    for (let i = once.state.at; i < want.length; i++) { if (i === want.length - 1) once.press(wrongFor(want[i])); once.press(want[i]); }
+    out.tune.push({
+      level: L, seed, count: want.length, onPipes: want.every(n => ph.rows.includes(n)), pipes: ph.rows.length, show: ph.show, given: !!ph.given,
+      startAt: Q.copier(ph).state.at, clean: { done: !!(last && last.done), misses: clean.state.misses, score: Q.tuneScore(clean.state) },
+      slips: { ok, lit, needed: want.length - (ph.given ? 1 : 0), misses: slips.state.misses, hints: slips.state.hints, score: Q.tuneScore(slips.state), done: slips.state.at === want.length },
+      once: { misses: once.state.misses, hints: once.state.hints, score: Q.tuneScore(once.state) },
+      heights: Q.pipeHeights(ph.rows),
+    });
+  }
+});
+// a deck of lines: each is said, and never one twice running
+{
+  const d = Q.deck(['a', 'b', 'c'], seeded(5)), said = Array.from({ length: 30 }, () => d());
+  out.deck = { all: ['a', 'b', 'c'].every(x => said.includes(x)), repeats: said.some((x, i) => i && said[i - 1] === x) };
+}
+process.stdout.write(JSON.stringify(out));

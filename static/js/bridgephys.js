@@ -72,6 +72,8 @@ const BridgePhys = (function () {
     cars: { name: 'three cars', picture: '🚗', convoy: ['car', 'car', 'car'], apart: 26 },
     trucks: { name: 'three trucks', picture: '🚚', convoy: ['truck', 'truck', 'truck'], apart: 30 },
     herd: { name: 'three elephants', picture: '🐘', convoy: ['elephant', 'elephant', 'elephant'], apart: 34 },
+    // Cryptid Quest's creek (questbuild.js, which draws him): big-boned, on two big feet. No place here has him cross.
+    bigfoot: { name: 'Bigfoot', picture: '👣', weight: 20, speed: 40, wheels: [[0, 7], [16, 7]], tall: 46 },
   };
   const ORDER = ['man', 'horse', 'car', 'truck', 'train'];          // what crosses where a place does not say otherwise
 
