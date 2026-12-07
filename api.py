@@ -2245,6 +2245,58 @@ async def api_doodle_judge(request: Request) -> Dict[str, Any]:
     return said or {}
 
 
+# ---- Cryptid Corner: Professor Sasquatch's stories (cryptid.py) ----
+import cryptid as cryptid_module  # noqa: E402
+
+_cryptid = cryptid_module.Writer(engine=lambda: str(settings.get("voice_engine_url") or ""),
+                                 model=lambda: str(settings.get("cryptid_model") or ""))
+
+
+@app.get("/api/cryptid/menu")
+def api_cryptid_menu() -> Dict[str, Any]:
+    """What the page offers: places, times, doings, and the words for the blanks."""
+    return cryptid_module.menu()
+
+
+@app.post("/api/cryptid/word")
+async def api_cryptid_word(request: Request) -> Dict[str, Any]:
+    """A word a child typed, looked at as soon as it is typed: {"ok": true, "word": the word as the
+    story will use it}, or {"ok": false}. A refused word is never sent back. With {"name": ...}
+    instead, the same for a creature's name."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    if not isinstance(body, dict):
+        return {"ok": False}
+    if "name" in body:
+        name = cryptid_module.creature_name(body.get("name"))
+        return {"ok": True, "name": name} if name else {"ok": False}
+    word = cryptid_module.typed_word(body.get("word"))
+    return {"ok": True, "word": word} if word else {"ok": False}
+
+
+@app.post("/api/cryptid/warm")
+def api_cryptid_warm() -> Dict[str, Any]:
+    """A discovery has begun: the story's model is loaded now, while the child draws (a model that
+    is not loaded takes about half a minute). {"warming": whether it was asked}."""
+    return {"warming": _cryptid.warm()}
+
+
+@app.post("/api/cryptid/story")
+async def api_cryptid_story(request: Request) -> Any:
+    """The professor's story of a child's discovery: {name, latin, words, swapped, intro, sentences,
+    outro, food, talent, source ("model" or "book"), why, took}. 400 when the request is not one."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    asked = cryptid_module.answers(body)
+    if asked is None:
+        return Response(status_code=400)
+    return await _outside("cryptid", _cryptid.write, asked)
+
+
 @app.post("/api/doodle/keep")
 async def api_doodle_keep(request: Request) -> Dict[str, Any]:
     """A doodle that came alive, for the gallery: who drew it, what it is, and the lines it is made of."""

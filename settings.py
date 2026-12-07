@@ -183,6 +183,14 @@ SPEC: Dict[str, Dict[str, Any]] = {
         "default": "", "type": "str", "group": "Fun", "restart": False,
         "label": "Judge of the drawing games",
         "help": "The name, on the model server above, of a small model that can look at pictures. It judges Doodle Bug drawings. Empty: the game uses its own meter. See docs/QUIZDEX.md."},
+    "cryptid_model": {
+        "default": "chat-moe-cpu", "type": "str", "group": "Fun", "restart": False,
+        "label": "Story writer for Cryptid Corner",
+        "help": "The name, on the model server above, of the language model that writes Professor Sasquatch's stories. "
+                "Every story is looked at before a child hears it; when the model is slow, does not answer or writes "
+                "something not for this game, the professor reads from his own book of stories. Empty: always the book. "
+                "A model that runs on the processor (chat-moe-cpu, or the lighter and plainer chat-lite-cpu) never "
+                "unloads the main chat model or stops a picture being made. See docs/QUIZDEX.md."},
     "voice_quiet_start_hour": {
         "default": 21, "type": "int", "group": "Voice", "restart": False,
         "label": "Quiet hours start (0-23)", "help": "No talking after this local hour."},

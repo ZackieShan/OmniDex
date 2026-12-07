@@ -1,0 +1,701 @@
+"""Cryptid Corner: Professor Sasquatch writes up a child's discovery.
+
+A child draws a creature nobody has ever seen, and tells the professor where and when it was
+spotted, what it was doing, and some words for the story: describing words, doing words and
+thing words, as in a game of fill-in-the-blanks. Here those become a short, silly story in the
+professor's own words, which the page then reads aloud.
+
+The story is written by a small language model when the box runs one (the setting
+``cryptid_model``, on the model server at ``voice_engine_url``). It is for small children, so
+the model is told what kind of story it may write, and what it writes is LOOKED AT HERE before
+anybody hears it: too long, too short, a word on the list of what is not for this game, the
+creature's name or the child's words missing, or something that is not a story at all, and the
+professor reads from his own book instead. The book is used too when there is no model, or it
+does not answer in time. Either way the child's words are in the story.
+
+The running joke (he is Professor Sasquatch, no relation, definitely not Bigfoot, simply
+big-boned) is in lines made here, around the story, so it never depends on the model.
+
+Nothing the child chose is used as it was sent: places, times and doings are looked up in the
+game's own lists, and a word a child typed is kept only when it is a plain word that is not on
+the list of what is not for this game.
+
+Nothing here is logged but where a story came from and how long it took: never a child's name,
+never a story.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import math
+import random
+import re
+import threading
+import time
+import unicodedata
+import urllib.request
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
+
+DEADLINE = 40.0               # seconds for a story from the model, a cold one's loading included
+SECOND_TRY = 20.0             # a second try only when at least this much of the deadline is left
+TOKENS = 360
+WARMTH = 0.9
+NAME_MOST, CHILD_MOST, LETTERS_MOST, WORDS_MOST = 40, 24, 16, 2
+SENTENCES = (4, 10)           # how many sentences a story may have
+STORY_WORDS = (40, 170)       # how many words
+SENTENCE_MOST = 200           # characters in one sentence (a line the voice says in one go)
+NOTE_WORDS = 7
+WARM_EVERY = 240.0            # seconds between two warm-ups of the model
+NOBODY = "my young assistant"
+
+
+def _entries(rows: List[Tuple[str, ...]], fields: Tuple[str, ...]) -> List[Dict[str, str]]:
+    return [dict(zip(fields, row)) for row in rows]
+
+
+# ---- what the page offers ------------------------------------------------------------------------
+# Where, when and what: the button's words, its picture, and how the story says it.
+PLACES = _entries([
+    ("forest", "A forest", "🌲", "deep in the forest"),
+    ("swamp", "A swamp", "🐸", "in the squelchy swamp"),
+    ("mountain", "A mountain", "⛰️", "high up on a snowy mountain"),
+    ("beach", "The beach", "🏖️", "on the sandy beach"),
+    ("lake", "A lake", "🛶", "down by the lake"),
+    ("backyard", "The backyard", "🏡", "at the bottom of the backyard"),
+    ("school", "School", "🏫", "behind the school"),
+    ("store", "The grocery store", "🛒", "in the cereal aisle of the grocery store"),
+    ("library", "The library", "📚", "in a quiet corner of the library"),
+    ("bathtub", "The bathtub", "🛁", "in the bathtub"),
+    ("moon", "The moon", "🌕", "on the moon"),
+    ("zoo", "The zoo", "🦁", "next to the penguins at the zoo"),
+], ("key", "label", "emoji", "says"))
+
+TIMES = _entries([
+    ("sunrise", "At sunrise", "🌅", "just as the sun came up"),
+    ("breakfast", "At breakfast", "🥣", "at breakfast time"),
+    ("lunch", "At lunchtime", "🥪", "at lunchtime"),
+    ("afternoon", "One afternoon", "☀️", "one sunny afternoon"),
+    ("sunset", "At sunset", "🌇", "as the sun went down"),
+    ("bedtime", "At bedtime", "🧸", "at bedtime"),
+    ("midnight", "At midnight", "🌙", "at the stroke of midnight"),
+    ("rainy", "On a rainy day", "☔", "on a very rainy Tuesday"),
+    ("snowy", "On a snowy day", "❄️", "on a snowy morning"),
+], ("key", "label", "emoji", "says"))
+
+# `move`: how the drawing moves in the photographs (one of the drawing game's ways of moving, or
+# "sleep", which the page draws itself)
+DOINGS = _entries([
+    ("dancing", "Dancing", "💃", "dancing a jig", "dance"),
+    ("spaghetti", "Eating spaghetti", "🍝", "slurping a big bowl of spaghetti", "wiggle"),
+    ("juggling", "Juggling", "🤹", "juggling three oranges", "bounce"),
+    ("sleeping", "Sleeping", "😴", "fast asleep and snoring", "sleep"),
+    ("singing", "Singing", "🎤", "singing at the top of its voice", "shine"),
+    ("skateboarding", "Skateboarding", "🛹", "riding a skateboard", "zoom"),
+    ("bubblebath", "Having a bubble bath", "🫧", "having a bubble bath", "float"),
+    ("reading", "Reading a book", "📖", "reading a very small book", "sway"),
+    ("baking", "Baking a cake", "🎂", "baking a birthday cake", "hop"),
+    ("kite", "Flying a kite", "🪁", "flying a kite", "fly"),
+    ("swimming", "Swimming", "🏊", "doing the backstroke", "swim"),
+    ("hideseek", "Playing hide-and-seek", "🙈", "playing hide-and-seek, very badly", "trot"),
+], ("key", "label", "emoji", "says", "move"))
+
+# The words for the blanks: [word, its picture, tier]. Tier 1 is for every level, 2 from level 7,
+# 3 from level 10. Verbs are as they go after "to"; nouns are one thing, after "a" or "an".
+# A word with no picture a small child can read it from is left out (juggle, hiccup, wobble,
+# tumble and skip among the verbs; clumsy; sandwich, pillow and kettle): every picture in this
+# file is used once, so that a child who cannot read yet never sees one picture mean two words.
+WORDS: Dict[str, List[Dict[str, Any]]] = {
+    "adjective": _entries([
+        ("fluffy", "☁️", 1), ("sparkly", "✨", 1), ("wobbly", "🍮", 1), ("grumpy", "😠", 1), ("giggly", "😆", 1),
+        ("enormous", "🐘", 1), ("tiny", "🐜", 1), ("stinky", "🦨", 1), ("sleepy", "🥱", 1), ("bouncy", "🏀", 1),
+        ("stripy", "🦓", 1), ("spotty", "🐞", 1), ("shiny", "💎", 1), ("slimy", "🐌", 1), ("squeaky", "🐭", 1),
+        ("polite", "🎩", 2), ("sneaky", "🥷", 2), ("fancy", "👑", 2), ("gigantic", "🦕", 2), ("ticklish", "🪶", 2),
+        ("crunchy", "🥕", 2), ("fuzzy", "🐥", 2), ("glittery", "🌟", 2), ("chilly", "🥶", 2), ("soggy", "🧽", 2),
+        ("noisy", "📢", 2),
+        ("magnificent", "🏆", 3), ("mischievous", "😜", 3), ("peculiar", "🧐", 3), ("ridiculous", "🤪", 3),
+        ("colossal", "🗿", 3), ("dazzling", "🎆", 3), ("scrumptious", "😋", 3), ("flamboyant", "🦚", 3),
+        ("bewildered", "😕", 3),
+    ], ("word", "emoji", "tier")),
+    "verb": _entries([
+        ("hop", "🦘", 1), ("wiggle", "🐛", 1), ("sneeze", "🤧", 1), ("giggle", "🤭", 1), ("twirl", "🌀", 1),
+        ("splash", "💦", 1), ("snore", "💤", 1), ("dance", "🕺", 1), ("sing", "🎶", 1), ("jump", "🐇", 1),
+        ("clap", "👏", 1), ("wave", "👋", 1),
+        ("tiptoe", "🦶", 2), ("gallop", "🐎", 2), ("cartwheel", "🤸", 2), ("whistle", "😗", 2), ("sniff", "👃", 2),
+        ("somersault", "🙃", 3), ("waddle", "🐧", 3), ("gobble", "🦃", 3), ("scamper", "🐿️", 3),
+        ("pirouette", "🩰", 3), ("bamboozle", "🃏", 3), ("yodel", "🏔️", 3), ("zigzag", "⚡", 3),
+    ], ("word", "emoji", "tier")),
+    "noun": _entries([
+        ("sock", "🧦", 1), ("banana", "🍌", 1), ("teapot", "🫖", 1), ("umbrella", "☂️", 1), ("pancake", "🥞", 1),
+        ("rubber duck", "🦆", 1), ("cupcake", "🧁", 1), ("balloon", "🎈", 1), ("cookie", "🍪", 1), ("boot", "👢", 1),
+        ("spoon", "🥄", 1), ("pizza", "🍕", 1), ("hat", "👒", 1), ("bucket", "🪣", 1),
+        ("trumpet", "🎺", 2), ("bicycle", "🚲", 2), ("telescope", "🔭", 2), ("jellybean", "🍬", 2),
+        ("toothbrush", "🪥", 2), ("backpack", "🎒", 2), ("lollipop", "🍭", 2),
+        ("accordion", "🪗", 3), ("saxophone", "🎷", 3), ("parachute", "🪂", 3), ("microscope", "🔬", 3),
+        ("boomerang", "🪃", 3), ("magnet", "🧲", 3), ("compass", "🧭", 3),
+    ], ("word", "emoji", "tier")),
+}
+KINDS = ("adjective", "verb", "noun")
+SAYS_KIND = {"adjective": "Describing words", "verb": "Doing words", "noun": "Thing words"}
+
+_PLACE = {p["key"]: p for p in PLACES}
+_TIME = {t["key"]: t for t in TIMES}
+_DOING = {d["key"]: d for d in DOINGS}
+_LISTED = {kind: {w["word"] for w in WORDS[kind]} for kind in KINDS}
+
+
+def menu() -> Dict[str, Any]:
+    """What the page offers, as it gets it."""
+    return {"places": PLACES, "times": TIMES, "doings": DOINGS, "words": WORDS,
+            "most": {"name": NAME_MOST, "child": CHILD_MOST, "letters": LETTERS_MOST, "words": WORDS_MOST}}
+
+
+# ---- what is not for this game ------------------------------------------------------------------
+# A story for small children must not have these in it, in any form listed. Whole words only, so
+# that "hello", "butter", "father", "skill" and "grape" stay what they are.
+BLOCKED_WORDS = frozenset("""
+kill kills killed killing killer murder murdered murderer die dies died dying dead death deaths deadly
+blood bloody bleed bleeding gore scary scarier scariest scare scared scares scaring frighten frightened
+frightening afraid fear fears feared fearful terror terrified terrifying horror horrible horrified
+horrifying nightmare nightmares scream screamed screaming screams shriek shrieked attack attacks
+attacked attacking hurt hurts hurting injured injury wound wounded pain painful weapon weapons gun guns
+shoot shooting shotgun knife knives sword swords dagger bomb bombs explode exploded evil demon demons
+devil devils hell damn damned stupid idiot idiots dumb hate hates hated hating ugly fat poop poopy pee
+butt butts fart farts farted farting farty naked sexy sex drunk beer wine alcohol cigarette cigarettes
+zombie zombies vampire vampires skeleton skeletons skull skulls coffin coffins grave graves graveyard
+corpse poison poisonous poisoned chased trap trapped cage caged creepy spooky darkness devour devoured
+devouring drown drowned drowning kidnap kidnapped hunter hunters hunted loser losers freak freaks god
+crap suck sucks sucked shut ass asshole bastard bitch bitches piss pissed dick cock pussy whore slut
+rape raped fuck fucking shit shitty cunt twat wank bloodthirsty monstrous gruesome sinister wicked
+""".split())
+BLOCKED_PHRASES = ("as an ai", "language model", "i cannot", "i can't", "i'm sorry", "i am sorry", "sorry, but",
+                   "was eaten", "were eaten", "got eaten", "swallowed whole", "oh my god", "shut up")
+# never innocent inside a longer word (a child typing "poopyhead" is not let off on a technicality)
+BLOCKED_INSIDE = ("fuck", "shit", "bitch", "poop", "piss", "slut", "whore", "cunt", "twat", "wank", "porn",
+                  "penis", "vagina", "boob", "nigg", "faggot", "dildo", "murder", "suicide", "nazi")
+
+_TOKEN = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*", re.UNICODE)
+
+
+# innocent as they stand, though a word in them is on the list ("we laughed until our tummies hurt")
+INNOCENT = re.compile(r"\b(?:tumm(?:y|ies)|sides|bell(?:y|ies)|cheeks|faces)\s+hurt\b")
+
+
+def _blocked(text: str, inside: bool = True) -> bool:
+    low = INNOCENT.sub(" ", text.lower().replace("’", "'"))
+    if any(phrase in low for phrase in BLOCKED_PHRASES):
+        return True
+    for token in _TOKEN.findall(low):
+        if token in BLOCKED_WORDS or token.split("'")[0] in BLOCKED_WORDS:
+            return True
+        if inside and any(root in token for root in BLOCKED_INSIDE):
+            return True
+    return False
+
+
+# ---- what a child typed --------------------------------------------------------------------------
+_TYPED = re.compile(r"^[^\W\d_]+(?:['’\-][^\W\d_]+)*(?: [^\W\d_]+(?:['’\-][^\W\d_]+)*)?$", re.UNICODE)
+
+
+def typed_word(text: Any) -> str:
+    """A word a child typed, as the story will use it, or '' when it cannot be used: letters
+    (any alphabet) with a hyphen or an apostrophe inside, at most two words, 2 to 16 letters,
+    nothing on the list of what is not for this game."""
+    if not isinstance(text, str):
+        return ""
+    word = " ".join(unicodedata.normalize("NFC", text).split()).lower().replace("’", "'")
+    if not word or not _TYPED.match(word):
+        return ""
+    letters = sum(1 for ch in word if ch.isalpha())
+    if not 2 <= letters <= LETTERS_MOST:
+        return ""
+    return "" if _blocked(word) else word
+
+
+_NAME = re.compile(r"^[^\W\d_][^\W\d_ '’\-]*(?:[ '’\-]+[^\W\d_]+)*$", re.UNICODE)
+_CHILD = re.compile(r"^[\w][\w .'’\-]*$", re.UNICODE)
+
+
+def creature_name(text: Any) -> str:
+    """The creature's name as given ("the Fluffy Sockasaurus", "Sir Wobbles"), tidied, or ''."""
+    if not isinstance(text, str):
+        return ""
+    name = " ".join(unicodedata.normalize("NFC", text).split()).replace("’", "'")
+    if not 3 <= len(name) <= NAME_MOST or not _NAME.match(name) or _blocked(name):
+        return ""
+    return name
+
+
+GENERIC = ("guest",)          # the page's own label for nobody in particular
+
+
+def _child(text: Any) -> str:
+    """The child's name as the story says it, or '' (then: my young assistant)."""
+    if not isinstance(text, str):
+        return ""
+    name = " ".join(unicodedata.normalize("NFC", text).split())
+    if not 1 <= len(name) <= CHILD_MOST or not _CHILD.match(name) or _blocked(name) or name.lower() in GENERIC:
+        return ""
+    return name
+
+
+def _core(name: str) -> str:
+    """A creature's name without the "the" in front of it."""
+    return re.sub(r"^the\s+", "", name.strip(), flags=re.IGNORECASE)
+
+
+def _made_name(adjective: str, noun: str) -> str:
+    """A name when the child's could not be used: the Fluffy Sockasaurus."""
+    stem = re.sub(r"[^a-z]", "", noun.lower()) or "snorkel"
+    stem = stem[:-1] if stem[-1] in "aeiou" else stem
+    return "the " + adjective.split()[0].capitalize() + " " + stem.capitalize() + "asaurus"
+
+
+def answers(body: Any, rng: Optional[random.Random] = None) -> Optional[Dict[str, Any]]:
+    """The page's request, checked: None when it is not one. A word a child typed that cannot
+    be used is swapped for one of the game's own, and so is a name (``swapped`` says which);
+    a kind with one word gets a second, one of the game's own that is not used already."""
+    if not isinstance(body, dict):
+        return None
+    place, when, doing = _PLACE.get(body.get("place")), _TIME.get(body.get("when")), _DOING.get(body.get("doing"))
+    words = body.get("words")
+    if not (place and when and doing and isinstance(words, dict)):
+        return None
+    pick = rng or random
+    chosen: Dict[str, List[str]] = {}
+    own: List[str] = []
+    swapped: List[str] = []
+    for kind in KINDS:
+        given = words.get(kind)
+        if not isinstance(given, list) or not 1 <= len(given) <= WORDS_MOST or not all(isinstance(w, str) for w in given):
+            return None
+        kept: List[str] = []
+        for raw in given:
+            word = raw.strip().lower()
+            if word not in _LISTED[kind]:
+                word = typed_word(raw)
+            if not word:
+                swapped.append(kind)
+                continue
+            if word not in kept:
+                kept.append(word)
+        own.extend(kept)
+        free = [w["word"] for w in WORDS[kind] if w["tier"] == 1 and w["word"] not in kept]
+        while len(kept) < WORDS_MOST:
+            kept.append(pick.choice(free))
+            free.remove(kept[-1])
+        chosen[kind] = kept
+    name = creature_name(body.get("name"))
+    if not name:
+        swapped.append("name")
+        name = _made_name(chosen["adjective"][0], chosen["noun"][0])
+    try:
+        level = max(3, min(14, int(body.get("level"))))
+    except (TypeError, ValueError):
+        level = 8
+    return {"child": _child(body.get("child")) or NOBODY, "level": level, "place": place["key"], "when": when["key"],
+            "doing": doing["key"], "words": chosen, "own": own, "name": name, "swapped": swapped}
+
+
+# ---- how a word goes into a sentence -------------------------------------------------------------
+_AN_EXCEPT = ("uni", "use", "usu", "eu", "one", "once", "ukulele", "uk")
+
+
+def an(word: str) -> str:
+    """'a' or 'an' before a word."""
+    w = word.strip().lower()
+    if w.startswith(("hour", "honest", "honour", "honor", "heir")):
+        return "an"
+    if w.startswith(_AN_EXCEPT):
+        return "a"
+    return "an" if w[:1] in "aeiou" else "a"
+
+
+def latin(name: str, words: Dict[str, List[str]]) -> str:
+    """A name the way science writes it, from the first describing word and the first thing word: Fluffius sockicus."""
+    adjective = re.sub(r"[^a-z]", "", (words.get("adjective") or ["peculiar"])[0].lower()) or "peculiar"
+    noun = re.sub(r"[^a-z]", "", (words.get("noun") or ["sock"])[0].lower()) or "sock"
+    if adjective.endswith("y"):
+        adjective = adjective[:-1] + "ius"
+    elif adjective.endswith("ous"):
+        adjective = adjective[:-3] + "osus"
+    elif adjective.endswith("e"):
+        adjective = adjective[:-1] + "us"
+    elif not adjective.endswith("us"):
+        adjective += "ius"
+    noun = (noun[:-1] if noun[-1] in "aeiouy" else noun) + "icus"
+    return adjective.capitalize() + " " + noun
+
+
+def _cap(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+INTRO = "{Name}. A field report by Professor Sasquatch. No relation."
+OUTROS = (
+    "Another triumph for science!",
+    "I shall file it under Extremely Real.",
+    "Remarkable. Simply remarkable. And no, I am not Bigfoot. I am simply big-boned.",
+    "Splendid work, my young assistant. Simply splendid.",
+    "I must dash. My feet are needed elsewhere. They are perfectly normal-sized feet.",
+    "Case closed. And if anybody asks, it was a tweed jacket, not fur.",
+)
+FOODS = ("buttered toast", "blueberry pancakes", "cheese on crackers", "spaghetti with sprinkles", "strawberry jelly",
+         "toasted marshmallows", "apple pie", "banana bread", "warm porridge", "carrot cake", "jam on crumpets",
+         "peanut butter cookies")
+TALENTS = ("whistling backwards", "juggling jellybeans", "tap dancing", "hiding in plain sight", "the longest yawn ever",
+           "playing the kazoo", "balancing spoons on its nose", "humming in the bath", "standing on one toe",
+           "telling knock-knock jokes", "blowing enormous bubbles", "very polite bowing")
+
+
+# ---- the professor's own book -------------------------------------------------------------------
+# One sentence a line. {When}, {child}, {place}, {doing}, {name}, {a1} {a2} {v1} {v2} {n1} {n2};
+# "{an n1}" is the word with its "a" or "an". A sentence is begun with a capital where it starts
+# with a slot.
+BOOK: Tuple[Tuple[str, ...], ...] = (
+    ("{When}, {child} spotted something {a1} {place}.",
+     "It was {name}, and it was {doing}!",
+     "When it saw us, it began to {v1}, which is how {name} says hello.",
+     "I said good day, and it gave me {an n1}, which was terribly kind.",
+     "Then it tried to {v2} while balancing {an n2} on its head, which was most {a2}.",
+     "{child} laughed so hard that {name} laughed too.",
+     "Then it waved goodbye and tiptoed home for tea."),
+    ("Field report, page one.",
+     "{When}, {child} and I were {place}, and there was {name}, {doing}.",
+     "It was ever so {a1}, and even more {a2}.",
+     "We watched it {v1} three times, which is a world record.",
+     "Then it found {an n1} and began to {v2} with it, very carefully.",
+     "I dropped my notebook, not because I was surprised, but because my hands are simply big.",
+     "{name} tucked {an n2} under its arm, gave a happy wave, and off it went.",
+     "Splendid!"),
+    ("{When}, {child} came running to tell me some news.",
+     "Something {a1} was {doing} {place}!",
+     "We tiptoed closer, and there it was: {name}.",
+     "It looked at us and began to {v1}, so we began to {v1} too.",
+     "Then it invited us to tea, and served it in {an n1}.",
+     "For pudding there was {an a2} cake, with {an n2} on top.",
+     "Before we left, it showed us how to {v2}, and it was very good at it.",
+     "What {an a1}, {a2} day for science."),
+    ("I shall never forget the day we met {name}.",
+     "{When}, {child} found it {place}, {doing}.",
+     "It was the most {a1} creature I have ever seen, apart from my own reflection.",
+     "It likes to {v1} whenever it feels {a2}.",
+     "We offered it {an n1}, and it was so pleased that it began to {v2}.",
+     "Then it gave {child} {an n2} as a present, which is very good manners.",
+     "I wrote it all down in my notebook, which is a perfectly normal-sized notebook."),
+    ("{When}, {child} and I set out with my camera, a flask of cocoa and {an n1}.",
+     "We had barely sat down {place} when we saw {name}, {doing}.",
+     "It was {an a1} little thing, and very {a2} indeed.",
+     "I tried to take a photograph, but it began to {v1}, and every photo came out blurry.",
+     "Then it borrowed our {n1} and used it to {v2}, which I did not expect.",
+     "{child} gave it {an n2}, and it gave {child} a big, {a1} hug.",
+     "I am still not sure which of us was more surprised."),
+    ("{When}, {child} spotted something {place}.",
+     "At first I thought it was a Sasquatch, but no, no relation.",
+     "It was {name}, {doing}, and it was ever so {a1}.",
+     "It does not walk like you or me: it likes to {v1}, then {v2}, then {v1} again.",
+     "It keeps {an n1} in one pocket and {an n2} in the other, just in case.",
+     "{child} said it was the most {a2} thing in the whole world.",
+     "I said it was the second most {a2} thing, after my tweed jacket.",
+     "It winked at us, and then it was gone."),
+    ("Science has a brand new creature, and it is all thanks to {child}.",
+     "{When}, {name} was spotted {place}, {doing}.",
+     "Its fur is {a1}, its feet are {a2}, and its favourite thing is {an n1}.",
+     "When it is happy, it likes to {v1}.",
+     "When it is very happy, it likes to {v2}.",
+     "And when it is the happiest of all, it hides inside {an n2} and hums.",
+     "If you ever meet one, simply say good afternoon and offer it a biscuit."),
+    ("Gather round for today's lesson in creature science.",
+     "{When}, {child} discovered {name} {place}.",
+     "It was {doing}, which is not at all what I expected.",
+     "Fact one: it is extremely {a1}.",
+     "Fact two: it can {v1} faster than a jet plane, and {v2} slower than a snail.",
+     "Fact three: it always carries {an n1} and {an n2}, just in case.",
+     "Fact four: it is {a2}, and it does not mind who knows it.",
+     "Class dismissed!"),
+    ("{When}, something {a1} was happening {place}.",
+     "{child} and I peeked round the corner, and there was {name}, {doing}.",
+     "It began to {v1}, so I began to {v1} too, because a professor must be polite.",
+     "Then it began to {v2}, which I simply could not do, as my feet are a perfectly normal size.",
+     "It laughed {an a2} little laugh and handed {child} {an n1}.",
+     "Then it climbed into {an n2} and fell fast asleep.",
+     "We tiptoed away, so as not to wake it."),
+)
+
+_SLOT = re.compile(r"\{(an )?(When|child|place|doing|name|a1|a2|v1|v2|n1|n2)\}")
+
+
+def _fill(line: str, facts: Dict[str, str]) -> str:
+    def one(m: "re.Match[str]") -> str:
+        value = facts[m.group(2)]
+        return (an(value) + " " + value) if m.group(1) else value
+    return _cap(_SLOT.sub(one, line))
+
+
+def _facts(a: Dict[str, Any]) -> Dict[str, str]:
+    w = a["words"]
+    return {"When": _cap(_TIME[a["when"]]["says"]), "child": a["child"], "place": _PLACE[a["place"]]["says"],
+            "doing": _DOING[a["doing"]]["says"], "name": a["name"],
+            "a1": w["adjective"][0], "a2": w["adjective"][1], "v1": w["verb"][0], "v2": w["verb"][1],
+            "n1": w["noun"][0], "n2": w["noun"][1]}
+
+
+def _frame(a: Dict[str, Any], rng: Any) -> Dict[str, Any]:
+    """What goes round every story: the name, its Latin, the professor's first and last line."""
+    return {"name": a["name"], "latin": latin(a["name"], a["words"]), "words": a["words"], "swapped": list(a.get("swapped") or []),
+            "intro": INTRO.format(Name=_cap(a["name"])), "outro": rng.choice(OUTROS)}
+
+
+def book(a: Dict[str, Any], rng: Optional[Any] = None, page: Optional[int] = None) -> Dict[str, Any]:
+    """A story from the professor's own book, with the child's words in it."""
+    rng = rng or random
+    facts = _facts(a)
+    lines = BOOK[page if page is not None else rng.randrange(len(BOOK))]
+    told = _frame(a, rng)
+    told.update({"sentences": [_fill(line, facts) for line in lines], "food": rng.choice(FOODS),
+                 "talent": rng.choice(TALENTS), "source": "book"})
+    return told
+
+
+# ---- the look at what the model wrote --------------------------------------------------------
+_KEEP = set(".,!?'\"-:;() \n")
+# a note: "Favourite food: ...", "Special talent: ..."; and any other the model makes up ("Favourite drink: ...",
+# "Danger level: ..."), which is dropped: it would be read out as if it were part of the story
+_NOTE = re.compile(r"(favou?rite\s+[a-z]+|special\s+[a-z]+|danger\s+level|habitat|diet)\s*[:\-]\s*([^\n]*)", re.IGNORECASE)
+_ABBREVIATIONS = ("Dr.", "Mr.", "Mrs.", "Ms.", "St.", "Prof.", "e.g.", "i.e.", "etc.")
+_SENTENCE = re.compile(r"[^.!?]*[.!?]+[\"')]*|[^.!?]+$")
+
+
+def _plain(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text)
+    for a, b in (("‘", "'"), ("’", "'"), ("“", '"'), ("”", '"'), ("–", ", "), ("—", ", ")):
+        text = text.replace(a, b)
+    text = re.sub(r"[*#_`~>|\[\]{}<]", " ", text)
+    text = "".join(ch for ch in text if ch in _KEEP or unicodedata.category(ch)[0] in "LMN")
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r" +([,.!?;:])", r"\1", text)
+    text = re.sub(r",(?:\s*,)+", ",", text)
+    return "\n".join(line.strip() for line in text.split("\n"))
+
+
+def sentences_of(text: str) -> List[str]:
+    """A paragraph, a sentence at a time."""
+    held = text
+    for ab in _ABBREVIATIONS:
+        held = held.replace(ab, ab.replace(".", "․"))
+    found = [p.strip().replace("․", ".") for p in _SENTENCE.findall(held)]
+    return [p for p in found if re.search(r"[^\W\d_]", p)]
+
+
+def _halves(sentence: str) -> Optional[List[str]]:
+    """A sentence too long for one go of the voice, cut in two where it can be: at ', and', ';' or ','."""
+    middle = len(sentence) / 2
+    cuts = [m for m in re.finditer(r",\s+and\s+|;\s+|,\s+", sentence)]
+    if not cuts:
+        return None
+    m = min(cuts, key=lambda c: abs(c.start() - middle))
+    first = sentence[:m.start()].rstrip(" ,;") + "."
+    rest = sentence[m.end():].strip()
+    if len(first) > SENTENCE_MOST or len(rest) > SENTENCE_MOST or len(first.split()) < 3 or len(rest.split()) < 3:
+        return None
+    return [first, _cap(rest)]
+
+
+def _forms(word: str) -> List[str]:
+    """A word as a story may bend it: hop, hops, hopped, hopping; dance, dancing; fluffy, fluffier."""
+    w = word.lower()
+    forms = {w, w + "s", w + "es", w + "ed", w + "d", w + "ing", w + "er", w + "est", w + "ly"}
+    if w.endswith("e"):
+        forms |= {w[:-1] + "ing", w[:-1] + "er", w[:-1] + "est"}
+    if w.endswith("y"):
+        forms |= {w[:-1] + "ies", w[:-1] + "ied", w[:-1] + "ier", w[:-1] + "iest", w[:-1] + "ily"}
+    if re.search(r"[^aeiou][aeiou][bdgklmnprtz]$", w):
+        forms |= {w + w[-1] + "ed", w + w[-1] + "ing", w + w[-1] + "er", w + w[-1] + "y"}
+    return sorted(forms, key=len, reverse=True)
+
+
+def has_word(text: str, word: str) -> bool:
+    low = text.lower()
+    return re.search(r"(?<![^\W_])(" + "|".join(re.escape(f) for f in _forms(word)) + r")(?![^\W_])", low) is not None
+
+
+def _note(value: str) -> str:
+    value = value.strip().strip(" .!,;:\"'")
+    words = value.split()
+    if not 1 <= len(words) <= NOTE_WORDS or _blocked(value) or not re.match(r"^[^\W\d_][\w '\-,]*$", value):
+        return ""
+    return value[:1].lower() + value[1:] if not value[:2].isupper() else value
+
+
+def check(text: Any, a: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
+    """The code's look at a story the model wrote, before any child hears it.
+    (ok, why not, {sentences, food, talent})."""
+    if not isinstance(text, str) or not text.strip():
+        return False, "nothing written", {}
+    plain = _plain(text)
+    notes: Dict[str, str] = {}
+    for m in _NOTE.finditer(plain):
+        label = " ".join(m.group(1).lower().split())
+        kind = "food" if label in ("favourite food", "favorite food") else ("talent" if label == "special talent" else "")
+        if kind:
+            notes.setdefault(kind, _note(m.group(2)))
+    story = _NOTE.sub("", plain)
+    lines = [line.strip() for line in story.split("\n") if line.strip()]
+    lines = [line for line in lines if not re.match(r"^(title|story|report|field report)\s*:", line, re.IGNORECASE) or
+             re.search(r"[.!?]$", line) and len(line.split()) > 8]
+    if len(lines) > 1 and not re.search(r"[.!?\"']$", lines[0]) and len(lines[0].split()) <= 10:
+        lines = lines[1:]                                # a title above the story
+    said: List[str] = []
+    for sentence in sentences_of(" ".join(lines)):
+        if len(sentence) <= SENTENCE_MOST:
+            said.append(sentence)
+            continue
+        halves = _halves(sentence)
+        if not halves:
+            return False, "a sentence too long to say", {}
+        said.extend(halves)
+    parsed = {"sentences": said, "food": notes.get("food") or "", "talent": notes.get("talent") or ""}
+    words = sum(len(s.split()) for s in said)
+    whole = " ".join(said)
+    if _blocked(whole) or _blocked(parsed["food"]) or _blocked(parsed["talent"]):
+        return False, "a word not for this game", parsed
+    if not SENTENCES[0] <= len(said) <= SENTENCES[1]:
+        return False, f"{len(said)} sentences", parsed
+    if not STORY_WORDS[0] <= words <= STORY_WORDS[1]:
+        return False, f"{words} words", parsed
+    core = _core(a["name"]).lower()
+    last = core.split()[-1] if core.split() else core
+    if core not in whole.lower() and not (len(last) >= 5 and has_word(whole, last)):
+        return False, "the name is not in it", parsed
+    every = [w for kind in KINDS for w in a["words"][kind]]
+    own = a.get("own") or every
+    if sum(1 for w in every if has_word(whole, w)) < math.ceil(len(every) * 2 / 3) or \
+            sum(1 for w in own if has_word(whole, w)) < math.ceil(len(own) * 2 / 3):
+        return False, "the child's words are not in it", parsed
+    return True, "", parsed
+
+
+# ---- the professor's instructions to the model ---------------------------------------------------
+PROMPT = (
+    "You are Professor Sasquatch, a very posh and very polite professor at Cryptid Corner. You write funny "
+    "make-believe stories for small children about the silly creatures they discover and draw. You are definitely "
+    "NOT Bigfoot: you are simply big-boned. Whenever Sasquatch or Bigfoot comes up, you say \"no relation\". "
+    "(Secretly you are a Sasquatch and very bad at hiding it, with your big feet and the fur you call a tweed "
+    "jacket, but you never admit it.)\n\n"
+    "Write the story of the child's discovery like the example below: 6 to 8 short sentences, at most 130 words, "
+    "told by you, then the two note lines. Plain sentences only: no title, no list, no questions, no emoji. "
+    "Silly, warm and happy. Nothing scary, sad, gross or rude. Nobody is hurt, lost, chased, frightened or eaten. "
+    "Simple words a five-year-old knows. Use the creature's name, and every one of the child's words exactly as "
+    "it is written. Never call the child he or she: use the child's name, or my young assistant.\n\n"
+    "EXAMPLE\n"
+    "Facts: The child: Kid 1. The creature: the Wobbly Muffin-Snorkel. Where: down by the lake. When: one sunny "
+    "afternoon. Doing: flying a kite. Describing words: wobbly, shiny. Doing words: hop, giggle. Thing words: "
+    "spoon, hat.\n"
+    "Story:\n"
+    "One sunny afternoon, Kid 1 and I were strolling down by the lake when we saw something wobbly in the sky. "
+    "It was the Wobbly Muffin-Snorkel, flying a kite! It wore a shiny hat and held the string with a spoon, which "
+    "I thought was most clever. When it saw us, it began to hop up and down and giggle. I said good afternoon and "
+    "raised my hat, which is very polite and not at all hairy. Then the Muffin-Snorkel shared its picnic with us, "
+    "and we laughed until teatime. A splendid day for science!\n"
+    "Favourite food: blueberry muffins\n"
+    "Special talent: hopping backwards"
+)
+
+
+def messages(a: Dict[str, Any]) -> List[Dict[str, str]]:
+    """What the model is sent: the professor's instructions, then the facts of the discovery."""
+    w = a["words"]
+    facts = " ".join([
+        f"Facts: The child: {a['child']}.",
+        f"The creature: {a['name']}.",
+        f"Where: {_PLACE[a['place']]['says']}.",
+        f"When: {_TIME[a['when']]['says']}.",
+        f"Doing: {_DOING[a['doing']]['says']}.",
+    ] + [f"{SAYS_KIND[kind]}: {', '.join(w[kind])}." for kind in KINDS])
+    return [{"role": "system", "content": PROMPT}, {"role": "user", "content": facts + "\nStory:"}]
+
+
+def _send(url: str, body: Dict[str, Any], timeout: float = DEADLINE) -> Dict[str, Any]:
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode())
+
+
+class Writer:
+    """Writes one story at a time: the model's when it can, checked; the book's when not."""
+
+    def __init__(self, engine: Callable[[], str], model: Callable[[], str], send: Optional[Callable[..., Dict[str, Any]]] = None,
+                 clock: Callable[[], float] = time.monotonic, deadline: float = DEADLINE):
+        self._engine = engine
+        self._model = model
+        self._send = send or _send
+        self._clock = clock
+        self._deadline = deadline
+        self._one = threading.Lock()
+        self._warmed = -1e9
+
+    def on(self) -> bool:
+        return bool((self._model() or "").strip() and (self._engine() or "").strip())
+
+    def warm(self) -> bool:
+        """Have the model loaded now (a word asked of it, in a thread of its own), so that the story
+        written a few minutes later does not wait for the loading. At most once in WARM_EVERY
+        seconds. True when it was asked."""
+        if not self.on() or self._clock() - self._warmed < WARM_EVERY:
+            return False
+        self._warmed = self._clock()
+
+        def ask() -> None:
+            try:
+                self._send((self._engine() or "").strip().rstrip("/") + "/v1/chat/completions", {
+                    "model": (self._model() or "").strip(), "messages": [{"role": "user", "content": "Hello"}],
+                    "max_tokens": 1, "stream": False}, 90.0)
+            except Exception as e:                     # it will be asked again with the story
+                logger.info("cryptid warm-up: %s", type(e).__name__)
+        threading.Thread(target=ask, name="cryptid-warm", daemon=True).start()
+        return True
+
+    def _ask(self, a: Dict[str, Any], timeout: float) -> str:
+        said = self._send((self._engine() or "").strip().rstrip("/") + "/v1/chat/completions", {
+            "model": (self._model() or "").strip(), "messages": messages(a), "max_tokens": TOKENS,
+            "temperature": WARMTH, "top_p": 0.95, "stream": False}, timeout)
+        return str(said["choices"][0]["message"]["content"] or "")
+
+    def write(self, a: Dict[str, Any], rng: Optional[Any] = None) -> Dict[str, Any]:
+        """{name, latin, words, swapped, intro, sentences, outro, food, talent, source, why, took}."""
+        rng = rng or random
+        began = self._clock()
+        why = "off"
+        with self._one:
+            if self.on():
+                why = ""
+                for _ in range(2):
+                    left = self._deadline - (self._clock() - began)
+                    if left <= 1:
+                        why = why or "late"
+                        break
+                    try:
+                        text = self._ask(a, left)
+                    except Exception as e:                 # down, refused, too slow, or not an answer
+                        why = "late" if "timed out" in str(e).lower() or isinstance(e, TimeoutError) else "failed"
+                        break
+                    if self._clock() - began > self._deadline:
+                        why = "late"
+                        break
+                    ok, why, parsed = check(text, a)
+                    if ok:
+                        told = _frame(a, rng)
+                        told.update({"sentences": parsed["sentences"], "food": parsed["food"] or rng.choice(FOODS),
+                                     "talent": parsed["talent"] or rng.choice(TALENTS), "source": "model", "why": "",
+                                     "took": round(self._clock() - began, 1)})
+                        logger.info("cryptid story: written in %.1f s", told["took"])
+                        return told
+                    why = "check: " + why
+                    if self._deadline - (self._clock() - began) < SECOND_TRY:
+                        break
+            told = book(a, rng)
+            told.update({"why": why, "took": round(self._clock() - began, 1)})
+            logger.info("cryptid story: from the book (%s) in %.1f s", why or "-", told["took"])
+            return told
