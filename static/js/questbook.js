@@ -277,8 +277,8 @@ const QuestBook = (function () {
             before: "The path splits here, Agent. Read the signposts to find the way to the creek.",
             after: "Well read! The creek is just ahead." },
           { id: 'bridge', mini: 'bridge', subject: 'science', data: { walker: 'bigfoot' },
-            before: "Oh dear. The bridge over the creek has washed away, and Bigfoot lives on the other side. Can you build a new one? He is rather heavy.",
-            after: "It holds! What a magnificent bridge." },
+            before: "Oh dear. The bridge over the creek has washed away, and Bigfoot lives on the other side!",
+            after: "Now, where has Bigfoot got to? Let us cross over and find him." },
         ],
         meet: {
           peek: "Look, behind that tree! Bigfoot is peeking at you. He is terribly shy. How will you say hello?",
@@ -302,11 +302,11 @@ const QuestBook = (function () {
         arrive: "The lake. Still water, misty hills, and a very famous friend of mine somewhere underneath. Over.",
         steps: [
           { id: 'count', mini: 'count', subject: 'numbers', data: { things: 'bubbles' },
-            before: "Nessie is hiding under the water. Count the bubbles to find where she is!",
+            before: "Nessie is hiding somewhere under the water. Her bubbles will give her away!",
             after: "There she is! Well, there her bubbles are." },
           { id: 'rescue', mini: 'rescue', subject: 'world', data: { problem: 'hat' },
-            before: "Oh no! Nessie's best hat has floated out to the middle of the lake. Draw something to fetch it!",
-            after: "The hat is back! Nessie is overjoyed." },
+            before: "But listen! Somebody is in a terrible flap out on the water.",
+            after: "Here she comes, to say thank you!" },
         ],
         meet: {
           peek: "Nessie rises out of the water, wearing her hat at a jaunty angle. How will you greet her?",
@@ -333,8 +333,8 @@ const QuestBook = (function () {
             before: "Mothman loves lights more than anything. Let us learn a little about light first.",
             after: "Bright work, Agent!" },
           { id: 'circuit', mini: 'circuit', subject: 'science', data: { lights: 'fair' },
-            before: "The fair's lights need fixing. Finish the circuit and switch them back on!",
-            after: "Let there be light! Look at it all sparkle." },
+            before: "Now for the real thing. The fair's electrician has gone home for tea!",
+            after: "Something is fluttering towards the lights. Look up!" },
         ],
         meet: {
           peek: "Something flutters down from the big wheel. Two glowing red eyes. It is Mothman! How will you say hello?",
