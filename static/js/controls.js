@@ -238,9 +238,15 @@ function gamesRow() {
       <span class="drawer-pill">PIN TO OPEN</span>
     </div>`;
   }
+  if (GameLock.shut()) {                             // learning games first: the others wait for game time, or for a grown-up
+    return `<div class="drawer-row" onclick="toggleDrawer();GameLock.ask()">
+      <span>&#11088; Learning games first</span>
+      <span class="drawer-pill">PIN OPENS ALL</span>
+    </div>`;
+  }
   const left = GameLock.left();
   return `<div class="drawer-row" onclick="GameLock.lock();GameLock.redraw();renderDrawer()">
-      <span>&#128275; Games open${left === Infinity ? '' : ': ' + GameLock.minutes(left)}</span>
+      <span>&#128275; ${GameLock.mode() === 'learn' ? 'All games' : 'Games'} open${left === Infinity ? '' : ': ' + GameLock.minutes(left)}</span>
       <span class="drawer-pill on">LOCK NOW</span>
     </div>`;
 }

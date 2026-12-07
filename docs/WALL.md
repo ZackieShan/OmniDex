@@ -154,6 +154,41 @@ words and aloud. When it is up, the game on the screen is closed and the lock is
 The opening is kept on the screen itself, so it outlasts a reload and a restart of the server.
 Like Screen off, it is a child lock, not security. (`static/js/gamelock.js`)
 
+### Learning games first
+
+The same group has **Learning games first**, which is off. Switched on, it takes the place of
+"Games need a grown-up": the learning games are open to everybody, and the other games wait for
+**game time**.
+
+| | |
+|---|---|
+| The games that wait | the five board games, Bridge Builder, Doodle Bug, Paint Battle, Tune Builder |
+| Open, and worth nothing | Weather Guess (a guess a day) and the Doodle Gallery (to look at) |
+| Learning games | every other game: letters, numbers, science, the world, the sky, Name That!, Circuit Builder, Trace Race, Dot Dash |
+
+- **A star is game time.** A learning game ends with up to three stars, and each is worth five
+  minutes (**Minutes of game time for a star**, 1 to 30) for the player who won it. No star, no
+  game time. In a learning game for two, and in Name That! with more than one player, whoever
+  played to the end has one star's worth at least. Circuit Builder has tasks and no rounds: a
+  task solved for the first time is two stars' worth, solved again on another day one, and
+  solving the same one over and over nothing. Its sandbox is open and worth nothing.
+- **It is the player's own.** It is kept by the player's name, at most an hour of it, and does
+  not run out by itself. A game for two needs both players to have some; RoboDad needs none.
+- **It is used up only while one of the games that wait is on the screen**, by everyone playing
+  it. Two minutes before somebody's is gone the screen says so; when it is gone the game is
+  closed. A screen that slept does not pay for its sleep.
+- **A game that waits says so**: on its tile, and where it would be played, in words and aloud,
+  with the way to the learning games. The same card has "A grown-up opens it": the PIN opens all
+  the games on that screen for 15, 30 or 60 minutes or until they are locked again, and nobody's
+  game time is used meanwhile. The menu has the same pad, and **Lock now**. When a grown-up's
+  time is up, or at Lock now, a learning game goes on, players with game time of their own play
+  on, and a player without is sent back to the games.
+
+Which game is which is one list in `static/js/quizdex.js` (`PLAY`, `FREE`; every game not on
+them is a learning game), and `tests/test_quizdex.py` holds the split. Game time is kept on the
+screen (`omnidex_game_time`), like the opening. With no PIN saved there is no lock of this kind
+either.
+
 ### The PIN by date
 
 The same group has **The PIN is today's date**, which is off. Switched on, the PIN is the day

@@ -498,6 +498,21 @@ Where the house has switched it on, the games are locked on every screen until a
 the PIN, and they lock themselves again when the time is up. See
 [WALL.md](WALL.md#the-games-wait-for-a-grown-up).
 
+## Learning games first
+
+The house can also let learning games come first: those are open to everybody, and the games
+that are more play than lesson (the board games, Bridge Builder, Doodle Bug, Paint Battle, Tune
+Builder) wait for game time, which a player wins as stars in a learning game: five minutes a
+star, kept for that player and used up only while one of those games is played. A grown-up's
+PIN opens them too. See [WALL.md](WALL.md#learning-games-first).
+
+A new game is a learning game unless its id is put on one of the two lists at the top of
+`quizdex.js`: `PLAY` (it waits for game time) or `FREE` (open, and worth none). A learning game
+that ends through `ctx.finish(score)`, `ctx.finishDuel(...)` or `ctx.finishParty(...)` needs to
+do nothing more: its stars are worth game time by themselves. A game with tasks and no rounds
+registers with `tasks: true` and calls `ctx.earn(stars)` when something worth stars has been
+done, as Circuit Builder does for a task solved.
+
 ## The voice
 
 A player who cannot read is spoken to. The page uses the screen's own voice (the natural one a

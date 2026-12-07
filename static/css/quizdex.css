@@ -722,6 +722,29 @@
 .qd-open b { font-size: 15px; color: var(--accent-yellow); }
 .qd-open small { font-size: 13px; color: var(--text-dim); }
 
+/* ---- learning games first: a game that waits for game time, and what stars are worth ---- */
+.qd-open.learn { background: rgba(61,220,132,0.1); border-color: rgba(61,220,132,0.4); }
+.qd-open.learn b { color: var(--accent-green); }
+.qd-tile.held { opacity: 0.6; }
+.qd-tile.held .qd-tile-level, .qd-tile.two.held .qd-tile-level { background: #2a2f37; color: var(--accent-yellow); }
+.qd-lock.wait { gap: 10px; }
+.qd-lock.wait .qd-lock-icon { position: relative; }
+.qd-lock.wait .qd-lock-icon i { position: absolute; right: -24px; bottom: -8px; font-size: 30px; font-style: normal; }
+.qd-lock-line.star { color: var(--accent-yellow); font-weight: 700; }
+.qd-lock.wait .quiz-big { width: 100%; margin-top: 6px; }
+.qd-lock.wait .quiz-big.plain { min-height: 54px; font-size: 16px; }
+/* (where a game would be played there is a bar above: the lock's cards are a little tighter there, so that the pad fits the wall at its biggest size too) */
+#game-stage .qd-locked { padding: 4px 0 8px; }
+#game-stage .qd-lock { padding: 16px 22px 14px; gap: 6px; }
+#game-stage .qd-lock.wait { gap: 10px; }
+#game-stage .qd-lock-icon { font-size: 46px; }
+#game-stage .qd-lock-keys button { min-height: 60px; }
+#game-stage .qd-lock-note { min-height: 22px; margin-top: 6px; }
+.qd-over-time { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 10px; margin: -6px auto 16px; padding: 8px 16px; width: fit-content; max-width: 100%; border-radius: 14px; background: rgba(61,220,132,0.12); border: 1px solid rgba(61,220,132,0.4); font-size: 17px; font-weight: 800; color: var(--accent-green); }
+.qd-over-time small { font-size: 13px; font-weight: 600; color: var(--text-dim); }
+.qd-over-time.none { background: transparent; border-color: rgba(255,255,255,0.16); font-size: 14.5px; font-weight: 600; color: var(--text-dim); }
+
+
 /* ---- Name That!: a board of categories and points, a fact as a clue, answers to tap --------
    One player at a time: everything of a turn wears that player's colour (--mine). */
 .qg-nt { width: 100%; max-width: 660px; margin-left: auto; margin-right: auto; display: flex; flex-direction: column; gap: 12px; }

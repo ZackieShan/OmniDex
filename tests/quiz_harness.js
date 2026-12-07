@@ -583,6 +583,129 @@ run(js('boardgames.js'));
       times: GL.TIMES.map(t => t[0]), waits: GL.waits, says: Object.values(GL.SAYS).every(s => s.length <= 220 && /[.!]$/.test(s)),
     };
   }
+  // ---- learning games first: which games wait, what stars are worth, whose game time is used and when ----
+  {
+    const GL = globalThis.GameLock, QD = globalThis.QuizDex;
+    const house = globalThis._houseSays;
+    Object.keys(house).forEach(k => delete house[k]);
+    GL.lock();
+    localStorage.removeItem(GL.TIME);
+    const min = name => Math.round(GL.timeOf(name) / 6000) / 10;              // minutes, to a tenth
+    const game = id => QD._games.find(g => g.id === id);
+    const steps = {};
+    steps.off = { mode: GL.mode(), may: GL.may([]), earned: GL.earn(['Kid 1'], 3), waits: QD._waits(game('checkers'), []) };
+    house.learning_first = true;
+    steps.noPin = { mode: GL.mode(), on: GL.on(), may: GL.may([]), earned: GL.earn(['Kid 1'], 3), has: min('Kid 1') };       // no PIN: no lock, and nothing to earn
+    house.grownups_pin = true;
+    steps.on = { mode: GL.mode(), on: GL.on(), locked: GL.locked(), shut: GL.shut(), may: GL.may(['Kid 1']), mayNobody: GL.may([]), lacking: GL.lacking(['Kid 1', 'Kid 2']) };
+    steps.waits = ['checkers', 'bridge', 'tunes', 'math', 'circuit', 'race', 'gallery', 'wx'].map(id => QD._waits(game(id), ['Kid 1']));
+    steps.line0 = GL.line('Kid 1');
+    steps.lineNobody = GL.line('');
+    steps.lineOdd = GL.line('<b>Kid</b>');
+    steps.three = GL.earn(['Kid 1'], 3);
+    steps.two = GL.earn(['Kid 1'], 2);
+    steps.none = GL.earn(['Kid 1'], 0);
+    steps.after = { kid1: min('Kid 1'), kid2: min('Kid 2'), may1: GL.may(['Kid 1']), may12: GL.may(['Kid 1', 'Kid 2']), lacking: GL.lacking(['Kid 1', 'Kid 2']), waits: QD._waits(game('checkers'), ['Kid 1']), waits12: QD._waits(game('checkers'), ['Kid 1', 'Kid 2']) };
+    steps.line25 = GL.line('Kid 1');
+    steps.kept = JSON.parse(localStorage.getItem('omnidex_game_time'));
+    for (let n = 0; n < 6; n++) GL.earn(['Kid 1'], 3);                        // the most a player can have saved up
+    steps.full = { has: min('Kid 1'), more: GL.earn(['Kid 1'], 3) };
+    steps.worth = [undefined, 3, 0, 99, 'x', 7.6].map(v => { if (v === undefined) delete house.star_minutes; else house.star_minutes = v; return GL.starMinutes(); });
+    house.star_minutes = 3;
+    steps.threeAStar = GL.earn(['Kid 3'], 3);
+    delete house.star_minutes;
+    steps.odd = [GL.earn(['', null, 'Kid 2', 'Kid 2'], 9).map(g => [g.name, g.minutes]), GL.earn(null, 2), GL.earn(['Kid 4'], -1), GL.earn(['Kid 4'], 'two'), GL.timeOf(''), GL.timeOf('__proto__'), GL.timeOf('toString')];
+    // a grown-up opens this screen: everybody may, whatever they have
+    GL.open(15);
+    steps.opened = { mode: GL.mode(), shut: GL.shut(), locked: GL.locked(), mayNobody: GL.may([]), may4: GL.may(['Kid 4']), line: GL.line('Kid 4'), waits: QD._waits(game('checkers'), []) };
+    GL.lock();
+    // what cannot be read is no game time
+    localStorage.setItem('omnidex_game_time', 'not json at all');
+    steps.spoiled = [GL.timeOf('Kid 1'), GL.may(['Kid 1'])];
+    localStorage.setItem('omnidex_game_time', JSON.stringify(['Kid 1']));
+    steps.spoiled.push(GL.timeOf('Kid 1'));
+    localStorage.setItem('omnidex_game_time', JSON.stringify({ 'Kid 1': 'lots', 'Kid 2': -5 }));
+    steps.spoiled.push(GL.timeOf('Kid 1'), GL.timeOf('Kid 2'));
+
+    // ---- the clock: game time is used while a game that is play is on the screen, by everyone playing it ----
+    const realNow = Date.now, realPlaying = QD.playing, realHub = QD.showHub, realToast = globalThis.showToast;
+    let clock = realNow(), fake = null, hubs = 0;
+    const toasts = [];
+    Date.now = () => clock;
+    QD.playing = () => fake;
+    QD.showHub = () => { hubs += 1; fake = null; };
+    globalThis.showToast = text => { toasts.push(text); };
+    const pass = seconds => { for (let s = 0; s < seconds; s += 5) { clock += 5000; GL._tick(); } };
+    const both = () => [min('Kid 1'), min('Kid 2')];
+    localStorage.setItem('omnidex_game_time', JSON.stringify({ 'Kid 1': 10 * 60000, 'Kid 2': 3.5 * 60000 }));
+    const clockSteps = {};
+    fake = null; pass(60);
+    clockSteps.onTheGamesPage = both();
+    fake = { n: 1, kind: 'learn', names: ['Kid 1'] }; pass(60);
+    clockSteps.learning = both();
+    fake = { n: 2, kind: 'free', names: ['Kid 1'] }; pass(60);
+    clockSteps.looking = both();
+    fake = { n: 3, kind: 'play', names: ['Kid 1'] }; pass(65);                // (the first look starts the clock: a minute after it)
+    clockSteps.playing = both();
+    fake = null; GL._tick();                                                  // (back on the games' page between two games)
+    fake = { n: 4, kind: 'play', names: ['Kid 1', 'Kid 2'] }; pass(65);
+    clockSteps.two = both();
+    clock += 3600000; GL._tick();                                             // the screen slept for an hour
+    clockSteps.slept = both();
+    // a grown-up has the games open: nobody's is used; and when that time is up, players with their own play on
+    GL.open(1);
+    pass(30);
+    clockSteps.opened = both();
+    const toastsBefore = toasts.length;
+    pass(40);
+    clockSteps.openingOver = { shut: GL.shut(), hubs, said: toasts.slice(toastsBefore), playing: !!fake };
+    // the warning, once for a game, and the end: the game is closed
+    pass(15);
+    clockSteps.warned = { at: both(), toasts: toasts.slice() };
+    pass(130);
+    clockSteps.over = { at: both(), hubs, playing: !!fake, toasts: toasts.slice(), kept: JSON.parse(localStorage.getItem('omnidex_game_time')) };
+    // a grown-up's opening ends while a player without game time plays a game that is play: closed. A learning game: left alone
+    GL.open(1);
+    fake = { n: 5, kind: 'play', names: ['Kid 2'] };
+    const hubsBefore = hubs;
+    pass(70);
+    clockSteps.sentBack = { hubs: hubs - hubsBefore, playing: !!fake };
+    GL.open(1);
+    fake = { n: 6, kind: 'learn', names: ['Kid 2'] };
+    const hubsThen = hubs;
+    pass(70);
+    clockSteps.leftAlone = { hubs: hubs - hubsThen, playing: !!fake };
+    // Lock now (the menu): a game that may go on is not closed
+    fake = { n: 7, kind: 'play', names: ['Kid 1'] };
+    GL.open(15); GL.lock(); GL.redraw();
+    clockSteps.lockNow = { playing: !!fake };
+    fake = { n: 8, kind: 'play', names: ['Kid 2'] };
+    GL.open(15); GL.lock(); GL.redraw();
+    clockSteps.lockNowWithout = { playing: !!fake };
+    // with every game locked (the other switch alone) the clock is the old one: no game time is touched
+    delete house.learning_first; house.games_locked = true;
+    localStorage.setItem('omnidex_game_time', JSON.stringify({ 'Kid 1': 5 * 60000 }));
+    fake = { n: 9, kind: 'play', names: ['Kid 1'] };
+    GL.open(15); pass(60);
+    clockSteps.allLocked = { mode: GL.mode(), has: min('Kid 1'), earned: GL.earn(['Kid 1'], 3) };
+    GL.lock();
+    Date.now = realNow; QD.playing = realPlaying; QD.showHub = realHub; globalThis.showToast = realToast;
+    localStorage.removeItem('omnidex_game_time');
+    Object.keys(house).forEach(k => delete house[k]);
+
+    const kinds = { play: [], free: [], learn: [] };
+    QD._games.forEach(g => kinds[QD._kindOf(g)].push(g.id));
+    out.learn = {
+      steps, clock: clockSteps, kinds,
+      listed: QD.PLAY.concat(QD.FREE).filter(id => !QD._games.some(g => g.id === id)),          // a name on a list that is no game
+      tasks: QD._games.filter(g => g.tasks).map(g => g.id),
+      stars: [100, 90, 89, 60, 59, 30, 29, 0].map(QD._starsOf),
+      gained: [QD._gained(1), QD._gained(15)],
+      lines: [QD._timeLine([]), QD._timeLine(null), QD._timeLine([{ name: 'Kid 1', minutes: 15, has: 15 }]), QD._timeLine([{ name: 'Kid 1', minutes: 1, has: 1 }]), QD._timeLine([{ name: 'Kid 1', minutes: 0, has: 60 }]),
+        QD._timeLine([{ name: 'Kid <1>', minutes: 15, has: 15 }, { name: 'Kid 2', minutes: 0, has: 60 }])],
+      playing: QD.playing(), most: GL.MOST, says: GL.SAYS.first,
+    };
+  }
   // ---- Circuit Builder: every task as it starts and as its own answer leaves it, and what the electricity does ----
   {
     const C = globalThis.CircuitSim, UI = globalThis.Circuit;

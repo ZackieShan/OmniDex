@@ -270,6 +270,19 @@ SPEC: Dict[str, Dict[str, Any]] = {
         "label": "Games need a grown-up",
         "help": "The games are locked on every screen until the PIN is typed there. It opens them on "
                 "that screen for 15, 30 or 60 minutes, or until they are locked again (the menu has Lock now)."},
+    "learning_first": {
+        "default": False, "type": "bool", "group": "Grown-ups", "restart": False,
+        "label": "Learning games first",
+        "help": "The learning games are open to everybody. The other games (the board games, Bridge Builder, "
+                "Doodle Bug, Paint Battle, Tune Builder) wait for game time: every star a learning game ends with "
+                "is game time for the player who won it, used up only while one of those games is played. The PIN "
+                "opens them as well, on the screen it is typed on. While this is on it takes the place of "
+                "\"Games need a grown-up\"."},
+    "star_minutes": {
+        "default": 5, "type": "int", "group": "Grown-ups", "restart": False,
+        "label": "Minutes of game time for a star",
+        "help": "With \"Learning games first\" on: a learning game ends with up to three stars, and each is worth "
+                "this many minutes (1 to 30). A player can have an hour saved up."},
     "pin_by_date": {
         "default": False, "type": "bool", "group": "Grown-ups", "restart": False,
         "label": "The PIN is today's date",

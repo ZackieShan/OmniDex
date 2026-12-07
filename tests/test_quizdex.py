@@ -392,6 +392,96 @@ def test_the_page_knows_that_there_is_a_pin_and_never_what_it_is(games):
     assert "Lock now" in settings_mod.SPEC["games_locked"]["help"] and "0612" in settings_mod.SPEC["pin_by_date"]["help"]
 
 
+def test_learning_games_come_first_only_where_the_house_says_so(games):
+    """gamelock.js under Node: the learning games are open, the others wait for game time or for a grown-up."""
+    steps = games["learn"]["steps"]
+    assert steps["off"] == {"mode": "", "may": True, "earned": [], "waits": False}                 # not switched on: nothing waits, nothing is earned
+    assert steps["noPin"] == {"mode": "", "on": False, "may": True, "earned": [], "has": 0}       # no PIN saved: a lock nobody could open is no lock
+    assert steps["on"] == {"mode": "learn", "on": True, "locked": False, "shut": True, "may": False, "mayNobody": False, "lacking": ["Kid 1", "Kid 2"]}
+    # the board game, the bridges and the tunes wait; the sums, the circuits, the race of letters, the gallery and the weather guess do not
+    assert steps["waits"] == [True, True, True, False, False, False, False, False]
+    assert "Kid 1: learning games first" in steps["line0"] and "5 minutes of game time" in steps["line0"] and 'class="qd-open learn"' in steps["line0"]
+    assert "⭐ Learning games first" in steps["lineNobody"]
+    assert "<b>Kid</b>" not in steps["lineOdd"] and "&lt;b&gt;Kid&lt;/b&gt;" in steps["lineOdd"]    # a name is text, never markup
+
+
+def test_the_stars_of_a_learning_game_are_game_time(games):
+    told = games["learn"]
+    steps = told["steps"]
+    assert steps["three"] == [{"name": "Kid 1", "minutes": 15, "has": 15}]                         # five minutes a star
+    assert steps["two"] == [{"name": "Kid 1", "minutes": 10, "has": 25}]                           # it adds up
+    assert steps["none"] == []                                                                     # no star, no game time
+    assert steps["after"] == {"kid1": 25, "kid2": 0, "may1": True, "may12": False, "lacking": ["Kid 2"], "waits": False, "waits12": True}
+    assert "Kid 1 has 25 minutes of game time" in steps["line25"]
+    assert steps["kept"] == {"Kid 1": 25 * 60000}                                                  # on the screen, by the player's name
+    assert steps["full"] == {"has": 60, "more": [{"name": "Kid 1", "minutes": 0, "has": 60}]} and told["most"] == 60      # an hour saved up and no more
+    assert steps["worth"] == [5, 3, 1, 30, 5, 8]                                                   # as the house sets it, between one minute and thirty
+    assert steps["threeAStar"] == [{"name": "Kid 3", "minutes": 9, "has": 9}]
+    assert steps["odd"] == [[["Kid 2", 15]], [], [], [], 0, 0, 0]                                  # nobody twice, no more than three stars, no names that are not names
+    assert steps["opened"] == {"mode": "learn", "shut": False, "locked": False, "mayNobody": True, "may4": True, "line": steps["opened"]["line"], "waits": False}
+    assert "All the games open: 15 more minutes" in steps["opened"]["line"] and "learn" not in steps["opened"]["line"].split(">")[0]
+    assert steps["spoiled"] == [0, False, 0, 0, 0]                                                 # what cannot be read is no game time
+    assert told["stars"] == [3, 3, 2, 2, 1, 1, 0, 0]
+    assert told["gained"] == ["1 more minute of game time", "15 more minutes of game time"]
+    assert told["lines"][0] == "" and told["lines"][1] == ""
+    assert "+15 minutes of game time" in told["lines"][2] and "Kid 1 has 15 minutes" in told["lines"][2]
+    assert "+1 minute of game time" in told["lines"][3] and "has 1 minute<" in told["lines"][3]
+    assert "Your game time is full" in told["lines"][4]
+    assert "Kid &lt;1&gt; +15" in told["lines"][5] and "Kid 2 full" in told["lines"][5]
+    assert told["playing"] is None and told["says"].endswith("game time.")
+
+
+def test_game_time_is_used_only_while_a_game_that_is_play_is_on_the_screen(games):
+    clock = games["learn"]["clock"]
+    assert clock["onTheGamesPage"] == [10, 3.5] and clock["learning"] == [10, 3.5] and clock["looking"] == [10, 3.5]
+    assert clock["playing"] == [9, 3.5]                           # a minute of a game that is play: a minute of the player's game time
+    assert clock["two"] == [8, 2.5]                               # a game for two: of both
+    assert clock["slept"] == [7.8, 2.3]                           # a screen that slept an hour took ten seconds
+    assert clock["opened"] == [7.8, 2.3]                          # a grown-up has the games open: nobody's is used
+    over = clock["openingOver"]                                   # that time ends: these two have their own, and play on
+    assert over == {"shut": True, "hubs": 0, "said": [], "playing": True}
+    warned = clock["warned"]                                      # two minutes before the first of them has none left: said once
+    assert warned["at"][1] <= 2 and warned["toasts"] == ["Two minutes of game time left."]
+    done = clock["over"]
+    assert done["at"][1] == 0 and done["hubs"] == 1 and done["playing"] is False
+    assert done["toasts"] == ["Two minutes of game time left.", "Game time is over."]
+    assert list(done["kept"]) == ["Kid 1"] and 5 < done["at"][0] < 6           # the other still has theirs (it ran while both played)
+    assert clock["sentBack"] == {"hubs": 1, "playing": False}     # a grown-up's time ends: a player without game time is sent back
+    assert clock["leftAlone"] == {"hubs": 0, "playing": True}     # a learning game is left alone
+    assert clock["lockNow"] == {"playing": True} and clock["lockNowWithout"] == {"playing": False}
+    assert clock["allLocked"] == {"mode": "all", "has": 5, "earned": []}       # the other switch alone: the old lock, and no game time in it
+
+
+def test_which_games_are_learning_games(games):
+    """The split is in one place (quizdex.js). Every game is on exactly one side of it."""
+    told = games["learn"]
+    kinds = told["kinds"]
+    assert told["listed"] == []                                   # every name on the lists is a game
+    assert sorted(kinds["play"]) == sorted(["ttt", "four", "boxes", "checkers", "reversi", "bridge", "bug", "paint", "tunes"])
+    assert sorted(kinds["free"]) == ["gallery", "wx"]
+    assert sorted(kinds["learn"]) == sorted([
+        "sounds", "letters", "trace", "words", "count", "next", "math", "science", "namethat", "circuit", "race", "dots",
+        "what", "match", "flags", "lang", "mapm", "tune", "post", "morse", "clouds", "storm", "years", "plane", "quiz"])
+    assert len(kinds["play"]) + len(kinds["free"]) + len(kinds["learn"]) == len(games["games"]) == 36
+    assert told["tasks"] == ["circuit"]                           # the one game that says itself what its tasks are worth
+    import settings as settings_mod
+    first, star = settings_mod.SPEC["learning_first"], settings_mod.SPEC["star_minutes"]
+    assert first["default"] is False and first["type"] == "bool" and first["group"] == "Grown-ups" and not first["restart"]
+    assert star["default"] == 5 and star["type"] == "int" and star["group"] == "Grown-ups" and not star["restart"]
+    assert "Games need a grown-up" in first["help"] and "PIN" in first["help"] and "hour" in star["help"]
+    for title in ("Bridge Builder", "Doodle Bug", "Paint Battle", "Tune Builder", "board games"):
+        assert title in first["help"]                             # the page where it is switched on names what waits
+
+
+def test_every_screen_is_told_whether_learning_games_come_first(tmp_path):
+    import settings as settings_mod
+    kept = settings_mod.Settings(path=tmp_path / "settings.json")
+    assert kept.client_values()["learning_first"] is False and kept.client_values()["star_minutes"] == 5
+    assert kept.set_many({"learning_first": True, "star_minutes": "10"})["applied"] == {"learning_first": True, "star_minutes": 10}
+    again = settings_mod.Settings(path=tmp_path / "settings.json").client_values()
+    assert again["learning_first"] is True and again["star_minutes"] == 10
+
+
 def test_every_screen_is_told_whether_the_games_are_locked(tmp_path):
     import settings as settings_mod
     kept = settings_mod.Settings(path=tmp_path / "settings.json")

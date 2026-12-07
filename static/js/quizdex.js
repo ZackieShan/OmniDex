@@ -249,6 +249,16 @@ const QuizDex = (function () {
   ];
   const SKILL = 'quiz_skill', SKILL_MOST = 10;       // how well the tablet's own player plays against each player, 1 to 10, kept on this screen
   const games = [];                  // every game, in the order it is offered
+  // Where the house lets learning games come first (gamelock.js), a game is one of three kinds.
+  // PLAY: more play than lesson. It waits for game time, which the stars of a learning game are worth.
+  // FREE: nothing to win and nothing to learn by heart (a guess, a gallery). Open, and worth no game time.
+  // Every other game is a learning game: open to everybody, and its stars are game time.
+  const PLAY = ['ttt', 'four', 'boxes', 'checkers', 'reversi', 'bridge', 'bug', 'paint', 'tunes'];
+  const FREE = ['wx', 'gallery'];
+  const kindOf = game => (PLAY.includes(game.id) ? 'play' : (FREE.includes(game.id) ? 'free' : 'learn'));
+  let plays = 0;                     // how many games have been started on this page: each has its number
+  let padWanted = false;             // a grown-up asked for the pad from the menu: it is drawn once the games are
+  let aheadFor = 0;                  // the worth of a star for which the voice's lines about game time were last asked for
   let cards = [];                    // the players, as the server keeps them
   let levelRange = [3, 14], boostRange = [-11, 11], defaultLevel = 8;
   let shelf = 'you';                 // which shelf of games is open
@@ -455,18 +465,35 @@ const QuizDex = (function () {
     });
   }
 
+  // ---- learning games first (gamelock.js): who may play what, and what stars are worth ----
+  const keeper = () => window.GameLock || null;
+  /** The player whose games these are, where that is one of the players. */
+  const hubNames = () => (card() ? [_player] : []);
+  /** This game waits: it is play, the house lets learning games come first, no grown-up has opened this screen and one of these players has no game time. */
+  function waits(game, names) { const g = keeper(); return !!g && kindOf(game) === 'play' && !g.may(names); }
+  const starsOf = score => (score >= 90 ? 3 : (score >= 60 ? 2 : (score >= 30 ? 1 : 0)));
+  /** Stars won in a learning game are game time: what each of these players got ([{ name, minutes, has }]; nothing where learning games do not come first). */
+  function reward(game, names, stars) {
+    const g = keeper();
+    if (!g || !game || kindOf(game) !== 'learn') return [];
+    try { return g.earn(names, stars) || []; } catch (e) { return []; }
+  }
+  const gained = minutes => (minutes === 1 ? '1 more minute' : minutes + ' more minutes') + ' of game time';
+
   // ---- the shelf of games ---------------------------------------------------------
   function shelfGames() {
-    if (shelf === 'two') return games.filter(g => g.two || g.party);
-    if (shelf !== 'you') return games.filter(g => g.subject === shelf && !g.two);
+    // the games that are open come first; those that wait for game time after them
+    const who = hubNames(), sorted = list => list.filter(g => !waits(g, who)).concat(list.filter(g => waits(g, who)));
+    if (shelf === 'two') return sorted(games.filter(g => g.two || g.party));
+    if (shelf !== 'you') return sorted(games.filter(g => g.subject === shelf && !g.two));
     const mine = games.filter(g => fits(g) && !g.two);          // the games for two have a shelf of their own
-    return (mine.length ? mine : games.filter(g => !g.two)).slice(0, 12);
+    return sorted((mine.length ? mine : games.filter(g => !g.two)).slice(0, 12));      // (the same twelve either way: a game that waits is still seen)
   }
 
   function tile(game) {
-    const l = gameLevel(game), right = game.two || fits(game);
-    const note = game.show ? 'to look at' : (game.two ? (game.alone ? '1 or 2 players' : '2 players, in turns') : (game.party ? '1 to 4 players' : (right ? 'Level ' + l : (l < game.min ? 'from level ' + game.min : 'up to level ' + game.max))));
-    return `<button class="qd-tile s-${game.subject} ${right ? 'fits' : 'off'} ${game.two || game.party ? 'two' : ''}" data-game="${game.id}">
+    const l = gameLevel(game), right = game.two || fits(game), held = waits(game, hubNames());
+    const note = held ? '🔒 needs game time' : (game.show ? 'to look at' : (game.two ? (game.alone ? '1 or 2 players' : '2 players, in turns') : (game.party ? '1 to 4 players' : (right ? 'Level ' + l : (l < game.min ? 'from level ' + game.min : 'up to level ' + game.max)))));
+    return `<button class="qd-tile s-${game.subject} ${right ? 'fits' : 'off'} ${game.two || game.party ? 'two' : ''} ${held ? 'held' : ''}" data-game="${game.id}">
         <span class="qd-tile-icon" aria-hidden="true">${game.icon}</span>
         <b>${_esc(game.title)}</b>
         <small>${_esc(game.blurb)}</small>
@@ -492,11 +519,16 @@ const QuizDex = (function () {
       guard.card(el.querySelector('.qd-locked'), showHub);
       view.scrollTop = 0;
       who();
+      padWanted = false;                                         // the pad is what is on the screen
       return;
+    }
+    if (guard && guard.mode() === 'learn' && aheadFor !== guard.starMinutes()) {      // the lines the voice will need, asked for once
+      aheadFor = guard.starMinutes();
+      Speak.ahead([guard.SAYS.first, guard.SAYS.soon, guard.SAYS.over].concat([1, 2, 3].map(n => gained(n * aheadFor) + '.')));
     }
     const shelves = [['you', '⭐', 'For you'], ['two', '🤝', 'Together']].concat(Object.keys(SUBJECTS).map(s => [s, SUBJECTS[s][0], SUBJECTS[s][1]]));
     el.innerHTML = `
-      <div class="qd-hub">${guard ? guard.line() : ''}
+      <div class="qd-hub">${guard ? guard.line(hubNames()[0] || '') : ''}
         <div class="qd-whose"><span>Who is playing?</span>${cards.map(c =>
           `<button class="qd-chip ${c.name === _player ? 'on' : ''}" data-pick="${_esc(c.name)}" style="--mine:${colour(c)}"><span class="qd-av">${avatar(c)}</span>${_esc(c.name)}</button>`).join('')}</div>
         <div class="qd-shelves" role="tablist">${shelves.map(([key, icon, name]) =>
@@ -511,6 +543,7 @@ const QuizDex = (function () {
     fitShelf(view, el.querySelector('.qd-tiles'));
     view.scrollTop = 0;
     who();
+    if (padWanted) { padWanted = false; if (guard && guard.mode() === 'learn' && guard.shut()) drawPad(); }
   }
 
   /** On the wall a shelf of games is one screen: where it is taller, the tiles' small print is cut to four lines, then three, then two, then left out. */
@@ -554,15 +587,54 @@ const QuizDex = (function () {
     Speak.unlock();
     Sfx.tap();
     if (now) leave();
+    if (waits(game, sides ? sides.map(s => s.name) : hubNames())) return showWait(game, sides);      // it waits for game time
     if (game.two && !sides) return versus(game);
     if (game.party && !sides) return party(game);
     // a game is played at the player's level, kept inside what the game has to offer
-    now = { game, level: clamp(game.min, game.max, gameLevel(game)), marks: [], sides: sides || null };
+    now = { game, level: clamp(game.min, game.max, gameLevel(game)), marks: [], sides: sides || null, n: ++plays };
     view.classList.add('in-game');
     view.scrollTop = 0;
     stage.innerHTML = '';
     top();
     game.start(context());
+  }
+
+  // ---- a game that waits for game time, and the grown-ups' pad ---------------------------------
+  /** The bar and the place for what the lock has to say, where a game would be played. */
+  function lockStage(icon, title, small) {
+    const view = document.getElementById('view-games');
+    const stage = document.getElementById('game-stage');
+    const bar = document.getElementById('game-top');
+    if (!view || !stage || !bar) return null;
+    now = null;
+    view.classList.add('in-game');
+    view.scrollTop = 0;
+    bar.hidden = false;
+    bar.innerHTML = `<button class="qd-back" data-do="hub" aria-label="Back to the games">&#8249; Games</button>
+      <div class="qd-now"><span aria-hidden="true">${icon}</span><b>${_esc(title)}</b><small>${_esc(small)}</small></div>`;
+    bar.querySelector('[data-do]').addEventListener('click', showHub);
+    stage.innerHTML = '<div class="qd-locked"></div>';
+    return stage.querySelector('.qd-locked');
+  }
+  /** A game that waits: why, the way to the learning games, and the grown-ups' way in. */
+  function showWait(game, sides) {
+    const g = keeper(), el = lockStage(game.icon, game.title, 'waits for game time');
+    if (!g || !el) return;
+    const names = sides ? sides.map(s => s.name) : hubNames();
+    g.wait(el, {
+      title: game.title, icon: game.icon, names,
+      learn: () => { shelf = 'you'; showHub(); },
+      then: () => play(game.id, sides ? sidesFor(game, names) : undefined),
+    });
+  }
+  function drawPad() {
+    const g = keeper(), el = lockStage('🔑', 'For grown-ups', 'the PIN opens all the games');
+    if (g && el) g.pad(el, showHub);
+  }
+  /** The grown-ups' pad, asked for from the menu: on the games' page, once the games are drawn. */
+  function showPad() {
+    padWanted = true;
+    try { if (SkyDex.currentView === 'games') showHub(); else setMode('quiz'); } catch (e) { padWanted = false; }
   }
 
   // ---- a game for two: who plays whom ------------------------------------------------------
@@ -713,9 +785,12 @@ const QuizDex = (function () {
     const sides = now.sides, played = now.game;
     now.over = true;
     flush();
+    const got = [];                                               // game time, where this is a learning game
     sides.forEach((s, i) => {
-      const top = Array.isArray(most) ? most[i] : most;
-      if (s.card) post('/api/game/score', { name: s.name, game, score: clamp(0, 100, Math.round(100 * totals[i] / Math.max(1, top))) }).catch(() => { /* shown all the same */ });
+      const top = Array.isArray(most) ? most[i] : most, score = clamp(0, 100, Math.round(100 * totals[i] / Math.max(1, top)));
+      if (!s.card) return;
+      post('/api/game/score', { name: s.name, game, score }).catch(() => { /* shown all the same */ });
+      got.push(...reward(played, [s.name], Math.max(sides.length > 1 ? 1 : 0, starsOf(score))));      // (whoever played a game to its end with others has a star at least)
     });
     if (!stage || now !== mine) return;
     const best = Math.max(...totals);
@@ -730,6 +805,7 @@ const QuizDex = (function () {
         <div class="qd-over-cheer">${winners.length > 1 ? '🤝' : '🏆'} ${_esc(cheer)}</div>
         <div class="qd-party-result">${order.map(i =>
           `<div class="${totals[i] === best ? 'won' : ''}"><div class="qd-party-show" data-show="${i}"></div><span class="qd-av">${sides[i].avatar}</span><span>${_esc(sides[i].name)}</span><b>${totals[i]}</b></div>`).join('')}</div>
+        ${timeLine(got)}
         <div class="qd-over-next">
           <button class="quiz-big" data-do="again">Play again</button>
           <button class="quiz-big plain" data-do="pair">Change players</button>
@@ -754,8 +830,12 @@ const QuizDex = (function () {
     now.over = true;
     flush();
     rounds = Math.max(1, rounds);
+    const got = [];                                               // game time, where this is a learning game
     sides.forEach((s, i) => {
-      if (s.card) post('/api/game/score', { name: s.name, game, score: clamp(0, 100, Math.round(100 * wins[i] / rounds)) }).catch(() => { /* shown all the same */ });
+      const score = clamp(0, 100, Math.round(100 * wins[i] / rounds));
+      if (!s.card) return;
+      post('/api/game/score', { name: s.name, game, score }).catch(() => { /* shown all the same */ });
+      got.push(...reward(played, [s.name], Math.max(1, starsOf(score))));      // (whoever played it to its end has a star at least)
     });
     if (!stage || now !== mine) return;
     const tie = wins[0] === wins[1], won = wins[0] > wins[1] ? 0 : 1;
@@ -768,6 +848,7 @@ const QuizDex = (function () {
         <div class="qd-over-cheer">${tie ? '🤝' : '🏆'} ${_esc(cheer)}</div>
         <div class="qd-duel-result">${sides.map((s, i) =>
           `<div class="${!tie && i === won ? 'won' : ''}"><span class="qd-av">${s.avatar}</span><span>${_esc(s.name)}</span><b>${wins[i]}</b></div>`).join('')}</div>
+        ${timeLine(got)}
         <div class="qd-over-next">
           <button class="quiz-big" data-do="again">Play again</button>
           <button class="quiz-big plain" data-do="pair">Change players</button>
@@ -808,9 +889,28 @@ const QuizDex = (function () {
       /** What this player has got right and wrong before: { skill: { thing: { right, wrong, streak } } }. */
       learned: () => (card() ? fetch('/api/skills?name=' + encodeURIComponent(_player)).then(r => r.json()).then(d => d.skills || {}).catch(() => ({})) : Promise.resolve({})),
       finish: score => { if (now === mine) end(mine.game.id, score); },
+      /** A game that has tasks and no rounds says when something worth stars was done: game time for the player, where
+       *  the house lets learning games come first. Says how many minutes it was. */
+      earn: stars => {
+        if (now !== mine || !card()) return 0;
+        const got = reward(mine.game, [_player], stars)[0];
+        if (!got) return 0;
+        showToast(got.minutes > 0 ? `🎮 ${gained(got.minutes)}` : '🎮 Your game time is full');
+        return got.minutes;
+      },
       /** How well the tablet's own player plays from now on (1 to 10): kept for this player and this game. */
       setSkill: value => (mine.sides && mine.sides[0] ? setSkill(mine.game, mine.sides[0].name, value) : value),
     };
+  }
+
+  /** What the players got in game time, as an end screen says it ('' where nobody got any). */
+  function timeLine(got) {
+    if (!got || !got.length) return '';
+    if (got.length === 1) {
+      const g = got[0];
+      return `<div class="qd-over-time">🎮 ${g.minutes > 0 ? '+' + (g.minutes === 1 ? '1 minute' : g.minutes + ' minutes') + ' of game time' : 'Your game time is full'}<small>${_esc(g.name)} has ${g.has === 1 ? '1 minute' : g.has + ' minutes'}</small></div>`;
+    }
+    return `<div class="qd-over-time">🎮 Game time: ${got.map(g => `${_esc(g.name)} ${g.minutes > 0 ? '+' + g.minutes : 'full'}`).join(' · ')}<small>minutes</small></div>`;
   }
 
   /** The line across the top of a game: one dot for each round, filled as they are done. */
@@ -847,13 +947,16 @@ const QuizDex = (function () {
     if (now) now.over = true;
     flush();
     score = clamp(0, 100, Math.round(Number(score) || 0));
+    const stars = starsOf(score);
+    // the stars of a learning game are game time (a game that has tasks has said so itself, task by task)
+    const pays = !!played && !played.tasks && kindOf(played) === 'learn' && !!card() && !!keeper() && keeper().mode() === 'learn';
+    const got = pays ? reward(played, [_player], stars)[0] : null;
     let best = false;
     if (card()) {
       try { best = !!(await (await post('/api/game/score', { name: _player, game, score })).json()).personal_best; }
       catch (e) { /* the score is shown all the same */ }
     }
     if (!stage || now !== mine) return;                          // the player left while the score was being kept
-    const stars = score >= 90 ? 3 : (score >= 60 ? 2 : (score >= 30 ? 1 : 0));
     const cheer = stars === 3 ? 'Brilliant!' : (stars === 2 ? 'Well done!' : (stars === 1 ? 'Good try!' : 'Keep going!'));
     const alone = now && played && played.alone && now.sides && now.sides.length === 1 ? now.sides[0].name : null;      // one player against the tablet's own
     const skill = alone ? skillOf(played, alone) : 0;
@@ -868,6 +971,7 @@ const QuizDex = (function () {
         <div class="qd-over-cheer">${cheer}</div>
         <div class="qd-over-score">${score}<small> / 100</small></div>
         <div class="qd-over-who">${_esc(_player)}${best ? ' · <b>a new best!</b>' : ''}</div>
+        ${got ? timeLine([got]) : (pays ? '<div class="qd-over-time none">No star this time, so no game time. Have another go!</div>' : '')}
         <div class="qd-over-next">
           ${played && now ? '<button class="quiz-big" data-do="again">Play again</button>' : ''}
           ${alone ? '<button class="quiz-big plain" data-do="pair">Change players</button>' : ''}
@@ -879,7 +983,7 @@ const QuizDex = (function () {
     const act = { again: () => play(played.id, alone ? sidesFor(played, [alone]) : undefined), pair: () => play(played.id), harder: () => harder(1), easier: () => harder(-1), hub: showHub };
     stage.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => act[b.dataset.do]()));
     if (stars >= 2) Sfx.win(); else Sfx.tap();
-    Speak.say(cheer + (best ? ' A new best!' : ''));
+    Promise.resolve(Speak.say(cheer + (best ? ' A new best!' : ''))).then(said => { if (said && got && got.minutes > 0 && now === mine) Speak.say(gained(got.minutes) + '.'); });
     const view = document.getElementById('view-games');
     if (view) view.scrollTop = 0;
   }
@@ -1070,7 +1174,11 @@ const QuizDex = (function () {
   }
 
   return {
-    register, shown, showHub, play, harder, end, head, sound, pick, level, showPlayers, showTrophies, showProgress, refresh,
+    register, shown, showHub, showPad, play, harder, end, head, sound, pick, level, showPlayers, showTrophies, showProgress, refresh,
+    /** What is being played, for the lock's clock: { n, kind, names }; null between games and at a game's end. */
+    playing: () => (now && !now.over ? { n: now.n, kind: kindOf(now.game), names: now.sides ? now.sides.map(s => s.name) : hubNames() } : null),
+    PLAY, FREE, _kindOf: kindOf, _waits: waits, _starsOf: starsOf, _timeLine: timeLine, _gained: gained,
+    _endDuel: endDuel, _endParty: endParty,
     /** The level of the game being played, for a game that reads it itself. */
     levelNow: () => (now ? now.level : defaultLevel),
     COLOURS, SKILL_MOST,

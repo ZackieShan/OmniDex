@@ -59,7 +59,10 @@ Born on the shoulder of Long Island Sound.
 
 A screen can be put to sleep from its menu, black and silent, until a grown-up
 gives the PIN, and the games can be kept locked until a grown-up opens them
-for a while ([docs/WALL.md](docs/WALL.md)).
+for a while. Or the house lets learning games come first: those are open, and
+the board games, the bridges, the doodles and the tunes wait for game time,
+which a player wins as stars in a learning game
+([docs/WALL.md](docs/WALL.md)).
 
 Plus per-kid **trophies** and progress, 130+ **achievements**, and daily /
 weekly **challenges**.

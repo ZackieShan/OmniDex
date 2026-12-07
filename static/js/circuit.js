@@ -414,6 +414,7 @@ const Circuit = (function () {
 
   QuizDex.register({
     id: 'circuit', title: 'Circuit Builder', icon: '⚡', subject: 'science', min: 4, max: 14, steps: [4, 6, 8, 10],
+    tasks: true,                                       // it has tasks and no rounds: what a task is worth in game time it says itself (ctx.earn)
     blurb: 'Batteries, bulbs and switches, up to LEDs and capacitors. Build circuits, mend broken ones.',
     start(ctx) {
       const help = C.asked(ctx.level);
@@ -679,6 +680,11 @@ const Circuit = (function () {
       // ---- a task done ----
       const win = () => {
         won = true; wins += 1;
+        // where the house lets learning games come first, a task is worth game time: two stars the first time it is
+        // solved, one when it is solved again on another day (and nothing for solving it over and over)
+        const today = new Date().toDateString(), before = !!mine.done[mission.id];
+        if (!mine.paid || typeof mine.paid !== 'object') mine.paid = {};
+        if (mine.paid[mission.id] !== today) { mine.paid[mission.id] = today; if (ctx.earn) ctx.earn(before ? 1 : 2); }
         mine.done[mission.id] = 1; save();
         ghost = null;
         ctx.sound(true);
