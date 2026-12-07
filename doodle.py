@@ -15,6 +15,10 @@ the drawing. It is asked in two steps, because a small model agrees with whateve
 Without such a model (the setting is empty, or it does not answer) nothing is judged here and
 the page falls back on its own meter.
 
+Cryptid Quest's Draw to the Rescue asks a plainer question (Judge.which): nothing in particular was
+asked for, the child drew whatever might help, and the model only names it from the page's list.
+Whether that thing helps is worked out on the page, in code.
+
 The model is any OpenAI-style ``/v1/chat/completions`` server that takes pictures, at the
 address in the ``voice_engine_url`` setting (the same model server the recorded voice uses).
 """
@@ -35,6 +39,7 @@ IMAGE_MOST = 400_000          # bytes of picture: a finger drawing on white is f
 THING = re.compile(r"^[A-Za-z][A-Za-z '\-]{1,38}$")
 PLAIN = re.compile(r"^[A-Za-z0-9 ,.!?'’:;()\-]{3,150}$")
 SCRIBBLE = "a scribble"
+WHICH_MOST = 20               # things a page may offer the judge to choose among
 
 
 def _send(url: str, body: Dict[str, Any], timeout: float = 40.0) -> Dict[str, Any]:
@@ -160,6 +165,17 @@ def kept(body: Any) -> Optional[Dict[str, Any]]:
     return {"thing": name_of, "shape": shape, "picture": picture_of, "move": move, "says": says, "verdict": verdict, "score": score, "drawing": made}
 
 
+def choices_of(value: Any) -> List[str]:
+    """The things a page offers the judge to choose among: each a thing's name, at most WHICH_MOST
+    of them, none twice, and never the scribble (which is always added here)."""
+    out: List[str] = []
+    for one in (value if isinstance(value, list) else [])[:WHICH_MOST]:
+        name = thing(one)
+        if name and name != SCRIBBLE and name not in out:
+            out.append(name)
+    return out
+
+
 def score_for(shows: str, asked: str, bare: str, strokes: int, colours: int) -> int:
     """The score, 1 to 10, from what the drawing was seen to show and how much was drawn.
 
@@ -264,3 +280,32 @@ class Judge:
             says = stock(shows, asked, bare)
         return {"score": score, "sees": shape if shows == bare else shows, "says": says,
                 "match": "yes" if shows == asked else ("empty" if shows == bare else ("scribble" if shows == SCRIBBLE else "other"))}
+
+    def which(self, image: Any, choices: Any, strokes: Any = 0) -> Optional[Dict[str, Any]]:
+        """What a drawing shows, named from the page's own list: {"shows": one of the list, or
+        "a scribble"}. None when it cannot be judged here (no judge, a picture or a list that is not
+        one, no answer in time): the page then asks the child what it is.
+
+        Nothing was asked for, so the model is told nothing but the list, in an order that is the
+        list's own. A sheet nobody drew on is not shown to it at all."""
+        image = picture(image)
+        named = choices_of(choices)
+        if not image or len(named) < 2 or not self.on():
+            return None
+        if isinstance(strokes, int) and not isinstance(strokes, bool) and strokes <= 0:
+            return {"shows": SCRIBBLE}
+        listed = sorted(named) + [SCRIBBLE]
+        with self._one:
+            try:
+                seen = self._chat([
+                    {"role": "system", "content": "You look at rough finger drawings made by small children and say plainly what they show. Answer with JSON only."},
+                    {"role": "user", "content": [
+                        {"type": "image_url", "image_url": {"url": image}},
+                        {"type": "text", "text": "Which one of these does the drawing look most like? " + "; ".join(listed) + ".\n"
+                                                 "'shows': your pick, copied exactly."}]}],
+                    {"type": "object", "properties": {"shows": {"type": "string", "enum": listed}}, "required": ["shows"]}, 40, 0.1)
+            except Exception as e:
+                logger.debug("the judge did not look: %s", type(e).__name__)
+                return None
+        shows = seen.get("shows") if isinstance(seen, dict) else None
+        return {"shows": shows if shows in listed else SCRIBBLE}

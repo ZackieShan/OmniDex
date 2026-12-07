@@ -2480,6 +2480,21 @@ def api_doodle_gallery(most: int = 60) -> Dict[str, Any]:
     return {"doodles": _db.doodle_gallery(most)}
 
 
+@app.post("/api/doodle/which")
+async def api_doodle_which(request: Request) -> Dict[str, Any]:
+    """What a drawing shows, named from the page's list ({image, choices, strokes}): {"shows": ...},
+    or {} when it cannot be judged here and the page asks the child instead. Cryptid Quest's Draw to
+    the Rescue: whether the thing helps is the page's to work out."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    if not isinstance(body, dict):
+        return {}
+    said = await asyncio.to_thread(_judge.which, body.get("image"), body.get("choices"), body.get("strokes"))
+    return said or {}
+
+
 # ---- Tune Builder: the tunes the household chose to keep (tunes.py) ----
 import tunes as tunes_module  # noqa: E402
 
