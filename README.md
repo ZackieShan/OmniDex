@@ -45,7 +45,8 @@ Born on the shoulder of Long Island Sound.
   clue, the answer is tapped, one to four players in turns), **Circuit
   Builder** (a board of batteries, bulbs and switches, up to LEDs and
   capacitors, with the electricity worked out as it is built: twenty-eight
-  circuits to build, mend and work out, and a workbench) and **Tune Builder**
+  circuits to build, mend and work out, and a big sandbox with clocks, relays
+  and counters, where a build runs by itself) and **Tune Builder**
   (a sheet of squares to build a tune on, six instruments and drums, a
   songbook of old tunes, and a round of Copy Cat), and five old board
   games for two people in turns or one against RoboDad, the tablet's own

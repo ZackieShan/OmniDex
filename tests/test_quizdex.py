@@ -777,7 +777,8 @@ def test_what_can_be_put_on_the_board_and_what_cannot(games):
     # fingers: which peg, which gap, and which way round a part put down with a tap faces
     assert page["pegs"] == [0, 1, None, 263, None]                             # (a peg's number is row * 64 + column)
     assert page["gaps"] == [[0, 1, 4], [0, 64, 2], [67, 68, 34]]
-    assert page["tapped"] == [[0, 8], [0, 1], [0, 8], [0, 1]]                  # (pegs 0 and 8 lie in one row now, so this battery lies flat)
+    assert page["tapped"] == [[64, 0], [0, 1], [0, 64], [0, 1]]                # a battery's plus end is up
+    assert page["big"] == [656, None, 1247, None, [656, 657, 0], None]         # the sandbox's board has pegs and gaps where a task's board has none
     assert page["numbers"] == [["1.5 V", "0.3 A"], ["200 Ω", "2 V · 10 mA"], ["popped"], [], ["4700 µF", "2.5 V"]]
     assert page["describe"] == ["Bulb: 0.3 A through it, 1.48 V across it", "Bulb", "Switch: closed", "LED: popped. Tap it for a new one.", "Battery: 3 V, giving 30 mA"]
 

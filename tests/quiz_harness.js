@@ -932,7 +932,10 @@ run(js('boardgames.js'));
       page: {
         pegs: [UI.pegAt(40, 36, 26), UI.pegAt(124, 36, 26), UI.pegAt(80, 36, 26), UI.pegAt(600, 356, 26), UI.pegAt(700, 36, 26)],
         gaps: [UI.gapAt(80, 40), UI.gapAt(42, 76), UI.gapAt(320, 150)].map(g => g && [g.a, g.b, Math.round(g.far)]),
-        tapped: [UI.tapped('cell', { a: 0, b: 8 }), UI.tapped('cell', { a: 0, b: 1 }), UI.tapped('led', { a: 0, b: 8 }), UI.tapped('bulb', { a: 0, b: 1 })],
+        tapped: [UI.tapped('cell', { a: 0, b: C.peg(0, 1) }), UI.tapped('cell', { a: 0, b: 1 }), UI.tapped('led', { a: 0, b: C.peg(0, 1) }), UI.tapped('bulb', { a: 0, b: 1 })],
+        // the sandbox's big board: a peg and a gap far out on it, which a task's board does not have
+        big: [UI.pegAt(1320, 836, 26, C.SAND.cols, C.SAND.rows), UI.pegAt(1320, 836, 26), UI.pegAt(40 + 31 * 80, 36 + 19 * 80, 26, 32, 20), UI.pegAt(40 + 32 * 80, 36, 26, 32, 20),
+          (g => g && [g.a, g.b, Math.round(g.far)])(UI.gapAt(1360, 836, 32, 20)), UI.gapAt(1360, 836)],
         numbers: [UI.numbersOf({ kind: 'cell', i: 0.2967 }), UI.numbersOf({ kind: 'res', value: 200, v: 2, i: 0.01 }), UI.numbersOf({ kind: 'bulb', blown: true }), UI.numbersOf({ kind: 'wire', i: 1 }), UI.numbersOf({ kind: 'cap', vc: -2.5 })],
         describe: [UI.describe({ kind: 'bulb', i: 0.2967, v: 1.48 }, true), UI.describe({ kind: 'bulb', i: 0.2967, v: 1.48 }, false), UI.describe({ kind: 'switch', on: true }, true), UI.describe({ kind: 'led', blown: true }, true), UI.describe({ kind: 'cell', value: 3, i: 0.03 }, true)],
       },

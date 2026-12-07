@@ -262,13 +262,29 @@ wrong way round, a short circuit. Done, it says why it works.
 its answer in dashes from the start (💡 Idea shows or hides it at any level). At 6 and 7 fifteen
 count, at 8 and 9 twenty, and from 10 all of them. From level 8 the numbers are always written
 beside the parts; below that 🔢 switches them on, and the tasks of the third part and after
-show them anyway. Every task can be opened by anybody from the list (a tap on the task's name).
+show them anyway. Every task can be opened by anybody from the list (a tap on the task's name),
+and the sandbox has every part at every level.
 The score is the share of the tasks that count for the level which are done; the stars are kept
 on the screen, for each player.
 
-**The workbench** (🧰) has no task: anything can be built there, with the parts that go with the
-level (resistors and LEDs from 8, diodes and capacitors from 10), and it is kept on the screen
-for each player. There a battery can be made a pack of up to six cells.
+**The sandbox** (the 🧰 button) has no task. It is a board of 32 pegs by 20, sixteen times a
+task's board, seen through a window: − and + on the board's corner show more of it or bring it
+closer (out to all of it at once), ✋ Move lets a finger drag it, and two fingers drag it and
+pinch it closer at any time. Every part is there for every player, and three kinds more, which
+make a build run by itself:
+
+| | |
+|---|---|
+| Clock | a switch that shuts and opens by itself: every quarter of a second, up to every two seconds |
+| Relay coil, contact, opener | a relay in pieces (there are four relays, A to D). While a relay's coil has current, its contacts shut and its openers open, wherever on the board they are. So one loop switches another, holds itself in, or interrupts itself and buzzes |
+| Counter | counts each time current starts to flow through it; a tap on it and **Back to 0** |
+
+There a bulb can be given a colour, each buzzer a note of its own, and a battery made a pack of
+cells. A player keeps **eight builds**, each shown as a small picture of itself (a tap on the
+sandbox's name lists them); the build that is open is kept as it is left, on the screen, for that
+player. A workbench from before the sandbox is carried into the first build. Because a clock
+can make a buzzer beep for ever, buzzers in the sandbox are heard for twenty seconds after the
+board was last touched, and after that only seen.
 
 **The numbers.** A cell pushes with 1.5 volts and has a twentieth of an ohm inside it. A bulb has
 5 ohms and is made for 0.3 amps; with more than 0.7 for a quarter of a second it pops. An LED
@@ -281,9 +297,13 @@ all but dark as a real one would be.
 How the electricity is worked out is in `circuitsim.js`, which draws nothing and can be run
 without a browser. For one small step of time every part is a way through with a certain ease
 and, for some, a push of its own (a battery is its volts behind its own small resistance, a
-capacitor is what it would be if it had to change its volts within the step); what flows into a
-peg must flow out of it; that is one line of sums for each peg, and solving them all at once
-gives the volts everywhere. Which LEDs and diodes conduct is found by trying. Each task carries
+capacitor is what it would be if it had to change its volts within the step). Pegs joined by
+wire, or by a switch that is shut, are one place as far as volts go; what flows into a place
+must flow out of it; that is one line of sums for each place, and solving them all at once
+gives the volts everywhere. (That is what keeps a board of a thousand parts quick: a long run of
+wire is one place, not a hundred pegs.) What flows in each piece of wire, which the screen shows
+moving, is worked out afterwards by following the wires out from a peg: each piece carries what
+the pegs beyond it take or give, and a piece that only closes a ring of wire carries nothing. Which LEDs and diodes conduct is found by trying. Each task carries
 its own answer, and `tests/quiz_harness.js` builds every one: a task must start undone, its own
 answer must do it with nothing but what the task hands out, and every line it says must be
 short enough for the voice. The same file checks what the electricity does on boards of its own
