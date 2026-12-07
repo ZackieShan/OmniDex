@@ -222,6 +222,77 @@ A small builder (level 4) is shown an idea in dashes to draw over, is asked for 
 crossings, and has half as many coins again; from level 7 all five are asked for. A child's
 score is counted over the first four places, a grown-up's (level 10 and up) over all twelve.
 
+### Circuit Builder
+
+A board of pegs, eight across and five down. A part sits between two pegs that are next to each
+other: wire, a battery, a bulb, a switch, a push button, a fan, a buzzer, and further on a
+resistor, an LED, a diode and a capacitor. The board is alive all the time. The moment a loop is
+whole, dots run round it (faster for more amps); a bulb glows by what flows through it; too much
+pops it; and a wire straight across a battery makes the battery hot.
+
+**With a finger.** Draw from peg to peg to lay wire, or the chosen part the way the finger went.
+Tap a gap and the chosen part goes there (a battery with its plus end up or to the right, an
+arrow pointing right or down). Tap a switch to work it, hold a push button down, tap a popped
+bulb for a new one, tap anything else to choose it. The chosen part can be turned round, given
+another value (a resistor's ohms, a capacitor's farads, an LED's colour) or taken away, and the
+line under the board says what it is doing. What a task put on the board is grey and stays; what
+the player laid is copper.
+
+**Twenty-eight tasks** in five parts, of three kinds: build one that does what is asked (🔧),
+mend one that does not work (🩹), and work one out by its numbers (🎓).
+
+| | Part | What is in it |
+|---|---|---|
+| 1 to 10 | Bulbs and batteries | a loop, a gap to find, a switch, two bulbs in a row and side by side, a second battery, one the wrong way round, too many batteries, a short circuit |
+| 11 to 15 | Switches, a bell and a fan | both switches, either switch, a switch each, a push button and a buzzer, which way the electricity goes |
+| 16 to 20 | Volts, amps and ohms | twice the amps and half the amps, a resistor, Ohm's law, sharing the volts |
+| 21 to 25 | LEDs and diodes | an LED wants a resistor and a direction, choosing its ohms, a diode, two LEDs that show the direction |
+| 26 to 28 | Capacitors | one that keeps an LED alight, what farads do, a flash |
+
+A task knows by itself when it has been done (`goal(board)` in `static/js/circuitsim.js`), and it
+does not go by what happens to be on the screen: it builds the board again and tries it, with the
+switches both ways, with the battery turned round, with time running. So a switch that is not in
+the loop does not pass for one, and a bulb that is about to pop is not a bulb that glows. While a
+task is not done the line under the tools says what is missing: the task's own remark where it
+has one ("Still bright. Tap the resistor and give it more ohms."), or else what the board itself
+is doing (`why()`): a gap, an open switch, two batteries pushing against each other, an LED the
+wrong way round, a short circuit. Done, it says why it works.
+
+**By level.** Up to level 5 the first ten tasks count for the score, and a task to build shows
+its answer in dashes from the start (💡 Idea shows or hides it at any level). At 6 and 7 fifteen
+count, at 8 and 9 twenty, and from 10 all of them. From level 8 the numbers are always written
+beside the parts; below that 🔢 switches them on, and the tasks of the third part and after
+show them anyway. Every task can be opened by anybody from the list (a tap on the task's name).
+The score is the share of the tasks that count for the level which are done; the stars are kept
+on the screen, for each player.
+
+**The workbench** (🧰) has no task: anything can be built there, with the parts that go with the
+level (resistors and LEDs from 8, diodes and capacitors from 10), and it is kept on the screen
+for each player. There a battery can be made a pack of up to six cells.
+
+**The numbers.** A cell pushes with 1.5 volts and has a twentieth of an ohm inside it. A bulb has
+5 ohms and is made for 0.3 amps; with more than 0.7 for a quarter of a second it pops. An LED
+keeps 1.8 volts for itself (red; yellow 2.0, green 2.2, blue 3.0), is made for 20 milliamps and
+pops above 40. A diode keeps 0.6 volts. Resistors go from 10 ohms to 10,000 in steps of 1, 2 and
+5; capacitors from 1000 microfarads to 1 farad. One thing is kinder than life: a bulb's glow is
+drawn by the square root of its power, so that a bulb on half its volts is plainly dimmer, not
+all but dark as a real one would be.
+
+How the electricity is worked out is in `circuitsim.js`, which draws nothing and can be run
+without a browser. For one small step of time every part is a way through with a certain ease
+and, for some, a push of its own (a battery is its volts behind its own small resistance, a
+capacitor is what it would be if it had to change its volts within the step); what flows into a
+peg must flow out of it; that is one line of sums for each peg, and solving them all at once
+gives the volts everywhere. Which LEDs and diodes conduct is found by trying. Each task carries
+its own answer, and `tests/quiz_harness.js` builds every one: a task must start undone, its own
+answer must do it with nothing but what the task hands out, and every line it says must be
+short enough for the voice. The same file checks what the electricity does on boards of its own
+(two bulbs in a row take half the amps, 3 volts through 100 ohms is 30 milliamps, a capacitor
+emptying through a resistor has 37 in 100 left after ohms times farads seconds).
+
+To add a task, add its entry to `MISSIONS` (the board it starts from, what it hands out, its
+answer, how it knows it is done) and run the tests.
+
 ### Name That!
 
 A board of six categories (dinosaurs, animals, birds, cat breeds, dog breeds, fish) and three
@@ -311,8 +382,8 @@ for each player when they played for different stakes).
 ## Checks
 
 `tests/test_quizdex.py`: the level rules, the database, the routes, the page, and (under Node)
-every sum, pattern, picture and question the games can produce, and 280 Name That! boards for
-every mix of players. `tests/test_namethat.py`: the bank of things and its rules, and the
+every sum, pattern, picture and question the games can produce, 280 Name That! boards for
+every mix of players, and every Circuit Builder task with its answer. `tests/test_namethat.py`: the bank of things and its rules, and the
 routes that fetch and keep a picture (Wikimedia is stood in for). `tests/test_strokes.py` writes
 every digit and letter with a made-up finger: the right way, backwards, out of order, with a
 wobbly hand, and by scribbling.

@@ -38,6 +38,8 @@ run(js('doodle.js'));
 run(js('bridgephys.js'));
 run(js('bridge.js'));
 run(js('namethat.js'));
+run(js('circuitsim.js'));
+run(js('circuit.js'));
 
 (async () => {
   const QD = globalThis.QuizDex, QG = globalThis.QuizGames;
@@ -478,6 +480,125 @@ run(js('namethat.js'));
       left: [GL.leftAt(null, 1000), GL.leftAt({ until: 'ever' }, 1000) === Infinity, GL.leftAt({ until: 900 }, 1000), GL.leftAt({ until: 61000 }, 1000), GL.leftAt({ until: 'soon' }, 1000), GL.leftAt({}, 1000)],
       minutes: [GL.minutes(1), GL.minutes(60000), GL.minutes(60001), GL.minutes(14.2 * 60000)],
       times: GL.TIMES.map(t => t[0]), waits: GL.waits, says: Object.values(GL.SAYS).every(s => s.length <= 220 && /[.!]$/.test(s)),
+    };
+  }
+  // ---- Circuit Builder: every task as it starts and as its own answer leaves it, and what the electricity does ----
+  {
+    const C = globalThis.CircuitSim, UI = globalThis.Circuit;
+    const round = (x, places) => Number((x || 0).toFixed(places === undefined ? 3 : places));
+    const tasks = {};
+    C.MISSIONS.forEach(m => {
+      const start = C.startOf(m);
+      C.settle(start, 1);
+      const before = m.goal(start);
+      const done = C.solved(m);
+      C.settle(done, 0.5);
+      C.perform(done, m);
+      const adds = (m.answer || []).filter(op => op[0] === 'add').map(op => op[1]).concat((m.answer || []).some(op => op[0] === 'run') ? ['wire'] : []);
+      tasks[m.id] = {
+        part: m.part, kind: m.kind, have: m.have, tool: m.tool || '',
+        before: before === true ? 'done' : (typeof before === 'string' ? before : ''), after: m.goal(done) === true, why: C.why(start),
+        adds: adds.every(kind => m.have.includes(kind)), idea: C.idea(m).length, parts: start.parts.length, loose: start.parts.filter(p => !p.fixed).length,
+        longest: Math.max(m.tip.length, m.why.length + 13), ends: [m.tip, m.why].every(w => /[.!?]$/.test(w)), name: m.name,
+      };
+      if (!C.plain(C.copyOf(done))) bad('a task ends on a board that is no board', m.id);
+    });
+    // what the electricity does, on boards built here
+    const run = (list, seconds) => { const b = C.build(list); const pops = C.settle(b, seconds === undefined ? 1 : seconds).length; b.pops = pops; return b; };
+    const loop = (...things) => {                       // a battery (or two), and things in a row round one loop
+      const list = [['run', [[0, 3], [7, 3]]], ['run', [[7, 3], [7, 1]]], ['wire', 0, 2, 0, 1]];
+      let col = 0;
+      things.forEach(thing => { list.push([thing[0], col, 1, col + 1, 1, thing[1]]); col += 1; });
+      list.push(['run', [[col, 1], [7, 1]]]);
+      return list;
+    };
+    const one = run([['cell', 0, 3, 0, 2]].concat(loop(['bulb'])));
+    const two = run([['cell', 0, 3, 0, 2]].concat(loop(['bulb'], ['bulb'])));
+    const side = run([['cell', 0, 3, 0, 2], ['run', [[0, 2], [0, 1], [4, 1]]], ['run', [[0, 3], [4, 3]]], ['bulb', 2, 1, 2, 2], ['wire', 2, 2, 2, 3], ['bulb', 4, 1, 4, 2], ['wire', 4, 2, 4, 3]]);
+    const stack = (a, b, c) => [['cell', 0, 4, 0, 3, a], ['cell', 0, 3, 0, 2, b]].concat(c ? [['cell', 0, 2, 0, 1, c]] : [['wire', 0, 2, 0, 1]]).concat([['run', [[0, 1], [3, 1]]], ['bulb', 3, 1, 4, 1], ['run', [[4, 1], [6, 1], [6, 4], [0, 4]]]]);
+    const aiding = run([['cell', 0, 4, 0, 3], ['cell', 0, 3, 0, 2], ['wire', 0, 2, 0, 1], ['run', [[0, 1], [2, 1]]], ['bulb', 2, 1, 3, 1], ['bulb', 3, 1, 4, 1], ['run', [[4, 1], [6, 1], [6, 4], [0, 4]]]]);
+    const against = run([['cell', 0, 4, 0, 3], ['cell', 0, 2, 0, 3], ['wire', 0, 2, 0, 1], ['run', [[0, 1], [2, 1]]], ['bulb', 2, 1, 3, 1], ['bulb', 3, 1, 4, 1], ['run', [[4, 1], [6, 1], [6, 4], [0, 4]]]]);
+    const three = run(stack(undefined, undefined, {}));
+    const shorted = run([['cell', 0, 3, 0, 2], ['run', [[0, 2], [0, 1], [1, 1], [1, 3], [0, 3]]]]);
+    const ohm = run([['cell', 0, 3, 0, 2, { value: 3 }]].concat(loop(['res', { value: 100 }])));
+    const shared = run([['cell', 0, 3, 0, 2, { value: 3 }]].concat(loop(['res', { value: 200 }], ['res', { value: 100 }])));
+    const led = (way, volts, ohms) => run([['cell', 0, 3, 0, 2, { value: volts }], ['run', [[0, 3], [7, 3]]], ['run', [[7, 3], [7, 1]]], ['wire', 0, 2, 0, 1], way ? ['led', 0, 1, 1, 1] : ['led', 1, 1, 0, 1]]
+      .concat(ohms ? [['res', 1, 1, 2, 1, { value: ohms }]] : [['wire', 1, 1, 2, 1]]).concat([['run', [[2, 1], [7, 1]]]]));
+    const ledOf = b => C.of(b, 'led')[0];
+    const forward = led(true, 3, 100), backward = led(false, 3, 100), weak = led(true, 1.5, 100), bare = led(true, 3, 0);
+    const diode = way => run([['cell', 0, 3, 0, 2, { value: 3 }], ['run', [[0, 3], [7, 3]]], ['run', [[7, 3], [7, 1]]], ['wire', 0, 2, 0, 1], way ? ['diode', 0, 1, 1, 1] : ['diode', 1, 1, 0, 1], ['bulb', 1, 1, 2, 1], ['run', [[2, 1], [7, 1]]]]);
+    // a capacitor filled from the battery, then left to empty through a resistor: after one "ohms times farads" it holds about 37 in 100
+    const tank = C.build([['cell', 0, 3, 0, 2, { value: 3 }], ['run', [[0, 2], [0, 1], [1, 1]]], ['switch', 1, 1, 2, 1, { on: true }], ['run', [[2, 1], [5, 1]]], ['run', [[0, 3], [5, 3]]],
+      ['cap', 3, 1, 3, 2, { value: 0.1 }], ['wire', 3, 2, 3, 3], ['res', 5, 1, 5, 2, { value: 10 }], ['wire', 5, 2, 5, 3]]);
+    C.settle(tank, 1, C.DT);
+    const filled = Math.abs(C.of(tank, 'cap')[0].vc);
+    C.of(tank, 'switch')[0].on = false;
+    C.settle(tank, 1, C.DT);
+    const emptied = Math.abs(C.of(tank, 'cap')[0].vc);
+    // what flows into a peg flows out of it: the battery gives what the two bulbs side by side take
+    const taken = C.of(side, 'bulb').reduce((sum, b) => sum + Math.abs(b.i), 0);
+    const says = list => C.why(run(list, 0.3));
+    const made = C.blank();
+    const rules = {
+      wire: C.put(made, 'wire', C.peg(0, 0), C.peg(1, 0)).ok,
+      far: C.put(made, 'wire', C.peg(0, 0), C.peg(2, 0)).why,
+      over: C.put(made, 'wire', C.peg(0, 0), C.peg(1, 0)).why,                        // wire over wire: nothing
+      bulb: C.put(made, 'bulb', C.peg(0, 0), C.peg(1, 0)).ok && made.parts.length === 1 && made.parts[0].kind === 'bulb',       // a part takes a wire's place
+      wireOverBulb: C.put(made, 'wire', C.peg(1, 0), C.peg(0, 0)).why,                // a wire never pushes a part out
+      fixed: (() => { made.parts[0].fixed = true; return [C.put(made, 'cell', C.peg(0, 0), C.peg(1, 0)).why, C.rub(made, C.peg(0, 0), C.peg(1, 0))]; })(),
+      rubbed: (() => { made.parts[0].fixed = false; return !!C.rub(made, C.peg(1, 0), C.peg(0, 0)) && made.parts.length === 0; })(),
+      turned: (() => { const p = { a: 3, b: 4, kind: 'cell', v: 1.5, i: 0.2 }; C.turn(p); return [p.a, p.b, p.v, p.i]; })(),
+      values: [C.stepValue({ kind: 'res', value: 100 }, 1), C.stepValue({ kind: 'res', value: 100 }, -1), C.stepValue({ kind: 'res', value: 10 }, -1), C.stepValue({ kind: 'cap' }, 1), C.stepValue({ kind: 'bulb' }, 1), C.stepValue({ kind: 'led' }, 1)],
+    };
+    const bench = C.copyOf(C.solved(C.MISSIONS[25]));
+    out.circuit = {
+      order: C.MISSIONS.map(m => m.id), parts: C.PARTS, tasks, size: [C.COLS, C.ROWS], kinds: Object.keys(C.KINDS),
+      asked: Object.fromEntries([3, 4, 5, 6, 7, 8, 9, 10, 14].map(L => [L, C.asked(L)])),
+      scores: [C.score({}, 5), C.score({ glow: 1, loop: 1, gap: 1, switch: 1 }, 5), C.score({ glow: 1, loop: 1, gap: 1, switch: 1 }, 10), C.score(Object.fromEntries(C.MISSIONS.map(m => [m.id, 1])), 14), C.score({ flash: 1 }, 5)],
+      facts: {
+        one: [round(C.out(one)), round(C.glow(C.of(one, 'bulb')[0]), 2), C.bright(C.of(one, 'bulb')[0])],
+        two: [round(C.out(two)), C.of(two, 'bulb').map(b => round(C.glow(b), 2)), C.of(two, 'bulb').some(C.bright), C.of(two, 'bulb').every(C.lit)],
+        side: [round(C.out(side)), C.of(side, 'bulb').every(C.bright), round(taken)],
+        aiding: [round(C.out(aiding)), C.of(aiding, 'bulb').every(C.bright)],
+        against: [round(C.out(against), 6), C.of(against, 'bulb').some(C.lit)],
+        three: [three.pops, C.of(three, 'bulb')[0].blown === true, round(C.out(three), 6)],
+        short: [C.short(shorted), C.out(shorted) > 20, C.short(one)],
+        ohm: round(C.out(ohm), 5),
+        shared: C.of(shared, 'res').map(r => round(Math.abs(r.v), 2)),
+        led: { forward: [round(ledOf(forward).i, 4), round(ledOf(forward).v, 2), C.lit(ledOf(forward)), forward.pops], backward: [round(ledOf(backward).i, 6), C.lit(ledOf(backward))],
+          weak: [round(ledOf(weak).i, 6), C.why(weak)], bare: [bare.pops, ledOf(bare).blown === true, C.why(bare)] },
+        diode: [round(C.out(diode(true)), 2), C.of(diode(true), 'bulb').some(C.lit), round(C.out(diode(false)), 6), C.of(diode(false), 'bulb').some(C.lit)],
+        tank: [round(filled, 2), round(emptied / filled, 3)],
+      },
+      why: {
+        gap: says([['cell', 0, 3, 0, 2], ['bulb', 2, 1, 3, 1]]),
+        nocell: says([['bulb', 2, 1, 3, 1], ['run', [[3, 1], [4, 1]]]]),
+        noload: says([['cell', 0, 3, 0, 2]]),
+        switch: says([['cell', 0, 3, 0, 2]].concat(loop(['bulb'], ['switch']))),
+        button: says([['cell', 0, 3, 0, 2]].concat(loop(['buzzer'], ['button']))),
+        flows: says([['cell', 0, 3, 0, 2]].concat(loop(['bulb'], ['switch', { on: true }]))),
+        against: C.why(against), short: C.why(shorted), popped: C.why(three), ledback: C.why(backward), morepush: C.why(weak), ledpopped: C.why(bare),
+        diodeback: C.why(diode(false)),
+      },
+      says: Object.entries(C.SAYS).map(([code, words]) => [code, words.length, !words || /[.!?]$/.test(words)]),
+      words: [C.volts(1.5), C.volts(0.7499), C.volts(0.001), C.amps(0.2967), C.amps(0.0257), C.amps(0.0054), C.amps(0.00001), C.amps(26.3), C.ohms(5), C.ohms(200), C.ohms(2000), C.ohms(10000), C.farads(0.0047), C.farads(0.47), C.farads(1),
+        C.valueWords({ kind: 'cell', value: 3 }), C.valueWords({ kind: 'res' }), C.valueWords({ kind: 'cap' }), C.valueWords({ kind: 'led' })],
+      rules,
+      plain: {
+        kept: (C.plain(bench) || { parts: [] }).parts.length === bench.parts.length,
+        again: JSON.stringify(C.plain(JSON.parse(JSON.stringify(bench)))) === JSON.stringify(C.plain(bench)),
+        notOne: [null, {}, { parts: 'x' }, { parts: [{ a: 0, b: 2, kind: 'wire' }] }, { parts: [{ a: 0, b: 1, kind: 'magnet' }] }, { parts: [{ a: 0, b: 1, kind: 'wire' }, { a: 1, b: 0, kind: 'bulb' }] },
+          { parts: [{ a: 0, b: 1, kind: 'res', value: 123 }] }, { parts: [{ a: 0, b: 1, kind: 'bulb', value: 5 }] }, { parts: [{ a: -1, b: 0, kind: 'wire' }] }, { parts: [{ a: 39, b: 40, kind: 'wire' }] },
+          { parts: Array.from({ length: 81 }, () => ({ a: 0, b: 1, kind: 'wire' })) }].map(sent => C.plain(sent) === null),
+        strips: (() => { const got = C.plain({ parts: [{ a: 0, b: 1, kind: 'switch', on: 1, fixed: true, tag: 'S', extra: 'x', i: 4 }] }); return got && Object.keys(got.parts[0]).sort().join(); })(),
+      },
+      page: {
+        pegs: [UI.pegAt(40, 36, 26), UI.pegAt(124, 36, 26), UI.pegAt(80, 36, 26), UI.pegAt(600, 356, 26), UI.pegAt(700, 36, 26)],
+        gaps: [UI.gapAt(80, 40), UI.gapAt(42, 76), UI.gapAt(320, 150)].map(g => g && [g.a, g.b, Math.round(g.far)]),
+        tapped: [UI.tapped('cell', { a: 0, b: 8 }), UI.tapped('cell', { a: 0, b: 1 }), UI.tapped('led', { a: 0, b: 8 }), UI.tapped('bulb', { a: 0, b: 1 })],
+        numbers: [UI.numbersOf({ kind: 'cell', i: 0.2967 }), UI.numbersOf({ kind: 'res', value: 200, v: 2, i: 0.01 }), UI.numbersOf({ kind: 'bulb', blown: true }), UI.numbersOf({ kind: 'wire', i: 1 }), UI.numbersOf({ kind: 'cap', vc: -2.5 })],
+        describe: [UI.describe({ kind: 'bulb', i: 0.2967, v: 1.48 }, true), UI.describe({ kind: 'bulb', i: 0.2967, v: 1.48 }, false), UI.describe({ kind: 'switch', on: true }, true), UI.describe({ kind: 'led', blown: true }, true), UI.describe({ kind: 'cell', value: 3, i: 0.03 }, true)],
+      },
     };
   }
   console.log(JSON.stringify(out));

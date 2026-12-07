@@ -51,6 +51,11 @@
   font-style: normal; font-size: 11.5px; font-weight: 700; border-radius: 9px;
   background: color-mix(in srgb, var(--tint) 22%, transparent); color: var(--text-bright);
 }
+/* on the wall a shelf is one screen: where it is taller, the small print is cut shorter (fitShelf() in quizdex.js) */
+.qd-tiles.tight3 .qd-tile small, .qd-tiles.tight2 .qd-tile small { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.qd-tiles.tight3 .qd-tile small { -webkit-line-clamp: 3; line-clamp: 3; }
+.qd-tiles.tight2 .qd-tile small { -webkit-line-clamp: 2; line-clamp: 2; }
+.qd-tiles.tight0 .qd-tile small { display: none; }
 .qd-tile.off { opacity: 0.6; }
 .qd-tile.off .qd-tile-level { background: #2a2f37; color: var(--text-dim); }
 
@@ -393,6 +398,45 @@
 .qg-bridge-fast.on { border-color: var(--accent-yellow); background: #2a2f37; }
 .qg-bridge-tools button:disabled, .qg-bridge-top button:disabled { opacity: 0.4; }
 .qg-bridge .qg-foot { margin-top: 8px; }
+
+/* ---- Circuit Builder: what is asked, the board, the chosen part, what to build with ---------- */
+.qg-circuit-sort { font-size: 13px; line-height: 1.2; color: var(--text-dim); }
+.qg-circuit-ask { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-bottom: 6px; font-size: 16px; font-weight: 700; line-height: 1.35; color: var(--text-bright); text-align: center; text-wrap: balance; }
+.qg-circuit-sheet { position: relative; width: 100%; aspect-ratio: 640 / 392; border-radius: 20px; border: 3px solid rgba(255,255,255,0.14); overflow: hidden; background: #101a26; }
+.qg-circuit .qg-bridge-top .qg-again.on { border-color: var(--accent-yellow); background: #2a2f37; }
+/* the part that is chosen: what it is doing, and what can be done to it */
+.qg-circuit-part { display: flex; align-items: center; gap: 8px; min-height: 46px; margin-top: 8px; padding: 0 2px; }
+.qg-circuit-what { flex: 1 1 auto; min-width: 0; font-size: 14.5px; line-height: 1.3; color: var(--text); }
+.qg-circuit-acts { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; }
+.qg-circuit-acts button { min-width: 46px; min-height: 46px; padding: 0 13px; border-radius: 23px; border: 2px solid rgba(255,255,255,0.22); background: #1b2028; color: var(--text-bright); font: inherit; font-size: 14.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.qg-circuit-acts button:disabled { opacity: 0.35; }
+.qg-circuit-acts b { min-width: 66px; font-size: 15.5px; font-variant-numeric: tabular-nums; text-align: center; color: var(--accent-yellow); }
+/* what there is to build with: a small picture of each, and its name */
+.qg-circuit-kinds { display: flex; align-items: stretch; justify-content: center; gap: 5px; min-height: 54px; margin-top: 6px; }
+.qg-tool.qg-circuit-kind { flex: 0 1 92px; flex-direction: column; justify-content: center; gap: 1px; min-width: 48px; min-height: 54px; padding: 2px 1px; border-radius: 14px; font-size: 11.5px; }
+.qg-circuit-kinds.many .qg-circuit-kind { font-size: 10px; letter-spacing: -0.2px; }
+.qg-circuit-kind canvas { width: 48px; height: 24px; }
+.qg-circuit-kind span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qg-circuit-none { align-self: center; font-size: 14px; color: var(--text-dim); }
+.qg-circuit-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; }
+.qg-circuit-tools button:disabled { opacity: 0.4; }
+.qg-circuit-tools .qg-watch.on, .qg-circuit-num.on { border-color: var(--accent-yellow); background: #2a2f37; }
+.qg-circuit .qg-foot { margin-top: 8px; flex-wrap: nowrap; }
+.qg-circuit .qg-say { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 52px; font-size: 15.5px; line-height: 1.35; text-wrap: balance; }
+.qg-circuit.won .qg-say { color: var(--accent-yellow); }
+.qg-circuit .quiz-big[hidden], .qg-circuit .qg-skip[hidden] { display: none; }
+.qg-circuit-next { flex: 0 0 auto; min-height: 50px; animation: qg-wake 1.3s ease-in-out infinite; }
+/* all the tasks, laid over the board to choose from: a row for each part of the game */
+.qg-circuit-tasks { display: flex; flex-direction: column; gap: 2px; width: 100%; }
+.qg-circuit-tasks > b { font-size: 12.5px; line-height: 1.2; color: var(--text-dim); text-align: left; }
+.qg-circuit-tasks > div { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 1px; }
+.qg-circuit-tasks button { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 52px; height: 39px; padding: 0; border-radius: 12px; border: 2px solid rgba(255,255,255,0.16); background: #1b2028; color: var(--text-bright); font: inherit; cursor: pointer; }
+.qg-circuit-tasks button i { font-style: normal; font-size: 15px; font-weight: 800; line-height: 1.1; }
+.qg-circuit-tasks button span { font-size: 11px; line-height: 1.1; }
+.qg-circuit-tasks button.on { border-color: var(--accent-yellow); background: #2a2f37; }
+.qg-circuit-tasks button.done i { color: var(--accent-yellow); }
+.qg-circuit-tasks button.extra:not(.done) { opacity: 0.6; }
+.qg-circuit-under { display: flex; gap: 8px; }
 
 /* a phone: the sheet to write on is no taller than the room there is, so the buttons under it stay in reach */
 @container (max-width: 520px) {

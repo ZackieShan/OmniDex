@@ -464,8 +464,18 @@ const QuizDex = (function () {
     el.querySelectorAll('[data-shelf]').forEach(b => b.addEventListener('click', () => { shelf = b.dataset.shelf; Sfx.tap(); showHub(); }));
     el.querySelectorAll('[data-game]').forEach(b => b.addEventListener('click', () => play(b.dataset.game)));
     el.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => pick(b.dataset.pick)));
+    fitShelf(view, el.querySelector('.qd-tiles'));
     view.scrollTop = 0;
     who();
+  }
+
+  /** On the wall a shelf of games is one screen: where it is taller, the tiles' small print is cut to three lines, then to two, then left out. */
+  function fitShelf(view, tiles) {
+    if (!tiles || !document.documentElement.classList.contains('wall')) return;
+    for (const tight of ['', 'tight3', 'tight2', 'tight0']) {
+      tiles.className = 'qd-tiles' + (tight ? ' ' + tight : '');
+      if (view.scrollHeight <= view.clientHeight + 1) break;
+    }
   }
 
   // ---- the game screen ------------------------------------------------------------------

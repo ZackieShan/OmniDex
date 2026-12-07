@@ -280,8 +280,9 @@ def test_every_sum_pattern_picture_and_question_holds_together(games):
 
 def test_every_game_can_be_scored_and_every_mark_can_be_kept(games):
     ids = [g["id"] for g in games["games"]]
-    assert len(ids) == len(set(ids)) == 29
-    assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science", "race", "dots", "paint", "bug", "gallery", "bridge", "namethat"]
+    assert len(ids) == len(set(ids)) == 30
+    assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science", "race", "dots", "paint", "bug", "gallery", "bridge", "namethat",
+                                                                     "circuit"]
     assert [g["id"] for g in games["games"] if g["two"]] == ["race", "dots", "paint"] and [g["id"] for g in games["games"] if g["solo"]] == ["dots"]
     unscored = {"wx", "gallery"}                                   # the daily weather guess keeps its own score; the gallery is to look at
     assert set(ids) - unscored <= api.GAMES, set(ids) - unscored - api.GAMES
@@ -606,6 +607,92 @@ def test_a_bridge_is_worth_what_it_carried_what_it_cost_and_what_it_had_in_hand(
     assert dear["thrift"] == 150 and dear["strength"] == 30                                   # dear and near its limit: less
     assert two_loads["loads"] == 400 and two_loads["total"] < 600                             # a cheap road that carries two is not a good bridge
     assert nothing["total"] == 0 and overworked["strength"] == 0
+
+
+# ---- Circuit Builder ---------------------------------------------------------------------------
+
+CIRCUIT_TASKS = ["glow", "loop", "gap", "switch", "row", "side", "push", "against", "toomuch", "sneak",
+                 "both", "either", "each", "bell", "fan",
+                 "amps", "fewer", "resistor", "ohm", "share",
+                 "led", "ledway", "ledpick", "oneway", "redgreen",
+                 "cap", "fade", "flash"]
+
+
+def test_every_circuit_task_starts_undone_and_its_own_answer_does_it(games):
+    circuit = games["circuit"]
+    assert circuit["order"] == CIRCUIT_TASKS and circuit["size"] == [8, 5] and len(circuit["parts"]) == 5
+    for name, task in circuit["tasks"].items():
+        assert task["before"] != "done", name                    # nothing is done before anybody has touched it
+        assert task["after"] is True, name                       # and the task's own answer does it
+        assert task["adds"], name                                # with nothing but what the task hands out
+        assert task["idea"] >= 1, name                           # so there is always an idea to show
+        assert task["kind"] in ("build", "fix", "learn") and 1 <= task["part"] <= 5, name
+        assert task["longest"] <= 160 and task["ends"], name     # every line can be spoken, whichever voice speaks it
+    parts = [circuit["tasks"][name]["part"] for name in CIRCUIT_TASKS]
+    assert parts == sorted(parts) and [parts.count(n) for n in (1, 2, 3, 4, 5)] == [10, 5, 5, 5, 3]
+    # a board that does not work says by itself what is wrong with it
+    assert {name: circuit["tasks"][name]["why"] for name in ("glow", "against", "toomuch", "sneak", "ledway")} == \
+        {"glow": "gap", "against": "against", "toomuch": "popped", "sneak": "short", "ledway": "ledback"}
+    assert circuit["tasks"]["toomuch"]["before"].startswith("Still too much push")
+    assert circuit["tasks"]["sneak"]["tool"] == "rub" and circuit["tasks"]["sneak"]["have"] == []
+    # the first part is made of what small hands know: wire, a switch, a bulb, a battery
+    assert set().union(*(circuit["tasks"][name]["have"] for name in CIRCUIT_TASKS[:10])) == {"wire", "switch", "bulb", "cell"}
+
+
+def test_electricity_does_what_it_does(games):
+    f = games["circuit"]["facts"]
+    amps, glow, bright = f["one"]
+    assert amps == pytest.approx(0.297, abs=0.003) and glow == pytest.approx(1.0, abs=0.03) and bright      # one battery, one bulb
+    assert f["two"][0] == pytest.approx(amps / 2, abs=0.003) and f["two"][1:] == [[0.5, 0.5], False, True]    # two in a row: half the amps, both dim
+    assert f["side"][0] == pytest.approx(2 * amps, abs=0.01) and f["side"][1] is True                         # side by side: twice the amps, both bright
+    assert f["side"][2] == pytest.approx(f["side"][0], abs=1e-3)                                              # what the battery gives is what the bulbs take
+    assert f["aiding"][0] == pytest.approx(amps, abs=0.003) and f["aiding"][1] is True                        # two batteries carry two bulbs
+    assert f["against"] == [0, False]                                                                         # two that push against each other: nothing
+    assert f["three"][:2] == [1, True] and f["three"][2] < 1e-5                                               # three pop one bulb, and then nothing flows
+    assert f["short"] == [True, True, False]
+    assert f["ohm"] == pytest.approx(0.03, rel=0.002)                                                         # 3 volts through 100 ohms
+    assert f["shared"] == [2, 1]                                                                              # twice the ohms takes twice the volts
+    led = f["led"]
+    assert led["forward"][0] == pytest.approx((3 - 1.8) / 105, rel=0.01) and led["forward"][2:] == [True, 0]
+    assert led["backward"] == [0, False] and led["weak"] == [0, "morepush"] and led["bare"] == [1, True, "ledpopped"]
+    assert f["diode"][0] == pytest.approx((3 - 0.6) / 5.6, abs=0.01) and f["diode"][1] is True and f["diode"][2] < 1e-5 and f["diode"][3] is False
+    assert f["tank"][0] == pytest.approx(2.97, abs=0.02) and f["tank"][1] == pytest.approx(0.368, abs=0.01)   # after ohms x farads seconds, 37 in 100 are left
+
+
+def test_the_circuit_game_says_why_nothing_happens(games):
+    circuit = games["circuit"]
+    assert all(code == said for code, said in circuit["why"].items()), circuit["why"]
+    assert {code for code, _, _ in circuit["says"]} >= set(circuit["why"]) | {"capfull"}
+    assert all(length <= 160 and ends for _, length, ends in circuit["says"])
+    assert circuit["words"] == ["1.5 V", "0.75 V", "0 V", "0.3 A", "26 mA", "5.4 mA", "0 A", "26 A", "5 Ω", "200 Ω", "2 kΩ", "10 kΩ", "4700 µF", "0.47 F", "1 F",
+                                "3 V", "100 Ω", "4700 µF", "red"]
+
+
+def test_what_can_be_put_on_the_board_and_what_cannot(games):
+    rules, plain, page = (games["circuit"][key] for key in ("rules", "plain", "page"))
+    assert rules["wire"] is True and rules["far"] == "where"                 # only between two pegs that are neighbours
+    assert rules["over"] == "taken" and rules["wireOverBulb"] == "taken"      # a wire never pushes anything out
+    assert rules["bulb"] is True                                               # but a part takes the place of a wire
+    assert rules["fixed"] == ["fixed", None] and rules["rubbed"] is True       # what a task has fixed stays; the rest can be rubbed out
+    assert rules["turned"] == [4, 3, -1.5, -0.2]
+    assert rules["values"] == [200, 50, None, 0.1, None, "yellow"]
+    # a workbench that was kept is made plain before it is used again
+    assert plain["kept"] and plain["again"] and all(plain["notOne"]) and plain["strips"] == "a,b,kind,on"
+    # fingers: which peg, which gap, and which way round a part put down with a tap faces
+    assert page["pegs"] == [0, 1, None, 39, None]
+    assert page["gaps"] == [[0, 1, 4], [0, 8, 2], [11, 12, 34]]
+    assert page["tapped"] == [[8, 0], [0, 1], [0, 8], [0, 1]]                  # a battery's plus end is up
+    assert page["numbers"] == [["1.5 V", "0.3 A"], ["200 Ω", "2 V · 10 mA"], ["popped"], [], ["4700 µF", "2.5 V"]]
+    assert page["describe"] == ["Bulb: 0.3 A through it, 1.48 V across it", "Bulb", "Switch: closed", "LED: popped. Tap it for a new one.", "Battery: 3 V, giving 30 mA"]
+
+
+def test_a_level_is_asked_for_as_much_of_the_circuit_game_as_fits_it(games):
+    asked, scores = games["circuit"]["asked"], games["circuit"]["scores"]
+    assert [asked[str(L)]["count"] for L in (4, 5, 6, 7, 8, 9, 10, 14)] == [10, 10, 15, 15, 20, 20, 28, 28]
+    assert asked["5"]["idea"] is True and asked["6"]["idea"] is False         # the smallest are shown where the wire goes
+    assert asked["7"]["numbers"] is False and asked["8"]["numbers"] is True   # the numbers come with the third part
+    assert "res" not in asked["7"]["bench"] and "res" in asked["8"]["bench"] and "cap" not in asked["9"]["bench"] and "cap" in asked["10"]["bench"]
+    assert scores == [0, 40, 14, 100, 0]                                      # a task that does not count for the level adds nothing to its score
 
 
 def test_the_hall_of_fame_keeps_each_players_best_bridge_at_each_place(tmp_path, monkeypatch):
