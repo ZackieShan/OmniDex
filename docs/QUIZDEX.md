@@ -415,9 +415,9 @@ radio or music is playing, it is left alone and the player is told once.
 
 Five old games of a board and two sides, on the **Together** shelf: **Tic-Tac-Toe**, **Four in
 a Row**, **Checkers**, **Reversi** and **Dots and Boxes**. Each is played by two people at one
-screen, a move at a time, or by one player against the tablet (the page that asks who is
-playing offers "The tablet" as the second player). The first player is blue and the second
-orange in all of them.
+screen, a move at a time, or by one player against **RoboDad**, the tablet's own player (the
+page that asks who is playing offers him as the second player). Every player plays in the colour
+they picked (see *A colour for each player* below); RoboDad is steel grey.
 
 One player at a time has the board. Whose turn it is stands lit above it in that player's
 colour, and after a move by one of two people the board rests for a moment, so that the finger
@@ -436,23 +436,41 @@ Checkers shows which pieces can move (only the jumping ones, when a jump must be
 on a piece shows where it can go, and a chain of jumps is tapped square by square. Reversi
 shows the squares that can be played.
 
-**Against the tablet** the player's level sets how well the tablet plays, and the − and + in
-the bar change it (the game begins again with the same player). At the lowest levels it plays
-any move at all, so that a small child wins; then it takes a win and stops one; then it looks
-ahead, further at each step. Tic-tac-toe is looked through to the end from level 9: it can be
-held to a draw then, not beaten. A move can be taken back (the player's last, with the tablet's
-answer), and 💡 Idea shows the move the tablet would make at its best. The score is 100 for a
-game won, 75 for a draw and 25 for a game lost, taken over the games played; two people each
-keep their share of the games as their score.
+**How well RoboDad plays** is set with a slider from 1 to 10 (green for easy, red for hard):
+on the page where the players are chosen, and above the board, where it can be moved in the
+middle of a game. It starts where the player's level puts it and is kept on the screen for that
+player and that game. Each game has a few ways of playing, from any move at all (so that a small
+child wins), through taking a win and stopping one, to looking ahead further and further; the
+slider is laid along them, and between two of them RoboDad makes the better one's move as often
+as the slider is nearer to it, so every step of the slider plays a little better than the one
+before. Tic-tac-toe at 10 is looked through to the end: it can be held to a draw, not beaten.
+After a match won nearly outright the end offers **Make it harder**, which moves the slider up
+one; the same player plays on. A move can be taken back (the player's last, with RoboDad's
+answer), and 💡 Idea shows the move RoboDad would make at his best. The score is 100 for a game
+won, 75 for a draw and 25 for a game lost, taken over the games played; two people each keep
+their share of the games as their score.
 
 The rules and the tablet's play are in `static/js/boardrules.js` (tic-tac-toe, four in a row,
 dots and boxes), `static/js/checkers.js` and `static/js/reversi.js`: no drawing, the same few
 things in each (`start`, `moves`, `play`, `over`, `think`, `count`, `LEVELS`), so that the tests
 play whole games without a browser. `static/js/boardgames.js` is the frame every one of them is
 played in (`run`), and for each game how its board is drawn and what a tap on it means. A game
-that one can also play against the tablet is registered with `two: true, solo: true` and
-`alone: 'The tablet'`. To add another, write its rules with those few things and its entry in
-`GAMES` and `LIST`.
+that one can also play against RoboDad is registered with `two: true, solo: true` and
+`alone: 'RoboDad'`; it is handed how well he plays as `ctx.sides[0].skill` and each side's
+colour as `ctx.sides[n].color`. To add another, write its rules with those few things and its
+entry in `GAMES` and `LIST`.
+
+### A colour for each player
+
+Each player has a colour of their own, one of ten across the spectrum: red, orange, yellow, lime,
+green, teal, blue, indigo, purple, pink. It is picked on the **Players** page, or on the page
+where a game's players are chosen (a row of ten under each player's name), and kept with the
+player's age (`POST /api/profile/color`, column `color` of `profiles`). A player who has not
+picked has the colour that goes with their place among the players, so that no two start out
+alike. The board games and the games for two are played in the players' colours, and the
+players' names wear them. No two sides of a game are alike: on the page where the players are
+chosen the other side's colour cannot be picked, and two who picked the same one elsewhere are
+parted by giving the later one the next colour that is free, for that game.
 
 ## Locked until a grown-up says so
 

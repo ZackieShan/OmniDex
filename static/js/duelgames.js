@@ -26,7 +26,9 @@
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const pick = list => list[Math.floor(Math.random() * list.length)];
   const shuffled = list => list.slice().sort(() => Math.random() - 0.5);
-  const COLORS = ['#30A7D7', '#FF8A3D'];              // the first player's colour, the second's
+  const COLORS = ['#30A7D7', '#FF8A3D'];              // the first player's colour and the second's, where a player has none of their own
+  /** The colour a side plays in: the player's own (picked on the Players page or where the players are chosen), else the side's. */
+  const inkOf = (side, i) => (side && side.color) || COLORS[i];
   // How long things last, in milliseconds (a check may shorten them): the button of the card
   // that hands the screen over stays asleep for `arm`; a turn's result is shown for `shown` and
   // a round's for `settled`; a turn of writing ends after `race` at the latest, one of dots after `dots`.
@@ -68,7 +70,7 @@
   const roundsLine = (round, rounds) => `<div class="qd-dots" aria-label="Round ${Math.min(round + 1, rounds)} of ${rounds}">${Array.from({ length: rounds }, (_, k) => `<i class="${k < round ? 'done' : (k === round ? 'here' : '')}"></i>`).join('')}</div>`;
   /** Both players, and the rounds each has taken. */
   const board = (ctx, wins, rounds) => `<div class="qg-score">${ctx.sides.map((s, k) =>
-    `<div style="--mine:${COLORS[k]}"><span class="qd-av">${s.avatar}</span><b>${_esc(s.name)}</b>${pips(wins, rounds, k)}</div>`).join('')}</div>`;
+    `<div style="--mine:${inkOf(s, k)}"><span class="qd-av">${s.avatar}</span><b>${_esc(s.name)}</b>${pips(wins, rounds, k)}</div>`).join('')}</div>`;
 
   /** Whose turn it is: a card in that player's colour that waits for that player's tap.
    *  o: { round, rounds, wins, line (what the turn asks for), beat (what there is to beat, in words) }
@@ -76,7 +78,7 @@
   function handOver(ctx, i, o) {
     const s = ctx.sides[i], other = ctx.sides[1 - i];
     ctx.stage.innerHTML = roundsLine(o.round, o.rounds) + `
-      <div class="qg-round qg-pass" data-side="${i}" style="--mine:${COLORS[i]}">
+      <div class="qg-round qg-pass" data-side="${i}" style="--mine:${inkOf(s, i)}">
         <div class="qg-pass-card">
           <span class="qg-pass-av">${s.avatar}</span>
           <b class="qg-pass-name">${_esc(s.name)}</b>
@@ -111,7 +113,7 @@
   function frame(ctx, i, o) {
     const s = ctx.sides[i];
     ctx.stage.innerHTML = roundsLine(o.round, o.rounds) + `
-      <div class="qg-round qg-turn ${o.cls || ''}" data-side="${i}" style="--mine:${COLORS[i]}">
+      <div class="qg-round qg-turn ${o.cls || ''}" data-side="${i}" style="--mine:${inkOf(s, i)}">
         <div class="qg-turn-head"><span class="qd-av">${s.avatar}</span><b>${_esc(s.name)}</b>
           ${o.beat ? `<span class="qg-turn-beat">to beat <b>${_esc(o.beat)}</b></span>` : ''}
           <span class="qg-turn-clock">${_esc(o.clock)}</span></div>
@@ -185,7 +187,7 @@
       <div class="qg-round qg-settled">
         <div class="qg-settled-cheer">${o.won < 0 ? '🤝' : '🏁'} ${_esc(cheer)}</div>
         <div class="qg-settled-rows">${ctx.sides.map((s, i) =>
-          `<div class="${i === o.won ? 'won' : ''}" style="--mine:${COLORS[i]}"><span class="qd-av">${s.avatar}</span><b>${_esc(s.name)}</b><em>${_esc(o.game.shows(o.results[i]))}</em>${pips(o.wins, o.rounds, i)}</div>`).join('')}</div>
+          `<div class="${i === o.won ? 'won' : ''}" style="--mine:${inkOf(s, i)}"><span class="qd-av">${s.avatar}</span><b>${_esc(s.name)}</b><em>${_esc(o.game.shows(o.results[i]))}</em>${pips(o.wins, o.rounds, i)}</div>`).join('')}</div>
       </div>`;
     if (o.won < 0) ctx.pop(); else ctx.sound(true);
     ctx.say(cheer);
@@ -486,14 +488,14 @@
           if (round >= rounds) return ctx.finish(100 * right / Math.max(1, right + missed));
           const picture = order[round % order.length], step = pick(hows[0].steps);
           ctx.stage.innerHTML = ctx.head(round, rounds, round) + `
-            <div class="qg-duel alone"><div class="qg-side" data-side="0" style="--mine:${COLORS[0]}">
+            <div class="qg-duel alone"><div class="qg-side" data-side="0" style="--mine:${inkOf(s, 0)}">
               <div class="qg-side-head"><span class="qd-av">${s.avatar}</span><b>${_esc(s.name)}</b></div>
               <div class="qg-trace qg-dots"><canvas class="qg-canvas" width="480" height="480" aria-label="${_esc(s.name)}: dots to join, ${picture[2].length} of them"></canvas></div>
               <div class="qg-side-note" aria-live="polite"></div>
             </div></div>`;
           note(ctx, ruleOf(step));
           const one = sheet(ctx.stage.querySelector('canvas'), picture, {
-            step, hint: hows[0].hint, always: s.level <= 3, color: COLORS[0],
+            step, hint: hows[0].hint, always: s.level <= 3, color: inkOf(s, 0),
             onDot(at) {
               right += 1;
               ctx.pop();
@@ -543,7 +545,7 @@
               resolve(ctx.alive() ? result : null);
             };
             const one = sheet(root.querySelector('canvas'), picture, {
-              step, hint: hows[i].hint, always: s.level <= 3, color: COLORS[i],
+              step, hint: hows[i].hint, always: s.level <= 3, color: inkOf(s, i),
               onDot(at) {
                 ctx.pop();
                 if (s.level <= 5 && at < picture[2].length) ctx.say(String(step * at), { rate: 1 });   // a small child hears each number as it is joined
@@ -618,7 +620,7 @@
                   board[yy * across + xx] = 1; covered += 1;
                 }
               }
-              c.beginPath(); c.arc(x * cell, y * cell, r * cell, 0, 7); c.fillStyle = COLORS[i]; c.fill();
+              c.beginPath(); c.arc(x * cell, y * cell, r * cell, 0, 7); c.fillStyle = inkOf(ctx.sides[i], i); c.fill();
             };
             const stroke = (from, to) => {
               const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 1.2));

@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import random
+import threading
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -221,6 +222,10 @@ def test_a_page_is_never_kept_waiting_and_a_failed_read_keeps_the_old_prices(tmp
     with caplog.at_level(logging.WARNING):
         assert f.read_now() is False
     assert f.snapshot()["price"] == pump[LAST_MONDAY]                   # the old prices stand
+    for _ in range(400):                                                # (asking for them began another read in the background: let it
+        if not f._reading:                                              #  end, or what follows is a race against it on a busy box)
+            break
+        threading.Event().wait(0.01)
     assert "could not be read" in caplog.text
     f._tried_at = now[0]
     assert not f._due()                                                 # and it is not asked again at once

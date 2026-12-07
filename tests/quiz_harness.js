@@ -788,6 +788,29 @@ run(js('boardgames.js'));
         boxes: (() => { const e = BG.GAMES.boxes.ends(3, D.upright(3, 1, 2), 600); return [BG.GAMES.boxes.tap(v(600, three), (e[0] + e[2]) / 2 + 9, (e[1] + e[3]) / 2 - 7), BG.GAMES.boxes.tap(v(600, three), 2, 2), BG.GAMES.boxes.tap(v(600, D.put(three, D.upright(3, 1, 2))), (e[0] + e[2]) / 2, (e[1] + e[3]) / 2)]; })(),
       },
     };
+    // each player in a colour of their own (ten to pick from), and how well RoboDad plays (a slider from 1 to 10)
+    const seated = QD._cards(), tictac = QD._games.find(g => g.id === 'ttt'), draughts = QD._games.find(g => g.id === 'checkers');
+    const usual = seated.map(c => QD._colourKey(c));
+    seated[1].color = usual[0];                                                 // the second player picks what the first one has
+    const clash = QD._sidesFor(tictac, [seated[0].name, seated[1].name]).map(s => [s.colorKey, s.color]);
+    seated[1].color = 'lime';
+    const picked = QD._sidesFor(tictac, [seated[0].name, seated[1].name]).map(s => s.colorKey);
+    delete seated[1].color;
+    localStorage.removeItem('quiz_skill');
+    const skills = { ttt: seated.map(c => QD._skillOf(tictac, c.name)), checkers: seated.map(c => QD._skillOf(draughts, c.name)) };
+    const set = [QD._setSkill(tictac, seated[0].name, 99), QD._skillOf(tictac, seated[0].name), QD._setSkill(tictac, seated[0].name, -3), QD._skillOf(draughts, seated[0].name)];
+    localStorage.removeItem('quiz_skill');
+    const always = value => () => value;
+    const rolled = dice(5), drawn = { 6: 0, 8: 0 };
+    for (let k = 0; k < 900; k++) drawn[BG.levelFor(5, [4, 6, 8, 10, 12], rolled)] += 1;                       // 5 of 10 lies between the second step and the third, nearer the third
+    out.sides = {
+      colours: QD.COLOURS.map(k => k[0]), inks: QD.COLOURS.every(k => /^#[0-9A-F]{6}$/i.test(k[2])) && new Set(QD.COLOURS.map(k => k[2])).size === 10,
+      usual, clash, picked, skills, set, most: QD.SKILL_MOST,
+      robot: [BG.BOT.name, BG.BOT.color, QD.COLOURS.some(k => k[2].toLowerCase() === BG.BOT.color.toLowerCase())],
+      levels: [BG.levelFor(1, [3, 5, 7, 9], always(0.99)), BG.levelFor(10, [3, 5, 7, 9], always(0)), BG.levelFor(4, [3, 5, 7, 9], always(0.5)),
+        BG.levelFor(6, [5, 6, 8, 10, 12], always(0.1)), BG.levelFor(6, [5, 6, 8, 10, 12], always(0.5)), BG.levelFor(5, [9], always(0.5))],
+      between: [drawn[6], drawn[8]], shade: BG.shade('#30A7D7'),
+    };
   }
   console.log(JSON.stringify(out));
 })().catch(e => { console.log(JSON.stringify({ errors: ['the harness stopped: ' + (e && e.stack || e)] })); });

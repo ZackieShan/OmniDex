@@ -357,7 +357,8 @@ class Database:
             # QuizDex: how old a player said they are (and when they said it, so the age grows
             # by itself), and how much harder or easier than their age they chose each subject.
             pcols = {r[1] for r in conn.execute("PRAGMA table_info(profiles)").fetchall()}
-            for col, ddl in (("age", "INTEGER"), ("age_set_at", "REAL"), ("boosts", "TEXT")):
+            # ... and the colour a player picked to be (games for two, the board games).
+            for col, ddl in (("age", "INTEGER"), ("age_set_at", "REAL"), ("boosts", "TEXT"), ("color", "TEXT")):
                 if col not in pcols:
                     conn.execute(f"ALTER TABLE profiles ADD COLUMN {col} {ddl}")
             # What each player has practised, one row per thing (a letter, a sum, a question):
@@ -1971,6 +1972,13 @@ class Database:
                    FROM spotter_credits GROUP BY name ORDER BY catches DESC""").fetchall()]
 
     # -- trainer cards + games ------------------------------------------------
+    def set_color(self, name: str, color: str) -> None:
+        """The colour a player picked to be ("" for none picked)."""
+        with self._transaction() as conn:
+            conn.execute("""INSERT INTO profiles (name, color) VALUES (?, ?)
+                            ON CONFLICT(name) DO UPDATE SET color = excluded.color""",
+                         (name, color or None))
+
     def set_avatar(self, name: str, avatar: str) -> None:
         with self._transaction() as conn:
             conn.execute("""INSERT INTO profiles (name, avatar) VALUES (?, ?)
@@ -2148,7 +2156,7 @@ class Database:
         """Trainer-card bundle for each family member."""
         with self._transaction() as conn:
             rows = {r["name"]: r for r in
-                    conn.execute("SELECT name, avatar, age, age_set_at, boosts FROM profiles").fetchall()}
+                    conn.execute("SELECT name, avatar, age, age_set_at, boosts, color FROM profiles").fetchall()}
             avatars = {n: r["avatar"] for n, r in rows.items()}
             credits = {r["name"]: r["c"] for r in conn.execute(
                 "SELECT name, COUNT(*) AS c FROM spotter_credits GROUP BY name").fetchall()}
@@ -2165,7 +2173,8 @@ class Database:
                      "credits": credits.get(n, 0), "wx_wins": wins.get(n, 0),
                      "best": best.get(n, {}), "plays": plays.get(n, 0),
                      "age": age_now(rows[n]["age"], rows[n]["age_set_at"], now) if n in rows else None,
-                     "boosts": _boosts(rows[n]["boosts"]) if n in rows else {}} for n in names]
+                     "boosts": _boosts(rows[n]["boosts"]) if n in rows else {},
+                     "color": (rows[n]["color"] or "") if n in rows else ""} for n in names]
 
     def wx_guess(self, target_date: str, name: str, guess: float) -> None:
         with self._transaction() as conn:

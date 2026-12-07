@@ -48,8 +48,10 @@ Born on the shoulder of Long Island Sound.
   circuits to build, mend and work out, and a workbench) and **Tune Builder**
   (a sheet of squares to build a tune on, six instruments and drums, a
   songbook of old tunes, and a round of Copy Cat), and five old board
-  games for two people in turns or one against the tablet (tic-tac-toe, four
-  in a row, checkers, reversi, dots and boxes), with a voice for
+  games for two people in turns or one against RoboDad, the tablet's own
+  player, who plays as well as a slider says (tic-tac-toe, four in a row,
+  checkers, reversi, dots and boxes); each player in a colour of their own,
+  picked from ten; with a voice for
   players who cannot read yet. See [docs/QUIZDEX.md](docs/QUIZDEX.md).
   On a box that also runs a voice engine, the games can speak in a voice
   somebody in the house recorded ([docs/VOICE.md](docs/VOICE.md)).

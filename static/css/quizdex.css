@@ -400,6 +400,23 @@
 .qg-bridge-tools button:disabled, .qg-bridge-top button:disabled { opacity: 0.4; }
 .qg-bridge .qg-foot { margin-top: 8px; }
 
+/* ---- a player's colour (ten to pick from), and how well the tablet's own player plays ---------- */
+.qd-chip[style] .qd-av, .qd-card[style] .qd-card-av { color: var(--mine); }
+.qd-inks { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 8px; }
+.qd-ink { width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 3px solid transparent; background: var(--mine); background-clip: padding-box; box-shadow: inset 0 0 0 2px rgba(0,0,0,0.22); cursor: pointer; transition: transform 0.12s ease; }
+.qd-ink.on { border-color: #fff; transform: scale(1.14); }
+.qd-ink:disabled { opacity: 0.2; cursor: default; }
+.qd-mine-ink { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 2px; font-size: 14px; color: var(--text); }
+.qd-mine-ink .qd-inks { margin-top: 0; justify-content: flex-start; }
+.qd-mine-dot i { display: inline-block; width: 16px; height: 16px; margin-left: 4px; border-radius: 50%; background: var(--mine); vertical-align: -3px; box-shadow: 0 0 0 2px rgba(255,255,255,0.35); }
+.qd-skill { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 14.5px; font-weight: 700; color: var(--text); }
+.qd-skill span { flex: 0 0 auto; }
+.qd-skill b { flex: 0 0 auto; min-width: 30px; font-size: 22px; font-variant-numeric: tabular-nums; text-align: center; color: var(--accent-yellow); }
+.qd-skill input[type=range] { -webkit-appearance: none; appearance: none; flex: 1 1 auto; min-width: 120px; height: 14px; margin: 12px 0; border-radius: 7px; background: linear-gradient(90deg, #3ddc84, #ffd23f, #ff5a5f); outline: none; touch-action: none; }      /* green is easy, red is hard */
+.qd-skill input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 36px; height: 36px; border-radius: 50%; border: 4px solid #1b2028; background: #fff; box-shadow: 0 0 0 2px var(--accent-yellow); cursor: pointer; }
+.qd-skill input[type=range]::-moz-range-thumb { width: 30px; height: 30px; border-radius: 50%; border: 4px solid #1b2028; background: #fff; box-shadow: 0 0 0 2px var(--accent-yellow); cursor: pointer; }
+.qg-board-skill { margin: 0 4px 8px; }
+
 /* ---- the board games: the two sides (the one whose turn it is, lit), and the board ------------ */
 .qg-board-who { display: flex; align-items: stretch; justify-content: center; gap: 10px; margin-bottom: 8px; }
 .qg-board-side { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 5px 12px; border-radius: 18px; border: 3px solid color-mix(in srgb, var(--mine) 30%, transparent); background: #1b2028; opacity: 0.55; transition: opacity 0.2s, border-color 0.2s, background-color 0.2s; }

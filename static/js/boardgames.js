@@ -1,15 +1,16 @@
 /* OmniDex boardgames.js — the old games of a board and two sides, in QuizDex.
  *
  * Tic-tac-toe, four in a row, checkers, reversi, dots and boxes. Each is played by two people
- * at one screen, a move at a time, or by one against the tablet. The first player is blue and
- * the second orange in every one of them.
+ * at one screen, a move at a time, or by one against RoboDad, the tablet's own player. Every
+ * player plays in the colour they picked; RoboDad is steel grey.
  *
  * One player at a time has the board. Whose turn it is stands lit above it, in that player's
  * colour; after a move by one of two people the board rests for a moment, so that the finger
  * which has just moved cannot make the other's move as well.
  *
- * Against the tablet the player's level sets how well the tablet plays (the − and + in the bar
- * change it), a move can be taken back, and an idea can be asked for.
+ * How well RoboDad plays is set with a slider from 1 to 10, where the players are chosen and
+ * above the board (it starts where the player's level puts it, and is kept for that player and
+ * that game). Against RoboDad a move can be taken back, and an idea can be asked for.
  *
  * What a position is, which moves there are and how the tablet plays are in boardrules.js,
  * checkers.js and reversi.js. This file is the board, the fingers and the turns: one frame
@@ -19,9 +20,21 @@
 const BoardGames = (function () {
   'use strict';
 
-  const INK = (typeof DuelGames !== 'undefined' && DuelGames.COLORS) || ['#30A7D7', '#FF8A3D'];      // the first player's colour, the second's
+  const INK = ['#30A7D7', '#FF8A3D'];                  // the two sides' colours in the game being played (set when it starts)
   const DARK = ['#1c6f92', '#b85a1e'];                 // each colour's shade, for a rim
-  const BOT = { name: 'The tablet', avatar: '🤖', bot: true };
+  const BOT = { name: 'RoboDad', avatar: '🤖', bot: true, color: '#B8C4D0' };      // the tablet's own player, steel grey
+  /** A colour's darker shade. */
+  const shade = ink => '#' + [1, 3, 5].map(at => Math.round(parseInt(ink.slice(at, at + 2), 16) * 0.6).toString(16).padStart(2, '0')).join('');
+  /**
+   * The level RoboDad makes one move at. Its skill (1 to 10) is laid along the levels at which a
+   * game's play changes: 1 is the lowest, 10 the highest, and between two of them it plays the
+   * higher one's move as often as its skill is nearer to that one.
+   */
+  function levelFor(skill, steps, random) {
+    if (steps.length < 2) return steps[0];
+    const along = (Math.max(1, Math.min(10, skill)) - 1) / 9 * (steps.length - 1), at = Math.min(steps.length - 2, Math.floor(along));
+    return (random || Math.random)() < along - at ? steps[at + 1] : steps[at];
+  }
   const REST = 380;                                    // ms the board rests between two people's moves
   const THINKS = 520;                                  // ms the tablet takes over a move at least, so that it can be seen to move
   const ease = t => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
@@ -258,7 +271,9 @@ const BoardGames = (function () {
     const rules = G.rules();
     const sides = ctx.sides && ctx.sides.length ? ctx.sides.slice(0, 2) : [{ name: ctx.player || 'You', level: ctx.level, avatar: '⭐' }];
     const solo = sides.length < 2;
-    const players = solo ? [sides[0], BOT] : sides;      // side 0 is blue, side 1 orange
+    const players = solo ? [sides[0], BOT] : sides;      // side 0 and side 1, each in its own colour
+    [0, 1].forEach(k => { INK[k] = players[k].color || (k ? '#FF8A3D' : '#30A7D7'); DARK[k] = shade(INK[k]); });
+    let skill = solo ? Math.max(1, Math.min(10, sides[0].skill || 5)) : 0;       // how well RoboDad plays, 1 to 10
     const letters = players.map(s => (s.bot ? '🤖' : String(s.name || '?').trim().charAt(0).toUpperCase()));
     const sized = Math.min(...sides.map(s => s.level || ctx.level));
     let round = 0, tally = [0, 0], drawn = 0, starter = 0;
@@ -272,6 +287,7 @@ const BoardGames = (function () {
       <div class="qg-round qg-board">
         <div class="qg-board-who">${[0, 1].map(k => `
           <div class="qg-board-side" data-side="${k}" style="--mine:${INK[k]}"><span class="qd-av">${players[k].avatar}</span><b>${_esc(players[k].name)}</b><em></em><i></i></div>`).join('')}</div>
+        ${solo ? `<label class="qd-skill qg-board-skill"><span>How well RoboDad plays</span><input type="range" min="1" max="10" step="1" value="${skill}"><b>${skill}</b></label>` : ''}
         <div class="qg-board-sheet"><canvas class="qg-canvas" aria-label="The board"></canvas></div>
         <div class="qg-foot"><div class="qg-say" aria-live="polite"></div>
           ${solo ? '<button type="button" class="qg-again" data-do="back">↶ Take back</button><button type="button" class="qg-watch" data-do="idea">💡 Idea</button>' : ''}
@@ -285,7 +301,7 @@ const BoardGames = (function () {
     const sideOf = player => seat[player];               // the player who moves first (0) or second (1) in this game → blue (0) or orange (1)
     const turn = () => sideOf(position.turn);
     const isBot = side => !!players[side].bot;
-    const named = side => (isBot(side) ? 'The tablet' : players[side].name);
+    const named = side => players[side].name;
     const view = () => ({ W, H, p: position, seat, moves, sel, hint, anim, done, letters, mine: !busy && !done && !anim && !isBot(turn()) });
 
     function draw() {
@@ -298,7 +314,8 @@ const BoardGames = (function () {
     /** The board is as big as the room there is: as wide as the screen, or as tall as what is left between the names and the buttons. */
     function fit() {
       if (gone) return;
-      const room = ctx.stage.clientHeight - $('.qg-board-who').offsetHeight - root.querySelector('.qg-foot').offsetHeight - 30;
+      const slider = $('.qg-board-skill');
+      const room = ctx.stage.clientHeight - $('.qg-board-who').offsetHeight - (slider ? slider.offsetHeight + 8 : 0) - root.querySelector('.qg-foot').offsetHeight - 30;
       W = Math.floor(Math.max(200, Math.min(ctx.stage.clientWidth - 6, Math.max(200, room) * G.shape)));
       H = Math.floor(W / G.shape);
       sheet.style.width = W + 'px'; sheet.style.height = H + 'px';
@@ -309,7 +326,7 @@ const BoardGames = (function () {
     window.addEventListener('resize', fit);
 
     function refresh() {
-      sheet.dataset.at = JSON.stringify({ p: position, seat, round, busy, done, hint, sel, tally, drawn });      // what is on the board, for a check to read
+      sheet.dataset.at = JSON.stringify({ p: position, seat, round, busy, done, hint, sel, tally, drawn, skill, ink: INK.slice() });      // what is on the board, for a check to read
       const lit = done ? (done.winner === null ? -1 : sideOf(done.winner)) : turn();
       const has = G.counts ? rules.count(position) : null;
       [0, 1].forEach(side => {
@@ -326,7 +343,7 @@ const BoardGames = (function () {
       $('[data-do="next"]').hidden = !done;
       if (done) return;
       const extra = !busy && G.says ? G.says(view()) : '';
-      const whose = isBot(turn()) ? 'The tablet is thinking…' : (solo ? 'Your turn.' : `${players[turn()].name}'s turn.`);
+      const whose = isBot(turn()) ? 'RoboDad is thinking…' : (solo ? 'Your turn.' : `${players[turn()].name}'s turn.`);
       say.textContent = (G.rounds > 1 ? `Game ${round} of ${G.rounds}. ` : '') + whose + (extra ? ' ' + extra : '');
     }
 
@@ -375,7 +392,7 @@ const BoardGames = (function () {
       }
       if (isBot(turn())) {
         busy = true; refresh(); draw();
-        later(() => commit(rules.think(position, ctx.level, Math.random)), THINKS);
+        later(() => commit(rules.think(position, levelFor(skill, game.steps, Math.random), Math.random)), THINKS);
         return;
       }
       busy = false; refresh(); draw();
@@ -385,7 +402,7 @@ const BoardGames = (function () {
       done = over; busy = true;
       const winner = over.winner === null ? null : sideOf(over.winner);
       if (winner === null) drawn += 1; else tally[winner] += 1;
-      const words = winner === null ? 'A draw.' : (isBot(winner) ? 'The tablet wins this one.' : (solo ? 'You win!' : `${players[winner].name} wins!`));
+      const words = winner === null ? 'A draw.' : (isBot(winner) ? 'RoboDad wins this one.' : (solo ? 'You win!' : `${players[winner].name} wins!`));
       ctx.sound(winner === null || !isBot(winner));
       refresh(); draw();
       say.textContent = words + (G.counts && over.why === 'count' ? ` ${rules.count(position).slice().sort((a, b) => b - a).join(' to ')}.` : '');
@@ -401,7 +418,7 @@ const BoardGames = (function () {
       history = []; sel = null; hint = null; anim = null; done = null; busy = true;
       fit();
       refresh();
-      ctx.say(solo ? (isBot(turn()) ? 'The tablet starts.' : 'You start.') : `${players[turn()].name} starts.`);
+      ctx.say(solo ? (isBot(turn()) ? 'RoboDad starts.' : 'You start.') : `${players[turn()].name} starts.`);
       later(step, 350);
     }
 
@@ -434,13 +451,18 @@ const BoardGames = (function () {
       },
     };
     root.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => act[b.dataset.do]()));
+    const strength = root.querySelector('.qg-board-skill input');
+    if (strength) strength.addEventListener('input', () => {             // RoboDad plays better or less well from its next move on
+      skill = ctx.setSkill ? ctx.setSkill(Number(strength.value)) : Number(strength.value);
+      root.querySelector('.qg-board-skill b').textContent = String(skill);
+    });
 
-    ctx.ahead(['You start.', 'The tablet starts.', 'You win!', 'The tablet wins this one.', 'It is a draw.'].concat(sides.map(s => `${s.name} starts.`), sides.map(s => `${s.name} wins!`)));
+    ctx.ahead(['You start.', 'RoboDad starts.', 'You win!', 'RoboDad wins this one.', 'It is a draw.'].concat(sides.map(s => `${s.name} starts.`), sides.map(s => `${s.name} wins!`)));
     requestAnimationFrame(() => { if (!gone) begin(); });
   }
 
   const LIST = [
-    { id: 'ttt', title: 'Tic-Tac-Toe', icon: '⭕', min: 3, steps: [3, 5, 7, 9], blurb: 'Three in a row wins. Two players in turns, or one against the tablet.' },
+    { id: 'ttt', title: 'Tic-Tac-Toe', icon: '⭕', min: 3, steps: [3, 5, 7, 9], blurb: 'Three in a row wins. Two players in turns, or one against RoboDad.' },
     { id: 'four', title: 'Four in a Row', icon: '🟡', min: 4, steps: [4, 6, 8, 10, 12], blurb: 'Drop a disc into a column. Four in a line wins: across, up or slanting.' },
     { id: 'boxes', title: 'Dots and Boxes', icon: '🔲', min: 4, steps: [4, 6, 8, 10, 12], blurb: 'Draw a line between two dots. Close a box and it is yours, and you go again.' },
     { id: 'checkers', title: 'Checkers', icon: '🔴', min: 5, blurb: 'Jump over the other side and take its pieces. Reach the far row for a king.' },
@@ -451,11 +473,11 @@ const BoardGames = (function () {
     if (!rules) return;                                  // (its rules are in a file that is not there)
     const steps = g.steps || [g.min].concat((rules.LEVELS || []).filter(l => l > g.min));
     QuizDex.register({
-      id: g.id, title: g.title, icon: g.icon, subject: 'numbers', min: g.min, max: 14, steps, two: true, solo: true, alone: 'The tablet', blurb: g.blurb,
+      id: g.id, title: g.title, icon: g.icon, subject: 'numbers', min: g.min, max: 14, steps, two: true, solo: true, alone: BOT.name, blurb: g.blurb,
       start(ctx) { run(this, ctx, G); },
     });
   });
 
-  return { GAMES, LIST, points, disc, ring, mark };
+  return { GAMES, LIST, BOT, points, levelFor, shade, disc, ring, mark };
 })();
 window.BoardGames = BoardGames;

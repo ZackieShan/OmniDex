@@ -2002,7 +2002,20 @@ def api_profiles() -> Dict[str, Any]:
             "subjects": list(quizdex.SUBJECTS),
             "level_range": [quizdex.LEVEL_MIN, quizdex.LEVEL_MAX],
             "default_level": quizdex.DEFAULT_LEVEL,
-            "boost_range": [quizdex.BOOST_MIN, quizdex.BOOST_MAX]}
+            "boost_range": [quizdex.BOOST_MIN, quizdex.BOOST_MAX],
+            "colors": list(quizdex.COLORS)}
+
+
+@app.post("/api/profile/color")
+async def api_profile_color(request: Request) -> Dict[str, Any]:
+    """A player picks the colour they are in the games (or, with none, goes back to the one they had)."""
+    d = await request.json()
+    name = str(d.get("name") or "")
+    usable, color = quizdex.clean_color(d.get("color"))
+    if name not in FAMILY or not usable:
+        return {"error": "bad request"}
+    _db.set_color(name, color)
+    return {"ok": True, "color": color}
 
 
 @app.post("/api/profile/age")

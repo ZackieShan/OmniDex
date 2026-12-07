@@ -126,6 +126,8 @@ def test_an_older_database_gains_the_new_columns(tmp_path):
     conn.close()
     db = Database(path)                                          # as the app starts on yesterday's file
     db.set_age("Kid 1", 5)
+    db.set_color("Kid 1", "green")                               # the colour a player picks is one of the columns it gains
+    assert db.get_profiles(["Kid 1"])[0]["color"] == "green"
     card = db.get_profiles(["Kid 1"])[0]
     assert card["avatar"] == "star" and card["age"] == 5
     db.mark_skills("Kid 1", "count", [("3", True)])
@@ -185,6 +187,29 @@ def test_only_the_household_and_only_sensible_values(tmp_path, monkeypatch):
     assert asyncio.run(api.api_skill(Sent({"name": "Stranger", "skill": "sounds", "marks": [["a", True]]}))) == bad
     assert api.api_skills("Stranger") == {"error": "unknown name"}
     assert api.api_profiles()["profiles"][0]["age"] is None      # nothing got through
+
+
+def test_a_player_picks_a_colour_out_of_ten(tmp_path, monkeypatch):
+    routes(tmp_path, monkeypatch)
+    assert len(quizdex.COLORS) == len(set(quizdex.COLORS)) == 10
+    assert quizdex.clean_color("teal") == (True, "teal") and quizdex.clean_color("") == (True, "") and quizdex.clean_color(None) == (True, "")
+    assert quizdex.clean_color("mud") == (False, "") and quizdex.clean_color(7) == (False, "") and quizdex.clean_color(["red"]) == (False, "")
+    assert asyncio.run(api.api_profile_color(Sent({"name": "Kid 1", "color": "teal"}))) == {"ok": True, "color": "teal"}
+    sent = api.api_profiles()
+    cards = {p["name"]: p for p in sent["profiles"]}
+    assert cards["Kid 1"]["color"] == "teal" and cards["Kid 2"]["color"] == "" and sent["colors"] == list(quizdex.COLORS)
+    bad = {"error": "bad request"}
+    assert asyncio.run(api.api_profile_color(Sent({"name": "Kid 1", "color": "mud"}))) == bad
+    assert asyncio.run(api.api_profile_color(Sent({"name": "Nobody", "color": "red"}))) == bad
+    assert {p["name"]: p for p in api.api_profiles()["profiles"]}["Kid 1"]["color"] == "teal"     # what was turned away changed nothing
+    # the colour is kept beside the age and the picture, not in place of them
+    asyncio.run(api.api_profile_age(Sent({"name": "Kid 1", "age": 6})))
+    asyncio.run(api.api_profile_avatar(Sent({"name": "Kid 1", "avatar": "bolt"})))
+    card = {p["name"]: p for p in api.api_profiles()["profiles"]}["Kid 1"]
+    assert (card["color"], card["age"], card["avatar"]) == ("teal", 6, "bolt")
+    assert asyncio.run(api.api_profile_color(Sent({"name": "Kid 1", "color": ""}))) == {"ok": True, "color": ""}
+    assert {p["name"]: p for p in api.api_profiles()["profiles"]}["Kid 1"]["color"] == ""
+    json.dumps(api.api_profiles())
 
 
 def test_marks_come_back_on_the_progress_route(tmp_path, monkeypatch):
@@ -613,11 +638,26 @@ def test_a_bridge_is_worth_what_it_carried_what_it_cost_and_what_it_had_in_hand(
 # ---- the board games -----------------------------------------------------------------------------
 # (checkers and reversi have a file of their own: tests/test_board_rules.py)
 
-def test_the_board_games_are_for_two_or_for_one_against_the_tablet(games):
+def test_each_player_has_a_colour_of_their_own_and_robodad_plays_as_well_as_he_is_set(games):
+    s = games["sides"]
+    assert s["colours"] == list(quizdex.COLORS) and s["inks"] is True           # the page and the server know the same ten
+    assert s["usual"] == ["blue", "pink", "yellow"]                               # before anybody picks, no two are alike
+    assert s["clash"] == [["blue", "#30A7D7"], ["red", "#FF5A5F"]]                # two who picked the same: the later one plays in the next colour that is free
+    assert s["picked"] == ["blue", "lime"]
+    assert s["robot"] == ["RoboDad", "#B8C4D0", False]                            # steel grey, which nobody can pick
+    assert s["most"] == 10 and s["skills"] == {"ttt": [4, 7, 10], "checkers": [1, 6, 10]}       # the slider starts where the player's level puts it
+    assert s["set"] == [10, 10, 1, 1]                                             # kept within 1 to 10, and for the one game only
+    assert s["levels"] == [3, 9, 5, 10, 8, 9]                                     # the slider laid along the levels at which a game's play changes
+    lower, higher = s["between"]
+    assert lower + higher == 900 and 620 < higher < 780                           # between two of them, the higher one as often as it is nearer (here 78 in 100)
+    assert s["shade"] == "#1d6481"
+
+
+def test_the_board_games_are_for_two_or_for_one_against_robodad(games):
     listed = {g["id"]: g for g in games["board"]["games"]}
     assert list(listed) == ["ttt", "four", "boxes", "checkers", "reversi"]
     for game in listed.values():
-        assert game["two"] and game["solo"] and game["alone"] == "The tablet" and game["subject"] == "numbers"
+        assert game["two"] and game["solo"] and game["alone"] == "RoboDad" and game["subject"] == "numbers"
         assert game["steps"][0] == game["min"] and game["blurb"] <= 95       # (a tile's small print is short)
     assert listed["ttt"]["steps"] == [3, 5, 7, 9] and listed["checkers"]["steps"] == [5, 6, 8, 10, 12] == listed["reversi"]["steps"]
     assert games["board"]["points"] == [100, 75, 25, 65, 0]                  # a win 100, a draw 75, a game lost 25, over the games played

@@ -242,6 +242,12 @@ const QuizDex = (function () {
     world:   ['🌍', 'World', 'The world'],
     sky:     ['✈️', 'Sky', 'Sky & sea'],
   };
+  // The ten colours a player can be, across the spectrum: [what the server keeps, its name, the colour]
+  const COLOURS = [
+    ['red', 'Red', '#FF5A5F'], ['orange', 'Orange', '#FF8A3D'], ['yellow', 'Yellow', '#FFD23F'], ['lime', 'Lime', '#A8E05F'], ['green', 'Green', '#3DDC84'],
+    ['teal', 'Teal', '#2ED3C6'], ['blue', 'Blue', '#30A7D7'], ['indigo', 'Indigo', '#7C8CFF'], ['purple', 'Purple', '#B57BFF'], ['pink', 'Pink', '#FF6FB5'],
+  ];
+  const SKILL = 'quiz_skill', SKILL_MOST = 10;       // how well the tablet's own player plays against each player, 1 to 10, kept on this screen
   const games = [];                  // every game, in the order it is offered
   let cards = [];                    // the players, as the server keeps them
   let levelRange = [3, 14], boostRange = [-11, 11], defaultLevel = 8;
@@ -250,6 +256,7 @@ const QuizDex = (function () {
   const loose = {};                  // steps kept on this screen only, when there is no card to keep them on
   let watching = null;               // whose progress is being looked at
   let progressTab = 'letters';
+  let inksOpen = false;              // the Players page: are the ten colours laid out to pick from
 
   const clamp = (lo, hi, v) => Math.max(lo, Math.min(hi, v));
   const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -385,6 +392,43 @@ const QuizDex = (function () {
   }
   function avatar(c) { return AVATARS[(c && c.avatar)] || AVATARS.star; }
 
+  // ---- a player's colour -----------------------------------------------------
+  /** The colour a player is: the one they picked, or one that goes with their place among the players (no two of the first ten start out alike). */
+  function colourKey(c) {
+    if (c && COLOURS.some(k => k[0] === c.color)) return c.color;
+    return COLOURS[(Math.max(0, cards.indexOf(c)) * 3 + 6) % COLOURS.length][0];
+  }
+  const inkOf = key => (COLOURS.find(k => k[0] === key) || COLOURS[6])[2];
+  const colour = c => inkOf(colourKey(c));
+  async function saveColour(name, key) {
+    const c = cards.find(k => k.name === name);
+    if (!c || !COLOURS.some(k => k[0] === key)) return;
+    c.color = key;
+    try { await post('/api/profile/color', { name, color: key }); } catch (e) { /* the screen keeps the choice for now */ }
+  }
+
+  // ---- how well the tablet's own player plays (a game with `alone`) ----------------
+  function keptSkills() {
+    try { const kept = JSON.parse(localStorage.getItem(SKILL) || '{}'); return kept && typeof kept === 'object' ? kept : {}; } catch (e) { return {}; }
+  }
+  /** From 1 to 10: what this player last chose for this game on this screen, or what goes with the player's level. */
+  function skillOf(game, name) {
+    const chosen = (keptSkills()[name] || {})[game.id];
+    if (Number.isInteger(chosen) && chosen >= 1 && chosen <= SKILL_MOST) return chosen;
+    const steps = tiers(game), level = clamp(game.min, game.max, gameLevel(game, cards.find(c => c.name === name) || null));
+    let at = 0;
+    steps.forEach((step, i) => { if (step <= level) at = i; });
+    return 1 + Math.round((SKILL_MOST - 1) * at / Math.max(1, steps.length - 1));
+  }
+  function setSkill(game, name, value) {
+    value = clamp(1, SKILL_MOST, Math.round(Number(value) || 1));
+    const kept = keptSkills();
+    if (!kept[name] || typeof kept[name] !== 'object') kept[name] = {};
+    kept[name][game.id] = value;
+    try { localStorage.setItem(SKILL, JSON.stringify(kept)); } catch (e) { /* this time only */ }
+    return value;
+  }
+
   // the line under the Play title: whose games these are
   function who() {
     const c = card();
@@ -454,7 +498,7 @@ const QuizDex = (function () {
     el.innerHTML = `
       <div class="qd-hub">${guard ? guard.line() : ''}
         <div class="qd-whose"><span>Who is playing?</span>${cards.map(c =>
-          `<button class="qd-chip ${c.name === _player ? 'on' : ''}" data-pick="${_esc(c.name)}"><span class="qd-av">${avatar(c)}</span>${_esc(c.name)}</button>`).join('')}</div>
+          `<button class="qd-chip ${c.name === _player ? 'on' : ''}" data-pick="${_esc(c.name)}" style="--mine:${colour(c)}"><span class="qd-av">${avatar(c)}</span>${_esc(c.name)}</button>`).join('')}</div>
         <div class="qd-shelves" role="tablist">${shelves.map(([key, icon, name]) =>
           `<button class="qd-shelf ${key === shelf ? 'on' : ''}" role="tab" aria-selected="${key === shelf}" data-shelf="${key}"><span aria-hidden="true">${icon}</span> ${_esc(name)}</button>`).join('')}</div>
         <div class="qd-tiles">${shelfGames().map(tile).join('')}</div>
@@ -484,7 +528,7 @@ const QuizDex = (function () {
     if (!bar || !now) return;
     const g = now.game, c = card();
     const up = stepTo(g, now.level, 1), down = stepTo(g, now.level, -1);
-    const stepper = (!now.sides || (now.sides.length === 1 && !!g.alone)) && !g.plain && !g.show && tiers(g).length > 1;        // (a thing to look at has no level; nor have two people playing each other)
+    const stepper = !now.sides && !g.plain && !g.show && tiers(g).length > 1;        // (a thing to look at has no level; a game with sides has none in the bar)
     const base = ageLevel(c);
     const mark = !c || c.age == null || now.level === base ? '' : (now.level > base ? ' <i title="above your age">▲</i>' : ' <i title="below your age">▼</i>');
     bar.hidden = false;
@@ -527,7 +571,18 @@ const QuizDex = (function () {
    *  and how well they read (their Letters level), for a game that has names to be read. */
   function side(game, name) {
     const c = cards.find(k => k.name === name) || null;
-    return { name, level: clamp(game.min, game.max, gameLevel(game, c)), reads: level('letters', c), avatar: avatar(c), card: !!c };
+    return { name, level: clamp(game.min, game.max, gameLevel(game, c)), reads: level('letters', c), avatar: avatar(c), card: !!c,
+      colorKey: colourKey(c), color: colour(c), skill: game.alone ? skillOf(game, name) : 0 };
+  }
+  /** The sides of a game, each in a colour of its own: where two picked the same, the later one plays in the next colour that is free. */
+  function sidesFor(game, names) {
+    const taken = [];
+    return names.map(name => {
+      const s = side(game, name);
+      if (taken.includes(s.colorKey)) { const free = COLOURS.find(k => !taken.includes(k[0])) || COLOURS[0]; s.colorKey = free[0]; s.color = free[2]; }
+      taken.push(s.colorKey);
+      return s;
+    });
   }
 
   function versus(game) {
@@ -546,20 +601,27 @@ const QuizDex = (function () {
     view.scrollTop = 0;
     bar.hidden = false;
     bar.innerHTML = `<button class="qd-back" data-do="hub" aria-label="Back to the games">&#8249; Games</button>
-      <div class="qd-now"><span aria-hidden="true">${game.icon}</span><b>${_esc(game.title)}</b><small>a game for two</small></div>`;
+      <div class="qd-now"><span aria-hidden="true">${game.icon}</span><b>${_esc(game.title)}</b><small>${game.alone ? 'for one or two' : 'a game for two'}</small></div>`;
     bar.querySelector('[data-do]').addEventListener('click', showHub);
 
     const draw = () => {
+      const cardOf = name => cards.find(c => c.name === name) || null;
       const chips = (chosen, n) => names.map(name =>
-        `<button class="qd-chip ${name === chosen ? 'on' : ''}" data-side="${n}" data-name="${_esc(name)}"><span class="qd-av">${avatar(cards.find(c => c.name === name))}</span>${_esc(name)}</button>`).join('');
+        `<button class="qd-chip ${name === chosen ? 'on' : ''}" data-side="${n}" data-name="${_esc(name)}" style="--mine:${colour(cardOf(name))}"><span class="qd-av">${avatar(cardOf(name))}</span>${_esc(name)}</button>`).join('');
+      // each player's colour, to keep or to change (the one the other side has cannot be taken); and how well the tablet's own player plays
+      const worn = second ? sidesFor(game, [first, second]).map(s => s.colorKey) : [colourKey(cardOf(first))];
+      const inks = n => `<div class="qd-inks" role="group" aria-label="${_esc(n ? second : first)}'s colour">${COLOURS.map(([key, word, ink]) =>
+        `<button class="qd-ink ${worn[n] === key ? 'on' : ''}" data-ink="${key}" data-of="${n}" style="--mine:${ink}" aria-label="${word}" ${worn[1 - n] === key ? 'disabled' : ''}></button>`).join('')}</div>`;
+      const robot = second === '' && !!game.alone, skill = robot ? skillOf(game, first) : 0;
       stage.innerHTML = `
         <div class="qd-versus">
           <div class="qd-versus-icon" aria-hidden="true">${game.icon}</div>
           <div class="qd-versus-blurb">${_esc(game.blurb)}</div>
           ${second === '' ? '' : '<div class="qd-versus-turns">One at a time: the screen is handed from one player to the other. Who goes first changes every round.</div>'}
-          <div class="qd-versus-side"><b>Player 1</b><div class="qd-versus-names">${chips(first, 0)}</div></div>
+          <div class="qd-versus-side"><b>Player 1</b><div class="qd-versus-names">${chips(first, 0)}</div>${inks(0)}</div>
           <div class="qd-versus-vs" aria-hidden="true">${second === '' && !game.alone ? 'on my own' : 'against'}</div>
-          <div class="qd-versus-side"><b>Player 2</b><div class="qd-versus-names">${chips(second, 1)}${game.solo ? `<button class="qd-chip ${second === '' ? 'on' : ''}" data-side="1" data-name="">${game.alone ? '<span class="qd-av">🤖</span>' + _esc(game.alone) : 'Just me'}</button>` : ''}</div></div>
+          <div class="qd-versus-side"><b>Player 2</b><div class="qd-versus-names">${chips(second, 1)}${game.solo ? `<button class="qd-chip ${second === '' ? 'on' : ''}" data-side="1" data-name="">${game.alone ? '<span class="qd-av">🤖</span>' + _esc(game.alone) : 'Just me'}</button>` : ''}</div>
+            ${robot ? `<label class="qd-skill"><span>How well ${_esc(game.alone)} plays</span><input type="range" min="1" max="${SKILL_MOST}" step="1" value="${skill}"><b>${skill}</b></label>` : (second ? inks(1) : '')}</div>
           <button class="quiz-big" data-do="go" ${first && (second || second === '') && second !== undefined ? '' : 'disabled'}>Start!</button>
         </div>`;
       stage.querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => {
@@ -569,6 +631,13 @@ const QuizDex = (function () {
         else { if (name === first) first = second || names.find(n => n !== name); second = name; }
         draw();
       }));
+      stage.querySelectorAll('[data-ink]').forEach(b => b.addEventListener('click', async () => {
+        Sfx.tap();
+        await saveColour(b.dataset.of === '0' ? first : second, b.dataset.ink);
+        draw();
+      }));
+      const slider = stage.querySelector('.qd-skill input');
+      if (slider) slider.addEventListener('input', () => { stage.querySelector('.qd-skill b').textContent = String(setSkill(game, first, slider.value)); });
       stage.querySelector('[data-do="go"]').addEventListener('click', () => {
         if (!first || second === undefined) return;
         try { localStorage.setItem(PAIR, JSON.stringify([first, second])); } catch (e) { /* this time only */ }
@@ -577,7 +646,7 @@ const QuizDex = (function () {
           try { localStorage.setItem('skydex_player', first); } catch (e) { /* this time only */ }
           who();
         }
-        play(game.id, second === '' ? [side(game, first)] : [side(game, first), side(game, second)]);
+        play(game.id, sidesFor(game, second === '' ? [first] : [first, second]));
       });
     };
     draw();
@@ -628,7 +697,7 @@ const QuizDex = (function () {
           try { localStorage.setItem('skydex_player', chosen[0]); } catch (e) { /* this time only */ }
           who();
         }
-        play(game.id, chosen.map(name => side(game, name)));
+        play(game.id, sidesFor(game, chosen));
       });
     };
     draw();
@@ -668,7 +737,7 @@ const QuizDex = (function () {
         </div>
       </div>`;
     if (shown) stage.querySelectorAll('[data-show]').forEach(el => { try { shown(el, Number(el.dataset.show)); } catch (e) { /* the points are there all the same */ } });
-    const act = { again: () => play(played.id, sides.map(s => side(played, s.name))), pair: () => play(played.id), hub: showHub };
+    const act = { again: () => play(played.id, sidesFor(played, sides.map(s => s.name))), pair: () => play(played.id), hub: showHub };
     stage.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => act[b.dataset.do]()));
     Sfx.win();
     Speak.say(cheer);
@@ -705,7 +774,7 @@ const QuizDex = (function () {
           <button class="quiz-big plain" data-do="hub">Other games</button>
         </div>
       </div>`;
-    const act = { again: () => play(played.id, sides.map(s => side(played, s.name))), pair: () => play(played.id), hub: showHub };
+    const act = { again: () => play(played.id, sidesFor(played, sides.map(s => s.name))), pair: () => play(played.id), hub: showHub };
     stage.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => act[b.dataset.do]()));
     Sfx.win();
     Speak.say(cheer);
@@ -739,6 +808,8 @@ const QuizDex = (function () {
       /** What this player has got right and wrong before: { skill: { thing: { right, wrong, streak } } }. */
       learned: () => (card() ? fetch('/api/skills?name=' + encodeURIComponent(_player)).then(r => r.json()).then(d => d.skills || {}).catch(() => ({})) : Promise.resolve({})),
       finish: score => { if (now === mine) end(mine.game.id, score); },
+      /** How well the tablet's own player plays from now on (1 to 10): kept for this player and this game. */
+      setSkill: value => (mine.sides && mine.sides[0] ? setSkill(mine.game, mine.sides[0].name, value) : value),
     };
   }
 
@@ -752,12 +823,18 @@ const QuizDex = (function () {
   /** The − and + in a game: easier or harder, kept for this player and this game. */
   async function harder(by) {
     if (!now) return;
-    const game = now.game, to = stepTo(game, now.level, by);
+    const game = now.game;
+    if (game.alone && now.sides && now.sides.length === 1) {       // against the tablet's own player: that one plays better, or less well
+      const name = now.sides[0].name, to = setSkill(game, name, skillOf(game, name) + by);
+      showToast(`${game.alone} plays at ${to} of ${SKILL_MOST}`);
+      play(game.id, sidesFor(game, [name]));
+      return;
+    }
+    const to = stepTo(game, now.level, by);
     if (to == null) return;
-    const alone = now.sides && now.sides.length === 1 ? now.sides[0].name : null;       // one player against the tablet: the same player again
     await saveBoost('g:' + game.id, to - level(game.subject));
     showToast(by > 0 ? `Level ${to}: harder!` : `Level ${to}: a bit easier`);
-    play(game.id, alone ? [side(game, alone)] : undefined);     // the game starts again at the new level
+    play(game.id);                                               // the game starts again at the new level
   }
 
   function voice() { Speak.set(!Speak.on()); top(); if (Speak.on()) Speak.say('Voice on'); }
@@ -778,8 +855,10 @@ const QuizDex = (function () {
     if (!stage || now !== mine) return;                          // the player left while the score was being kept
     const stars = score >= 90 ? 3 : (score >= 60 ? 2 : (score >= 30 ? 1 : 0));
     const cheer = stars === 3 ? 'Brilliant!' : (stars === 2 ? 'Well done!' : (stars === 1 ? 'Good try!' : 'Keep going!'));
-    const up = now && played ? stepTo(played, now.level, 1) : null;
-    const down = now && played ? stepTo(played, now.level, -1) : null;
+    const alone = now && played && played.alone && now.sides && now.sides.length === 1 ? now.sides[0].name : null;      // one player against the tablet's own
+    const skill = alone ? skillOf(played, alone) : 0;
+    const up = alone ? (skill < SKILL_MOST ? skill + 1 : null) : (now && played ? stepTo(played, now.level, 1) : null);
+    const down = alone ? (skill > 1 ? skill - 1 : null) : (now && played ? stepTo(played, now.level, -1) : null);
     const bits = stars >= 2 ? Array.from({ length: 16 }, (_, i) =>
       `<i style="--x:${(i * 37 + 11) % 100}%;--d:${(i % 5) * 0.12}s;--t:${1.5 + (i % 4) * 0.25}s">${['⭐', '✨', '🎈', '🎉'][i % 4]}</i>`).join('') : '';
     stage.innerHTML = `
@@ -791,12 +870,13 @@ const QuizDex = (function () {
         <div class="qd-over-who">${_esc(_player)}${best ? ' · <b>a new best!</b>' : ''}</div>
         <div class="qd-over-next">
           ${played && now ? '<button class="quiz-big" data-do="again">Play again</button>' : ''}
+          ${alone ? '<button class="quiz-big plain" data-do="pair">Change players</button>' : ''}
           ${up != null && stars === 3 ? '<button class="quiz-big up" data-do="harder">Make it harder ▲</button>' : ''}
           ${down != null && stars === 0 ? '<button class="quiz-big up" data-do="easier">Make it easier ▼</button>' : ''}
           <button class="quiz-big plain" data-do="hub">Other games</button>
         </div>
       </div>`;
-    const act = { again: () => play(played.id), harder: () => harder(1), easier: () => harder(-1), hub: showHub };
+    const act = { again: () => play(played.id, alone ? sidesFor(played, [alone]) : undefined), pair: () => play(played.id), harder: () => harder(1), easier: () => harder(-1), hub: showHub };
     stage.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => act[b.dataset.do]()));
     if (stars >= 2) Sfx.win(); else Sfx.tap();
     Speak.say(cheer + (best ? ' A new best!' : ''));
@@ -813,7 +893,7 @@ const QuizDex = (function () {
     const own = me ? games.filter(g => boostsOf(me)['g:' + g.id]) : [];
     el.innerHTML = `
       <div class="qd-cards">${cards.map(c => `
-        <button class="qd-card ${c.name === _player ? 'on' : ''}" data-pick="${_esc(c.name)}">
+        <button class="qd-card ${c.name === _player ? 'on' : ''}" data-pick="${_esc(c.name)}" style="--mine:${colour(c)}">
           <span class="qd-card-av">${avatar(c)}</span>
           <span class="qd-card-name">${_esc(c.name)}</span>
           <span class="qd-card-age">${ageWords(c)}${c.name === _player ? ' · <b>playing</b>' : ''}</span>
@@ -831,7 +911,10 @@ const QuizDex = (function () {
         <span>${me.age != null ? 'Games start at the level made for this age. Birthdays count themselves.' : 'Tap your age. Games are then made for it.'}</span>
         ${me.age != null ? '<button class="qd-link" data-age="">forget my age</button>' : ''}
         <button class="qd-link" data-avatar="${_esc(me.name)}">change my picture</button>
+        <button class="qd-link qd-mine-dot" data-inks style="--mine:${colour(me)}" aria-expanded="${inksOpen}">my colour <i aria-hidden="true"></i></button>
       </div>
+      ${inksOpen ? `<div class="qd-mine-ink"><span>${_esc(me.name)}'s colour</span><div class="qd-inks">${COLOURS.map(([key, word, ink]) =>
+        `<button class="qd-ink ${colourKey(me) === key ? 'on' : ''}" data-colour="${key}" style="--mine:${ink}" aria-label="${word}"></button>`).join('')}</div></div>` : ''}
       <div class="dex-section-title">How hard is each subject for ${_esc(me.name)}?</div>
       <div class="qd-rows">${Object.keys(SUBJECTS).map(s => `
         <div class="qd-row">
@@ -849,6 +932,8 @@ const QuizDex = (function () {
     const each = (sel, fn) => el.querySelectorAll(sel).forEach(b => b.addEventListener('click', e => fn(b, e)));
     each('[data-pick]', b => pick(b.dataset.pick));
     each('[data-avatar]', b => pickAvatar(b.dataset.avatar));
+    each('[data-inks]', () => { inksOpen = !inksOpen; Sfx.tap(); showPlayers(); });
+    each('[data-colour]', async b => { await saveColour(me.name, b.dataset.colour); inksOpen = false; Sfx.tap(); showPlayers(); });
     each('[data-age]', b => setAge(b.dataset.age === '' ? null : Number(b.dataset.age)));
     each('[data-age-by]', b => setAge(clamp(1, 110, (me.age != null ? me.age : 5) + Number(b.dataset.ageBy))));
     each('[data-step]', async b => { await saveBoost(b.dataset.step, (boostsOf(me)[b.dataset.step] || 0) + Number(b.dataset.by)); Sfx.tap(); showPlayers(); });
@@ -988,7 +1073,9 @@ const QuizDex = (function () {
     register, shown, showHub, play, harder, end, head, sound, pick, level, showPlayers, showTrophies, showProgress, refresh,
     /** The level of the game being played, for a game that reads it itself. */
     levelNow: () => (now ? now.level : defaultLevel),
+    COLOURS, SKILL_MOST,
     _games: games, _now: () => now, _stepTo: stepTo, _tiers: tiers, _gameLevel: gameLevel, _cards: () => cards,
+    _colourKey: colourKey, _sidesFor: sidesFor, _skillOf: skillOf, _setSkill: setSkill,
   };
 })();
 

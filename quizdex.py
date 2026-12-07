@@ -23,6 +23,10 @@ GAME_KEY = "g:"                       # a step kept for one game: "g:math"
 DEFAULT_LEVEL = 8                 # a player who has not said how old they are
 AGE_MIN, AGE_MAX = 1, 110
 
+# The colours a player can pick to be, across the spectrum. What each looks like is the page's
+# business (static/js/quizdex.js); here is only which there are.
+COLORS = ("red", "orange", "yellow", "lime", "green", "teal", "blue", "indigo", "purple", "pink")
+
 # What a player can be marked on, one thing at a time (a letter, a sum, a question).
 SKILLS = ("sounds", "letters", "count", "trace", "add", "sub", "mul", "div", "science", "words")
 MARKS_AT_ONCE = 60
@@ -94,6 +98,13 @@ def clean_marks(marks: Any) -> List[Tuple[str, bool]]:
         if item:
             kept.append((item, right))
     return kept
+
+
+def clean_color(value: Any) -> Tuple[bool, str]:
+    """(usable, colour). Nothing, or an empty answer, means "the colour I had before I chose" and is usable."""
+    if value is None or value == "":
+        return True, ""
+    return (True, value) if isinstance(value, str) and value in COLORS else (False, "")
 
 
 def with_levels(profile: Dict[str, Any]) -> Dict[str, Any]:
