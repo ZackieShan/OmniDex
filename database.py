@@ -403,6 +403,13 @@ class Database:
             conn.execute("""CREATE TABLE IF NOT EXISTS tunes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, cover TEXT NOT NULL,
                 tune TEXT NOT NULL, at REAL NOT NULL)""")
+            # Cryptid Corner's cabinet: every case file, with who discovered the creature ('' = a
+            # young assistant), its name, the friend of the professor's who walked into its
+            # photographs ('' = none), when it was discovered, and the whole case file (cryptid.py).
+            conn.execute("""CREATE TABLE IF NOT EXISTS cryptid_cases (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, creature TEXT NOT NULL,
+                friend TEXT NOT NULL DEFAULT '', found REAL NOT NULL, case_json TEXT NOT NULL, at REAL NOT NULL)""")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_cryptid_found ON cryptid_cases(name, found)")
 
             # One-time migrations keyed on PRAGMA user_version.
             ver = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -2111,6 +2118,58 @@ class Database:
                 continue
             out.append({"id": r["id"], "name": r["name"], "cover": r["cover"], "tune": made, "at": r["at"]})
         return out
+
+    # -- Cryptid Corner's cabinet ---------------------------------------------
+
+    CRYPTID_MOST = 1000                                            # the newest are kept; older ones make room
+
+    def cryptid_file(self, case: Dict[str, Any]) -> int:
+        """File a case (made plain by cryptid.kept_case). Returns its number. The same case sent twice
+        (a screen sending again what it kept while the box could not be reached) is filed once."""
+        made = json.dumps(case, separators=(",", ":"))
+        with self._transaction() as conn:
+            same = conn.execute("SELECT id FROM cryptid_cases WHERE name = ? AND creature = ? AND found = ?",
+                                (case["child"], case["name"], case["found"])).fetchone()
+            if same is not None:
+                return int(same["id"])
+            new = conn.execute("INSERT INTO cryptid_cases (name, creature, friend, found, case_json, at) VALUES (?,?,?,?,?,?)",
+                               (case["child"], case["name"], case.get("friend") or "", case["found"], made, time.time())).lastrowid
+            conn.execute("DELETE FROM cryptid_cases WHERE id NOT IN (SELECT id FROM cryptid_cases ORDER BY id DESC LIMIT ?)", (self.CRYPTID_MOST,))
+            return int(new)
+
+    def cryptid_drawers(self) -> List[Dict[str, Any]]:
+        """The cabinet's drawers: one for each discoverer ('' = the young assistants), how many case
+        files are in it, and when the newest was discovered."""
+        with self._transaction() as conn:
+            rows = conn.execute("SELECT name, COUNT(*) AS c, MAX(found) AS last FROM cryptid_cases GROUP BY name").fetchall()
+        return [{"name": r["name"], "count": r["c"], "last": r["last"]} for r in rows]
+
+    def cryptid_cases(self, who: Optional[str] = None, page: int = 0, per: int = 8) -> Dict[str, Any]:
+        """One page of case files, the most recently discovered first: everybody's (who None), or one
+        discoverer's ('' = the young assistants'). {total, page, per, cases: [{n, ...the case file}]}."""
+        per = max(1, min(24, int(per)))
+        where, args = ("", ()) if who is None else ("WHERE name = ?", (who,))
+        with self._transaction() as conn:
+            total = conn.execute(f"SELECT COUNT(*) FROM cryptid_cases {where}", args).fetchone()[0]
+            page = max(0, min(int(page), max(0, (total - 1) // per)))
+            rows = conn.execute(f"SELECT id, case_json FROM cryptid_cases {where} ORDER BY found DESC, id DESC LIMIT ? OFFSET ?",
+                                args + (per, page * per)).fetchall()
+        cases = []
+        for r in rows:
+            try:
+                one = json.loads(r["case_json"])
+            except ValueError:
+                continue
+            one["n"] = r["id"]
+            cases.append(one)
+        return {"total": total, "page": page, "per": per, "cases": cases}
+
+    def cryptid_counts(self) -> Dict[str, Dict[str, int]]:
+        """For each discoverer: how many case files, and how many different friends of the professor
+        walked into their photographs."""
+        with self._transaction() as conn:
+            rows = conn.execute("SELECT name, COUNT(*) AS c, COUNT(DISTINCT NULLIF(friend, '')) AS f FROM cryptid_cases GROUP BY name").fetchall()
+        return {r["name"]: {"cases": r["c"], "friends": r["f"]} for r in rows}
 
     # -- Bridge Builder's hall of fame ---------------------------------------
 

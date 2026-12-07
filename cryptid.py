@@ -411,6 +411,20 @@ OUTROS = (
     "Splendid work, my young assistant. Simply splendid.",
     "I must dash. My feet are needed elsewhere. They are perfectly normal-sized feet.",
     "Case closed. And if anybody asks, it was a tweed jacket, not fur.",
+    "Capital work! I shall put it in my filing cabinet, in the drawer marked Astonishing.",
+    "Marvellous. The Royal Society of Creature Science will be green with envy.",
+    "Jolly good show. Now, where did I leave my enormous slippers? Normal slippers. Normal-sized.",
+    "Top hole, my young assistant. Simply top hole.",
+    "By Jove, what a discovery. I need a cup of tea and a sit down.",
+    "Bravo! Another case for the cabinet. It is getting rather full.",
+    "Spiffing. Absolutely spiffing. My cousin will never believe it. No relation.",
+    "And that, my dear assistant, is why we always carry a camera.",
+    "Smashing work. I shall write to the newspapers at once.",
+    "Exquisite. I have not been this excited since I found my own footprints. Normal footprints.",
+    "Rather! A first-rate discovery, if I do say so myself.",
+    "Tremendous. I shall tell everybody at the library. Quietly.",
+    "What a find! Do not tell my cousin. He gets terribly jealous. No relation.",
+    "Corking good science. Now, who would like a biscuit?",
 )
 # A food reads right in every line about it (mass or many, no "a"), and its last word is one a story
 # would not use for anything else (a story that has it is taken to have said the food): no food ends
@@ -571,10 +585,38 @@ def _facts(a: Dict[str, Any]) -> Dict[str, str]:
             "n1": w["noun"][0], "n2": w["noun"][1]}
 
 
+# ---- the rest of his case file: how big it is, what it smells of, its call, and how dangerous it is
+# (never at all). Picked here, so that every case file is a little different; short, kind, and read
+# on the page (he does not say them).
+SIZES = ("About as big as a fridge", "Roughly the size of a teapot", "As tall as a giraffe's knees",
+         "Small enough to sit in a wellington boot", "A little bigger than a bread bin", "About two and a half bananas long",
+         "As big as a bus. A small bus", "Pocket-sized", "Exactly one professor high. No relation",
+         "The size of a very large potato", "As long as a garden hose", "Taller than a lamp post, on tiptoe",
+         "About as big as a sofa", "Small, but it thinks it is enormous", "The size of a loaf of bread",
+         "As big as a bathtub", "Roughly one armchair", "As tall as a stack of eleven pancakes",
+         "About the size of a beach ball", "As long as a canoe")
+SMELLS = ("Buttered toast", "Fresh rain", "Strawberry jam", "Warm cookies", "Pine needles and peppermint", "Clean socks",
+          "Cinnamon buns", "The seaside", "Popcorn", "Bubble bath", "Oranges", "Freshly cut grass", "Pancakes and syrup",
+          "Crayons", "Hot chocolate", "Lemon sherbet", "A brand new library book", "Marshmallows", "Gingerbread",
+          "Vanilla custard")
+CALLS = ("Wibble-wobble!", "Hoo-hoo-hah!", "Bloop!", "Snorkety-snork!", "Pip-pip!", "Fiddle-dee-dee!", "Wheeeee!",
+         "Boing-boing!", "Toot-toot!", "Hum-de-dum!", "Squeep!", "Brrrrumph!", "Tally-ho!", "Ooh-la-la!", "Zip-zap!",
+         "Mrrrp?", "Honk-honk!", "Yoo-hoo!", "Bibbity-bop!", "Hic!")
+DANGERS = ("None whatsoever. Extremely huggable", "Very low. It may tickle", "Low. It once borrowed a sock and gave it back",
+           "Tiny. It is frightfully polite", "Zero. It is mostly fluff", "Slight. It may sit on your homework",
+           "Hardly any. It hums lullabies", "Mild. It may lick your ear", "None. It says sorry to doors",
+           "Small. It might eat your last biscuit", "Very small. It sneezes glitter", "Low. Watch out for surprise hugs",
+           "Practically none. It hides from ladybirds", "Minimal. It may borrow your hat", "None at all. It brings its own napkin",
+           "Low. It tells very long jokes", "Tiny. It only ever giggles", "Low. It may tidy your socks into a tower",
+           "None. It waves at everybody", "Hardly any. It snores a little")
+
+
 def _frame(a: Dict[str, Any], rng: Any) -> Dict[str, Any]:
-    """What goes round every story: the name, its Latin, the professor's first and last line."""
+    """What goes round every story: the name, its Latin, the professor's first and last line, and
+    the rest of his case file."""
     return {"name": a["name"], "latin": latin(a["name"], a["words"]), "words": a["words"], "swapped": list(a.get("swapped") or []),
-            "intro": _cap(INTRO.format(name=a["name"])), "outro": rng.choice(OUTROS)}
+            "intro": _cap(INTRO.format(name=a["name"])), "outro": rng.choice(OUTROS),
+            "size": rng.choice(SIZES), "smell": rng.choice(SMELLS), "call": rng.choice(CALLS), "danger": rng.choice(DANGERS)}
 
 
 def _mentions(text: str, thing: str, last_word: bool = False) -> bool:
@@ -858,3 +900,81 @@ class Writer:
             told.update({"why": why, "took": round(self._clock() - began, 1)})
             logger.info("cryptid story: from the book (%s) in %.1f s", why or "-", told["took"])
             return told
+
+
+# ---- the cabinet: every case file, kept on the box ---------------------------------------------------
+# A case file is sent back by the page once its story has come, to be filed in the professor's
+# cabinet and read again later on any screen. Everything in it was made by this game (the story by the
+# model and looked at above, or from his book), and it is looked at again here all the same, since it
+# will be shown and read aloud again: plain text of a sensible length, nothing on the list of what is
+# not for this game, the places, times and doings from the game's own lists, the drawing a drawing.
+CASE_SENTENCES = (1, 16)
+CASE_LINE_MOST = 220
+_FRIEND = re.compile(r"^[a-z]{2,24}$")
+_LATIN = re.compile(r"^[A-Za-z][a-z]*(?: [a-z]+)?$")
+SOURCES = ("model", "book", "page")
+EARLIEST = 1767225600.0            # 2026-01-01: a case found before Cryptid Corner was made is not one
+
+
+def _case_line(value: Any, most: int = CASE_LINE_MOST) -> Optional[str]:
+    """A line of a case file as it is kept: plain text (spaces made single), '' for nothing; None
+    when it cannot be kept."""
+    if value is None or value == "":
+        return ""
+    if not isinstance(value, str):
+        return None
+    text = " ".join(unicodedata.normalize("NFC", value).split())
+    if len(text) > most or any(ord(ch) < 32 or ch in "<>{}" for ch in text) or _blocked(text):
+        return None
+    return text
+
+
+def kept_case(body: Any, now: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """A case file sent to be filed, made plain: {name, child, place, when, doing, words, latin, intro,
+    sentences, outro, food, talent, size, smell, call, danger, source, friend, found, drawing}; None
+    when it is not one. `found` is when it was discovered, in seconds (the page sends milliseconds)."""
+    from doodle import drawing as plain_drawing
+    if not isinstance(body, dict):
+        return None
+    now = time.time() if now is None else now
+    name = creature_name(body.get("name"))
+    place, when, doing = _PLACE.get(body.get("place")), _TIME.get(body.get("when")), _DOING.get(body.get("doing"))
+    child = body.get("child") or ""
+    if not name or not (place and when and doing) or not isinstance(child, str) or (child and _child(child) != child):
+        return None
+    words = body.get("words")
+    if not isinstance(words, dict):
+        return None
+    plain_words: Dict[str, List[str]] = {}
+    for kind in KINDS:
+        given = words.get(kind)
+        if not isinstance(given, list) or not 1 <= len(given) <= WORDS_MOST or not all(isinstance(w, str) for w in given):
+            return None
+        kept = [w if w in _LISTED[kind] else typed_word(w) for w in given]
+        if not all(kept):
+            return None
+        plain_words[kind] = kept
+    sentences = body.get("sentences")
+    if not isinstance(sentences, list) or not CASE_SENTENCES[0] <= len(sentences) <= CASE_SENTENCES[1]:
+        return None
+    said = [_case_line(x) for x in sentences]
+    if not all(said):
+        return None
+    lines = {key: _case_line(body.get(key), most) for key, most in (("intro", CASE_LINE_MOST), ("outro", CASE_LINE_MOST), ("food", 80),
+                                                                   ("talent", 80), ("size", 100), ("smell", 100), ("call", 40), ("danger", 100))}
+    if any(v is None for v in lines.values()):
+        return None
+    latin_name, source, friend = body.get("latin") or "", body.get("source") or "", body.get("friend") or ""
+    if not isinstance(latin_name, str) or (latin_name and (len(latin_name) > 60 or not _LATIN.match(latin_name))):
+        return None
+    if source not in SOURCES + ("",) or not isinstance(friend, str) or (friend and not _FRIEND.match(friend)):
+        return None
+    try:
+        found = float(body.get("at")) / 1000.0
+    except (TypeError, ValueError):
+        found = now
+    if not EARLIEST <= found <= now + 86400:              # (this also turns away NaN)
+        found = now
+    made = plain_drawing(body.get("drawing")) or {"start": [], "lines": [], "eyes": [], "parts": []}
+    return {"name": name, "child": child, "place": place["key"], "when": when["key"], "doing": doing["key"], "words": plain_words,
+            "latin": latin_name, "sentences": said, **lines, "source": source, "friend": friend, "found": round(found, 3), "drawing": made}

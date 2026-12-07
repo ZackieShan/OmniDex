@@ -1037,4 +1037,34 @@
 .qg-cc-case canvas { width: 100%; max-width: 112px; aspect-ratio: 1; height: auto; border-radius: 10px; background: #12161c; }
 .qg-cc-case b { max-width: 100%; font-size: 14px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 .qg-cc-case small { font-size: 12px; color: var(--text-dim); }
+/* the name page: four of his names, more at a tap, one of the player's own, one said out loud */
+.qg-cc-names .qg-cc-cards { grid-auto-rows: minmax(54px, 96px); }
+.qg-cc-name-more { flex: 0 0 auto; display: flex; justify-content: center; gap: 10px; }
+.qg-cc-card.more { flex: 0 1 210px; flex-direction: row; gap: 10px; min-height: 64px; padding: 6px 16px; border-color: rgba(255,203,5,0.45); }
+.qg-cc-card.more i { font-size: 32px; }
+.qg-cc-card.more b { font-size: 19px; }
+.qg-cc-card.mic.listening { border-color: #ff5a5f; background: #3a1a1c; animation: cc-beat 1s ease-in-out infinite; }
+.qg-cc-heard { grid-column: 1 / -1; grid-row: 1 / span 2; align-self: center; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 18px; border-radius: 18px; border: 3px solid var(--accent-yellow); background: #1b2028; }
+.qg-cc-heard b { font-size: 30px; line-height: 1.2; text-align: center; color: #fff; }
+.qg-cc-heard span { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.qg-cc-count { font-weight: 800; }
+/* the cabinet: a drawer for everybody, and one for each discoverer */
+.qg-cc-drawers { flex: 1 1 auto; min-height: 0; width: min(100%, 470px); margin: 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 16px; border-radius: 14px; background: linear-gradient(#6e7681, #4b525b); box-shadow: inset 0 0 0 4px #3a4048, 0 12px 28px rgba(0,0,0,0.55); overflow: hidden; }
+.qg-cc-drawers .qg-cc-wait { color: #f2f4f7; }
+.qg-cc-drawer { flex: 0 1 112px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 8px; background: linear-gradient(#9aa3ad, #7d8691); box-shadow: inset 0 -5px 0 rgba(0,0,0,0.25), 0 3px 0 #30353c; color: #1d2229; font: inherit; cursor: pointer; }
+.qg-cc-drawer:active { transform: translateY(2px); }
+.qg-cc-drawer.empty { cursor: default; opacity: 0.85; }
+.qg-cc-label { min-width: 58%; display: flex; flex-direction: column; align-items: center; padding: 3px 14px; border: 2px solid #b8a27a; border-radius: 4px; background: #fdf6e3; box-shadow: inset 0 0 0 2px #fff; }
+.qg-cc-label b { font-family: "Comic Sans MS", "Chalkboard SE", "Marker Felt", cursive; font-size: 20px; color: #1d3b6b; }
+.qg-cc-label small { font-size: 13px; color: #6b5a3f; }
+.qg-cc-handle { display: block; width: 84px; height: 12px; border-radius: 6px; background: linear-gradient(#f2d27a, #b8902f); box-shadow: 0 2px 0 #6b5420; }
+/* a drawer, open: its case files as folders */
+.qg-cc-drawer-name { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 6px; }
+.qg-cc-drawer-name b { font-size: 22px; color: var(--accent-yellow); }
+.qg-cc-drawer-name small { font-size: 14px; color: var(--text-dim); }
+.qg-cc-book .qg-cc-cases { row-gap: 22px; }
+.qg-cc-book .qg-cc-case { position: relative; border: 0; border-radius: 3px 10px 10px 10px; background: #e9c98f; color: #3b2a14; box-shadow: 0 4px 10px rgba(0,0,0,0.4); }
+.qg-cc-book .qg-cc-case::before { content: ''; position: absolute; left: 0; top: -11px; width: 44%; height: 13px; border-radius: 8px 8px 0 0; background: #e9c98f; }
+.qg-cc-book .qg-cc-case canvas { border: 4px solid #fff; border-radius: 2px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.25); transform: rotate(-2deg); }
+.qg-cc-book .qg-cc-case small { color: #6b5230; text-align: center; }
 

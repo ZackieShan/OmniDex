@@ -741,8 +741,10 @@ run(js('boardgames.js'));
         if (why.length && bad.length < 10) bad.push([level, kind, why.join('; ')]);
       }
     }
-    const said = Object.values(CR.SAYS).flat().concat(Object.values(CR.EVIDENCE), ['adjective', 'verb', 'noun'].flatMap(k => [CR.askFor(k, false), CR.askFor(k, true), CR.rightWord('fluffy', k),
-      CR.notThat('banana', 'noun', k === 'noun' ? 'verb' : k), CR.notThat('wiggle', 'verb', k === 'verb' ? 'adjective' : k)]));
+    // every line he can say, his ways of praising a word and of beginning about a wrong one said whole
+    const said = Object.entries(CR.SAYS).filter(([k]) => k !== 'oops' && k !== 'praise').map(([, v]) => v).flat().concat(Object.values(CR.EVIDENCE),
+      ['adjective', 'verb', 'noun'].flatMap(k => [CR.askFor(k, false), CR.askFor(k, true), CR.notThat('wiggle', 'verb', k === 'verb' ? 'adjective' : k)]
+        .concat(CR.SAYS.praise.map(how => CR.rightWord('fluffy', k, how)), CR.SAYS.oops.map(oops => CR.notThat('banana', 'noun', k === 'noun' ? 'verb' : k, oops)))));
     const drawing = { start: [], lines: [{ color: '#fff', width: 2.6, pts: [[5, 10], [30, 90], [95, 60]] }], eyes: [[20, 30]], parts: [{ kind: 'arm', at: [10, 50], to: [2, 70] }] };
     const fitted = CR.fit(drawing), pts = fitted.lines[0].pts.concat(fitted.eyes, [fitted.parts[0].at, fitted.parts[0].to]);
     const game = QD._games.find(g => g.id === 'cryptid');
@@ -751,6 +753,11 @@ run(js('boardgames.js'));
       an: ['apple', 'banana', 'umbrella', 'unicorn', 'hour', 'one', 'enormous', 'useful', 'rubber duck', 'Ice cream'].map(w => CR.an(w)),
       asks: [CR.asksFor(4), CR.asksFor(6), CR.asksFor(7), CR.asksFor(14)].map(a => a.join(',')),
       names: [CR.nameIdeas('fluffy', 'rubber duck', () => 0.1), CR.nameIdeas('enormous', 'banana', () => 0.99), CR.nameIdeas('magnificent', 'accordion', () => 0.5)],
+      manyNames: (() => { const all = []; for (let n = 0; n < 150; n++) all.push(...CR.nameIdeas(['fluffy', 'magnificent', 'tiny', 'bewildered'][n % 4], ['sock', 'rubber duck', 'accordion', 'umbrella'][n % 4], rng)); return all; })(),
+      nameParts: Object.values(CR.NAMES).flat(),
+      heard: ['the fluffy monster', 'Sparkle pants!', 'bob 2', '', 'a', 'sir    wobbles of the swamp and the hill', 'the', null].map(CR.heardName),
+      deck: (() => { const line = CR.deckOf(rng), got = []; for (let i = 0; i < CR.SAYS.praise.length * 3; i++) got.push(line('praise')); return { got, single: line('where'), size: CR.SAYS.praise.length }; })(),
+      plain: CR.plainCase({ name: 'the A', n: 3, ready: {}, filed: {}, sentences: ['One.'], at: 5, friend: undefined, size: null, child: '' }),
       scores: [CR.scoreOf([]), CR.scoreOf([{ first: true }, { first: false }]), CR.scoreOf([{ first: false, counted: false }, { first: true }]), CR.scoreOf([{ first: true }, { first: true }, { first: false }])],
       styles: [CR.stylesFor(9, rng).map(x => x.id), CR.stylesFor(12, rng).map(x => x.id), CR.stylesFor(2, rng).map(x => x.id), CR.stylesFor(1, rng).map(x => x.id)],
       lines: { count: said.length, long: said.filter(x => x.length > 220), unended: said.filter(x => !/[.!?]$/.test(x)), short: said.filter(x => x.split(' ').length < 3) },

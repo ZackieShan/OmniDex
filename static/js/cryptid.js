@@ -14,15 +14,18 @@
  * server, with a small language model when the box has one, from his own book when it has not).
  *
  * He speaks deeper than the other games: the house's recorded voice played slower, so that it
- * goes down as it slows, or this screen's own British voice, made deep (chosen on his first page).
- * Every discovery is kept in his casebook on this screen, and can be read again.
+ * goes down as it slows, or this screen's own British voice, made low (chosen on his first page).
+ * He has many ways of saying each thing, and says none of them twice running.
+ * Every discovery is filed in his cabinet on the box (cryptid.py and the cabinet's routes in api.py),
+ * in a drawer for whoever discovered it, and can be read again on any screen. A case that could not
+ * be sent waits on this screen and is sent the next time the professor is visited.
  *
  * The score is how many of the words were of the right kind at the first try.
  */
 const Cryptid = (function () {
   'use strict';
 
-  const KEEP = 'quiz_cryptids', KEEP_MOST = 24, VOICE = 'quiz_professor';
+  const KEEP = 'quiz_cryptids', KEEP_MOST = 24, VOICE = 'quiz_professor', REFUSED = 'quiz_cryptids_refused', PER = 8;
   const W = 800, H = 600;                                  // a photograph, as it is drawn
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const pick = (list, rng) => list[Math.floor((rng || Math.random)() * list.length)];
@@ -66,17 +69,72 @@ const Cryptid = (function () {
     const wrong = shuffle(others.flatMap(k => usable(k).filter(w => w.tier === 1).map(w => Object.assign({ kind: k }, w))), rng).slice(0, wrongCount);
     return shuffle(right.map(w => Object.assign({ kind }, w)).concat(wrong), rng).map(w => ({ word: w.word, emoji: w.emoji, kind: w.kind, right: w.kind === kind }));
   }
-  /** Three names for a creature, made of a describing word and a thing word ("Fluffy Sockasaurus"). */
+  // ---- names: made at random from his lists and the child's own words, so there are always more ----
+  const NAMES = {
+    title: ['Sir', 'Lady', 'Lord', 'Captain', 'Doctor', 'Duke', 'Duchess', 'Baron', 'Baroness', 'Count', 'Countess', 'Admiral', 'Major', 'Colonel',
+      'Madame', 'Mister', 'Little', 'Big', 'Old', 'Young', 'Uncle', 'Auntie', 'Granny', 'Grandpa', 'King', 'Queen', 'Prince', 'Princess', 'Squire',
+      'Sergeant', 'Mayor', 'Chef', 'Commodore', 'Earl', 'Dame', 'Marquis', 'Viscount'],
+    posh: ['Bartholomew', 'Percival', 'Reginald', 'Archibald', 'Montgomery', 'Cornelius', 'Ignatius', 'Horatio', 'Winifred', 'Gertrude', 'Mildred',
+      'Agatha', 'Cecily', 'Humphrey', 'Algernon', 'Ebenezer', 'Clarence', 'Ambrose', 'Mortimer', 'Prudence', 'Hortense', 'Euphemia', 'Ottoline',
+      'Fitzwilliam', 'Wilberforce', 'Peregrine', 'Jemima', 'Bertram', 'Cuthbert', 'Ferdinand', 'Gwendolyn', 'Lavinia', 'Marmaduke', 'Phineas',
+      'Septimus', 'Thaddeus', 'Wilhelmina', 'Zebedee', 'Godfrey', 'Lancelot', 'Philomena', 'Cedric', 'Tarquin', 'Araminta', 'Hamish'],
+    silly: ['Wobbles', 'Snuffles', 'Bumble', 'Fizz', 'Noodle', 'Pickles', 'Biscuit', 'Crumpet', 'Muffin', 'Pudding', 'Waffles', 'Sprout', 'Bubbles',
+      'Twinkle', 'Sprinkles', 'Doodle', 'Tumble', 'Pip', 'Squiggle', 'Wiggles', 'Fuzzball', 'Gumdrop', 'Marmalade', 'Custard', 'Toffee', 'Dumpling',
+      'Nibbles', 'Puddle', 'Sniffles', 'Hiccup', 'Flapjack', 'Snickerdoodle', 'Crumble', 'Fluff', 'Grumbles', 'Mumbles', 'Tickles', 'Bobble',
+      'Mopsy', 'Bonkers', 'Kerfuffle', 'Hullabaloo', 'Razzmatazz', 'Whoopsie', 'Fiddlesticks', 'Thingamajig', 'Whatsit', 'Gizmo', 'Ziggy',
+      'Sausage', 'Turnip', 'Parsnip', 'Pumpernickel', 'Nutmeg', 'Mochi', 'Pretzel', 'Meatball', 'Nugget', 'Scramble', 'Wonky', 'Boop',
+      'Gobbledygook', 'Lollygag', 'Jingles', 'Bumbershoot', 'Skedaddle', 'Hobnob', 'Flumpet', 'Wibble'],
+    surname: ['Fluffington', 'Wobbleton', 'McSnuffles', 'von Sniffle', 'Snoot-Smythe', 'Biscuitworth', 'Puddlewick', 'Thistlewaite', 'Picklesby',
+      'Crumpetshire', 'Higginbottom', 'Tiddlywinks', 'Pennyfeather', 'Snodgrass', 'Muddlecombe', 'Buttonsworth', 'Wigglebottom', 'Knickerbocker',
+      'Farthingale', 'Muffinton', 'Noodleham', 'Ticklebury', 'Puddingstone', 'Bumbleforth', 'Wobblesworth', 'Snufflebury', 'Toffeeton',
+      'McWiggle', "O'Wobble", 'de la Fluff', 'Crumbleton', 'Fiddleford', 'Grumbleweed', 'Scrumpington', 'Twiddlethumbs', 'Fuzzlewick',
+      'Bobbington', 'Sprocketsworth', 'Custardson', 'Pottersby', 'Wimbleton', 'Higgledy-Piggledy'],
+    end: ['wump', 'snoot', 'kins', 'nose', 'paws', 'whiskers', 'toes', 'flump', 'puff', 'doodle', 'wocky', 'muncher', 'nibbler', 'snorkel',
+      'wiggler', 'gobbler', 'boodle', 'floof', 'trotter', 'tail', 'fluff', 'chops', 'bumble', 'hopper', 'sniffer', 'squeak', 'whistle', 'bottom'],
+    epithet: ['the Third', 'the Magnificent', 'the Unexpected', 'the Very Small', 'the Rather Large', 'the Ticklish', 'the Brave', 'the Mostly Harmless',
+      'the Bold', 'the Wise', 'the Fourteenth', 'the Peculiar', 'the Polite', 'the Unbelievable', 'the Extremely Real', 'of Puddle Lane',
+      'of Biscuit Hill', 'of the Bottom Drawer', 'of Muddy Meadow', 'of Crumpet Cove', 'the Snack Bandit', 'the Hiccup King', 'the Sock Collector',
+      'the Second Best', 'of Upper Wobbleshire', 'the Untidy'],
+  };
+  /** Four names for a creature, each made a different way: two from the child's own words (a
+   *  describing word and a thing word), two from his lists. At random, so there are always more. Each
+   *  is the name as the story says it: "the Fluffy Sockasaurus", "Sir Wobbles". */
   function nameIdeas(adjective, noun, rng) {
     rng = rng || Math.random;
-    const a = capWords(adjective), last = capWords(String(noun || 'Creature').split(' ').pop());
-    const stem = /[aeiouy]$/i.test(last) ? last.slice(0, -1) : last;
-    return [
-      `${a} ${stem}asaurus`,
-      `Great ${a} ${pick(['Wumpus', 'Snoot', 'Floof', 'Bumble', 'Gobbler'], rng)}`,
-      `${last}-${pick(['Snorkel', 'Muncher', 'Boodle', 'Wiggler', 'Nibbler'], rng)}`,
-    ].map(n => n.slice(0, 34));
+    const a = capWords(String(adjective || 'peculiar').split(' ')[0]), word = capWords(String(noun || 'creature').split(' ').pop());
+    const stem = /[aeiouy]$/i.test(word) ? word.slice(0, -1) : word;
+    const p = list => pick(NAMES[list], rng);
+    const mine = [
+      () => `the ${a} ${stem}asaurus`, () => `the Great ${a} ${p('silly')}`, () => `${p('posh')} the ${a}`, () => `the ${word}-${cap(p('end'))}`,
+      () => `${p('posh')} ${word}${p('end')}`, () => `the ${a} ${p('silly')}${p('end')}`, () => `${p('title')} ${a} ${p('surname')}`,
+    ];
+    const his = [
+      () => `${p('title')} ${p('silly')}`, () => `${p('title')} ${p('posh')} ${p('surname')}`, () => `${p('silly')} ${p('surname')}`,
+      () => `${p('silly')} ${p('epithet')}`, () => `${p('title')} ${p('silly')}-${p('silly')}`, () => `${p('posh')} ${p('silly')}${p('end')}`,
+    ];
+    const out = [];
+    const add = (ways, most) => {
+      for (const way of shuffle(ways, rng)) {
+        if (out.length >= most) return;
+        for (let tries = 0; tries < 8; tries++) {
+          const name = way().replace(/\s+/g, ' ').trim();
+          if (name.length >= 3 && name.length <= 34 && !out.includes(name)) { out.push(name); break; }
+        }
+      }
+    };
+    add(mine, 2);
+    add(his, 4);
+    return out;
   }
+  /** A name as the screen heard it said: letters, spaces, hyphens and apostrophes, every word with a
+   *  capital but a "the" in front; '' when nothing in it can be a name. */
+  function heardName(text) {
+    const words = String(text || '').replace(/[^\p{L}\s'’-]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 5);
+    const name = words.map((w, i) => (i === 0 && /^the$/i.test(w) ? 'the' : cap(w.toLowerCase()))).join(' ');
+    return name.replace(/^the$/, '').length >= 3 && name.length <= 34 ? name : '';
+  }
+  // the screen's own ear (a tablet's speech recognition), where it has one
+  const Hearing = (function () { try { return (typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition)) || null; } catch (e) { return null; } })();
   /** Out of a hundred: the words that were of the right kind at the first try (a word typed by the player counts as right). */
   function scoreOf(picks) {
     const counted = (picks || []).filter(p => p.counted !== false);
@@ -84,50 +142,111 @@ const Cryptid = (function () {
     return Math.round(100 * counted.filter(p => p.first).length / counted.length);
   }
 
-  // ---- what the professor says (every line a sentence: the recorded voice is at its best with sentences) ----
+  // ---- what the professor says (every line a sentence: the recorded voice is at its best with sentences).
+  // A list is many ways of saying one thing: a game takes them in a new order each time, and says
+  // none of them twice running (he used to say "splendid" a great deal). {x} is what was picked, {w} a
+  // word and {k} its kind.
   const SAYS = {
-    hello: 'Good day! I am Professor Sasquatch. No relation. Welcome to Cryptid Corner, where we study creatures nobody has ever proved are real. Yet.',
-    draw: 'Have you discovered a new creature? Splendid! Draw it for me, please. Every whisker.',
+    hello: ['Good day! I am Professor Sasquatch. No relation. Welcome to Cryptid Corner, where we study creatures nobody has ever proved are real. Yet.',
+      'Ah, there you are! Professor Sasquatch, at your service. No relation. Welcome back to Cryptid Corner.',
+      'What ho! Professor Sasquatch here. No relation, before you ask. Shall we discover something marvellous today?',
+      'Good heavens, a visitor! Professor Sasquatch. No relation. Do come in, and mind my feet. They are perfectly normal feet.',
+      'Greetings, my young assistant! Professor Sasquatch, no relation. The creatures of the world are waiting to be discovered.',
+      'Tally-ho! Welcome to Cryptid Corner. I am Professor Sasquatch. No relation whatsoever.'],
+    draw: ['Have you discovered a new creature? How thrilling! Draw it for me, please. Every whisker.',
+      'Quickly, before it wanders off! Draw it for me, please. Every whisker and every toe.',
+      'My pencil is sharpened and my spectacles are polished. Draw your creature for me, please.',
+      'A new discovery? By Jove! Draw it for me, please, exactly as you saw it.',
+      'Paper at the ready! Draw me your creature, please. Spots, stripes, the lot.',
+      'I say, what did you find? Draw it for me, please. Do not leave out a single nostril.'],
     empty: 'Hmm. I cannot see anything at all. Is it invisible? Draw it for me, please.',
     eyes: 'Where do its eyes go? Tap two times.',
-    drawn: ['Extraordinary! Science has never seen anything like it.', 'Good heavens! What a magnificent specimen.', 'Remarkable! I must sit down. On a perfectly normal-sized chair.'],
+    drawn: ['Extraordinary! Science has never seen anything like it.', 'Good heavens! What a magnificent specimen.',
+      'Remarkable! I must sit down. On a perfectly normal-sized chair.', 'By Jove! It is the find of the century.',
+      'Great Scott! I have goosebumps under my tweed.', 'Gadzooks! What a peculiar little beastie.', 'I say! Even my eyebrows are astonished.',
+      'Bless my bow tie! Look at it go.', 'Crumbs! The Royal Society will be green with envy.', 'Goodness gracious me. It is simply marvellous.',
+      'Oh, how utterly spiffing! I must write to my mother at once.', 'What ho! A brand new creature. How perfectly thrilling.',
+      'Jumping jellyfish! That is a first for science.', 'Golly! I have never been so excited. Not even at the library.'],
     where: 'Now then. Where did you discover it?',
     when: 'And when, precisely?',
     doing: 'What was it doing when you spotted it?',
-    heard: ['{x}! How splendid.', '{x}. How very curious.', '{x}! I knew it.', '{x}. Jolly good show.'],
-    name: 'Every discovery needs a name. What shall we call it?',
-    named: '{x}! Magnificent. I shall write it up for the Journal of Extremely Real Creatures.',
-    develop: 'Now I shall develop the photographs. In my darkroom. Which is definitely not a cave.',
-    waiting: ['Nearly there. Science takes a moment.', 'Am I Bigfoot? Certainly not. I am merely big-boned.', 'These are not big feet. These are sensible shoes.',
-      'Fur? This is a tweed jacket. Very fluffy tweed.', 'Sasquatch is my name. No relation, I assure you.', 'Developing, developing. Do not open the door.'],
-    notes: 'Here is my case file. And now, story time! Tap the book, and I shall read you the story.',
+    heard: ['{x}! Capital, capital.', '{x}. How perfectly curious.', '{x}! I knew it all along.', '{x}. Jolly good show.', '{x}! Marvellous. I shall write that down.',
+      '{x}? Good heavens. Do go on.', '{x}! Just as my cousin said.', '{x}. Most unusual, and most excellent.', '{x}! Simply ripping.',
+      '{x}. Noted, in my very best handwriting.', '{x}! Oh, how thrilling.', '{x}. Indubitably, my dear assistant.', '{x}! Top hole, top hole.',
+      '{x}. Rather fascinating, I must say.', '{x}! How very splendid.'],
+    praise: ['{w}! Capital. A fine {k}.', '{w}. Top hole! That is a {k}.', '{w}! Marvellous. Just the {k} I wanted.', '{w}. Spiffing! A {k}, and a jolly good one.',
+      '{w}! Bravo. What a {k}.', '{w}. Exquisite. A {k} of the highest quality.', '{w}! Smashing. Into the report it goes.',
+      '{w}. Jolly good. I shall underline it twice.', '{w}! A perfectly splendid {k}.', '{w}. Rather! A first-rate {k}.', '{w}! Wizard. That is precisely a {k}.',
+      '{w}. Delightful. My notebook is overjoyed.', '{w}! Corking. A {k} if ever I saw one.', '{w}. Superb. Even my cousin would agree.',
+      '{w}! Bang on. A {k} it is.', '{w}. Oh, I say! What a lovely {k}.'],
+    oops: ['Hmm.', 'Fiddlesticks.', 'Oh dear.', 'Not quite, old bean.', 'Balderdash! Well, nearly.', 'Close, but no crumpet.', 'Goodness, no.',
+      'Ah. Not that one.', 'Oh, bother.', 'Poppycock! A good try, though.', 'Dear me, no.', 'Hold your horses.'],
+    name: ['Every discovery needs a name. What shall we call it?', 'Now then, it needs a proper name. Something distinguished. Which one shall it be?',
+      'A creature without a name is like a teapot without tea. What shall we call it?'],
+    moreNames: ['Hmm, let me think. How about one of these?', 'Oh, I have more. Plenty more.', 'Righto. Some fresh names, hot from my notebook.',
+      'Not those? Then perhaps one of these.', 'My notebook is bursting with names. Try these.'],
+    named: ['{x}! Magnificent. I shall write it up for the Journal of Extremely Real Creatures.', '{x}! What a name. The Royal Society will be speechless.',
+      '{x}. Oh, I do like that. Very distinguished.', '{x}! Capital. I shall have it engraved on a small brass plaque.', '{x}. A noble name for a noble beast.',
+      '{x}! Bravo. My cousin will be ever so jealous. No relation.', '{x}. Splendiferous! That is a posh word for splendid.',
+      '{x}! I shall tell the newspapers at once.'],
+    develop: ['Now I shall develop the photographs. In my darkroom. Which is definitely not a cave.',
+      'To the darkroom! Which is definitely not a cave. Caves are for Bigfoot. No relation.',
+      'Now for the photographs. Do not mind the smell of wet fur in my darkroom. It is my tweed.',
+      'Into the darkroom we go. Lights off, please. Not that I can see in the dark. Ahem.'],
+    notes: ['Here is my case file. And now, story time! Tap the book, and I shall read you the story.',
+      'My case file, all typed up. Now, would you like a story? Tap the book.', 'There. The case file, signed and stamped. Story time next! Tap the book.',
+      'Case file complete. Now settle down, it is story time. Tap the book.'],
     notesAgain: 'Here is my case file. Would you like the story again? Tap the book.',
     notReady: 'I am still writing the story. Nearly there.',
-    begin: 'Sit comfortably, and I shall begin.',
-    end: 'And that is the end of the story.',
-    book: 'My casebook. Every creature ever discovered at Cryptid Corner.',
-    bookEmpty: 'My casebook is empty. Shocking! Let us discover something.',
+    begin: ['Sit comfortably, and I shall begin.', 'Ahem. Are you sitting comfortably? Then I shall begin.', 'Spectacles on. Tea poured. Here we go.',
+      'Gather round, gather round. Our story begins.', 'Once upon a time, which is how all the best case files begin.'],
+    end: ['And that is the end of the story.', 'The end. What a tale!', 'And that, my dear assistant, is the end.', 'The end. Bravo, my young assistant!',
+      'And so ends another true story. Mostly true.'],
+    cabinet: 'My filing cabinet. Every case file ever written at Cryptid Corner, each in its proper drawer.',
+    cabinetEmpty: 'My filing cabinet is empty. Shocking! Let us discover something.',
+    cabinetStuck: 'Drat. My filing cabinet is stuck. Try again in a moment, please.',
+    drawer: 'Ah, this drawer. Pick a case file, and we shall read it again.',
     sample: 'Good day. Professor Sasquatch. No relation.',
     own: 'Type your own word, and tap OK.',
     ownNo: 'Hmm. I do not know that word. Try another one, please.',
+    listening: 'I am all ears. Tell me its name!',
+    heardName: '{x}! Did I hear that right?',
+    heardNone: 'I did not quite catch that. Tap the microphone and say its name again.',
+    micOff: 'My ear trumpet does not work on this screen. Pick a name instead, please.',
+    nameNo: 'Hmm. That name is not quite right for my cabinet. Try another one, please.',
   };
+  /** His lines for one game: each kind in a new order, none again until all have been said, and never the same one twice running. */
+  function deckOf(rng) {
+    const decks = {}, last = {};
+    return kind => {
+      const all = SAYS[kind];
+      if (!Array.isArray(all)) return all;
+      if (!decks[kind] || !decks[kind].length) {
+        decks[kind] = shuffle(all, rng);
+        if (decks[kind].length > 1 && decks[kind][0] === last[kind]) decks[kind].push(decks[kind].shift());
+      }
+      last[kind] = decks[kind].shift();
+      return last[kind];
+    };
+  }
   /** What he asks for a word of this kind: the first time with what the kind is, the second time shorter. */
   function askFor(kind, again) {
     const k = KINDS[kind];
     return again ? `Another ${k.word}, please. ${k.hint}` : `Now I need a ${k.word}. ${cap(k.also)}: ${k.what}.`;
   }
-  /** What he says when a word of the wrong kind is picked. */
-  function notThat(word, got, want) {
-    return `Hmm. ${cap(word)} is a ${KINDS[got].word}, ${KINDS[got].also}. I need a ${KINDS[want].word}. ${KINDS[want].hint}`;
+  /** What he says when a word of the wrong kind is picked (`oops` is how he begins). */
+  function notThat(word, got, want, oops) {
+    return `${oops || 'Hmm.'} ${cap(word)} is a ${KINDS[got].word}, ${KINDS[got].also}. I need a ${KINDS[want].word}. ${KINDS[want].hint}`;
   }
-  const rightWord = (word, kind) => `${cap(word)}! A splendid ${KINDS[kind].word}.`;
+  /** What he says when a word of the right kind is picked (`how`, one of his ways of praising it). */
+  const rightWord = (word, kind, how) => (how || SAYS.praise[0]).replace('{w}', cap(word)).replace('{k}', KINDS[kind].word);
   const fill = (line, x) => line.replace('{x}', x);
 
   // ---- the voice: deeper than the other games, or this screen's British voice -----------------------
   const voiceMode = () => { try { return localStorage.getItem(VOICE) === 'british' ? 'british' : 'deep'; } catch (e) { return 'deep'; } };
   const setVoice = mode => { try { localStorage.setItem(VOICE, mode === 'british' ? 'british' : 'deep'); } catch (e) { /* this time only */ } };
   /** How he is to be said: the recorded voice slowed (and so lowered); the screen's own voice British and low. */
-  const voiceOf = extra => Object.assign({ lang: 'en-GB', deep: 0.84, pitch: 0.7, rate: 0.88, own: voiceMode() === 'british' }, extra || {});
+  const voiceOf = extra => Object.assign({ lang: 'en-GB', deep: 0.84, pitch: 0.62, rate: 0.86, own: voiceMode() === 'british' }, extra || {});
 
   // ---- the professor, drawn ---------------------------------------------------------------
   /** Professor Sasquatch: big, furry (it is a tweed jacket, he says), spectacles, a bow tie, a
@@ -1021,15 +1140,54 @@ const Cryptid = (function () {
     };
   }
 
-  // ---- the casebook: every discovery on this screen -----------------------------------------------
+  // ---- the cabinet: every case file, filed on the box ----------------------------------------------
+  // A case that cannot be sent (the box out of reach) waits on this screen, as the casebook kept
+  // them before there was a cabinet, and is sent the next time the professor is visited.
   function cases() { try { const all = JSON.parse(localStorage.getItem(KEEP) || '[]'); return Array.isArray(all) ? all.filter(x => x && typeof x === 'object' && Array.isArray(x.sentences)) : []; } catch (e) { return []; } }
-  /** Keep a discovery (newest first, so many and no more). Says the number it was given. */
+  /** Keep a discovery on this screen until it can be filed (newest first, so many and no more). Says the number it was given here. */
   function keepCase(entry) {
     const all = cases();
     const n = all.reduce((most, x) => Math.max(most, Number(x.n) || 0), 0) + 1;
     all.unshift(Object.assign({ n }, entry));
     try { localStorage.setItem(KEEP, JSON.stringify(all.slice(0, KEEP_MOST))); } catch (e) { /* kept for this visit only */ }
     return n;
+  }
+  /** A case file as it is sent to the cabinet: what it is made of, and nothing the page added. */
+  const plainCase = entry => {
+    const out = {};
+    ['name', 'child', 'place', 'when', 'doing', 'words', 'latin', 'intro', 'sentences', 'outro', 'food', 'talent', 'size', 'smell', 'call', 'danger',
+      'source', 'friend', 'at', 'drawing'].forEach(k => { if (entry[k] !== undefined && entry[k] !== null) out[k] = entry[k]; });
+    return out;
+  };
+  /** Send a case file to the cabinet: its number there; 0 when the box said no; null when it could not be asked. */
+  function sendCase(entry) {
+    return fetch('/api/cryptid/case', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(plainCase(entry)) })
+      .then(r => (r.ok ? r.json() : null)).then(said => (said && said.ok ? Number(said.n) || 0 : (said && said.error ? 0 : null))).catch(() => null);
+  }
+  /** File a new discovery: in the cabinet, or on this screen until it can be. Resolves with its number in the cabinet, or 0. */
+  function fileCase(entry) {
+    return sendCase(entry).then(n => { if (n) return n; if (n === null) keepCase(plainCase(entry)); return 0; });
+  }
+  let filing = null;
+  /** Send whatever waits on this screen (the oldest first). A case the box turned away is put aside, never lost. Resolves with how many were filed. */
+  function fileWaiting() {
+    if (filing) return filing;
+    const waiting = cases().reverse();
+    if (!waiting.length) return Promise.resolve(0);
+    filing = (async () => {
+      let filed = 0;
+      const still = [], aside = [];
+      for (const one of waiting) {
+        const n = await sendCase(one);
+        if (n) filed += 1; else if (n === 0) aside.push(one); else still.push(one);
+      }
+      try {
+        localStorage.setItem(KEEP, JSON.stringify(still.reverse()));
+        if (aside.length) { const old = JSON.parse(localStorage.getItem(REFUSED) || '[]'); localStorage.setItem(REFUSED, JSON.stringify((Array.isArray(old) ? old : []).concat(aside).slice(-KEEP_MOST))); }
+      } catch (e) { /* they wait until next time */ }
+      return filed;
+    })().finally(() => { filing = null; });
+    return filing;
   }
 
   // ==========================================================================
@@ -1043,7 +1201,9 @@ const Cryptid = (function () {
       const asks = asksFor(level);
       const answers = { place: '', when: '', doing: '', words: { adjective: [], verb: [], noun: [] }, name: '' };
       const picks = [];                                   // every word picked: { kind, word, first, counted }
-      const spoken = new Set();                           // the waiting lines said already this game
+      const line = deckOf();                              // his lines, never the same twice running
+      // what he will say at each step of this game, chosen now so that the voice can make it ahead
+      const plan = { hello: line('hello'), draw: line('draw'), drawn: line('drawn'), name: line('name'), develop: line('develop'), notes: line('notes'), begin: line('begin'), end: line('end') };
       let menu = null, sheetTool = null, reel = null, drawing = null, gone = false, talkN = 0, story = null, timers = [];
       const later = (fn, ms) => { const id = setTimeout(() => { if (!gone && ctx.alive()) fn(); }, ms); timers.push(id); return id; };
       this.stop = () => {
@@ -1064,25 +1224,24 @@ const Cryptid = (function () {
       const bubble = text => { const b = ctx.stage.querySelector('.qg-cc-bubble span'); if (b) b.textContent = text; };
       const steps = 1 + 3 + asks.length + 1;
       const head = n => ctx.head(n, steps, picks.filter(p => p.first && p.counted !== false).length);
-      ctx.ahead([SAYS.hello, SAYS.draw, SAYS.eyes, SAYS.where, SAYS.when, SAYS.doing, SAYS.name, SAYS.develop, SAYS.notes, SAYS.empty, SAYS.begin, SAYS.end].concat(SAYS.drawn, SAYS.waiting, Object.values(EVIDENCE),
+      ctx.ahead(Object.values(plan).concat([SAYS.eyes, SAYS.where, SAYS.when, SAYS.doing, SAYS.empty], Object.values(EVIDENCE),
         Object.keys(KINDS).flatMap(k => [askFor(k, false), askFor(k, true)])));
 
       const getMenu = () => (menu ? Promise.resolve(menu) : fetch('/api/cryptid/menu').then(r => r.json()).then(m => { menu = m; return m; }));
 
-      // ---- his first page: hello, the casebook, his voice ----
+      // ---- his first page: hello, the cabinet, his voice ----
       const hello = () => {
         clear();
-        const book = cases();
         ctx.stage.innerHTML = `
           <div class="qg-round qg-cc qg-cc-hello">
             <div class="qg-cc-title"><span aria-hidden="true">👣</span> Cryptid Corner</div>
-            <div class="qg-cc-hero">${professor('big')}<div class="qg-cc-bubble big"><span>${esc(SAYS.hello)}</span></div></div>
+            <div class="qg-cc-hero">${professor('big')}<div class="qg-cc-bubble big"><span>${esc(plan.hello)}</span></div></div>
             <div class="qg-cc-voice" role="group" aria-label="The professor's voice"><span>His voice:</span>
               <button type="button" data-voice="deep" class="${voiceMode() === 'deep' ? 'on' : ''}">🎩 Deep</button>
               <button type="button" data-voice="british" class="${voiceMode() === 'british' ? 'on' : ''}">🇬🇧 British</button></div>
             <div class="qg-foot">
               <button type="button" class="quiz-big" data-do="go">🔍 I found a new one!</button>
-              <button type="button" class="qg-again" data-do="book">📒 Casebook${book.length ? ` (${book.length})` : ''}</button>
+              <button type="button" class="qg-again" data-do="book">🗄️ The cabinet<span class="qg-cc-count"></span></button>
             </div>
           </div>`;
         ctx.stage.querySelectorAll('[data-voice]').forEach(b => b.addEventListener('click', () => {
@@ -1091,8 +1250,13 @@ const Cryptid = (function () {
           talk(SAYS.sample, { always: true });
         }));
         ctx.stage.querySelector('[data-do="go"]').addEventListener('click', () => { ctx.pop(); draw(); });
-        ctx.stage.querySelector('[data-do="book"]').addEventListener('click', () => { ctx.pop(); casebook(); });
-        talk(SAYS.hello);
+        ctx.stage.querySelector('[data-do="book"]').addEventListener('click', () => { ctx.pop(); cabinet(); });
+        talk(plan.hello);
+        // anything that waits on this screen is filed now, and the cabinet says how full it is
+        fileWaiting().then(() => fetch('/api/cryptid/cabinet')).then(r => r.json()).then(c => {
+          const count = ctx.stage.querySelector('.qg-cc-count');
+          if (count && c && c.total) count.textContent = ` (${c.total})`;
+        }).catch(() => { /* the button works all the same */ });
       };
 
       // ---- he asks for a drawing ----
@@ -1101,7 +1265,7 @@ const Cryptid = (function () {
         try { fetch('/api/cryptid/warm', { method: 'POST' }).catch(() => { /* he has his book */ }); } catch (e) { /* he has his book */ }   // (the story writer wakes while the child draws)
         ctx.stage.innerHTML = head(0) + `
           <div class="qg-round qg-cc qg-doodle qg-cc-draw">
-            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(SAYS.draw)}</span></div></div>
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(plan.draw)}</span></div></div>
             <div class="qg-doodle-sheet"><canvas class="qg-canvas" width="720" height="720" aria-label="The sheet to draw the creature on"></canvas></div>
             <div class="qg-doodle-tools">
               <div class="qg-crayons" role="group" aria-label="Crayons">${Doodle.CRAYONS.map((ink, i) => `<button type="button" class="${i ? '' : 'on'}" data-color="${ink}" style="--ink:${ink}" aria-label="Crayon ${i + 1}"></button>`).join('')}</div>
@@ -1138,9 +1302,8 @@ const Cryptid = (function () {
           drawing = Doodle.plain(tool.drawing());
           tool.alive('wiggle');
           ctx.sound(true);
-          const line = pick(SAYS.drawn);
-          bubble(line);
-          await talk(line);
+          bubble(plan.drawn);
+          await talk(plan.drawn);
           if (gone || tool !== sheetTool || !ctx.alive()) return;
           later(() => where(), 300);
         };
@@ -1160,7 +1323,7 @@ const Cryptid = (function () {
           tool.eyes(alive);
           root.querySelector('[data-do="noeyes"]').addEventListener('click', () => tool.noEyes());
         });
-        talk(SAYS.draw);
+        talk(plan.draw);
         getMenu().catch(() => null);                    // (the cards, ready for the next page)
       };
 
@@ -1181,9 +1344,9 @@ const Cryptid = (function () {
           ctx.stage.querySelectorAll('[data-key]').forEach(o => { if (o !== b) o.classList.add('dim'); });
           ctx.pop();
           chosen(item);
-          const line = fill(pick(SAYS.heard), item.label);
-          bubble(line);
-          await talk(line);
+          const said = fill(line('heard'), item.label);
+          bubble(said);
+          await talk(said);
           if (!gone && ctx.alive()) later(then, 250);
         }));
         talk(ask);
@@ -1202,6 +1365,7 @@ const Cryptid = (function () {
         const deck = cardsFor(kind, level, menu.words, used);
         const ask = askFor(kind, again);
         const own = level >= 8;
+        const how = line('praise');                     // how he will praise the right one, and begin about a wrong one
         ctx.stage.innerHTML = head(4 + i) + `
           <div class="qg-round qg-cc qg-cc-pick qg-cc-words">
             <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(ask)}</span></div></div>
@@ -1215,9 +1379,9 @@ const Cryptid = (function () {
           answers.words[kind].push(text);
           picks.push({ kind, word: text, first: !missed, counted });
           ctx.stage.querySelectorAll('.qg-cc-card').forEach(o => { if (!o.classList.contains('right')) o.classList.add('dim'); });
-          const line = rightWord(text, kind);
-          bubble(line);
-          await talk(line);
+          const said = rightWord(text, kind, how);
+          bubble(said);
+          await talk(said);
           if (!gone && ctx.alive()) later(() => word(i + 1), 250);
         };
         ctx.stage.querySelectorAll('[data-card]').forEach(b => b.addEventListener('click', () => {
@@ -1227,9 +1391,9 @@ const Cryptid = (function () {
           missed = true;
           b.classList.add('wrong');
           ctx.sound(false);
-          const line = notThat(card.word, card.kind, kind);
-          bubble(line);
-          talk(line);
+          const said = notThat(card.word, card.kind, kind, line('oops'));
+          bubble(said);
+          talk(said);
         }));
         const form = ctx.stage.querySelector('.qg-cc-own');
         const ownCard = ctx.stage.querySelector('[data-do="own"]');
@@ -1254,46 +1418,114 @@ const Cryptid = (function () {
         talk(ask);
       };
 
-      // ---- a name ----
+      // ---- a name: four of his, more at a tap, one of the player's own, or one said out loud ----
+      let deaf = false;                                   // this screen's ear was not allowed (it is not offered again this game)
       const naming = () => {
         clear();
-        const ideas = nameIdeas(answers.words.adjective[0], answers.words.noun[0]);
-        const own = level >= 8;
+        const own = level >= 8, ear = !!Hearing && !deaf;
+        const ICONS = ['🦕', '🐾', '🔭', '🎩'];
         ctx.stage.innerHTML = head(steps - 1) + `
           <div class="qg-round qg-cc qg-cc-pick qg-cc-names">
-            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(SAYS.name)}</span></div></div>
-            <div class="qg-cc-cards" style="--cols:1">${ideas.map((n, k) => `<button type="button" class="qg-cc-card name" data-name="${k}"><i aria-hidden="true">${['🦕', '🐾', '🔭'][k]}</i><b>The ${esc(n)}</b></button>`).join('')}
-              ${own ? '<button type="button" class="qg-cc-card name own" data-do="own"><i aria-hidden="true">✏️</i><b>A name of my own</b></button>' : ''}</div>
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(plan.name)}</span></div></div>
+            <div class="qg-cc-cards" style="--cols:1"></div>
+            <div class="qg-cc-name-more">
+              <button type="button" class="qg-cc-card more" data-do="more"><i aria-hidden="true">🎲</i><b>Other names</b></button>
+              ${ear ? '<button type="button" class="qg-cc-card more mic" data-do="mic"><i aria-hidden="true">🎤</i><b>Say a name</b></button>' : ''}
+              ${own ? '<button type="button" class="qg-cc-card more own" data-do="own"><i aria-hidden="true">✏️</i><b>My own</b></button>' : ''}
+            </div>
             <form class="qg-cc-own" hidden><input type="text" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Its name"><button type="submit" class="quiz-big">OK</button></form>
           </div>`;
-        let taken = false;
+        let taken = false, listening = false;
+        const list = ctx.stage.querySelector('.qg-cc-names .qg-cc-cards');
+        const deal = () => {                             // four names, new ones every time
+          const ideas = nameIdeas(answers.words.adjective[0], answers.words.noun[0]);
+          list.innerHTML = ideas.map((n, k) => `<button type="button" class="qg-cc-card name" data-name="${esc(n)}"><i aria-hidden="true">${ICONS[k % ICONS.length]}</i><b>${esc(cap(n))}</b></button>`).join('');
+          list.querySelectorAll('[data-name]').forEach(b => b.addEventListener('click', () => { if (taken || gone) return; b.classList.add('right'); named(b.dataset.name); }));
+        };
         const named = async name => {
           taken = true;
           answers.name = name;
-          const line = fill(SAYS.named, cap(name));
-          bubble(line);
+          const said = fill(line('named'), cap(name));
+          bubble(said);
           ctx.sound(true);
           const asked = write();
-          await talk(line);
+          await talk(said);
           if (!gone && ctx.alive()) darkroom(asked);
         };
-        ctx.stage.querySelectorAll('[data-name]').forEach(b => b.addEventListener('click', () => { if (taken || gone) return; b.classList.add('right'); named('the ' + ideas[Number(b.dataset.name)]); }));
+        /** A name the player gave (typed or said): looked at by the box first. */
+        const theirs = async given => {
+          let said = null;
+          try { said = await (await fetch('/api/cryptid/word', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: given }) })).json(); } catch (e) { said = null; }
+          return said && said.ok && said.name ? said.name : '';
+        };
+        deal();
+        ctx.stage.querySelector('[data-do="more"]').addEventListener('click', () => {
+          if (taken || gone || listening) return;
+          ctx.pop();
+          deal();
+          const said = line('moreNames');
+          bubble(said);
+          talk(said);
+        });
+        // a name said out loud: the screen's own ear hears it, the box looks at it, the player says yes
+        const mic = ctx.stage.querySelector('[data-do="mic"]');
+        if (mic) mic.addEventListener('click', async () => {
+          if (taken || gone || listening) return;
+          listening = true;
+          Speak.stop();
+          mic.classList.add('listening');
+          bubble('🎤 ' + SAYS.listening);
+          const heard = await listen(text => bubble('🎤 ' + text + '…'));
+          mic.classList.remove('listening');
+          listening = false;
+          if (taken || gone || !ctx.alive()) return;
+          if (heard === null) { deaf = true; mic.remove(); bubble(SAYS.micOff); talk(SAYS.micOff); return; }
+          const name = heardName(heard) ? await theirs(heardName(heard)) : '';
+          if (taken || gone) return;
+          if (!name) { const why = heard ? SAYS.nameNo : SAYS.heardNone; bubble(why); talk(why); return; }
+          list.innerHTML = `<div class="qg-cc-heard"><b>${esc(cap(name))}</b>
+            <span><button type="button" class="quiz-big" data-do="yes">✓ Yes!</button><button type="button" class="qg-again" data-do="again">🎤 Say it again</button></span></div>`;
+          list.querySelector('[data-do="yes"]').addEventListener('click', () => { if (!taken && !gone) named(name); });
+          list.querySelector('[data-do="again"]').addEventListener('click', () => { if (!taken && !gone) { deal(); mic.click(); } });
+          const ask = fill(SAYS.heardName, cap(name));
+          bubble(ask);
+          talk(ask);
+        });
         const form = ctx.stage.querySelector('.qg-cc-own'), ownCard = ctx.stage.querySelector('[data-do="own"]');
         if (ownCard) ownCard.addEventListener('click', () => { if (taken) return; form.hidden = false; form.querySelector('input').focus(); });
         form.addEventListener('submit', async event => {
           event.preventDefault();
           if (taken) return;
-          const typed = form.querySelector('input').value.trim();
-          let said = null;
-          try { said = await (await fetch('/api/cryptid/word', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: typed }) })).json(); } catch (e) { said = null; }
+          const name = await theirs(form.querySelector('input').value.trim());
           if (gone || taken) return;
-          if (!said || !said.ok || !said.name) { form.querySelector('input').value = ''; bubble(SAYS.ownNo); talk(SAYS.ownNo); return; }
+          if (!name) { form.querySelector('input').value = ''; bubble(SAYS.ownNo); talk(SAYS.ownNo); return; }
           if (ownCard) ownCard.classList.add('right');
           form.hidden = true;
-          named(said.name);
+          named(name);
         });
-        talk(SAYS.name);
+        talk(plan.name);
       };
+      /** Listen for a few seconds with the screen's own ear: what was heard ('' for nothing), or null when the ear is not allowed. */
+      const listen = partly => new Promise(resolve => {
+        let ear = null, over = false, best = '';
+        const end = text => { if (over) return; over = true; try { if (ear) ear.abort(); } catch (e) { /* it has stopped */ } resolve(text); };
+        try {
+          ear = new Hearing();
+          ear.lang = (navigator.language || 'en-US');
+          ear.interimResults = true;
+          ear.maxAlternatives = 1;
+          ear.continuous = false;
+          ear.onresult = event => {
+            const got = event.results[event.results.length - 1];
+            best = (got && got[0] && got[0].transcript) || best;
+            if (got && got.isFinal) end(best); else if (best) partly(best);
+          };
+          ear.onerror = event => end(event && /not-allowed|service-not-allowed|audio-capture/.test(event.error || '') ? null : best);
+          ear.onend = () => end(best);
+          ear.start();
+          later(() => end(best), 9000);
+        } catch (e) { end(null); }
+      });
 
       // ---- he writes it up (the server: cryptid.py) ----
       const write = () => {
@@ -1314,7 +1546,7 @@ const Cryptid = (function () {
         clear();
         ctx.stage.innerHTML = `
           <div class="qg-round qg-cc qg-cc-dark">
-            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(SAYS.develop)}</span></div></div>
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(plan.develop)}</span></div></div>
             <div class="qg-cc-tray"><canvas width="${W}" height="${H}" aria-label="A photograph coming up"></canvas></div>
             <div class="qg-cc-wait" aria-live="polite">Developing…</div>
           </div>`;
@@ -1328,14 +1560,14 @@ const Cryptid = (function () {
           Object.assign(entry, {
             name: story.name || answers.name, latin: story.latin || '', intro: story.intro || '', sentences: story.sentences || [], outro: story.outro || '',
             words: story.words || answers.words, food: story.food || '', talent: story.talent || '', source: story.source || '',
+            size: story.size || '', smell: story.smell || '', call: story.call || '', danger: story.danger || '',
           });
-          const keep = Object.assign({}, entry); delete keep.ready;
-          entry.n = keepCase(keep);
+          entry.filed = fileCase(entry).then(n => { if (n) entry.n = n; return n; });         // into the cabinet
           ctx.ahead([entry.intro].concat(entry.sentences, [entry.outro]).filter(Boolean));     // the voice makes his story's lines while the evidence is shown
           return entry;
         });
         const begun = Date.now();
-        await talk(SAYS.develop);
+        await talk(plan.develop);
         while (!gone && ctx.alive() && Date.now() - begun < 4500) await wait(300);
         if (gone || !ctx.alive()) return;
         evidence(entry, false);
@@ -1398,14 +1630,14 @@ const Cryptid = (function () {
       // ---- story time: he reads the child the story, page by page, from a storybook ----
       /** The pages of a story: its title, its sentences two to a page (one where a sentence is long), and its end. */
       const pagesOf = entry => {
-        const pages = [{ title: true, lines: [SAYS.begin, entry.intro].filter(Boolean) }];
+        const pages = [{ title: true, lines: [plan.begin, entry.intro].filter(Boolean) }];
         let page = [];
         (entry.sentences || []).forEach(line => {
           if (page.length && (page.length >= 2 || page[0].length + line.length > 170)) { pages.push({ lines: page }); page = []; }
           page.push(line);
         });
         if (page.length) pages.push({ lines: page });
-        pages.push({ end: true, lines: [entry.outro, SAYS.end].filter(Boolean) });
+        pages.push({ end: true, lines: [entry.outro, plan.end].filter(Boolean) });
         return pages;
       };
       const storyTime = (entry, fromBook) => {
@@ -1422,7 +1654,7 @@ const Cryptid = (function () {
             <div class="qg-foot qg-cc-controls">
               <button type="button" class="qg-again" data-do="pause">⏸ Pause</button>
               <button type="button" class="qg-again" data-do="again">↻ From the start</button>
-              <button type="button" class="quiz-big" data-do="done" hidden>${fromBook ? '📒 Casebook' : 'Finish ✓'}</button>
+              <button type="button" class="quiz-big" data-do="done" hidden>${fromBook ? '🗄️ Back to the drawer' : 'Finish ✓'}</button>
             </div>
           </div>`;
         const canvas = ctx.stage.querySelector('.qg-cc-pic canvas'), text = ctx.stage.querySelector('.qg-cc-page-text'), number = ctx.stage.querySelector('.qg-cc-page-no');
@@ -1469,7 +1701,7 @@ const Cryptid = (function () {
           if (paused) { round += 1; Speak.stop(); const p = ctx.stage.querySelector('.qg-cc-prof'); if (p) p.classList.remove('talking'); } else run();
         });
         ctx.stage.querySelector('[data-do="again"]').addEventListener('click', () => { at = 0; paused = false; pauseButton.textContent = '⏸ Pause'; round += 1; Speak.stop(); text.dataset.page = ''; run(); });
-        ctx.stage.querySelector('[data-do="done"]').addEventListener('click', () => { round += 1; Speak.stop(); ctx.pop(); if (fromBook) casebook(); else finish(); });
+        ctx.stage.querySelector('[data-do="done"]').addEventListener('click', () => { round += 1; Speak.stop(); ctx.pop(); if (fromBook) drawerAgain(); else finish(); });
         shown(0, 0);
         run();
       };
@@ -1483,21 +1715,22 @@ const Cryptid = (function () {
         const row = (what, value) => (value ? `<div><dt>${esc(what)}</dt><dd>${esc(value)}</dd></div>` : '');
         ctx.stage.innerHTML = `
           <div class="qg-round qg-cc qg-cc-notes-page">
-            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(SAYS.notes)}</span></div></div>
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(fromBook ? SAYS.notesAgain : plan.notes)}</span></div></div>
             <div class="qg-cc-notes">
               <div class="qg-cc-notes-head"><b>Case file No. ${esc(entry.n || '')}</b><span>Cryptid Corner</span></div>
               <div class="qg-cc-notes-body">
                 <dl>
                   ${row('Name', cap(entry.name))}${row('In Latin', entry.latin)}${row('Discovered by', entry.child || 'A young assistant')}
                   ${row('Spotted', [label('places', entry.place), label('times', entry.when)].filter(Boolean).join(', '))}${row('It was', label('doings', entry.doing))}
-                  ${row('Favourite food', entry.sentences ? entry.food : '…')}${row('Special talent', entry.sentences ? entry.talent : '…')}${row('Danger level', 'None whatsoever. Extremely huggable.')}
+                  ${row('Favourite food', entry.sentences ? entry.food : '…')}${row('Special talent', entry.sentences ? entry.talent : '…')}
+                  ${row('Size', entry.size)}${row('Smells of', entry.smell)}${row('Its call', entry.call)}${row('Danger level', entry.sentences ? (entry.danger || 'None whatsoever. Extremely huggable') : '…')}
                 </dl>
                 <canvas class="qg-cc-notes-pic" width="300" height="300" aria-label="${esc(cap(entry.name))}, alive"></canvas>
               </div>
             </div>
             <div class="qg-foot">
               <button type="button" class="quiz-big qg-cc-storytime" data-do="story" ${entry.sentences ? '' : 'disabled'}>📖 Story time!</button>
-              ${fromBook ? '<button type="button" class="qg-again" data-do="photos">📷 The photos</button><button type="button" class="qg-again" data-do="book">📒 Casebook</button><button type="button" class="qg-again" data-do="new">🔍 A new one</button>' : ''}
+              ${fromBook ? '<button type="button" class="qg-again" data-do="photos">📷 The photos</button><button type="button" class="qg-again" data-do="book">🗄️ The drawer</button><button type="button" class="qg-again" data-do="new">🔍 A new one</button>' : ''}
             </div>
           </div>`;
         const pic = ctx.stage.querySelector('.qg-cc-notes-pic'), pen = pic.getContext('2d'), began = Date.now(), fitted = fit(entry.drawing || { start: [], lines: [] });
@@ -1505,7 +1738,7 @@ const Cryptid = (function () {
         const loop = () => { if (gone || !document.body.contains(pic)) return; pen.clearRect(0, 0, 300, 300); Doodle.paint(pen, fitted, { at: [0, 0, 300], kind: doingOf.move || 'float', t: (Date.now() - began) / 1000, white: true }); requestAnimationFrame(loop); };
         loop();
         let moved = false;
-        const act = { story: () => storyTime(entry, fromBook), photos: () => evidence(entry, true), book: casebook, new: draw };
+        const act = { story: () => storyTime(entry, fromBook), photos: () => evidence(entry, true), book: drawerAgain, new: draw };
         ctx.stage.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => { if (b.disabled) return; moved = true; ctx.pop(); act[b.dataset.do](); }));
         const box = ctx.stage.querySelector('.qg-cc-notes');
         if (!entry.sentences) {                          // the story is still being written: he says so, and the book opens when it comes
@@ -1514,40 +1747,94 @@ const Cryptid = (function () {
           await entry.ready;
           if (gone || !ctx.alive() || !document.body.contains(box)) return;
           const rows = [...box.querySelectorAll('dl div')];
-          rows.forEach(r => { const dt = r.querySelector('dt').textContent; if (dt === 'Favourite food') r.querySelector('dd').textContent = entry.food; if (dt === 'Special talent') r.querySelector('dd').textContent = entry.talent; });
+          const now = { 'Favourite food': entry.food, 'Special talent': entry.talent, 'Danger level': entry.danger || 'None whatsoever. Extremely huggable' };
+          rows.forEach(r => { const dt = r.querySelector('dt').textContent; if (dt in now) r.querySelector('dd').textContent = now[dt]; });
           const latinRow = rows.find(r => r.querySelector('dt').textContent === 'In Latin');
           if (!latinRow && entry.latin) box.querySelector('dl div').insertAdjacentHTML('afterend', `<div><dt>In Latin</dt><dd>${esc(entry.latin)}</dd></div>`);
+          const dangerRow = rows.find(r => r.querySelector('dt').textContent === 'Danger level');
+          if (dangerRow) dangerRow.insertAdjacentHTML('beforebegin', [['Size', entry.size], ['Smells of', entry.smell], ['Its call', entry.call]].filter(r => r[1]).map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join(''));
+          if (entry.filed) await entry.filed;
+          const numbered = box.querySelector('.qg-cc-notes-head b');
+          if (numbered && entry.n && document.body.contains(box)) numbered.textContent = `Case file No. ${entry.n}`;
           const button = ctx.stage.querySelector('[data-do="story"]');
           if (button) button.disabled = false;
         }
-        const line = fromBook ? SAYS.notesAgain : SAYS.notes;
-        bubble(line);
-        await talk(line);
+        const said = fromBook ? SAYS.notesAgain : plan.notes;
+        bubble(said);
+        await talk(said);
         if (!fromBook) later(() => { if (!moved && document.body.contains(box)) { moved = true; storyTime(entry, fromBook); } }, 9000);    // nobody tapped the book: he begins
       };
 
-      // ---- the casebook ----
-      const casebook = () => {
+      // ---- the cabinet: a drawer for each discoverer, a folder for each case ----
+      let lastDrawer = { who: '*', page: 0 };
+      const drawerName = who => (who === '*' ? 'Everybody' : (who || 'Young assistants'));
+      const cabinet = async () => {
         clear();
-        const all = cases();
         ctx.stage.innerHTML = `
-          <div class="qg-round qg-cc qg-cc-book">
-            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(all.length ? SAYS.book : SAYS.bookEmpty)}</span></div></div>
-            <div class="qg-cc-cases">${all.slice(0, 8).map((x, i) => `<button type="button" class="qg-cc-case" data-case="${i}"><canvas width="160" height="160"></canvas><b>${esc(cap(x.name))}</b><small>${esc(x.child || 'A young assistant')}</small></button>`).join('')}</div>
+          <div class="qg-round qg-cc qg-cc-cabinet">
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(SAYS.cabinet)}</span></div></div>
+            <div class="qg-cc-drawers" aria-live="polite"><div class="qg-cc-wait">Opening the cabinet…</div></div>
             <div class="qg-foot"><button type="button" class="qg-again" data-do="back">‹ Back</button><button type="button" class="quiz-big" data-do="new">🔍 I found a new one!</button></div>
           </div>`;
-        ctx.stage.querySelectorAll('.qg-cc-case canvas').forEach((small, i) => { try { Doodle.paint(small.getContext('2d'), fit(all[i].drawing || { start: [], lines: [] }), { at: [0, 0, 160], t: 0 }); } catch (e) { /* a case without its picture */ } });
-        ctx.stage.querySelectorAll('[data-case]').forEach(b => b.addEventListener('click', () => { ctx.pop(); getMenu().catch(() => null).then(() => caseFile(all[Number(b.dataset.case)], true)); }));
         ctx.stage.querySelector('[data-do="back"]').addEventListener('click', () => { ctx.pop(); hello(); });
         ctx.stage.querySelector('[data-do="new"]').addEventListener('click', () => { ctx.pop(); draw(); });
-        talk(all.length ? SAYS.book : SAYS.bookEmpty);
+        const box = ctx.stage.querySelector('.qg-cc-drawers');
+        let got = null;
+        try { await fileWaiting(); got = await (await fetch('/api/cryptid/cabinet')).json(); } catch (e) { got = null; }
+        if (gone || !document.body.contains(box)) return;
+        if (!got || !Array.isArray(got.drawers)) { box.innerHTML = ''; bubble(SAYS.cabinetStuck); talk(SAYS.cabinetStuck); return; }
+        const drawers = got.total ? [{ who: '*', count: got.total }].concat(got.drawers.map(d => ({ who: d.name, count: d.count }))) : [];
+        box.innerHTML = drawers.length ? drawers.map((d, i) => `<button type="button" class="qg-cc-drawer" data-drawer="${i}">
+            <span class="qg-cc-label"><b>${esc(drawerName(d.who))}</b><small>${d.count === 1 ? '1 case file' : d.count + ' case files'}</small></span><i class="qg-cc-handle" aria-hidden="true"></i></button>`).join('')
+          : '<div class="qg-cc-drawer empty"><span class="qg-cc-label"><b>Empty</b><small>Not a single case file</small></span><i class="qg-cc-handle" aria-hidden="true"></i></div>';
+        box.querySelectorAll('[data-drawer]').forEach(b => b.addEventListener('click', () => { ctx.pop(); drawer(drawers[Number(b.dataset.drawer)].who, 0); }));
+        const said = got.total ? SAYS.cabinet : SAYS.cabinetEmpty;
+        bubble(said);
+        talk(said);
       };
+      const drawer = async (who, page) => {
+        clear();
+        lastDrawer = { who, page };
+        ctx.stage.innerHTML = `
+          <div class="qg-round qg-cc qg-cc-book">
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(SAYS.drawer)}</span></div></div>
+            <div class="qg-cc-drawer-name"><b>🗂️ ${esc(drawerName(who))}</b><small></small></div>
+            <div class="qg-cc-cases"></div>
+            <div class="qg-foot"><button type="button" class="qg-again" data-do="cabinet">‹ The cabinet</button><button type="button" class="qg-again" data-do="prev" disabled>‹ Newer</button><button type="button" class="qg-again" data-do="next" disabled>Older ›</button></div>
+          </div>`;
+        ctx.stage.querySelector('[data-do="cabinet"]').addEventListener('click', () => { ctx.pop(); cabinet(); });
+        const shelf = ctx.stage.querySelector('.qg-cc-cases');
+        let got = null;
+        try { got = await (await fetch(`/api/cryptid/cases?who=${encodeURIComponent(who)}&page=${page}&per=${PER}`)).json(); } catch (e) { got = null; }
+        if (gone || !document.body.contains(shelf)) return;
+        if (!got || !Array.isArray(got.cases)) { bubble(SAYS.cabinetStuck); talk(SAYS.cabinetStuck); return; }
+        const pages = Math.max(1, Math.ceil(got.total / got.per));
+        lastDrawer.page = got.page;
+        ctx.stage.querySelector('.qg-cc-drawer-name small').textContent = pages > 1 ? `Page ${got.page + 1} of ${pages}` : '';
+        const day = at => { try { return new Date(at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); } catch (e) { return ''; } };
+        shelf.innerHTML = got.cases.map((x, i) => `<button type="button" class="qg-cc-case" data-case="${i}"><canvas width="160" height="160"></canvas><b>${esc(cap(x.name))}</b>
+            <small>No. ${esc(x.n)} · ${esc(day(x.found))}${who === '*' ? ' · ' + esc(x.child || 'a young assistant') : ''}</small></button>`).join('');
+        shelf.querySelectorAll('.qg-cc-case canvas').forEach((small, i) => { try { Doodle.paint(small.getContext('2d'), fit(got.cases[i].drawing || { start: [], lines: [] }), { at: [0, 0, 160], t: 0, white: true }); } catch (e) { /* a case without its picture */ } });
+        shelf.querySelectorAll('[data-case]').forEach(b => b.addEventListener('click', () => {
+          ctx.pop();
+          const one = Object.assign({}, got.cases[Number(b.dataset.case)]);
+          one.at = one.found * 1000;
+          getMenu().catch(() => null).then(() => caseFile(one, true));
+        }));
+        const prev = ctx.stage.querySelector('[data-do="prev"]'), next = ctx.stage.querySelector('[data-do="next"]');
+        prev.disabled = got.page <= 0;
+        next.disabled = got.page >= pages - 1;
+        prev.addEventListener('click', () => { if (!prev.disabled) { ctx.pop(); drawer(who, got.page - 1); } });
+        next.addEventListener('click', () => { if (!next.disabled) { ctx.pop(); drawer(who, got.page + 1); } });
+        talk(SAYS.drawer);
+      };
+      const drawerAgain = () => drawer(lastDrawer.who, lastDrawer.page);
 
       getMenu().catch(() => null);
       hello();
     },
   });
 
-  return { an, cap, capWords, KINDS, SAYS, EVIDENCE, asksFor, tierFor, cardsFor, nameIdeas, scoreOf, askFor, notThat, rightWord, voiceOf, fit, STYLES, stylesFor, SKIES, CLOCK, PLACES: Object.keys(PLACES).filter(k => !/Front$/.test(k)), EXTRAS: Object.keys(EXTRAS), cases, keepCase, professor, KEEP, KEEP_MOST, deal, HAND, _film: film };
+  return { an, cap, capWords, KINDS, SAYS, EVIDENCE, NAMES, asksFor, tierFor, cardsFor, nameIdeas, heardName, deckOf, scoreOf, askFor, notThat, rightWord, voiceOf, fit, STYLES, stylesFor, SKIES, CLOCK, PLACES: Object.keys(PLACES).filter(k => !/Front$/.test(k)), EXTRAS: Object.keys(EXTRAS), cases, keepCase, plainCase, fileCase, fileWaiting, professor, KEEP, KEEP_MOST, REFUSED, deal, HAND, _film: film };
 })();
 window.Cryptid = Cryptid;

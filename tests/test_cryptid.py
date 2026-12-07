@@ -288,6 +288,18 @@ def test_the_book_s_story_has_the_professor_s_lines_around_it():
     whole = " ".join(told["sentences"])
     assert told["food"] in whole and told["talent"] in whole and told["sentences"][-1] == "Then it waved goodbye and tiptoed home for tea."
     assert all(len(line) <= 220 for line in C.OUTROS) and all(not C._blocked(x) for x in C.FOODS + C.TALENTS + C.OUTROS)
+    # the rest of his case file: a size, a smell, its call and a danger level, each from his own lists
+    assert told["size"] in C.SIZES and told["smell"] in C.SMELLS and told["call"] in C.CALLS and told["danger"] in C.DANGERS
+
+
+def test_the_case_file_s_other_rows_are_many_kind_and_short():
+    for rows in (C.SIZES, C.SMELLS, C.CALLS, C.DANGERS):
+        assert len(rows) >= 20 and len(set(rows)) == len(rows)
+        assert all(0 < len(x) <= 60 and not C._blocked(x) and x == x.strip() and "<" not in x for x in rows), rows
+    assert all(not x.endswith(".") for x in C.SIZES + C.SMELLS + C.DANGERS)       # a row of a form, not a sentence
+    assert len(C.OUTROS) >= 20 and sum("splendid" in x.lower() for x in C.OUTROS) <= 1     # he says other posh words too
+    seen = {C.book(asked(), random.Random(n))["danger"] for n in range(60)}
+    assert len(seen) >= 12                                                      # every case file a little different
 
 
 def test_the_case_file_is_in_the_story_once():
@@ -364,7 +376,8 @@ def test_the_model_s_story_is_told_when_it_passes_the_check():
     assert url == "http://engine.test/v1/chat/completions" and sent["model"] == "a-story-model" and timeout == C.DEADLINE
     assert sent["messages"][0]["content"] == C.PROMPT and "Kid 1" in sent["messages"][1]["content"]
     assert "Describing words: fluffy, grumpy." in sent["messages"][1]["content"] and sent["messages"][1]["content"].endswith("Case file:")
-    assert set(told) == {"name", "latin", "words", "swapped", "intro", "sentences", "outro", "food", "talent", "source", "why", "took"}
+    assert set(told) == {"name", "latin", "words", "swapped", "intro", "sentences", "outro", "food", "talent", "size", "smell", "call", "danger",
+                         "source", "why", "took"}
 
 
 def test_the_book_takes_over_when_the_model_cannot_be_used():
@@ -556,3 +569,81 @@ def test_every_place_under_every_sky_is_drawn_in_every_photograph_and_every_hand
     assert told["hands"]["places"]["most"] == 12 and told["hands"]["times"]["most"] == 9 and told["hands"]["doings"]["most"] == 12
     assert told["empty"] == 0 and told["short"] == 3
 
+
+# ---- the cabinet: every case file, kept on the box --------------------------------------------------
+
+DRAWN = {"start": [], "lines": [{"color": "#ffffff", "width": 2.6, "pts": [[10, 10], [50, 50], [70, 20]]}], "eyes": [[20, 20], [30, 20]],
+         "parts": [{"kind": "arm", "at": [40, 50], "to": [20, 70], "color": "#ff5a5f"}]}
+NOW = 1796600000.0                                                              # (a moment in December 2026)
+
+
+def a_case(**over):
+    told = C.book(asked(), random.Random(5))
+    told.update({"child": "Kid 1", "place": "forest", "when": "sunrise", "doing": "dancing", "at": (NOW - 60) * 1000, "drawing": DRAWN,
+                 "friend": "", "n": 7, "ready": {}, "words": {"adjective": ["fluffy", "grumpy"], "verb": ["hop", "giggle"], "noun": ["sock", "teapot"]}})
+    told.update(over)
+    return told
+
+
+def test_a_case_file_is_made_plain_for_the_cabinet():
+    kept = C.kept_case(a_case(), now=NOW)
+    assert set(kept) == {"name", "child", "place", "when", "doing", "words", "latin", "intro", "sentences", "outro", "food", "talent",
+                         "size", "smell", "call", "danger", "source", "friend", "found", "drawing"}        # nothing else (not its number, not the page's own)
+    assert kept["name"] == "the Fluffy Sockasaurus" and kept["child"] == "Kid 1" and kept["found"] == NOW - 60 and kept["source"] == "book"
+    assert kept["drawing"]["lines"][0]["pts"] == [[10.0, 10.0], [50.0, 50.0], [70.0, 20.0]] and kept["drawing"]["eyes"] == [[20.0, 20.0], [30.0, 20.0]]
+    assert C.kept_case(a_case(child="", friend="bigfoot"), now=NOW)["friend"] == "bigfoot"
+    assert C.kept_case(a_case(words={"adjective": ["wibbly"], "verb": ["zoom"], "noun": ["kazoo"]}), now=NOW)["words"]["noun"] == ["kazoo"]   # words a child typed
+    # when it was found: the page's milliseconds, or now when that cannot be a discovery
+    for at in (None, "soon", float("nan"), 0, (NOW + 2 * 86400) * 1000):
+        assert C.kept_case(a_case(at=at), now=NOW)["found"] == NOW, at
+    # a drawing that is not one: the case is kept, without its picture
+    assert C.kept_case(a_case(drawing={"lines": "x"}), now=NOW)["drawing"] == {"start": [], "lines": [], "eyes": [], "parts": []}
+    long = a_case()["sentences"] + ["It hummed."] * 20
+    for bad in (None, [], "a case", a_case(name="the Scary Beast"), a_case(name=""), a_case(place="volcano"), a_case(when=None), a_case(doing=7),
+                a_case(child="Kid <1>"), a_case(child="guest"), a_case(child=3), a_case(words=None), a_case(words={"adjective": ["fluffy"], "verb": ["hop"]}),
+                a_case(words={"adjective": ["stupid"], "verb": ["hop"], "noun": ["sock"]}), a_case(sentences=[]), a_case(sentences=long),
+                a_case(sentences=["It was dead good."]), a_case(sentences=["It was <b>fluffy</b>."]), a_case(sentences=["x" * 221]), a_case(sentences=[7]),
+                a_case(outro="Then it screamed."), a_case(food="poison pie"), a_case(danger="Very scary"), a_case(latin="Fluffius <i>"),
+                a_case(latin="x" * 61), a_case(source="internet"), a_case(friend="Big Foot"), a_case(friend=["bigfoot"])):
+        assert C.kept_case(bad, now=NOW) is None, bad if not isinstance(bad, dict) else {k: bad[k] for k in bad if k != "drawing"}
+
+
+def test_the_cabinet_files_each_case_once_and_hands_them_back_a_page_at_a_time(tmp_path, monkeypatch):
+    from database import Database
+    db = Database(str(tmp_path / "skydex.db"))
+    assert db.cryptid_drawers() == [] and db.cryptid_cases() == {"total": 0, "page": 0, "per": 8, "cases": []} and db.cryptid_counts() == {}
+    first = db.cryptid_file(C.kept_case(a_case(), now=NOW))
+    assert db.cryptid_file(C.kept_case(a_case(), now=NOW)) == first              # sent again (a screen that could not reach the box): filed once
+    for n in range(10):
+        db.cryptid_file(C.kept_case(a_case(name=f"the Wobbly Number{'abcdefghij'[n]}", at=(NOW - 50 + n) * 1000, friend="nessie" if n % 4 == 0 else ""), now=NOW))
+    db.cryptid_file(C.kept_case(a_case(child="", name="Sir Wobbles", at=(NOW - 3600) * 1000, friend="bigfoot"), now=NOW))
+    drawers = {d["name"]: d for d in db.cryptid_drawers()}
+    assert drawers["Kid 1"]["count"] == 11 and drawers[""]["count"] == 1 and drawers["Kid 1"]["last"] == NOW - 41
+    page = db.cryptid_cases(None, 0, 4)
+    assert page["total"] == 12 and page["per"] == 4 and [c["name"] for c in page["cases"]] == ["the Wobbly Numberj", "the Wobbly Numberi", "the Wobbly Numberh", "the Wobbly Numberg"]
+    assert page["cases"][0]["n"] > first and page["cases"][0]["sentences"] and page["cases"][0]["drawing"]["eyes"]
+    last = db.cryptid_cases(None, 99, 4)
+    assert last["page"] == 2 and [c["name"] for c in last["cases"]][-1] == "Sir Wobbles"        # (a page past the end is the last page)
+    assert [c["name"] for c in db.cryptid_cases("", 0, 8)["cases"]] == ["Sir Wobbles"] and db.cryptid_cases("Kid 2")["total"] == 0
+    assert db.cryptid_counts() == {"Kid 1": {"cases": 11, "friends": 1}, "": {"cases": 1, "friends": 1}}
+    assert db.cryptid_cases(None, 0, 500)["per"] == 24
+    monkeypatch.setattr(Database, "CRYPTID_MOST", 5)
+    db.cryptid_file(C.kept_case(a_case(name="Lady Fluffington"), now=NOW))
+    assert db.cryptid_cases(None, 0, 24)["total"] == 5                         # the newest are kept; the oldest made room
+
+
+def test_the_cabinet_s_routes_file_for_a_player_of_the_house_or_a_young_assistant(tmp_path, monkeypatch):
+    from database import Database
+    db = Database(str(tmp_path / "skydex.db"))
+    monkeypatch.setattr(api, "_db", db)
+    monkeypatch.setattr(api, "FAMILY", ["Grown-up", "Kid 1", "Kid 2", "Guest"])
+    file = lambda body: asyncio.run(api.api_cryptid_case(Request(body)))
+    made = file(a_case(at=None))
+    assert made["ok"] is True and file(a_case(at=None, name="the Grumpy Teapotasaurus"))["n"] == made["n"] + 1
+    assert file(a_case(child="Kid 2", at=None))["ok"] and file(a_case(child="", at=None))["ok"] and file(a_case(child="Kid 2", at=None, name="Lady Wibble"))["ok"]
+    bad = {"error": "bad request"}
+    assert file(a_case(child="Stranger")) == bad and file(a_case(place="volcano")) == bad and file(None) == bad and file(["x"]) == bad
+    cabinet = api.api_cryptid_cabinet()
+    assert cabinet["total"] == 5 and [(d["name"], d["count"]) for d in cabinet["drawers"]] == [("Kid 1", 2), ("Kid 2", 2), ("", 1)]   # the house's order, then the young assistants
+    assert api.api_cryptid_cases()["total"] == 5 and api.api_cryptid_cases(who="Kid 2", per=1)["cases"][0]["child"] == "Kid 2"
+    assert [c["child"] for c in api.api_cryptid_cases(who="")["cases"]] == [""] and api.api_cryptid_cases(who="Nobody")["total"] == 0

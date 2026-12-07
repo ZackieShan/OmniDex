@@ -2297,6 +2297,37 @@ async def api_cryptid_story(request: Request) -> Any:
     return await _outside("cryptid", _cryptid.write, asked)
 
 
+@app.post("/api/cryptid/case")
+async def api_cryptid_case(request: Request) -> Dict[str, Any]:
+    """A case file to file in the professor's cabinet (once its story has come): {"ok": true, "n": its
+    number}. Its discoverer is one of the household's players, or nobody in particular ('')."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    case = cryptid_module.kept_case(body)
+    if case is None or (case["child"] and case["child"] not in FAMILY):
+        return {"error": "bad request"}
+    return {"ok": True, "n": _db.cryptid_file(case)}
+
+
+@app.get("/api/cryptid/cabinet")
+def api_cryptid_cabinet() -> Dict[str, Any]:
+    """The cabinet's drawers, the household's players first in their own order, then the young
+    assistants ('' = nobody in particular): {total, drawers: [{name, count, last}]}."""
+    drawers = _db.cryptid_drawers()
+    order = {name: i for i, name in enumerate(FAMILY)}
+    drawers.sort(key=lambda d: (not d["name"], order.get(d["name"], len(order)), d["name"]))
+    return {"total": sum(d["count"] for d in drawers), "drawers": drawers}
+
+
+@app.get("/api/cryptid/cases")
+def api_cryptid_cases(who: str = "*", page: int = 0, per: int = 8) -> Dict[str, Any]:
+    """A page of case files from the cabinet, the most recently discovered first: everybody's
+    (who=*), or one drawer's (a player's name, or '' for the young assistants)."""
+    return _db.cryptid_cases(None if who == "*" else who[:40], page, per)
+
+
 @app.post("/api/doodle/keep")
 async def api_doodle_keep(request: Request) -> Dict[str, Any]:
     """A doodle that came alive, for the gallery: who drew it, what it is, and the lines it is made of."""

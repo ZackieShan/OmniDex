@@ -504,8 +504,20 @@ def test_cryptid_corner_says_everything_as_a_sentence_and_draws_every_place(game
     assert told["lines"]["count"] > 40 and told["lines"]["long"] == [] and told["lines"]["unended"] == [] and told["lines"]["short"] == []
     assert told["evidence"] is True                                             # a word of his on every kind of photograph
     assert told["an"] == ["an", "a", "an", "a", "an", "a", "an", "a", "a", "an"]
-    assert told["names"][0] == ["Fluffy Duckasaurus", "Great Fluffy Wumpus", "Duck-Snorkel"]        # the last word of a thing that is two words
-    assert told["names"][1][0] == "Enormous Bananasaurus" and all(len(n) <= 34 for names in told["names"] for n in names)
+    # four names, two from the child's own words (the last word of a thing that is two words), two from his lists
+    for names, own in zip(told["names"], (("Fluffy", "Duck"), ("Enormous", "Banana"), ("Magnificent", "Accordion"))):
+        assert len(names) == 4 and len(set(names)) == 4 and all(3 <= len(n) <= 34 for n in names), names
+        assert all(any(w in n for w in own) for n in names[:2]), names
+    import cryptid
+    many = told["manyNames"]
+    assert len(many) == 600 and len(set(many)) >= 400                                # a great many, and always more
+    assert [n for n in many if cryptid.creature_name(n) != n or cryptid._blocked(n)] == []   # every one a name the box keeps as it is
+    assert all(not cryptid._blocked(part) and not any(ch.isdigit() for ch in part) for part in told["nameParts"])
+    assert told["heard"] == ["the Fluffy Monster", "Sparkle Pants", "Bob", "", "", "Sir Wobbles Of The Swamp", "", ""]
+    deck, size = told["deck"]["got"], told["deck"]["size"]
+    assert size >= 12 and all(deck.count(x) == 3 for x in set(deck)) and len(set(deck)) == size        # every way once before any twice
+    assert all(a != b for a, b in zip(deck, deck[1:])) and told["deck"]["single"] == "Now then. Where did you discover it?"
+    assert told["plain"] == {"name": "the A", "sentences": ["One."], "at": 5, "child": ""}             # what a case is made of, nothing the page added
     assert told["scores"] == [100, 50, 100, 67]                                 # a word of the child's own counts as neither
     for styles in told["styles"]:
         assert styles[0] == "trailcam"
@@ -515,7 +527,7 @@ def test_cryptid_corner_says_everything_as_a_sentence_and_draws_every_place(game
     assert 18 <= low and high <= 82 and 24 <= top and bottom <= 88               # a drawing made to fit is in the middle of its sheet
     assert told["empty"] == {"start": [], "lines": [], "eyes": [], "parts": []}
     assert told["places"] == [] and told["skies"] == [] and told["moves"] == [] and told["extras"] == []   # every place drawn, every time a sky, every doing a way of moving
-    assert told["voice"] == {"lang": "en-GB", "deep": 0.84, "pitch": 0.7, "rate": 0.88, "own": False}
+    assert told["voice"] == {"lang": "en-GB", "deep": 0.84, "pitch": 0.62, "rate": 0.86, "own": False}
     assert told["voiceBritish"]["own"] is True and told["voiceBritish"]["patient"] is True
     assert told["kept"] == {"first": [1, 2], "count": 24, "newest": "x29", "numbers": 32, "spoiled": 0}
 
