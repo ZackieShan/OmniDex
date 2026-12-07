@@ -25,6 +25,19 @@ Ages, levels and what each player has practised are kept in the app's own databa
 machine it runs on (`profiles`, `skill_marks`), beside the names from `SKYDEX_FAMILY`. They are
 not in this repository and are sent nowhere.
 
+## The shelves
+
+Under the names the games are on shelves: **For you** (up to twelve games made for the
+player's level), **All games**, **Together** (the games for two, and for one to four), and one
+shelf for each subject. **All games** is every game on one page, a subject after another (its
+colour along the top of each tile), in the same order whoever plays, so a game is always where
+it was. Each tile is the game's picture, its name and a word or two: its level for this player,
+or who it is for. A game that waits for game time shows its lock on every shelf. On the wall a
+shelf is one screen: the other shelves cut their small print shorter where they would be taller
+than the glass; All games closes its tiles up instead, a step at a time (smaller pictures, one
+more tile across, then the word under the name goes and a waiting game keeps only its lock),
+until every game fits.
+
 ## The games
 
 Eight are made for learning, and get harder level by level:

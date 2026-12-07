@@ -59,6 +59,38 @@
 .qd-tiles.tight0 .qd-tile small { display: none; }
 .qd-tile.off { opacity: 0.6; }
 .qd-tile.off .qd-tile-level { background: #2a2f37; color: var(--text-dim); }
+/* All games: every game on one page, a subject after another (its colour along the top of each
+   tile), each tile its picture, its name and a word or two. On the wall it is one screen: where the
+   page is short the tiles close up, a step at a time (fitShelf() in quizdex.js: snug1 to snug5):
+   smaller pictures, then one more tile across, then the word or two under the name goes (a game
+   that waits for game time keeps its lock, in the corner), then smaller again. */
+#view-games .qd-tiles.all {
+  --min: 92px; --gap: 7px; --pad: 8px 4px 6px; --icon: 30px; --name: 13px;
+  grid-template-columns: repeat(auto-fill, minmax(var(--min), 1fr)); gap: var(--gap);
+}
+#view-games .qd-tiles.all.snug1 { --pad: 5px 3px 4px; --icon: 25px; }
+#view-games .qd-tiles.all.snug2 { --min: 80px; --pad: 5px 3px 4px; --icon: 24px; --name: 12.5px; }
+#view-games .qd-tiles.all.snug3 { --min: 80px; --pad: 5px 3px 4px; --icon: 23px; --name: 12px; }
+#view-games .qd-tiles.all.snug4 { --min: 70px; --gap: 4px; --pad: 4px 2px 3px; --icon: 21px; --name: 11.5px; }
+#view-games .qd-tiles.all.snug5 { --min: 62px; --gap: 3px; --pad: 3px 2px 3px; --icon: 18px; --name: 10.5px; }
+#view-games .qd-tile.mini {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-height: 0; padding: var(--pad); text-align: center; border-radius: 14px; border-top-width: 4px;
+}
+#view-games .qd-tile.mini .qd-tile-icon { font-size: var(--icon); line-height: 1.1; }
+#view-games .qd-tile.mini b {
+  font-size: var(--name); line-height: 1.15; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+#view-games .qd-tile.mini b.long { font-size: calc(var(--name) * 0.9); }
+#view-games .qd-tile.mini .qd-tile-level {
+  align-self: center; margin-top: auto; padding: 1px 6px; max-width: 100%;
+  font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#view-games .qd-tiles.all.snug3 .qd-tile-level, #view-games .qd-tiles.all.snug4 .qd-tile-level, #view-games .qd-tiles.all.snug5 .qd-tile-level { display: none; }
+#view-games .qd-tiles.all.snug3 .qd-tile.held::after, #view-games .qd-tiles.all.snug4 .qd-tile.held::after,
+#view-games .qd-tiles.all.snug5 .qd-tile.held::after { content: '🔒'; position: absolute; top: 2px; right: 3px; font-size: 11px; line-height: 1; }
+#view-games .qd-tiles.all.snug5 .qd-tile.mini { border-radius: 10px; border-top-width: 3px; }
 
 /* ---- a game being played: the hub goes, the game has the whole view ---- */
 #view-games.in-game .qd-header, #view-games.in-game .qd-hub { display: none; }

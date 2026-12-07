@@ -489,22 +489,30 @@ const QuizDex = (function () {
   const gained = minutes => (minutes === 1 ? '1 more minute' : minutes + ' more minutes') + ' of game time';
 
   // ---- the shelf of games ---------------------------------------------------------
+  /** Every game, a subject at a time (in the order of the subjects), each subject's games in the order
+   *  they are offered. The All games shelf keeps this order whoever plays: a game is always where it was. */
+  function everyGame() {
+    const order = Object.keys(SUBJECTS);
+    return order.flatMap(s => games.filter(g => g.subject === s)).concat(games.filter(g => !order.includes(g.subject)));
+  }
   function shelfGames() {
     // the games that are open come first; those that wait for game time after them
     const who = hubNames(), sorted = list => list.filter(g => !waits(g, who)).concat(list.filter(g => waits(g, who)));
+    if (shelf === 'all') return everyGame();
     if (shelf === 'two') return sorted(games.filter(g => g.two || g.party));
     if (shelf !== 'you') return sorted(games.filter(g => g.subject === shelf && !g.two));
     const mine = games.filter(g => fits(g) && !g.two);          // the games for two have a shelf of their own
     return sorted((mine.length ? mine : games.filter(g => !g.two)).slice(0, 12));      // (the same twelve either way: a game that waits is still seen)
   }
 
-  function tile(game) {
+  /** A game on the shelf. `small`: the All games shelf's tile, its picture, its name and a word or two. */
+  function tile(game, small) {
     const l = gameLevel(game), right = game.two || fits(game), held = waits(game, hubNames());
-    const note = held ? '🔒 needs game time' : (game.show ? 'to look at' : (game.two ? (game.alone ? '1 or 2 players' : '2 players, in turns') : (game.party ? '1 to 4 players' : (right ? 'Level ' + l : (l < game.min ? 'from level ' + game.min : 'up to level ' + game.max)))));
-    return `<button class="qd-tile s-${game.subject} ${right ? 'fits' : 'off'} ${game.two || game.party ? 'two' : ''} ${held ? 'held' : ''}" data-game="${game.id}">
+    const note = held ? (small ? '🔒 game time' : '🔒 needs game time') : (game.show ? 'to look at' : (game.two ? (game.alone ? (small ? '1–2 players' : '1 or 2 players') : (small ? '2 players' : '2 players, in turns')) : (game.party ? (small ? '1–4 players' : '1 to 4 players') : (right ? 'Level ' + l : (l < game.min ? (small ? 'from ' : 'from level ') + game.min : (small ? 'up to ' : 'up to level ') + game.max)))));
+    return `<button class="qd-tile ${small ? 'mini ' : ''}s-${game.subject} ${right ? 'fits' : 'off'} ${game.two || game.party ? 'two' : ''} ${held ? 'held' : ''}" data-game="${game.id}">
         <span class="qd-tile-icon" aria-hidden="true">${game.icon}</span>
-        <b>${_esc(game.title)}</b>
-        <small>${_esc(game.blurb)}</small>
+        <b${small && game.title.length >= 16 ? ' class="long"' : ''}>${_esc(game.title)}</b>
+        ${small ? '' : `<small>${_esc(game.blurb)}</small>`}
         <i class="qd-tile-level">${note}</i>
       </button>`;
   }
@@ -534,14 +542,15 @@ const QuizDex = (function () {
       aheadFor = guard.starMinutes();
       Speak.ahead([guard.SAYS.first, guard.SAYS.soon, guard.SAYS.over].concat([1, 2, 3].map(n => gained(n * aheadFor) + '.')));
     }
-    const shelves = [['you', '⭐', 'For you'], ['two', '🤝', 'Together']].concat(Object.keys(SUBJECTS).map(s => [s, SUBJECTS[s][0], SUBJECTS[s][1]]));
+    const shelves = [['you', '⭐', 'For you'], ['all', '🎮', 'All games'], ['two', '🤝', 'Together']].concat(Object.keys(SUBJECTS).map(s => [s, SUBJECTS[s][0], SUBJECTS[s][1]]));
+    const all = shelf === 'all';
     el.innerHTML = `
       <div class="qd-hub">${guard ? guard.line(hubNames()[0] || '') : ''}
         <div class="qd-whose"><span>Who is playing?</span>${cards.map(c =>
           `<button class="qd-chip ${c.name === _player ? 'on' : ''}" data-pick="${_esc(c.name)}" style="--mine:${colour(c)}"><span class="qd-av">${avatar(c)}</span>${_esc(c.name)}</button>`).join('')}</div>
         <div class="qd-shelves" role="tablist">${shelves.map(([key, icon, name]) =>
           `<button class="qd-shelf ${key === shelf ? 'on' : ''}" role="tab" aria-selected="${key === shelf}" data-shelf="${key}"><span aria-hidden="true">${icon}</span> ${_esc(name)}</button>`).join('')}</div>
-        <div class="qd-tiles">${shelfGames().map(tile).join('')}</div>
+        <div class="qd-tiles${all ? ' all' : ''}">${shelfGames().map(g => tile(g, all)).join('')}</div>
       </div>
       <div id="game-top" class="qd-top" hidden></div>
       <div id="game-stage"></div>`;
@@ -554,11 +563,13 @@ const QuizDex = (function () {
     if (padWanted) { padWanted = false; if (guard && guard.mode() === 'learn' && guard.shut()) drawPad(); }
   }
 
-  /** On the wall a shelf of games is one screen: where it is taller, the tiles' small print is cut to four lines, then three, then two, then left out. */
+  /** On the wall a shelf of games is one screen: where it is taller, the tiles' small print is cut to four lines, then three, then two, then left out.
+   *  All games has no small print: its tiles close up instead (smaller pictures, then the word or two under the name go). */
   function fitShelf(view, tiles) {
     if (!tiles || !document.documentElement.classList.contains('wall')) return;
-    for (const tight of ['', 'tight4', 'tight3', 'tight2', 'tight0']) {
-      tiles.className = 'qd-tiles' + (tight ? ' ' + tight : '');
+    const all = tiles.classList.contains('all');
+    for (const tight of all ? ['', 'snug1', 'snug2', 'snug3', 'snug4', 'snug5'] : ['', 'tight4', 'tight3', 'tight2', 'tight0']) {
+      tiles.className = 'qd-tiles' + (all ? ' all' : '') + (tight ? ' ' + tight : '');
       if (view.scrollHeight <= view.clientHeight + 1) break;
     }
   }
@@ -1191,6 +1202,8 @@ const QuizDex = (function () {
     levelNow: () => (now ? now.level : defaultLevel),
     COLOURS, SKILL_MOST,
     _games: games, _now: () => now, _stepTo: stepTo, _tiers: tiers, _gameLevel: gameLevel, _cards: () => cards,
+    /** The games a shelf shows, by id (for the tests). */
+    _shelf: key => { const was = shelf; shelf = key; try { return shelfGames().map(g => g.id); } finally { shelf = was; } },
     _colourKey: colourKey, _sidesFor: sidesFor, _skillOf: skillOf, _setSkill: setSkill,
   };
 })();

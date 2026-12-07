@@ -55,6 +55,7 @@ run(js('boardgames.js'));
   const bad = (what, detail) => out.errors.push(what + (detail === undefined ? '' : ': ' + JSON.stringify(detail)));
 
   out.games = QD._games.map(g => ({ id: g.id, subject: g.subject, min: g.min, max: g.max, steps: g.steps || null, classic: !!g.classic, two: !!g.two, solo: !!g.solo }));
+  out.allShelf = QD._shelf('all');                       // the All games shelf, in its order
 
   // ---- the games for two: what each level is handed ----
   const DG = globalThis.DuelGames;

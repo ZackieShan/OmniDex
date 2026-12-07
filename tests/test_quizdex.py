@@ -480,6 +480,19 @@ def test_which_games_are_learning_games(games):
         assert title in first["help"]                             # the page where it is switched on names what waits
 
 
+def test_the_all_games_shelf_has_every_game_once_a_subject_at_a_time(games):
+    """All games: every game there is, each once, a subject after another in the subjects' order
+    (the same order for every player, so that a game is always where it was)."""
+    shelf, every = games["allShelf"], {g["id"]: g for g in games["games"]}
+    assert sorted(shelf) == sorted(every) and len(shelf) == len(set(shelf)) == 37
+    subjects = [every[game]["subject"] for game in shelf]
+    assert subjects == sorted(subjects, key=list(quizdex.SUBJECTS).index)
+    script = (ROOT / "static" / "js" / "quizdex.js").read_text()
+    assert "['you', '⭐', 'For you'], ['all', '🎮', 'All games'], ['two', '🤝', 'Together']" in script     # next to For you
+    for step in ("'snug1'", "'snug5'"):
+        assert step in script                                     # on the wall it closes up until it fits
+
+
 def test_every_screen_is_told_whether_learning_games_come_first(tmp_path):
     import settings as settings_mod
     kept = settings_mod.Settings(path=tmp_path / "settings.json")

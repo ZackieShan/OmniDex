@@ -257,7 +257,7 @@ html.wall .qd-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 html.wall .qg-doodle-sheet, html.wall .qg-doodle .qg-bar { max-width: 420px; }
 html.wall .qg-doodle .qg-ask { margin: 2px 0 6px; }
 html.wall .qg-doodle-tools { margin-top: 8px; }
-/* seven shelves on one line: on the tablet the little pictures give way to the words */
+/* eight shelves on one line: on the tablet the little pictures give way to the words */
 @container (max-width: 700px) {
   html.wall .qd-shelves { flex-wrap: nowrap; }
   html.wall .qd-shelf { min-width: 0; padding: 0 6px; }
@@ -309,6 +309,10 @@ html.wall .qg-doodle-tools { margin-top: 8px; }
   html.wall .qd-times .h { font-size: 10.5px; }
   html.wall #view-qd-progress .dex-section-title { margin: 5px 0 4px; }
   html.wall .qd-facts { font-size: 13px; padding: 1px 0; }
+}
+/* the largest sizes: eight shelves' names in a row still fit */
+@container (max-width: 560px) {
+  html.wall .qd-shelf { font-size: 11.5px; padding: 0 1px; }
 }
 
 /* ---- what is playing: its own bar, in the ticker's row ----
