@@ -2392,6 +2392,13 @@ def api_cryptid_cases(who: str = "*", page: int = 0, per: int = 8) -> Dict[str, 
     return _db.cryptid_cases(None if who == "*" else who[:40], page, per)
 
 
+@app.get("/api/cryptid/friends")
+def api_cryptid_friends(who: str = "") -> Dict[str, Any]:
+    """The professor's friends who have walked into somebody's photographs (who saw each first, when,
+    how many times), and the ones this discoverer has met ('' = the young assistants)."""
+    return {"friends": _db.cryptid_friends(), "met": _db.cryptid_met(who[:40])}
+
+
 @app.post("/api/doodle/keep")
 async def api_doodle_keep(request: Request) -> Dict[str, Any]:
     """A doodle that came alive, for the gallery: who drew it, what it is, and the lines it is made of."""

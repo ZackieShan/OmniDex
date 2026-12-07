@@ -647,3 +647,20 @@ def test_the_cabinet_s_routes_file_for_a_player_of_the_house_or_a_young_assistan
     assert cabinet["total"] == 5 and [(d["name"], d["count"]) for d in cabinet["drawers"]] == [("Kid 1", 2), ("Kid 2", 2), ("", 1)]   # the house's order, then the young assistants
     assert api.api_cryptid_cases()["total"] == 5 and api.api_cryptid_cases(who="Kid 2", per=1)["cases"][0]["child"] == "Kid 2"
     assert [c["child"] for c in api.api_cryptid_cases(who="")["cases"]] == [""] and api.api_cryptid_cases(who="Nobody")["total"] == 0
+
+
+def test_the_cabinet_knows_which_of_his_friends_have_been_met_and_by_whom(tmp_path, monkeypatch):
+    from database import Database
+    db = Database(str(tmp_path / "skydex.db"))
+    monkeypatch.setattr(api, "_db", db)
+    assert api.api_cryptid_friends() == {"friends": [], "met": []}
+    for n, (child, friend) in enumerate((("Kid 1", "nessie"), ("Kid 2", "nessie"), ("Kid 2", "bigfoot"), ("", "yeti"), ("Kid 1", ""), ("Kid 2", "nessie"))):
+        db.cryptid_file(C.kept_case(a_case(child=child, friend=friend, name=f"the Wobbly Number{'abcdef'[n]}", at=(NOW - 600 + n) * 1000), now=NOW))
+    told = api.api_cryptid_friends(who="Kid 2")
+    assert told["friends"] == [{"friend": "nessie", "first": NOW - 600, "times": 3, "by": "Kid 1"}, {"friend": "bigfoot", "first": NOW - 598, "times": 1, "by": "Kid 2"},
+                               {"friend": "yeti", "first": NOW - 597, "times": 1, "by": ""}]
+    assert told["met"] == ["bigfoot", "nessie"] and api.api_cryptid_friends(who="Kid 1")["met"] == ["nessie"] and api.api_cryptid_friends(who="")["met"] == ["yeti"]
+    assert db.cryptid_counts()["Kid 2"] == {"cases": 3, "friends": 2}
+    # the badges count them: case files filed, and different friends met (QuizDex's badges.py)
+    kept = db.game_badge_rows("Kid 2")[1]
+    assert kept["cryptid_cases"] == 3 and kept["cryptid_friends"] == 2 and db.game_badge_rows("Kid 3")[1]["cryptid_cases"] == 0

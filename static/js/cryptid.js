@@ -20,6 +20,11 @@
  * in a drawer for whoever discovered it, and can be read again on any screen. A case that could not
  * be sent waits on this screen and is sent the next time the professor is visited.
  *
+ * Every so often (about one discovery in five, never more than six in a row without) a real cryptid,
+ * a friend of the professor's, walks into one of the photographs: he knows it personally, tells the
+ * child its history, it waves in the story, and it is noted in the case file. The friends are
+ * static/js/cryptidfriends.js; the cabinet has a drawer of those met, once the first one has been.
+ *
  * The score is how many of the words were of the right kind at the first try.
  */
 const Cryptid = (function () {
@@ -206,6 +211,7 @@ const Cryptid = (function () {
     cabinetEmpty: 'My filing cabinet is empty. Shocking! Let us discover something.',
     cabinetStuck: 'Drat. My filing cabinet is stuck. Try again in a moment, please.',
     drawer: 'Ah, this drawer. Pick a case file, and we shall read it again.',
+    friends: 'My dear old friends. Every one of them perfectly real. Tap one, and I shall tell you all about them.',
     sample: 'Good day. Professor Sasquatch. No relation.',
     own: 'Type your own word, and tap OK.',
     ownNo: 'Hmm. I do not know that word. Try another one, please.',
@@ -247,6 +253,30 @@ const Cryptid = (function () {
   const setVoice = mode => { try { localStorage.setItem(VOICE, mode === 'british' ? 'british' : 'deep'); } catch (e) { /* this time only */ } };
   /** How he is to be said: the recorded voice slowed (and so lowered); the screen's own voice British and low. */
   const voiceOf = extra => Object.assign({ lang: 'en-GB', deep: 0.84, pitch: 0.62, rate: 0.86, own: voiceMode() === 'british' }, extra || {});
+
+  // ---- his friends: every so often a real one walks into the photographs ------------------------
+  const VISIT = 'quiz_cryptid_visit', VISIT_ODDS = 0.2, VISIT_MOST = 6;
+  const Friends = () => { try { const F = window.CryptidFriends; return F && Array.isArray(F.LIST) && F.LIST.length ? F : null; } catch (e) { return null; } };
+  const friendOf = id => { const F = Friends(); if (!F || !id) return null; return (F.byId ? F.byId(id) : F.LIST.find(f => f.id === id)) || null; };
+  function sinceVisit() { try { return Math.max(0, Number(localStorage.getItem(VISIT)) || 0); } catch (e) { return 0; } }
+  function noteVisit(came) { try { localStorage.setItem(VISIT, String(came ? 0 : sinceVisit() + 1)); } catch (e) { /* this time only */ } }
+  /** Whether one of his friends walks into this discovery's photographs, and which (its id, '' for none): about one
+   *  discovery in five, and never more than six in a row without one; one this player has not met first, one at home in the place most. */
+  function visitFor(place, met, rng, since) {
+    const F = Friends();
+    rng = rng || Math.random;
+    if (!F || !(since >= VISIT_MOST || rng() < VISIT_ODDS)) return '';
+    const one = F.pick ? F.pick(rng, place, met || []) : pick(F.LIST, rng);
+    return String((one && (one.id || one)) || '');
+  }
+  /** A friend drawn into a picture: standing on (x, feet), so tall, moving with the time. `look`: 'silhouette' (a photograph's) or 'portrait'. */
+  function drawFriend(c, id, x, feet, tall, t, look) {
+    const F = Friends();
+    if (!F || !F.draw) return;
+    c.save();
+    try { F.draw(c, id, x, feet, tall, t, look || 'silhouette'); } catch (e) { /* a picture without its visitor */ }
+    c.restore();
+  }
 
   // ---- the professor, drawn ---------------------------------------------------------------
   /** Professor Sasquatch: big, furry (it is a tweed jacket, he says), spectacles, a bow tie, a
@@ -968,6 +998,8 @@ const Cryptid = (function () {
     const extra = EXTRAS[o.doing] || null;
     const moves = (window.Doodle && Doodle.MOVES) || {};
     let style = STYLES[0].id, variant = 0, began = Date.now(), frame = 0, gone = false, last = 0;
+    let caller = '', callerLook = 'silhouette', callerSince = 0;      // a friend of the professor's who has called in, in the background
+    const WATER = { lake: 0.68, beach: 0.62, bathtub: 0.64, ship: 0.6 };      // where a swimmer's waterline is, at the places with water (under the sea: on the sea floor)
 
     // the scene with the creature in it, at a moment
     function scenery(t, far) {
@@ -977,6 +1009,17 @@ const Cryptid = (function () {
       const size = far ? H * 0.24 : H * 0.8;
       const cx = far ? W * 0.7 : W * 0.5, base = far ? H * 0.66 : H * (o.place === 'bathtub' ? 0.84 : 0.9);
       const at = [cx - size / 2, base - size * 0.86, size];
+      if (caller) {                                    // behind the creature, a little further off, its height its own, getting about its own way
+        const one = friendOf(caller), tall = Math.max(0.25, Math.min(1.7, Number(one && one.size) || 1)), since = (Date.now() - callerSince) / 1000;
+        const ground = far ? H * 0.63 : H * (o.place === 'bathtub' ? 0.8 : 0.84), how = (one && one.moves) || 'walk';
+        let gx = far ? W * 0.3 : W * 0.21, gy = ground;
+        if (how === 'walk' || how === 'hop' || how === 'roll') gx += W * 0.06 * Math.sin(since * 0.45);
+        else if (how === 'swim') gy = WATER[o.place] && !far ? H * WATER[o.place] : ground;
+        else if (how === 'fly') { gy = H * (far ? 0.42 : 0.52) + 10 * Math.sin(since * 1.3); gx += W * 0.05 * Math.sin(since * 0.6); }
+        else if (how === 'hover') gy = ground - H * 0.04 - 6 * Math.sin(since * 1.6);
+        else if (how === 'drop') gy = far ? H * 0.5 : H * 0.56;      // hanging from its branch, up in the trees
+        drawFriend(p, caller, gx, gy, (far ? 0.17 : 0.4) * H * tall, t, callerLook);
+      }
       if (o.drawing && window.Doodle) {                // (a dark edge round every line: a white crayon shows against a daytime sky too)
         p.save(); p.shadowColor = 'rgba(0,0,0,0.6)'; p.shadowBlur = 5;
         Doodle.paint(p, o.drawing, { at, kind: o.move, t, free: true });
@@ -1135,6 +1178,8 @@ const Cryptid = (function () {
     return {
       /** The style, and (a storybook's page) which picture of the place: 0 wide, 1 close, 2 from the side; `banner` its title or its end. */
       show(id, which, banner) { style = id === 'storybook' || STYLES.some(x => x.id === id) ? id : STYLES[0].id; variant = which || 0; o.banner = banner || ''; },
+      /** One of his friends in the background ('' for nobody), as a photograph has it or in colour. */
+      calledIn(id, look) { if ((id || '') !== caller) callerSince = Date.now(); caller = id || ''; callerLook = look || 'silhouette'; },
       stop() { gone = true; cancelAnimationFrame(frame); },
       _style: () => style,
     };
@@ -1202,6 +1247,7 @@ const Cryptid = (function () {
       const answers = { place: '', when: '', doing: '', words: { adjective: [], verb: [], noun: [] }, name: '' };
       const picks = [];                                   // every word picked: { kind, word, first, counted }
       const line = deckOf();                              // his lines, never the same twice running
+      let metNow = Promise.resolve([]);                   // the friends of his this player has met (asked when a discovery begins)
       // what he will say at each step of this game, chosen now so that the voice can make it ahead
       const plan = { hello: line('hello'), draw: line('draw'), drawn: line('drawn'), name: line('name'), develop: line('develop'), notes: line('notes'), begin: line('begin'), end: line('end') };
       let menu = null, sheetTool = null, reel = null, drawing = null, gone = false, talkN = 0, story = null, timers = [];
@@ -1263,6 +1309,7 @@ const Cryptid = (function () {
       const draw = () => {
         clear();
         try { fetch('/api/cryptid/warm', { method: 'POST' }).catch(() => { /* he has his book */ }); } catch (e) { /* he has his book */ }   // (the story writer wakes while the child draws)
+        metNow = Friends() ? fetch('/api/cryptid/friends?who=' + encodeURIComponent(child)).then(r => r.json()).then(d => (Array.isArray(d.met) ? d.met : [])).catch(() => []) : Promise.resolve([]);
         ctx.stage.innerHTML = head(0) + `
           <div class="qg-round qg-cc qg-doodle qg-cc-draw">
             <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(plan.draw)}</span></div></div>
@@ -1448,6 +1495,13 @@ const Cryptid = (function () {
           const said = fill(line('named'), cap(name));
           bubble(said);
           ctx.sound(true);
+          // a friend of his may walk into the photographs (a secret until it does)
+          const met = await Promise.race([metNow, wait(500).then(() => [])]);
+          answers.friend = visitFor(answers.place, met, null, sinceVisit());
+          noteVisit(!!answers.friend);
+          const friend = friendOf(answers.friend);
+          answers.friendAgain = !!friend && met.includes(friend.id);      // met before: he says less
+          if (friend) ctx.ahead(Friends().says(friend.id, answers.friendAgain).concat([friend.cameo]));
           const asked = write();
           await talk(said);
           if (!gone && ctx.alive()) darkroom(asked);
@@ -1554,7 +1608,7 @@ const Cryptid = (function () {
         reel = film(ctx.stage.querySelector('.qg-cc-tray canvas'), { place: answers.place, when: answers.when, doing: answers.doing, move: doingOf.move || 'float', drawing: fit(drawing || { start: [], lines: [] }), name: answers.name });
         reel.show('sketch');
         // the case file, as far as it is known; the story is added when it comes, and the case kept then
-        const entry = { at: Date.now(), child, place: answers.place, when: answers.when, doing: answers.doing, words: answers.words, name: answers.name, drawing, sentences: null };
+        const entry = { at: Date.now(), child, place: answers.place, when: answers.when, doing: answers.doing, words: answers.words, name: answers.name, drawing, sentences: null, friend: answers.friend || '', friendAgain: !!answers.friendAgain };
         entry.ready = asked.then(story => {
           if (gone) return entry;
           Object.assign(entry, {
@@ -1562,6 +1616,8 @@ const Cryptid = (function () {
             words: story.words || answers.words, food: story.food || '', talent: story.talent || '', source: story.source || '',
             size: story.size || '', smell: story.smell || '', call: story.call || '', danger: story.danger || '',
           });
+          const friend = friendOf(entry.friend);             // it waves in the story too, just before the end
+          if (friend && friend.cameo && entry.sentences.length && !entry.sentences.includes(friend.cameo)) entry.sentences.splice(Math.max(1, entry.sentences.length - 1), 0, friend.cameo);
           entry.filed = fileCase(entry).then(n => { if (n) entry.n = n; return n; });         // into the cabinet
           ctx.ahead([entry.intro].concat(entry.sentences, [entry.outro]).filter(Boolean));     // the voice makes his story's lines while the evidence is shown
           return entry;
@@ -1597,10 +1653,13 @@ const Cryptid = (function () {
           date: `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}-${now.getFullYear()}`,
           labels: [(words.adjective || [])[0], (words.adjective || [])[1] ? `very ${(words.adjective || [])[1]}` : '', label('doings', entry.doing).toLowerCase()].filter(Boolean),
         });
-        let at = 0, paused = false, round = 0;
+        let at = 0, paused = false, round = 0, visited = false;
+        const friend = friendOf(entry.friend);
+        const visitAt = friend ? 1 + Math.floor(Math.random() * Math.min(6, looks.length - 2)) : -1;      // somewhere in the middle of the evidence
         const shown = i => {
           const look = looks[i];
           reel.show(look.id);
+          reel.calledIn(i === visitAt ? friend.id : '');
           tag.textContent = `📷 ${look.label} · ${i + 1} of ${looks.length}`;
           caption.textContent = EVIDENCE[look.id];
         };
@@ -1610,6 +1669,17 @@ const Cryptid = (function () {
             shown(at);
             await talk(EVIDENCE[looks[at].id]);
             if (gone || paused || mine !== round) return;
+            if (at === visitAt && !visited) {           // who is that in the background?
+              visited = true;
+              const again = !fromBook && !!entry.friendAgain, gasp = Friends().says(friend.id, again)[0] || friend.gasp;
+              caption.textContent = gasp;
+              ctx.sound(true);
+              await talk(gasp);
+              if (gone || paused || mine !== round) return;
+              await meet(friend, ctx.stage.querySelector('.qg-cc-show'), '', again);
+              if (gone || mine !== round) return;
+              reel.calledIn('');
+            }
             await wait(900);
             if (gone || paused || mine !== round) return;
             at += 1;
@@ -1626,6 +1696,39 @@ const Cryptid = (function () {
         shown(0);
         run();
       };
+
+      // ---- one of his friends: its card, read out by him ----
+      /** Show a friend's card over `where` and read it out; resolves when the player goes on (or, nobody tapping, a little after the end). */
+      const meet = (friend, where, back, again) => new Promise(resolve => {
+        if (!where || !friend) return resolve();
+        const lines = Friends().says(friend.id, !!again).slice(1);      // (his gasp has been said)
+        const card = document.createElement('div');
+        card.className = 'qg-cc-visit';
+        card.setAttribute('role', 'dialog');
+        card.innerHTML = `<div class="qg-cc-visit-card">
+            <div class="qg-cc-visit-head"><canvas class="qg-cc-visit-pic" width="280" height="280" aria-hidden="true"></canvas>
+              <div><small>A friend of the professor's</small><b>${esc(friend.name)}</b><span>${esc([friend.where, friend.first ? 'first seen ' + (/^[A-Z][a-z]/.test(friend.first) ? friend.first.charAt(0).toLowerCase() + friend.first.slice(1) : friend.first) : ''].filter(Boolean).join(' · '))}</span></div></div>
+            <div class="qg-cc-visit-text">${lines.map((l, k) => `<span data-line="${k}" class="${k === lines.length - 1 ? 'fact' : ''}">${esc(l)}</span>`).join(' ')}</div>
+          </div>
+          <button type="button" class="quiz-big" data-do="onward">${esc(back || '📷 Back to the evidence ›')}</button>`;
+        where.appendChild(card);
+        const pic = card.querySelector('canvas'), began = Date.now();
+        let done = false;
+        const loop = () => { if (done || gone || !document.body.contains(pic)) return; try { Friends().portrait(pic, friend.id, (Date.now() - began) / 1000); } catch (e) { return; } requestAnimationFrame(loop); };
+        loop();
+        const finish = () => { if (done) return; done = true; Speak.stop(); card.remove(); resolve(); };
+        card.querySelector('[data-do="onward"]').addEventListener('click', () => { ctx.pop(); finish(); });
+        (async () => {
+          for (let k = 0; k < lines.length && !done && !gone; k++) {
+            card.querySelectorAll('[data-line]').forEach(el => el.classList.toggle('now', Number(el.dataset.line) === k));
+            await talk(lines[k], { patient: true });
+            if (done || gone) return;
+            await wait(300);
+          }
+          card.querySelectorAll('[data-line]').forEach(el => el.classList.remove('now'));
+          if (!back) later(() => finish(), 6000);       // nobody tapping: the evidence goes on all the same
+        })();
+      });
 
       // ---- story time: he reads the child the story, page by page, from a storybook ----
       /** The pages of a story: its title, its sentences two to a page (one where a sentence is long), and its end. */
@@ -1661,9 +1764,11 @@ const Cryptid = (function () {
         const pageBox = ctx.stage.querySelector('.qg-cc-page');
         reel = film(canvas, { place: entry.place, when: entry.when, doing: entry.doing, move: doingOf.move || 'float', drawing: fit(entry.drawing || { start: [], lines: [] }), name: entry.name });
         let at = 0, paused = false, round = 0;
+        const visitor = friendOf(entry.friend);
         const shown = (i, line) => {
           const pg = pages[i];
           reel.show('storybook', i, pg.title ? cap(entry.name) : (pg.end ? 'The End' : ''));
+          reel.calledIn(visitor && pg.lines.includes(visitor.cameo) ? visitor.id : '', 'portrait');
           if (text.dataset.page !== String(i)) {          // a new page: it turns
             text.dataset.page = String(i);
             pageBox.classList.remove('turn'); void pageBox.offsetWidth; pageBox.classList.add('turn');
@@ -1723,7 +1828,7 @@ const Cryptid = (function () {
                   ${row('Name', cap(entry.name))}${row('In Latin', entry.latin)}${row('Discovered by', entry.child || 'A young assistant')}
                   ${row('Spotted', [label('places', entry.place), label('times', entry.when)].filter(Boolean).join(', '))}${row('It was', label('doings', entry.doing))}
                   ${row('Favourite food', entry.sentences ? entry.food : '…')}${row('Special talent', entry.sentences ? entry.talent : '…')}
-                  ${row('Size', entry.size)}${row('Smells of', entry.smell)}${row('Its call', entry.call)}${row('Danger level', entry.sentences ? (entry.danger || 'None whatsoever. Extremely huggable') : '…')}
+                  ${row('Size', entry.size)}${row('Smells of', entry.smell)}${row('Its call', entry.call)}${row('Also spotted', (friendOf(entry.friend) || {}).name)}${row('Danger level', entry.sentences ? (entry.danger || 'None whatsoever. Extremely huggable') : '…')}
                 </dl>
                 <canvas class="qg-cc-notes-pic" width="300" height="300" aria-label="${esc(cap(entry.name))}, alive"></canvas>
               </div>
@@ -1779,15 +1884,21 @@ const Cryptid = (function () {
         ctx.stage.querySelector('[data-do="back"]').addEventListener('click', () => { ctx.pop(); hello(); });
         ctx.stage.querySelector('[data-do="new"]').addEventListener('click', () => { ctx.pop(); draw(); });
         const box = ctx.stage.querySelector('.qg-cc-drawers');
-        let got = null;
-        try { await fileWaiting(); got = await (await fetch('/api/cryptid/cabinet')).json(); } catch (e) { got = null; }
+        let got = null, friends = [];
+        try {
+          await fileWaiting();
+          got = await (await fetch('/api/cryptid/cabinet')).json();
+          if (Friends()) friends = ((await (await fetch('/api/cryptid/friends')).json()).friends || []).filter(f => friendOf(f.friend));
+        } catch (e) { got = got || null; }
         if (gone || !document.body.contains(box)) return;
         if (!got || !Array.isArray(got.drawers)) { box.innerHTML = ''; bubble(SAYS.cabinetStuck); talk(SAYS.cabinetStuck); return; }
         const drawers = got.total ? [{ who: '*', count: got.total }].concat(got.drawers.map(d => ({ who: d.name, count: d.count }))) : [];
-        box.innerHTML = drawers.length ? drawers.map((d, i) => `<button type="button" class="qg-cc-drawer" data-drawer="${i}">
-            <span class="qg-cc-label"><b>${esc(drawerName(d.who))}</b><small>${d.count === 1 ? '1 case file' : d.count + ' case files'}</small></span><i class="qg-cc-handle" aria-hidden="true"></i></button>`).join('')
+        if (friends.length) drawers.push({ who: '★', count: friends.length, friends });
+        const many = d => (d.friends ? `${d.count} of ${Friends().LIST.length} met` : (d.count === 1 ? '1 case file' : d.count + ' case files'));
+        box.innerHTML = drawers.length ? drawers.map((d, i) => `<button type="button" class="qg-cc-drawer ${d.friends ? 'friends' : ''}" data-drawer="${i}">
+            <span class="qg-cc-label"><b>${esc(d.friends ? '⭐ His friends' : drawerName(d.who))}</b><small>${esc(many(d))}</small></span><i class="qg-cc-handle" aria-hidden="true"></i></button>`).join('')
           : '<div class="qg-cc-drawer empty"><span class="qg-cc-label"><b>Empty</b><small>Not a single case file</small></span><i class="qg-cc-handle" aria-hidden="true"></i></div>';
-        box.querySelectorAll('[data-drawer]').forEach(b => b.addEventListener('click', () => { ctx.pop(); drawer(drawers[Number(b.dataset.drawer)].who, 0); }));
+        box.querySelectorAll('[data-drawer]').forEach(b => b.addEventListener('click', () => { ctx.pop(); const d = drawers[Number(b.dataset.drawer)]; if (d.friends) friendsDrawer(d.friends, 0); else drawer(d.who, 0); }));
         const said = got.total ? SAYS.cabinet : SAYS.cabinetEmpty;
         bubble(said);
         talk(said);
@@ -1829,12 +1940,44 @@ const Cryptid = (function () {
         talk(SAYS.drawer);
       };
       const drawerAgain = () => drawer(lastDrawer.who, lastDrawer.page);
+      /** The drawer of his friends: every one of them, those met in colour with who met them first, the rest a secret. */
+      const friendsDrawer = (met, page) => {
+        clear();
+        const F = Friends(), all = F ? F.LIST : [], per = 12, pages = Math.max(1, Math.ceil(all.length / per));
+        page = Math.max(0, Math.min(page, pages - 1));
+        const seen = {};
+        met.forEach(f => { seen[f.friend] = f; });
+        const day = at => { try { return new Date(at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); } catch (e) { return ''; } };
+        const shown = all.slice(page * per, page * per + per);
+        ctx.stage.innerHTML = `
+          <div class="qg-round qg-cc qg-cc-friends">
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(SAYS.friends)}</span></div></div>
+            <div class="qg-cc-drawer-name"><b>⭐ His friends</b><small>${met.length} of ${all.length} met${pages > 1 ? ` · page ${page + 1} of ${pages}` : ''}</small></div>
+            <div class="qg-cc-friend-grid">${shown.map(f => (seen[f.id]
+              ? `<button type="button" class="qg-cc-friend met" data-friend="${esc(f.id)}"><canvas width="140" height="140"></canvas><b>${esc(f.name)}</b><small>${esc(seen[f.id].by || 'A young assistant')} · ${esc(day(seen[f.id].first))}</small></button>`
+              : '<div class="qg-cc-friend secret"><i aria-hidden="true">?</i><b>Not yet met</b></div>')).join('')}</div>
+            <div class="qg-foot"><button type="button" class="qg-again" data-do="cabinet">‹ The cabinet</button>${pages > 1 ? `<button type="button" class="qg-again" data-do="prev" ${page ? '' : 'disabled'}>‹</button><button type="button" class="qg-again" data-do="next" ${page < pages - 1 ? '' : 'disabled'}>›</button>` : ''}</div>
+          </div>`;
+        ctx.stage.querySelectorAll('.qg-cc-friend.met').forEach(b => {
+          try { F.portrait(b.querySelector('canvas'), b.dataset.friend, 0.8); } catch (e) { /* a card without its picture */ }
+          b.addEventListener('click', async () => {
+            ctx.pop();
+            await meet(friendOf(b.dataset.friend), ctx.stage.querySelector('.qg-cc-friends'), '‹ Back to his friends');
+            if (!gone) friendsDrawer(met, page);
+          });
+        });
+        ctx.stage.querySelector('[data-do="cabinet"]').addEventListener('click', () => { ctx.pop(); cabinet(); });
+        const prev = ctx.stage.querySelector('[data-do="prev"]'), next = ctx.stage.querySelector('[data-do="next"]');
+        if (prev) prev.addEventListener('click', () => { if (!prev.disabled) { ctx.pop(); friendsDrawer(met, page - 1); } });
+        if (next) next.addEventListener('click', () => { if (!next.disabled) { ctx.pop(); friendsDrawer(met, page + 1); } });
+        talk(SAYS.friends);
+      };
 
       getMenu().catch(() => null);
       hello();
     },
   });
 
-  return { an, cap, capWords, KINDS, SAYS, EVIDENCE, NAMES, asksFor, tierFor, cardsFor, nameIdeas, heardName, deckOf, scoreOf, askFor, notThat, rightWord, voiceOf, fit, STYLES, stylesFor, SKIES, CLOCK, PLACES: Object.keys(PLACES).filter(k => !/Front$/.test(k)), EXTRAS: Object.keys(EXTRAS), cases, keepCase, plainCase, fileCase, fileWaiting, professor, KEEP, KEEP_MOST, REFUSED, deal, HAND, _film: film };
+  return { an, cap, capWords, KINDS, SAYS, EVIDENCE, NAMES, asksFor, tierFor, cardsFor, nameIdeas, heardName, deckOf, scoreOf, askFor, notThat, rightWord, voiceOf, fit, STYLES, stylesFor, SKIES, CLOCK, PLACES: Object.keys(PLACES).filter(k => !/Front$/.test(k)), EXTRAS: Object.keys(EXTRAS), cases, keepCase, plainCase, fileCase, fileWaiting, professor, KEEP, KEEP_MOST, REFUSED, deal, HAND, _film: film, visitFor, VISIT_ODDS, VISIT_MOST };
 })();
 window.Cryptid = Cryptid;

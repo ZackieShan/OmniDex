@@ -37,6 +37,7 @@ run(js('quizgames.js'));
 run(js('duelgames.js'));
 run(js('doodle.js'));
 run(js('cryptid.js'));
+run(js('cryptidfriends.js'));
 run(js('bridgephys.js'));
 run(js('bridge.js'));
 run(js('namethat.js'));
@@ -769,6 +770,15 @@ run(js('boardgames.js'));
       heard: ['the fluffy monster', 'Sparkle pants!', 'bob 2', '', 'a', 'sir    wobbles of the swamp and the hill', 'the', null].map(CR.heardName),
       deck: (() => { const line = CR.deckOf(rng), got = []; for (let i = 0; i < CR.SAYS.praise.length * 3; i++) got.push(line('praise')); return { got, single: line('where'), size: CR.SAYS.praise.length }; })(),
       plain: CR.plainCase({ name: 'the A', n: 3, ready: {}, filed: {}, sentences: ['One.'], at: 5, friend: undefined, size: null, child: '' }),
+      visits: (() => {                                  // his friends: about one discovery in five, never more than six without
+        const F = globalThis.CryptidFriends;
+        let came = 0;
+        for (let i = 0; i < 2000; i++) if (CR.visitFor('forest', [], rng, 0)) came += 1;
+        const always = Array.from({ length: 50 }, () => CR.visitFor('lake', [], rng, CR.VISIT_MOST)).filter(Boolean).length;
+        const lakers = [...new Set(Array.from({ length: 300 }, () => CR.visitFor('lake', [], rng, 99)))].sort();
+        const unmet = Array.from({ length: 100 }, () => CR.visitFor('forest', ['bigfoot', 'mothman'], rng, 99)).filter(x => x === 'bigfoot' || x === 'mothman').length;
+        return { came, always, lakers, unmet, atLake: F.LIST.filter(f => f.habitats.includes('lake')).map(f => f.id).sort(), odds: CR.VISIT_ODDS, most: CR.VISIT_MOST };
+      })(),
       scores: [CR.scoreOf([]), CR.scoreOf([{ first: true }, { first: false }]), CR.scoreOf([{ first: false, counted: false }, { first: true }]), CR.scoreOf([{ first: true }, { first: true }, { first: false }])],
       styles: [CR.stylesFor(9, rng).map(x => x.id), CR.stylesFor(12, rng).map(x => x.id), CR.stylesFor(2, rng).map(x => x.id), CR.stylesFor(1, rng).map(x => x.id)],
       lines: { count: said.length, long: said.filter(x => x.length > 220), unended: said.filter(x => !/[.!?]$/.test(x)), short: said.filter(x => x.split(' ').length < 3) },

@@ -554,6 +554,10 @@ def test_cryptid_corner_says_everything_as_a_sentence_and_draws_every_place(game
     assert size >= 12 and all(deck.count(x) == 3 for x in set(deck)) and len(set(deck)) == size        # every way once before any twice
     assert all(a != b for a, b in zip(deck, deck[1:])) and told["deck"]["single"] == "Now then. Where did you discover it?"
     assert told["plain"] == {"name": "the A", "sentences": ["One."], "at": 5, "child": ""}             # what a case is made of, nothing the page added
+    v = told["visits"]
+    assert v["odds"] == 0.2 and v["most"] == 6 and 320 <= v["came"] <= 480, v["came"]      # about one discovery in five
+    assert v["always"] == 50                                                       # after six without, one always comes
+    assert v["lakers"] == v["atLake"] and v["unmet"] == 0                          # one at home in the place; one not met yet first
     assert told["scores"] == [100, 50, 100, 67]                                 # a word of the child's own counts as neither
     for styles in told["styles"]:
         assert styles[0] == "trailcam"

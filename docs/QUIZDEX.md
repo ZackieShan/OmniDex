@@ -258,6 +258,21 @@ down as it slows, or this screen's own British voice, made low. His first page h
 capital, top hole, spiffing, by Jove, fiddlesticks) and a game takes them in a new order, never
 the same one twice running.
 
+**His friends.** Every so often (about one discovery in five, and never more than six in a row
+without one) a real cryptid walks into one of his photographs, in the background, getting about
+its own way: Bigfoot strolling past, Nessie at the waterline, Mothman flying, a hoop snake
+rolling, a drop bear hanging from its branch. He gasps, knows it personally (Bigfoot is a friend
+of his cousin's, no relation; Nessie was head girl at his school; the Melon Heads beat him at
+chess) and reads its card: how he knows it, its true legend told kindly for small children
+(where and when it was first reported, and who saw it), and one more fact; a friend this player
+has met before gets a shorter hello. It waves in the story too, and the case file says who else
+was spotted. Twenty-five friends are in `static/js/cryptidfriends.js`, each drawn twice (the
+famous blurry-photo shape, and in colour), each at home in some of the places. Left out on
+purpose: beings sacred to the people whose stories they are, legends that are mainly
+frightening, aliens tied to ugly conspiracy theories, and names with a word on the list of what
+is not for this game. The cabinet has a drawer of his friends once the first one has been met:
+those met in colour, with who met them first; the rest a secret.
+
 ### Bridge Builder
 
 There is a gap with water under it, and bolts in the rock. The player draws a bridge; a line

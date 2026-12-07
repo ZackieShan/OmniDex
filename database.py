@@ -2169,6 +2169,23 @@ class Database:
             cases.append(one)
         return {"total": total, "page": page, "per": per, "cases": cases}
 
+    def cryptid_friends(self) -> List[Dict[str, Any]]:
+        """The professor's friends who have walked into somebody's photographs: each one, who saw it
+        first ('' = a young assistant) and when, and how many times it has been seen; the first met first."""
+        with self._transaction() as conn:
+            rows = conn.execute("""SELECT friend, MIN(found) AS first, COUNT(*) AS times FROM cryptid_cases
+                                   WHERE friend != '' GROUP BY friend ORDER BY first""").fetchall()
+            out = []
+            for r in rows:
+                by = conn.execute("SELECT name FROM cryptid_cases WHERE friend = ? ORDER BY found, id LIMIT 1", (r["friend"],)).fetchone()
+                out.append({"friend": r["friend"], "first": r["first"], "times": r["times"], "by": by["name"] if by else ""})
+        return out
+
+    def cryptid_met(self, who: str) -> List[str]:
+        """The friends of the professor's that one discoverer ('' = the young assistants) has met."""
+        with self._transaction() as conn:
+            return [r[0] for r in conn.execute("SELECT DISTINCT friend FROM cryptid_cases WHERE name = ? AND friend != '' ORDER BY friend", (who,)).fetchall()]
+
     def cryptid_counts(self) -> Dict[str, Dict[str, int]]:
         """For each discoverer: how many case files, and how many different friends of the professor
         walked into their photographs."""
@@ -2181,7 +2198,7 @@ class Database:
     def game_badge_rows(self, name: str) -> Tuple[List[Tuple[str, float, float]], Dict[str, int]]:
         """What one player's badges are worked out from: every game they finished, as
         (game, score, when), in the order played; and how many of the other kept things are
-        theirs. (Cryptid Corner's two counts join these when its cabinet keeps case files.)"""
+        theirs, Cryptid Corner's case files and the professor's friends met among them."""
         with self._transaction() as conn:
             plays = [(r["game"], r["score"], r["played_at"]) for r in conn.execute(
                 "SELECT game, score, played_at FROM game_plays WHERE name = ? ORDER BY played_at, id", (name,)).fetchall()]
@@ -2192,7 +2209,8 @@ class Database:
                     "tunes": how_many("SELECT COUNT(*) FROM tunes WHERE name = ?"),
                     "bridges": how_many("SELECT COUNT(*) FROM bridge_fame WHERE name = ? AND loads > 0"),
                     "wx_wins": how_many("SELECT COUNT(*) FROM wx_guesses WHERE name = ? AND won = 1"),
-                    "cryptid_cases": 0, "cryptid_friends": 0}
+                    "cryptid_cases": how_many("SELECT COUNT(*) FROM cryptid_cases WHERE name = ?"),
+                    "cryptid_friends": how_many("SELECT COUNT(DISTINCT friend) FROM cryptid_cases WHERE name = ? AND friend != ''")}
         return plays, kept
 
     def game_badges_earned(self, name: str) -> Dict[str, Dict[str, Any]]:

@@ -38,7 +38,7 @@ const CryptidFriends = (function () {
   const LIST = [
     {
       id: 'bigfoot', name: 'Bigfoot', short: 'Bigfoot', where: 'The forests of North America', first: '1958',
-      habitats: ['forest', 'mountain', 'lake', 'backyard'], size: 1.45, moves: 'walk',
+      habitats: ['forest', 'mountain', 'lake', 'backyard', 'northpole'], size: 1.45, moves: 'walk',
       gasp: 'Great Scott! Something very big and very hairy is strolling along behind your creature!',
       relation: "That is Bigfoot, a dear friend of my cousin's. We are not related in the slightest. No relation!",
       history: [
@@ -53,7 +53,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'yeti', name: 'The Yeti', short: 'the Yeti', where: 'The Himalaya mountains of Nepal and Tibet', first: '1921',
-      habitats: ['mountain'], size: 1.35, moves: 'walk',
+      habitats: ['mountain', 'northpole'], size: 1.35, moves: 'walk',
       gasp: 'By Jove! A great white shaggy shape is waving at us from the snow!',
       relation: 'Why, that is the Yeti! Some call him abominable, but he is quite adorable. A pen pal of mine for forty years. No relation.',
       history: [
@@ -68,7 +68,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'nessie', name: 'Nessie, the Loch Ness Monster', short: 'Nessie', where: 'Loch Ness, in Scotland', first: 'The year 565',
-      habitats: ['lake', 'beach', 'bathtub'], size: 0.95, moves: 'swim',
+      habitats: ['lake', 'beach', 'bathtub', 'sea', 'ship'], size: 0.95, moves: 'swim',
       gasp: 'Goodness gracious! A long neck is popping up out of the water, right behind your creature!',
       relation: 'That is Nessie! We were at school together in Scotland. She was head girl, and a marvellous swimmer.',
       history: [
@@ -83,7 +83,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'champ', name: 'Champ', short: 'Champ', where: 'Lake Champlain, between New York and Vermont', first: '1883',
-      habitats: ['lake', 'beach', 'bathtub'], size: 0.9, moves: 'swim',
+      habitats: ['lake', 'beach', 'bathtub', 'sea', 'ship'], size: 0.9, moves: 'swim',
       gasp: 'I say! Look at those humps in the water! Three of them, all in a row!',
       relation: 'Why, it is Champ, the lake monster of Lake Champlain! He taught me to skip stones, though mine always sink. Big hands. I mean, sensible hands.',
       history: [
@@ -98,7 +98,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'mothman', name: 'Mothman', short: 'Mothman', where: 'Point Pleasant, West Virginia', first: '1966',
-      habitats: ['forest', 'backyard', 'school', 'library'], size: 1.25, moves: 'fly',
+      habitats: ['forest', 'backyard', 'school', 'library', 'fair', 'treehouse', 'airport'], size: 1.25, moves: 'fly',
       gasp: 'Gadzooks! Two glowing red eyes, and the biggest wings I have ever seen!',
       relation: 'That is Mothman, an old friend of mine. Like every moth, he simply adores a porch light. He borrowed my reading lamp once, and I never saw it again.',
       history: [
@@ -113,7 +113,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'melonheads', name: 'The Melon Heads', short: 'the Melon Heads', where: 'The woods of Connecticut', first: 'Long ago',
-      habitats: ['forest', 'backyard', 'school', 'library'], size: 0.65, moves: 'walk',
+      habitats: ['forest', 'backyard', 'school', 'library', 'castle', 'treehouse'], size: 0.65, moves: 'walk',
       gasp: 'Well I never! Little folk with great round heads are peeking out from behind your creature!',
       relation: 'Those are the Melon Heads! They live in the woods of Connecticut, and they are dreadfully shy. They beat me at chess every Tuesday. Very big brains, you see.',
       history: [
@@ -128,7 +128,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'greys', name: 'The Greys', short: 'the Greys', where: 'Outer space, and Roswell, New Mexico', first: '1947',
-      habitats: ['backyard', 'moon', 'beach', 'mountain', 'forest'], size: 0.75, moves: 'walk',
+      habitats: ['backyard', 'moon', 'beach', 'mountain', 'forest', 'desert', 'farm', 'spaceship', 'airport'], size: 0.75, moves: 'walk',
       gasp: 'Heavens to Betsy! A flying saucer, and a little grey visitor with enormous black eyes!',
       relation: 'Those are the Greys, old friends from outer space. They borrowed my lawnmower to make a crop circle, and brought it back with a thank-you note.',
       history: [
@@ -143,11 +143,11 @@ const CryptidFriends = (function () {
     },
     {
       id: 'littlemen', name: 'The Little Green Men', short: 'the Little Green Men', where: 'Kelly, near Hopkinsville, Kentucky', first: '1955',
-      habitats: ['backyard', 'forest', 'moon'], size: 0.6, moves: 'hover',
+      habitats: ['backyard', 'forest', 'moon', 'farm', 'fair', 'spaceship'], size: 0.6, moves: 'hover',
       gasp: 'Bless my bow tie! Little silvery fellows, with great big pointed ears!',
       relation: 'Those are the Little Green Men. We had a picnic once, and their ears are even bigger than my feet. Not that my feet are big.',
       history: [
-        'In August 1955, a family on a farm near Hopkinsville, Kentucky, said some little visitors came to their farmhouse in the night.',
+        'In the summer of 1955, a family on a farm near Hopkinsville, Kentucky, said some little visitors came to their farmhouse in the night.',
         'They were about as tall as a small child, with big pointed ears and round glowing eyes.',
         'The newspapers called them little green men, although the family said they were silver all over.',
         'Today the little town of Kelly holds a Little Green Men festival to remember them.',
@@ -158,7 +158,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'flatwoods', name: 'The Flatwoods Monster', short: 'the Flatwoods Monster', where: 'Flatwoods, West Virginia', first: '1952',
-      habitats: ['forest', 'mountain', 'backyard'], size: 1.7, moves: 'hover',
+      habitats: ['forest', 'mountain', 'backyard', 'desert', 'spaceship'], size: 1.7, moves: 'hover',
       gasp: 'Good gracious! A tall visitor with a pointed hood, shaped like the ace of spades!',
       relation: 'That is the Flatwoods Monster, a very tall and very polite visitor. He floats instead of walking, which he says saves a fortune on shoes.',
       history: [
@@ -173,7 +173,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'martians', name: 'The Martians', short: 'the Martians', where: 'The planet Mars', first: '1895',
-      habitats: ['moon', 'backyard', 'mountain'], size: 0.55, moves: 'hop',
+      habitats: ['moon', 'backyard', 'mountain', 'desert', 'spaceship'], size: 0.55, moves: 'hop',
       gasp: 'Tally-ho! A little green visitor in a round glass helmet!',
       relation: 'Those are the Martians, all the way from Mars. They are terribly proud of their canals, and I have never had the heart to tell them the truth.',
       history: [
@@ -188,7 +188,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'moonrabbit', name: 'The Moon Rabbit', short: 'the Moon Rabbit', where: 'The moon, in stories from China, Japan and Korea', first: 'Over two thousand years ago',
-      habitats: ['moon'], size: 0.35, moves: 'hop',
+      habitats: ['moon', 'kitchen', 'spaceship'], size: 0.35, moves: 'hop',
       gasp: 'Goodness me! A rabbit, with a little wooden mallet and a great big bowl!',
       relation: 'That is the Moon Rabbit! Whenever I visit the moon, she makes me a rice cake, and I bring the tea.',
       history: [
@@ -197,13 +197,13 @@ const CryptidFriends = (function () {
         'In Japan and Korea she is making rice cakes, and in China she is mixing a special medicine.',
         'In China, families tell her story at the Mid-Autumn Festival, and eat round moon cakes.',
       ],
-      fact: 'In 2013, China sent a little rover to drive about on the moon, and named it Yutu, the Jade Rabbit.',
+      fact: 'In 2013, China sent a little rover to drive about on the moon, and named it Yutu, after the Moon Rabbit.',
       cameo: 'Just then, the Moon Rabbit hopped by with her little mallet, and gave everybody a warm rice cake.',
       again: 'The Moon Rabbit! Is that a rice cake? You really are too kind.',
     },
     {
       id: 'jackalope', name: 'The Jackalope', short: 'the jackalope', where: 'Douglas, Wyoming, and the Wild West', first: 'The 1930s',
-      habitats: ['backyard', 'forest', 'mountain', 'zoo'], size: 0.4, moves: 'hop',
+      habitats: ['backyard', 'forest', 'mountain', 'zoo', 'desert', 'farm', 'fair'], size: 0.4, moves: 'hop',
       gasp: 'Crikey! A rabbit with antlers! A pair of proper antlers!',
       relation: 'That is the jackalope, a rabbit with antlers like a deer. We sing in the same choir. It sings high, and I sing very low, being big-boned.',
       history: [
@@ -218,9 +218,9 @@ const CryptidFriends = (function () {
     },
     {
       id: 'skunkape', name: 'The Skunk Ape', short: 'the Skunk Ape', where: 'The swamps of Florida', first: 'The 1970s',
-      habitats: ['swamp', 'forest', 'backyard', 'beach', 'store'], size: 1.25, moves: 'walk',
+      habitats: ['swamp', 'forest', 'backyard', 'beach', 'store', 'jungle', 'kitchen'], size: 1.25, moves: 'walk',
       gasp: 'Goodness! What is that smell? And who is that large, hairy fellow behind your creature?',
-      relation: "That is the Skunk Ape, Bigfoot's cousin from Florida. No relation to me. None at all. I smell of roses, and he smells of old cheese.",
+      relation: "That is the Skunk Ape, Bigfoot's cousin from Florida. No relation to me. None at all. I smell of buttered crumpets, and he smells of old cheese.",
       history: [
         'In the warm, wet swamps of Florida, people tell of the Skunk Ape, a big hairy creature a lot like Bigfoot.',
         'It gets its name from its smell, which is said to be very strong indeed.',
@@ -233,7 +233,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'lovelandfrog', name: 'The Loveland Frog', short: 'the Loveland Frog', where: 'Loveland, Ohio', first: '1955',
-      habitats: ['lake', 'swamp', 'backyard'], size: 0.7, moves: 'hop',
+      habitats: ['lake', 'swamp', 'backyard', 'jungle', 'fair'], size: 0.7, moves: 'hop',
       gasp: 'I say! A frog, standing up on two legs, as tall as a child!',
       relation: 'That is the Loveland Frog. We do our morning exercises together, hopping along the river. Very good for the knees, especially big-boned knees.',
       history: [
@@ -248,7 +248,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'hodag', name: 'The Hodag', short: 'the Hodag', where: 'Rhinelander, Wisconsin', first: '1893',
-      habitats: ['forest', 'lake', 'swamp', 'backyard'], size: 0.6, moves: 'walk',
+      habitats: ['forest', 'lake', 'swamp', 'backyard', 'jungle', 'fair'], size: 0.6, moves: 'walk',
       gasp: 'Gracious me! Horns, spikes, and the biggest grin in the whole wide world!',
       relation: 'That is the Hodag! He grins all day long, so I taught him to brush his teeth twice a day. He is very proud of his smile.',
       history: [
@@ -263,7 +263,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'nightcrawlers', name: 'The Fresno Nightcrawlers', short: 'the Fresno Nightcrawlers', where: 'Fresno, California', first: '2007',
-      habitats: ['backyard', 'forest', 'school', 'store'], size: 0.85, moves: 'walk',
+      habitats: ['backyard', 'forest', 'school', 'store', 'farm', 'airport'], size: 0.85, moves: 'walk',
       gasp: 'Well I never! Two little white figures, walking along like a pair of trousers out for a stroll!',
       relation: 'Those are the Fresno Nightcrawlers. We go for long walks at night. They do all the walking, and I do all the talking.',
       history: [
@@ -278,7 +278,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'kappa', name: 'The Kappa', short: 'the kappa', where: 'The rivers and ponds of Japan', first: 'Long ago',
-      habitats: ['lake', 'swamp', 'bathtub', 'beach'], size: 0.55, moves: 'walk',
+      habitats: ['lake', 'swamp', 'bathtub', 'beach', 'castle', 'sea', 'kitchen'], size: 0.55, moves: 'walk',
       gasp: 'Goodness gracious! A little green fellow with a shell on his back and a dish on his head!',
       relation: 'That is a kappa, from Japan. Every time we meet, he bows to me and I bow back. We can be at it for hours. Marvellous manners.',
       history: [
@@ -293,7 +293,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'tsuchinoko', name: 'The Tsuchinoko', short: 'the tsuchinoko', where: 'The hills and fields of Japan', first: 'Long ago',
-      habitats: ['forest', 'mountain', 'backyard'], size: 0.3, moves: 'hop',
+      habitats: ['forest', 'mountain', 'backyard', 'jungle'], size: 0.3, moves: 'hop',
       gasp: 'Heavens! A little round snake, bouncing along like a ball!',
       relation: 'That is the tsuchinoko, from Japan. We play leapfrog together, and it always wins. It can jump much further than I can.',
       history: [
@@ -308,7 +308,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'bodmin', name: 'The Beast of Bodmin Moor', short: 'the Beast of Bodmin', where: 'Bodmin Moor, in Cornwall, England', first: 'The 1970s',
-      habitats: ['forest', 'mountain', 'zoo', 'backyard'], size: 0.55, moves: 'walk',
+      habitats: ['forest', 'mountain', 'zoo', 'backyard', 'farm', 'castle'], size: 0.55, moves: 'walk',
       gasp: 'By Jove! A great big black cat, with glowing green eyes!',
       relation: 'That is the Beast of Bodmin, though really she is a great big shy cat. We take tea on the moor. She likes her milk without the tea.',
       history: [
@@ -323,7 +323,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'gouger', name: 'The Sidehill Gouger', short: 'the sidehill gouger', where: 'The hills of North America, in lumberjack tales', first: 'Over a hundred years ago',
-      habitats: ['mountain', 'forest'], size: 0.65, moves: 'walk',
+      habitats: ['mountain', 'forest', 'desert', 'farm'], size: 0.65, moves: 'walk',
       gasp: 'Goodness! A creature with longer legs on one side than the other!',
       relation: 'That is the sidehill gouger. We once walked round and round a hill together for three whole days, because it simply cannot turn round.',
       history: [
@@ -338,7 +338,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'hoopsnake', name: 'The Hoop Snake', short: 'the hoop snake', where: 'The farms and forests of America, and Australia', first: 'Pioneer days',
-      habitats: ['forest', 'mountain', 'backyard', 'school'], size: 0.45, moves: 'roll',
+      habitats: ['forest', 'mountain', 'backyard', 'school', 'desert', 'farm'], size: 0.45, moves: 'roll',
       gasp: 'Great heavens! Something round is rolling along like a wheel, all by itself!',
       relation: 'That is the hoop snake. I gave it a gentle push down a hill once, and it sent me a postcard from three towns away.',
       history: [
@@ -353,7 +353,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'furtrout', name: 'The Fur-Bearing Trout', short: 'the fur-bearing trout', where: 'The cold lakes of Canada and Montana', first: 'Long ago',
-      habitats: ['lake', 'mountain', 'bathtub'], size: 0.4, moves: 'swim',
+      habitats: ['lake', 'mountain', 'bathtub', 'sea', 'northpole', 'ship'], size: 0.4, moves: 'swim',
       gasp: 'Bless me! A fish, leaping out of the water in a fluffy fur coat!',
       relation: 'That is the fur-bearing trout. Every winter we compare coats. Its fur is very fine, and mine is a tweed jacket, of course.',
       history: [
@@ -367,7 +367,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'teakettler', name: 'The Teakettler', short: 'the teakettler', where: 'The north woods of America, in lumberjack tales', first: 'The 1930s',
-      habitats: ['forest', 'backyard', 'library', 'store'], size: 0.3, moves: 'walk',
+      habitats: ['forest', 'backyard', 'library', 'store', 'castle', 'northpole', 'treehouse', 'kitchen'], size: 0.3, moves: 'walk',
       gasp: 'Do I hear a kettle? A little creature, puffing steam and whistling!',
       relation: 'That is the teakettler, my dearest friend. It whistles whenever the tea is ready, which in my house is all day long.',
       history: [
@@ -382,7 +382,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'dropbear', name: 'The Drop Bear', short: 'the drop bear', where: 'The gum trees of Australia', first: 'The 1980s',
-      habitats: ['forest', 'zoo', 'backyard'], size: 0.6, moves: 'drop',
+      habitats: ['forest', 'zoo', 'backyard', 'jungle', 'treehouse'], size: 0.6, moves: 'drop',
       gasp: 'Crikey! Look up! Something furry is hanging from that branch!',
       relation: 'That is the drop bear, a cousin of the koala. It dropped in on me once, quite literally, and we have been friends ever since.',
       history: [
@@ -397,7 +397,7 @@ const CryptidFriends = (function () {
     },
     {
       id: 'batsquatch', name: 'Batsquatch', short: 'Batsquatch', where: 'Mount St Helens, Washington', first: '1994',
-      habitats: ['mountain', 'forest'], size: 1.5, moves: 'fly',
+      habitats: ['mountain', 'forest', 'airport'], size: 1.5, moves: 'fly',
       gasp: 'Great Scott! A big hairy fellow, flying about on bat wings!',
       relation: 'That is Batsquatch! He has squatch in his name, but he is no relation. A different side of the family entirely. In fact, not family at all.',
       history: [
