@@ -1,1 +1,59 @@
-/* Cryptid Quest: Draw to the Rescue (.qm-rescue-*). */
+/* Cryptid Quest: Draw to the Rescue (.qm-rescue-*), questrescue.js. It fills the box a challenge is
+   played in (.qm-host) and nothing in it scrolls: the scene, the page to draw on and the pictures to tap
+   are each sized from what is left of the box, never from the window. Borrowed as they are: the
+   professor and his bubble (.qg-cc-*), the crayons (.qg-crayons, .qg-thick, .qg-stickers), the buttons. */
+
+.qm-rescue { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+
+/* the scene: as big as the box lets it be, keeping its shape (sized by the script) */
+.qm-rescue-scenebox, .qm-rescue-sheetbox { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.qm-rescue-scene { display: block; border-radius: 18px; border: 3px solid rgba(255,255,255,0.14); box-shadow: 0 6px 22px rgba(0,0,0,0.35); }
+
+/* the professor, small, and what he says */
+.qm-rescue-talk { gap: 10px; align-items: center; }
+.qm-rescue-talk .qg-cc-prof.tiny { height: 64px; }
+.qm-rescue .qg-cc-bubble { margin-bottom: 0; padding: 9px 14px; font-size: 17px; line-height: 1.35; }
+.qm-rescue-prof-stand { flex: none; font-size: 40px; }
+
+/* the top of the drawing page and of the questions: the problem (or the drawing) small, the words, hear again */
+.qm-rescue-top { flex: none; display: flex; align-items: center; gap: 10px; }
+.qm-rescue-top .qg-cc-bubble { min-height: 56px; display: flex; align-items: center; }
+.qm-rescue-top .qg-cc-bubble::before { display: none; }
+.qm-rescue-thumb { flex: none; width: 124px; height: 93px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.18); }
+.qm-rescue-mine { flex: none; width: 96px; height: 96px; border-radius: 16px; background: #12161c; border: 2px solid rgba(255,255,255,0.14); }
+.qm-rescue-hear { flex: none; width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2); background: #1b2028; font-size: 24px; line-height: 1; cursor: pointer; }
+.qm-rescue-hear:active { transform: scale(0.94); }
+
+/* the professor's suggestion, after a few misses */
+.qm-rescue-hint { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 12px; border-radius: 16px; background: #3a3320; color: #ffe9a8; font-size: 18px; }
+.qm-rescue-hint i { font-style: normal; font-size: 22px; }
+.qm-rescue-hint-pic { font-size: 30px; line-height: 1; }
+
+/* the page to draw on: square, as big as is left */
+.qm-rescue-sheet { position: relative; border-radius: 22px; border: 3px solid rgba(255,255,255,0.14); background: #12161c; overflow: hidden; }
+.qm-rescue-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.qm-rescue-tools.gone { visibility: hidden; }
+.qm-rescue .qg-crayons button { width: 36px; height: 36px; }
+.qm-rescue-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; min-height: 58px; }
+/* big enough for small fingers: every button that moves the challenge on */
+.qm-rescue .quiz-big, .qm-rescue .qg-again, .qm-rescue .qg-clear { min-height: 56px; border-radius: 28px; }
+.qm-rescue .qg-again, .qm-rescue .qg-clear { padding: 0 18px; font-size: 16px; }
+.qm-rescue-looking { font-size: 30px; animation: qm-rescue-look 1.2s ease-in-out infinite; }
+@keyframes qm-rescue-look { 50% { transform: translateX(10px) rotate(12deg); } }
+
+/* pictures to tap: what it is, or what it can do */
+.qm-rescue-grid { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 8px; }
+.qm-rescue-thing { min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px;
+  border-radius: 18px; border: 2px solid rgba(255,255,255,0.16); background: #1b2028; color: #e9edf3; cursor: pointer; }
+.qm-rescue-thing:active { transform: scale(0.96); }
+.qm-rescue-thing i { font-style: normal; font-size: 40px; line-height: 1.1; }
+.qm-rescue-thing b { font-size: 15px; line-height: 1.15; text-align: center; }
+.qm-rescue-thing.on { border-color: var(--accent-yellow, #FFCB05); background: #3a3320; transform: scale(1.04); }
+.qm-rescue-thing.other { background: #222a35; border-style: dashed; }
+.qm-rescue-grid.hows .qm-rescue-thing i { font-size: 60px; }
+.qm-rescue-grid.hows .qm-rescue-thing b { font-size: 20px; }
+
+/* the professor's own, offered again and again: it asks to be tapped */
+.qm-rescue .qg-again.nudge { border-color: var(--accent-yellow, #FFCB05); animation: qm-rescue-nudge 1.2s ease-in-out infinite; }
+@keyframes qm-rescue-nudge { 50% { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { .qm-rescue .qg-again.nudge, .qm-rescue-looking { animation: none; } }
