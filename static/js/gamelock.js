@@ -6,11 +6,13 @@
  * somebody locks them again (the menu has Lock now). Two minutes before the time is up the
  * screen says so; when it is up, the game on the screen is closed and the lock is back.
  *
- * It is a child lock, not security: the PIN is in the page, and the time is kept on the screen
- * itself (so it outlasts a reload and a restart of the server).
+ * The PIN is the server's to know (pin.js, and pin.py on the server): the pad here asks it
+ * whether what was typed is right. A page is told only whether a PIN is saved. With none saved
+ * there is no lock, whatever the switch says: one that nobody can open would be worse than none.
+ * Where the server cannot be reached the pad says so and the games stay locked.
  *
- * The same file says what the PIN is on a given day: the usual one, or, when the house has
- * switched that on, the day's date (pinAt).
+ * It is a child lock, not security: the time is kept on the screen itself (so it outlasts a
+ * reload and a restart of the server), and a screen can be told to forget it.
  */
 (function () {
   'use strict';
@@ -18,29 +20,22 @@
   const KEY = 'omnidex_games_open';                 // kept on this screen: { until: a time in ms, or 'ever' }
   // how long a grown-up may open the games for, in minutes (0: until they are locked again)
   const TIMES = [[15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [0, 'Until they are locked again']];
-  // three wrong tries rest the pad; nobody choosing a time locks it again; the warning before the end;
-  // how often the clock is looked at; how old the house's switches may be before they are read again
-  const waits = { rest: 30000, choose: 25000, warn: 120000, tick: 5000, fresh: 20000, said: 60000 };
+  // nobody choosing a time locks it again; the warning before the end; how often the clock is looked
+  // at; how old the house's switches may be before they are read again; how long between two sayings
+  // (for how long the pad rests after three wrong tries is the server's to say)
+  const waits = { choose: 25000, warn: 120000, tick: 5000, fresh: 20000, said: 60000 };
   const SAYS = {
     locked: 'The games are locked. Ask a grown-up to open them.',
     soon: 'Two minutes of game time left.',
     over: 'Game time is over.',
   };
-  let buf = '', wrong = 0, restUntil = 0, warned = 0, read = 0, spoke = 0, chooseTimer = 0, restTimer = 0, memory = null, storeless = false;
+  let buf = '', busy = false, restUntil = 0, warned = 0, read = 0, spoke = 0, chooseTimer = 0, restTimer = 0, memory = null, storeless = false;
 
   const setting = (key, fallback) => { try { return typeof getSetting === 'function' ? getSetting(key, fallback) : fallback; } catch (e) { return fallback; } };
 
-  /** The grown-ups' PIN on a given day: the usual one, or (`byDate`) that day's date, day then
-   *  month: on the 6th of December it is 0612. */
-  function pinAt(date, byDate, usual) {
-    if (!byDate) return usual || '';
-    return String(date.getDate()).padStart(2, '0') + String(date.getMonth() + 1).padStart(2, '0');
-  }
-  function pin() {
-    let usual = '';
-    try { usual = typeof ADMIN_PIN === 'string' ? ADMIN_PIN : ''; } catch (e) { usual = ''; }
-    return pinAt(new Date(), !!setting('pin_by_date', false), usual);
-  }
+  /** Is there a PIN at all? A page is told whether one is saved (never what it is); and where the
+   *  house has made the day's date the PIN, there always is one. */
+  function hasPin() { return !!setting('pin_by_date', false) || setting('grownups_pin', false) === true; }
 
   /** What is left of a kept opening at a moment: Infinity (until locked again), milliseconds, or 0. */
   function leftAt(kept, now) {
@@ -57,7 +52,7 @@
   }
   /** The house has the lock switched on. With no PIN to be had there is no lock: one that
    *  nobody can open would be worse than none. */
-  function on() { return !!setting('games_locked', false) && !!pin(); }
+  function on() { return !!setting('games_locked', false) && hasPin(); }
   function left() { return on() ? leftAt(kept(), Date.now()) : Infinity; }
   function locked() { return on() && leftAt(kept(), Date.now()) <= 0; }
 
@@ -113,6 +108,7 @@
         </div>
       </div>`;
     const box = el.querySelector('.qd-lock'), dots = el.querySelector('.qd-lock-dots'), note = el.querySelector('.qd-lock-note');
+    const pins = window.GrownUps || null;               // pin.js: the way to ask the server about the PIN
     const show = text => { dots.textContent = text !== undefined ? text : '●'.repeat(buf.length); };
     const resting = () => {
       const rest = Math.ceil((restUntil - Date.now()) / 1000);
@@ -124,21 +120,42 @@
       clearInterval(restTimer);
       restTimer = setInterval(() => { if (!el.contains(box) || !resting()) clearInterval(restTimer); }, 1000);
     };
-    if (resting()) countDown();
+    // enough digits typed: is it the PIN? The server says, and after three wrong tries for how long it will not listen
+    const judge = known => {
+      if (busy || !known.digits || buf.length < known.digits) return;
+      const typed = buf;
+      busy = true;
+      pins.ask(typed).then(said => {
+        busy = false;
+        if (!el.contains(box)) return;
+        buf = '';
+        if (said && said.ok) { choose(el, then); return; }
+        if (!said) { show(); note.textContent = pins.AWAY; return; }        // it cannot be asked: the games stay locked
+        show('nope');
+        if (said.wait > 0) restUntil = Date.now() + said.wait * 1000;
+        setTimeout(() => { if (el.contains(box)) { show(); if (resting()) countDown(); } }, 700);
+      });
+    };
+    // what the server knows of the PIN (how many digits; whether there still is one), then what has been typed
+    const learn = () => {
+      if (!pins) { note.textContent = 'This page is not whole. Load it again.'; return; }
+      pins.know().then(known => {
+        if (!el.contains(box)) return;
+        if (!known) { buf = ''; show(); note.textContent = pins.AWAY; return; }
+        if (!known.set) { read = 0; fresh().then(() => { if (then && el.contains(box)) then(); }); return; }      // the PIN has been taken away: so has the lock
+        judge(known);
+      });
+    };
+    if (resting()) countDown(); else learn();
     el.querySelectorAll('[data-key]').forEach(b => b.addEventListener('click', () => {
-      if (resting()) return;
+      if (busy || resting()) return;
       beep();
-      const key = b.dataset.key, want = pin();
+      const key = b.dataset.key;
       if (key === 'clear') { buf = ''; show(); return; }
       buf += key;
       show();
-      if (buf.length < want.length) return;
-      if (buf === want) { buf = ''; wrong = 0; choose(el, then); return; }
-      buf = '';
-      wrong += 1;
-      show('nope');
-      if (wrong >= 3) { wrong = 0; restUntil = Date.now() + waits.rest; }
-      setTimeout(() => { if (el.contains(box)) { show(); if (resting()) countDown(); } }, 700);
+      const known = pins ? pins.last() : null;
+      if (known) judge(known); else learn();
     }));
     if (Date.now() - spoke > waits.said) { spoke = Date.now(); say(SAYS.locked); }
   }
@@ -188,5 +205,5 @@
   function watch() { clearInterval(clock); clock = setInterval(tick, waits.tick); }
   try { if (typeof document !== 'undefined' && document.addEventListener) watch(); } catch (e) { /* no page here */ }
 
-  window.GameLock = { on, locked, left, open, lock, card, line, fresh, redraw, pin, pinAt, leftAt, minutes, watch, waits, TIMES, SAYS, _tick: tick };
+  window.GameLock = { on, locked, left, open, lock, card, line, fresh, redraw, hasPin, leftAt, minutes, watch, waits, TIMES, SAYS, _tick: tick };
 })();

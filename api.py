@@ -2913,6 +2913,45 @@ async def api_settings_save(request: Request) -> Dict[str, Any]:
     return result
 
 
+# ---- the grown-ups' PIN (pin.py): kept in the settings, checked here, sent to no page ----
+import pin as pin_module  # noqa: E402
+
+_pin_guard = pin_module.Guard()
+
+
+def _pin_now() -> str:
+    """The PIN at this moment: the one saved or, where the house has switched that on, today's date."""
+    return pin_module.pin_at(datetime.now().date(), bool(settings.get("pin_by_date")), str(settings.get("grownups_pin") or ""))
+
+
+def _asker(request: Request) -> str:
+    """The address that is asking. Behind a forwarder on this machine, the address it says it forwards for."""
+    near = request.client.host if request.client else "unknown"
+    if near in ("127.0.0.1", "::1"):
+        far = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        if far:
+            return far[:64]
+    return near
+
+
+@app.get("/api/pin")
+def api_pin() -> Dict[str, Any]:
+    """What a page may know of the PIN: whether there is one and how many digits it has (a number
+    pad acts when that many have been typed). Never the PIN."""
+    return pin_module.known(_pin_now(), bool(settings.get("pin_by_date")))
+
+
+@app.post("/api/pin/check")
+async def api_pin_check(request: Request) -> Dict[str, Any]:
+    """Is what was typed the PIN? What was typed is neither kept nor logged nor said back."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    typed = body.get("pin") if isinstance(body, dict) else None
+    return _pin_guard.check(_asker(request), typed, _pin_now())
+
+
 @app.post("/api/admin/restart")
 async def api_admin_restart() -> Dict[str, Any]:
     """Exit the process; systemd (Restart=on-failure) brings it back with fresh

@@ -72,7 +72,8 @@ in the small hours): it waits until the music has stopped.
 Wall mode is a way of showing the page, not a lock. Keeping people inside the app is the job of
 the tablet (a kiosk browser, or the system's own app pinning), and keeping the tablet away from
 everything else on your network is the job of the network. The settings page is still behind the
-grown-ups' PIN in Quick Settings, which is a child lock and nothing more.
+grown-ups' PIN in Quick Settings (where one has been saved), which is a child lock and nothing
+more: see [The grown-ups' PIN](#the-grown-ups-pin).
 
 ## What each screen tells the server
 
@@ -93,13 +94,41 @@ the server restarts. `GET /api/wall/screens` shows the list.
 - Tests: `tests/test_wall.py` (the page's script runs against a made-up tablet under Node;
   those tests are skipped where Node is not installed).
 
+## The grown-ups' PIN
+
+One PIN opens the Admin Panel from a screen's menu, wakes a sleeping screen and opens the games.
+It is not part of this project. It is saved on the machine OmniDex runs on, in its settings
+(`~/.skydex/settings.json`, a file its owner alone can read), and it is sent to no screen.
+
+- **To save or change it:** the Admin Panel, group **Grown-ups**, **The grown-ups' PIN**: four
+  to eight digits. After that the page says only that one is saved. Typing a new one replaces
+  it, and **Remove** takes it away.
+- **With no PIN saved**, as on a fresh install, nothing is locked. The Admin Panel opens from
+  the menu without a number pad (so that a PIN can be saved), a sleeping screen wakes at a
+  touch, and the games' lock is off whatever its switch says: a lock that nobody can open
+  would be worse than none.
+- **A number pad asks the server** whether what was typed is right (`POST /api/pin/check`). A
+  page can learn only whether there is a PIN and how many digits it has (`GET /api/pin`), so
+  that a pad knows when enough have been typed. After three wrong answers in a row the server
+  looks at nothing more from that screen for half a minute, right or wrong, and the pad rests
+  for as long. Where the server cannot be reached the pad says so, and what waits for the PIN
+  stays shut.
+- **Updating from a copy that had the PIN in the page's own script:** that PIN is gone with
+  the script. Save one on the admin page again, or nothing is locked.
+
+It is a lock for children, not security. Anybody on the home network can still open `/admin`
+in a browser and change any setting, the PIN included, without knowing it. Keeping strangers
+away from the server is the network's job.
+(`pin.py` on the server, `static/js/pin.js` in the page; the three number pads are in
+`static/js/controls.js`, `lock.js` and `gamelock.js`; `tests/test_pin.py`.)
+
 ## Screen off
 
 The first row of the menu (the gear) is **Screen off**. It puts this one screen to sleep: black
 and silent. The radio, Spotify, the games' voice and every sound stop, and music sent to the
 screen while it sleeps is stopped again. A touch brings up a dim number pad, and the grown-ups'
 PIN (the one that opens the Admin Panel) wakes it. Three wrong tries and the pad rests for half
-a minute.
+a minute. Where no PIN has been saved, the touch itself wakes it.
 
 It is a child lock, not security. The sleep is kept on the screen itself, so it outlasts a
 reload and a restart of the server.
@@ -116,7 +145,7 @@ games are locked on every screen: where the games would be there is a lock and a
 no game can be started. The grown-ups' PIN opens them on the screen it was typed on, and asks
 for how long: 15 minutes, 30 minutes, an hour, or until they are locked again (which suits a
 grown-up's own phone). Three wrong tries and the pad rests for half a minute; a PIN typed and
-then left alone locks itself again.
+then left alone locks itself again. The switch does nothing until a PIN has been saved.
 
 While the games are open a line above them says how long for, and the menu (the gear) has
 **Lock now**, which needs no PIN. Two minutes before the time is up the screen says so, in
@@ -128,5 +157,6 @@ Like Screen off, it is a child lock, not security. (`static/js/gamelock.js`)
 ### The PIN by date
 
 The same group has **The PIN is today's date**, which is off. Switched on, the PIN is the day
-and then the month (on the 6th of December: 0612), and the usual PIN no longer works. It is the
-one PIN everywhere: it opens the Admin Panel, wakes a sleeping screen and opens the games.
+and then the month (on the 6th of December: 0612), by the server's own clock, and the saved
+PIN no longer works. It is the one PIN everywhere: it opens the Admin Panel, wakes a sleeping
+screen and opens the games. (With this on there is always a PIN, saved or not.)

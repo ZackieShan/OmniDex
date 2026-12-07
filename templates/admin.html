@@ -123,9 +123,10 @@
             ctl = `<label class="switch"><input type="checkbox" data-key="${s.key}"
                    ${s.value?'checked':''} onchange="mark(this,this.checked)"><span class="slider"></span></label>`;
           } else if (s.secret) {
-            // a key: it can be saved or replaced here, and is never sent back to a page
+            // a key, or the grown-ups' PIN: it can be saved or replaced here, and is never sent back to a page
             ctl = `<span class="secret"><input class="wide" type="password" autocomplete="off" value=""
-                   placeholder="${s.set ? 'saved ✓  (type a new one to replace it)' : 'paste it here'}"
+                   ${s.digits ? 'inputmode="numeric" maxlength="8"' : ''}
+                   placeholder="${s.set ? 'saved ✓  (type a new one to replace it)' : (s.digits ? 'type it here' : 'paste it here')}"
                    data-key="${s.key}" oninput="mark(this,this.value)">${s.set
                    ? `<button type="button" class="act" data-key="${s.key}" onclick="mark(this,'');this.textContent='will be removed on Save'">Remove</button>` : ''}</span>`;
           } else {

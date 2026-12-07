@@ -361,10 +361,11 @@ def test_name_that_deals_a_fair_board_to_every_table(games):
 
 
 def test_the_games_wait_for_a_grown_up_only_where_the_house_says_so(games):
-    """gamelock.js under Node, with a made-up PIN: switched on, opened for a while, locked again."""
+    """gamelock.js under Node: switched on, opened for a while, locked again. The page is told only that a PIN is saved."""
     told = games["lock"]
     steps = told["steps"]
     assert steps["off"] == {"on": False, "locked": False, "left": "ever"}        # not switched on: nothing is locked
+    assert steps["noPin"] == {"on": False, "locked": False, "left": "ever"}      # switched on, but no PIN saved: a lock nobody could open is no lock
     assert steps["switchedOn"] == {"on": True, "locked": True, "left": 0} and steps["line0"] == ""
     assert steps["opened"] == {"on": True, "locked": False, "left": 15} and steps["kept"] is True
     assert "15 more minutes" in steps["line15"] and "menu" in steps["line15"]
@@ -373,15 +374,16 @@ def test_the_games_wait_for_a_grown_up_only_where_the_house_says_so(games):
     assert steps["ranOut"]["locked"] is True                                     # the time ran out by itself
     assert steps["spoiled"]["locked"] is True                                    # what it kept cannot be read: locked, not open
     assert told["times"] == [15, 30, 60, 0] and told["waits"]["warn"] == 120000 and told["says"] is True
+    assert "rest" not in told["waits"]                                           # for how long the pad rests is the server's to say
     assert told["left"] == [0, True, 0, 60000, 0, 0]
     assert told["minutes"] == ["1 more minute", "1 more minute", "2 more minutes", "15 more minutes"]
 
 
-def test_the_pin_can_be_the_days_date_and_is_the_usual_one_unless_the_house_says_so(games):
+def test_the_page_knows_that_there_is_a_pin_and_never_what_it_is(games):
     told = games["lock"]
-    # the usual one; then the 6th of December, the 9th of January, the 31st of October; and no PIN at all
-    assert told["pins"] == ["1357", "0612", "0901", "3110", ""]
-    assert told["steps"]["pinUsual"] is True and told["steps"]["pinByDate"] is True
+    assert told["steps"]["byDate"]["on"] is True                 # where the day's date is the PIN there always is one
+    assert told["steps"]["notTrue"]["on"] is False               # "saved" is a plain true from the server, nothing else
+    assert told["holds"] == []                                   # no PIN and no rule for one in the page's lock (the rule is in pin.py)
     import settings as settings_mod
     for key in ("games_locked", "pin_by_date"):
         spec = settings_mod.SPEC[key]
@@ -397,7 +399,8 @@ def test_every_screen_is_told_whether_the_games_are_locked(tmp_path):
     assert kept.set_many({"games_locked": True})["applied"] == {"games_locked": True}
     assert settings_mod.Settings(path=tmp_path / "settings.json").client_values()["games_locked"] is True
     page = (ROOT / "templates" / "index.html").read_text()
-    assert page.index("js/controls.js") < page.index("js/gamelock.js") < page.index("js/quizdex.js")   # the PIN, then the lock, then the games
+    assert page.index("js/pin.js") < page.index("js/lock.js") < page.index("</head>")                    # how to ask about the PIN, before the first thing that asks
+    assert page.index("js/controls.js") < page.index("js/gamelock.js") < page.index("js/quizdex.js")   # the switches, then the lock, then the games
 
 
 def test_the_games_grow_with_the_level(games):

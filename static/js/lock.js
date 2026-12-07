@@ -5,6 +5,10 @@
  * A touch on the dark screen brings up a number pad; the grown-ups' PIN, the same one that opens
  * the Admin Panel, wakes it. Three wrong tries and the pad rests for half a minute.
  *
+ * The PIN is the server's to know (pin.js): the pad asks it whether what was typed is right.
+ * Where no PIN has been saved, a touch wakes the screen: a lock nobody can open would be worse
+ * than no lock. Where the server cannot be reached the pad says so, and the screen stays asleep.
+ *
  * It is a child lock, not security: it keeps small hands off, nothing more.
  *
  * What a page cannot do is switch a tablet's backlight off. A sleeping page stops asking the
@@ -19,20 +23,12 @@
 
   var KEY = 'omnidex_asleep';
   var root = document.documentElement;
-  var screenEl = null, buf = '', wrong = 0, restUntil = 0, hideTimer = 0, guard = 0, hadSound = null;
+  var screenEl = null, buf = '', busy = false, restUntil = 0, hideTimer = 0, guard = 0, hadSound = null;
 
   function flagged() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
   function flag(on) { try { if (on) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (e) { /* this time only */ } }
   function asleep() { return root.classList.contains('asleep'); }
   if (flagged()) root.classList.add('asleep');                     // before anything is drawn
-
-  // The PIN is the Admin Panel's (controls.js), which may be the day's date where the house has
-  // switched that on (gamelock.js). With none to be had, a touch wakes the screen: a lock nobody
-  // can open would be worse than no lock.
-  function pin() {
-    try { if (typeof grownUpPin === 'function') return grownUpPin() || ''; } catch (e) { /* the usual one, then */ }
-    try { return typeof ADMIN_PIN === 'string' ? ADMIN_PIN : ''; } catch (e) { return ''; }
-  }
 
   function sounding() {
     var playing = false;
@@ -95,7 +91,6 @@
   function show() {
     var p = pad();
     if (!p) return;
-    if (!pin()) { wake(); return; }
     clearTimeout(hideTimer);
     hideTimer = setTimeout(dark, 12000);                             // left alone, it goes dark again
     var rest = Math.ceil((restUntil - Date.now()) / 1000);
@@ -103,23 +98,46 @@
     p.classList.toggle('resting', rest > 0);
     dots();
     say(rest > 0 ? 'Not now. Try again in ' + rest + ' seconds.' : '');
+    if (rest <= 0) learn();
+  }
+  /** Ask the server whether there is a PIN at all; then look at what has been typed. */
+  function learn() {
+    if (!window.GrownUps) { say('This page is not whole. Load it again.'); return; }
+    window.GrownUps.know().then(function (known) {
+      if (!asleep() || !screenEl) return;
+      if (!known) { buf = ''; dots(); say(window.GrownUps.AWAY); return; }      // it stays asleep: there is no way round the PIN
+      if (!known.set) { wake(); return; }                                       // no PIN saved: a touch wakes it
+      judge(known);
+    });
+  }
+  /** Enough digits typed: is it the PIN? */
+  function judge(known) {
+    if (busy || !known.digits || buf.length < known.digits) return;
+    var typed = buf;
+    busy = true;
+    window.GrownUps.ask(typed).then(function (said) {
+      busy = false;
+      if (!asleep() || !screenEl) return;
+      if (said && said.ok) { wake(); return; }
+      buf = '';
+      if (!said) { dots(); say(window.GrownUps.AWAY); return; }
+      dots('nope');
+      if (said.wait > 0) { restUntil = Date.now() + said.wait * 1000; setTimeout(dark, 900); }       // three in a row: the pad rests
+      else setTimeout(function () { dots(); }, 700);
+    });
   }
   function press(key) {
+    if (busy) return;
     if (Date.now() < restUntil) { show(); return; }
     clearTimeout(hideTimer);
     hideTimer = setTimeout(dark, 12000);
     if (key === 'dark') { dark(); return; }
     if (key === 'clear') { buf = ''; dots(); return; }
-    var want = pin();
     buf += key;
     dots();
-    if (buf.length < want.length) return;
-    if (buf === want) { wake(); return; }
-    buf = '';
-    wrong += 1;
-    dots('nope');
-    if (wrong >= 3) { wrong = 0; restUntil = Date.now() + 30000; setTimeout(dark, 900); }
-    else setTimeout(function () { dots(); }, 700);
+    say('');
+    var known = window.GrownUps ? window.GrownUps.last() : null;
+    if (known) judge(known); else learn();                         // (the server has not answered yet: ask, then look at what was typed)
   }
 
   function sleep() {
@@ -127,7 +145,6 @@
     root.classList.add('asleep');
     build();
     dark();
-    wrong = 0;
     try { var drawer = document.getElementById('settings-drawer'); if (drawer) drawer.classList.add('hidden'); } catch (e) { /* no menu */ }
     try { if (typeof closeInfoModal === 'function') closeInfoModal(); } catch (e) { /* no window open */ }
     try { if (window.QuizDex && window.QuizDex._now()) window.QuizDex.showHub(); } catch (e) { /* no game on */ }
@@ -143,7 +160,7 @@
     clearTimeout(hideTimer);
     root.classList.remove('asleep');
     if (screenEl) { screenEl.remove(); screenEl = null; }
-    buf = ''; wrong = 0; restUntil = 0;
+    buf = ''; busy = false; restUntil = 0;
     try { if (window.Speak) window.Speak.hush(false); } catch (e) { /* no games here */ }
     try { SkyDex.audioEnabled = hadSound === null ? true : hadSound; hadSound = null; } catch (e) { /* not loaded */ }
     try { if (window.Wall && window.Wall.rest) window.Wall.rest(false); } catch (e) { /* not a wall screen */ }

@@ -292,30 +292,26 @@ async function pickVoice(name) {
 }
 
 // ============================================
-// ADMIN PIN PAD — kid-lock, not security (the LAN can reach /admin directly).
-// Correct PIN sends the kiosk browser to the full admin page.
+// ADMIN PIN PAD — a lock for children, not security (the LAN can reach /admin directly).
+// The PIN is the server's to know (pin.js): the pad asks it whether what was typed is right,
+// and the right PIN sends the kiosk browser to the full admin page. Where no PIN has been
+// saved the panel opens without a pad, so that one can be.
 // ============================================
-const ADMIN_PIN = '2874';
-let _pinBuf = '';
-
-/** The grown-ups' PIN at this moment: the one above or, when the house has switched that on
- *  (Admin Panel), today's date, day then month. It opens the Admin Panel, wakes a sleeping
- *  screen (lock.js) and opens the games (gamelock.js). */
-function grownUpPin() {
-  return window.GameLock ? GameLock.pin() : ADMIN_PIN;
-}
+let _pinBuf = '', _pinDigits = 0, _pinBusy = false, _pinRest = 0;
 
 function openAdminPin() {
-  _pinBuf = '';
+  _pinBuf = ''; _pinBusy = false; _pinDigits = 0;
   const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
   showInfoModal('Grown-ups Only',
     `<div id="pin-dots" style="text-align:center;font-size:26px;letter-spacing:10px;min-height:34px;">&nbsp;</div>
      <div class="pin-grid">` +
     keys.map(n => `<button class="pin-btn" onclick="pinPress(${n})">${n}</button>`).join('') +
     `<button class="pin-btn" style="grid-column:span 2;font-size:14px;" onclick="_pinBuf='';pinShow()">clear</button>
-     </div>`);
+     </div>
+     <div id="pin-note" aria-live="polite" style="text-align:center;min-height:20px;margin-top:8px;font-size:14px;"></div>`);
   const d = document.getElementById('pin-dots');
   if (d) d.textContent = '';
+  pinLearn();
 }
 
 function pinShow() {
@@ -323,19 +319,50 @@ function pinShow() {
   if (d) d.textContent = '●'.repeat(_pinBuf.length);
 }
 
+function pinNote(text) {
+  const n = document.getElementById('pin-note');
+  if (n) n.textContent = text || '';
+}
+
+/** Ask the server whether there is a PIN and how many digits it has; then look at what has been typed. */
+function pinLearn() {
+  if (!window.GrownUps) { pinNote('This page is not whole. Load it again.'); return; }
+  GrownUps.know(true).then(known => {
+    if (!document.getElementById('pin-dots')) return;            // the pad has been closed meanwhile
+    if (!known) { _pinBuf = ''; pinShow(); pinNote(GrownUps.AWAY); return; }
+    if (!known.set) { location.href = '/admin'; return; }        // no PIN saved: nothing to ask for
+    _pinDigits = known.digits;
+    pinNote('');
+    pinJudge();
+  });
+}
+
+/** Enough digits typed: is it the PIN? */
+function pinJudge() {
+  if (_pinBusy || !_pinDigits || _pinBuf.length < _pinDigits) return;
+  const typed = _pinBuf;
+  _pinBusy = true;
+  GrownUps.ask(typed).then(said => {
+    _pinBusy = false;
+    _pinBuf = '';
+    if (said && said.ok) { location.href = '/admin'; return; }
+    if (!said) { pinShow(); pinNote(GrownUps.AWAY); return; }
+    const d = document.getElementById('pin-dots');
+    if (d) { d.textContent = 'nope!'; setTimeout(pinShow, 700); }
+    if (said.wait > 0) { _pinRest = Date.now() + said.wait * 1000; pinNote(GrownUps.resting(said.wait)); }
+  });
+}
+
 function pinPress(n) {
+  if (_pinBusy) return;
+  const rest = Math.ceil((_pinRest - Date.now()) / 1000);
+  if (rest > 0) { pinNote(GrownUps.resting(rest)); return; }       // three wrong tries: the server is not listening just now
   if (window.SkyDexAudio && SkyDexAudio.playBeep) SkyDexAudio.playBeep();
   _pinBuf += String(n);
   pinShow();
-  const want = grownUpPin();
-  if (_pinBuf.length < want.length) return;
-  if (_pinBuf === want) {
-    location.href = '/admin';
-  } else {
-    _pinBuf = '';
-    const d = document.getElementById('pin-dots');
-    if (d) { d.textContent = 'nope!'; setTimeout(pinShow, 700); }
-  }
+  if (!_pinDigits) { pinLearn(); return; }                         // the server had not answered yet: ask again
+  pinNote('');
+  pinJudge();
 }
 
 function drawerFlip(key) {

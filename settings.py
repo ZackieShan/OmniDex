@@ -10,9 +10,10 @@ Two kinds of settings:
   - restart: baked into receiver constructors at startup; the admin page marks
              these and offers a Restart button.
 
-A setting marked "secret" (somebody's key to an outside service) is write-only for
-a browser: it is saved and the server uses it, but no page is ever sent it back,
-only whether one is saved. The file is kept readable by its owner alone.
+A setting marked "secret" (somebody's key to an outside service, or the grown-ups'
+PIN) is write-only for a browser: it is saved and the server uses it, but no page is
+ever sent it back, only whether one is saved. The file is kept readable by its owner
+alone. A secret's value is never written to the log either.
 
 A setting marked "private" (where somebody works) is shown and changed on the admin
 page like any other, but is left out of what every screen fetches: only the server
@@ -257,6 +258,13 @@ SPEC: Dict[str, Dict[str, Any]] = {
         "label": "Quiz button", "help": "Show the Professor's Quiz button."},
 
     # --- Grown-ups ---------------------------------------------------------
+    "grownups_pin": {
+        "default": "", "type": "str", "group": "Grown-ups", "restart": False, "secret": True,
+        "digits": (4, 8), "expected": "expected 4 to 8 digits",
+        "label": "The grown-ups' PIN",
+        "help": "Four to eight digits. It opens this page from a screen's menu, wakes a sleeping screen and opens "
+                "the games. It is kept on this machine only and is shown to no screen, this page included. "
+                "With none saved nothing is locked."},
     "games_locked": {
         "default": False, "type": "bool", "group": "Grown-ups", "restart": False,
         "label": "Games need a grown-up",
@@ -266,7 +274,7 @@ SPEC: Dict[str, Dict[str, Any]] = {
         "default": False, "type": "bool", "group": "Grown-ups", "restart": False,
         "label": "The PIN is today's date",
         "help": "Day, then month: on 6 December the PIN is 0612. It then opens this page, wakes a sleeping "
-                "screen and opens the games, and the usual PIN no longer does. Off: the usual PIN."},
+                "screen and opens the games, and the usual PIN no longer does. Off: the usual PIN (the one saved above)."},
 }
 
 
@@ -282,6 +290,14 @@ def _coerce(key: str, value: Any) -> Any:
         return int(float(value))
     if t == "float":
         return float(value)
+    if spec.get("digits"):                         # a PIN: so many digits and nothing else, or nothing at all
+        fewest, most = spec["digits"]
+        if isinstance(value, bool) or not isinstance(value, (str, int)):
+            raise ValueError("not a PIN")
+        text = str(value).strip()                  # (an empty one takes the PIN away)
+        if text and not (text.isascii() and text.isdigit() and fewest <= len(text) <= most):
+            raise ValueError("not a PIN")
+        return text
     return str(value).strip() if spec.get("secret") else str(value)
 
 
@@ -306,7 +322,10 @@ class Settings:
                     try:
                         self._values[k] = _coerce(k, v)
                     except (ValueError, TypeError):
-                        logger.warning("settings: bad value for %s: %r (using default)", k, v)
+                        if is_secret(k):           # what it is stays out of the log
+                            logger.warning("settings: bad value for %s (using default)", k)
+                        else:
+                            logger.warning("settings: bad value for %s: %r (using default)", k, v)
         except FileNotFoundError:
             pass
         except (OSError, ValueError) as e:
@@ -340,7 +359,7 @@ class Settings:
                 try:
                     cv = _coerce(k, v)
                 except (ValueError, TypeError):
-                    errors[k] = f"expected {SPEC[k]['type']}"
+                    errors[k] = SPEC[k].get("expected") or f"expected {SPEC[k]['type']}"
                     continue
                 self._values[k] = cv
                 applied[k] = bool(cv) if is_secret(k) else cv      # a key is not said back, even to who sent it
@@ -359,7 +378,7 @@ class Settings:
             item = {"key": k, "value": values[k], **{f: s[f] for f in
                     ("type", "group", "label", "help", "restart", "default")}}
             if is_secret(k):                       # the form is told one is saved, never what it is
-                item.update({"secret": True, "set": bool(values[k]), "value": ""})
+                item.update({"secret": True, "set": bool(values[k]), "value": "", "digits": bool(s.get("digits"))})
                 values[k] = ""
             items.append(item)
         return {"values": values, "spec": items}

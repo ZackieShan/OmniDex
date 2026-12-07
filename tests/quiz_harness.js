@@ -28,8 +28,9 @@ run(`let _player = 'Guest'; let _profiles = []; const GAME_LABELS = {}; const AV
      function _shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }`);
 const js = name => fs.readFileSync(path.join(__dirname, '..', 'static', 'js', name), 'utf8');
 run(js('quizdex.js'));
-// what controls.js gives gamelock.js: the house's switches, and a PIN (made up here)
-run(`const _houseSays = {}; globalThis._houseSays = _houseSays; function getSetting(key, fallback) { return key in _houseSays ? _houseSays[key] : fallback; } const ADMIN_PIN = '1357';`);
+// what controls.js gives gamelock.js: the house's switches. Whether a PIN is saved is one of them
+// (true or false: the PIN itself is the server's to know, and no page holds one)
+run(`const _houseSays = {}; globalThis._houseSays = _houseSays; function getSetting(key, fallback) { return key in _houseSays ? _houseSays[key] : fallback; }`);
 run(js('gamelock.js'));
 run(js('strokes.js'));
 run(js('quizgames.js'));
@@ -538,17 +539,18 @@ run(js('boardgames.js'));
       builder: typeof globalThis.TuneBuilder === 'object' && typeof globalThis.TuneBuilder.paint === 'function',
     };
   }
-  // ---- the games wait for a grown-up: what the lock says with a made-up PIN and made-up days ----
+  // ---- the games wait for a grown-up: what the lock says where a PIN is saved, and where none is ----
   {
     const GL = globalThis.GameLock;
     const house = globalThis._houseSays;                                      // what getSetting() answers here
-    const day = (y, m, d) => new Date(y, m - 1, d, 15, 30);
     const state = () => ({ on: GL.on(), locked: GL.locked(), left: GL.left() === Infinity ? 'ever' : Math.round(GL.left() / 60000) });
     const steps = {};
     Object.keys(house).forEach(k => delete house[k]);
     GL.lock();
     steps.off = state();                                                      // the house has not switched it on
     house.games_locked = true;
+    steps.noPin = state();                                                    // switched on, but no PIN is saved: no lock
+    house.grownups_pin = true;                                                // a page is told that one is saved, never what it is
     steps.switchedOn = state();
     steps.line0 = GL.line();
     GL.open(15);
@@ -566,15 +568,16 @@ run(js('boardgames.js'));
     localStorage.setItem('omnidex_games_open', 'not json at all');
     steps.spoiled = state();
     GL.lock();
+    house.grownups_pin = false;
     house.pin_by_date = true;
-    const today = new Date();
-    steps.pinByDate = GL.pin() === String(today.getDate()).padStart(2, '0') + String(today.getMonth() + 1).padStart(2, '0');
+    steps.byDate = state();                                                   // the day's date is the PIN: there always is one
     house.pin_by_date = false;
-    steps.pinUsual = GL.pin() === '1357';
-    delete house.games_locked;
+    house.grownups_pin = 'yes';                                               // only a plain true counts as "saved"
+    steps.notTrue = state();
+    delete house.games_locked; delete house.grownups_pin; delete house.pin_by_date;
     out.lock = {
       steps,
-      pins: [GL.pinAt(day(2026, 12, 6), false, '1357'), GL.pinAt(day(2026, 12, 6), true, '1357'), GL.pinAt(day(2027, 1, 9), true, '1357'), GL.pinAt(day(2027, 10, 31), true, '1357'), GL.pinAt(day(2027, 3, 4), false, '')],
+      holds: ['pin', 'pinAt'].filter(name => name in GL),                      // the page's lock knows no PIN and no rule for one any more
       left: [GL.leftAt(null, 1000), GL.leftAt({ until: 'ever' }, 1000) === Infinity, GL.leftAt({ until: 900 }, 1000), GL.leftAt({ until: 61000 }, 1000), GL.leftAt({ until: 'soon' }, 1000), GL.leftAt({}, 1000)],
       minutes: [GL.minutes(1), GL.minutes(60000), GL.minutes(60001), GL.minutes(14.2 * 60000)],
       times: GL.TIMES.map(t => t[0]), waits: GL.waits, says: Object.values(GL.SAYS).every(s => s.length <= 220 && /[.!]$/.test(s)),

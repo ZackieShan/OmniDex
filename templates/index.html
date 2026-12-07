@@ -15,6 +15,7 @@
   <title>SkyDex - Aircraft Tracking Kiosk</title>
   <!-- A tablet on the wall (opened once at /wall): sets the size before anything is drawn -->
   <script src="{{ url_for('static', path='js/wall.js') }}?v={{ v }}"></script>
+  <script src="{{ url_for('static', path='js/pin.js') }}?v={{ v }}"></script>    <!-- how a page asks the server about the grown-ups' PIN (it is never sent one) -->
   <script src="{{ url_for('static', path='js/lock.js') }}?v={{ v }}"></script>   <!-- "Screen off": in the head, so a sleeping screen shows no flash of the page -->
   <!-- Pokédex Theme CSS -->
   <link rel="stylesheet" href="{{ url_for('static', path='css/pokedex.css') }}?v={{ v }}">
@@ -778,7 +779,7 @@
   <script src="{{ url_for('static', path='js/pokedex.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', path='js/catchcard.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', path='js/controls.js') }}?v={{ v }}"></script>
-  <script src="{{ url_for('static', path='js/gamelock.js') }}?v={{ v }}"></script>   <!-- the games wait for a grown-up's PIN; what the PIN is today -->
+  <script src="{{ url_for('static', path='js/gamelock.js') }}?v={{ v }}"></script>   <!-- the games wait for a grown-up's PIN -->
   <script src="{{ url_for('static', path='js/records.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', path='js/journeys.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', path='js/games.js') }}?v={{ v }}"></script>
