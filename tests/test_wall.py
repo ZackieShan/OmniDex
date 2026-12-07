@@ -116,6 +116,14 @@ def test_a_screen_report_is_kept_in_memory_and_listed_newest_first(monkeypatch):
     assert 0 <= listed[0]["ago"] < 5 and "at" in listed[0]
 
 
+def test_a_screen_says_which_english_voices_it_has(monkeypatch):
+    monkeypatch.setattr(api, "_SCREENS", {})
+    voices = "English United States|en-US;English United Kingdom|en-GB;" + "A Made-Up Voice|en-AU;" * 20
+    assert asyncio.run(api.wall_hello(Sent(said(voices=voices)))) == {"ok": True}
+    row = asyncio.run(api.wall_screens())["screens"][0]
+    assert row["voices"].startswith("English United States|en-US;English United Kingdom|en-GB;") and len(row["voices"]) == 300
+
+
 def test_only_what_a_report_may_hold_is_kept(monkeypatch):
     monkeypatch.setattr(api, "_SCREENS", {})
     odd = said(sw="1280", sh=float("nan"), dpr=True, iw=10 ** 9, wall="yes", ua="x" * 900 + "\n\x00tail",

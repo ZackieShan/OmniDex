@@ -174,7 +174,8 @@ const Speak = (function () {
   /** Say something. Resolves true once it has been said (or at once when the voice is off),
    *  and false when something else was said, or the game left, before it had finished.
    *  opts: { lang, rate, pitch (the screen's own voice), deep (a recorded voice slowed and
-   *  lowered), own (the screen's own voice even where a recorded one is chosen), patient, always }. */
+   *  lowered), own (the screen's own voice even where a recorded one is chosen), voiceName (one of
+   *  this screen's own voices by name, where it has it: a character of a game's own), patient, always }. */
   function say(text, opts) {
     opts = opts || {};
     const lang = opts.lang || 'en-US';
@@ -197,9 +198,10 @@ const Speak = (function () {
           let started = false;
           try {
             const u = new SpeechSynthesisUtterance(text);
-            const voice = voiceFor(lang);
+            const named = opts.voiceName ? voices.find(v => v.name === opts.voiceName) : null;
+            const voice = named || voiceFor(lang);
             if (voice) u.voice = voice;
-            u.lang = lang;
+            u.lang = named ? (named.lang || lang) : lang;
             u.rate = opts.rate || 0.92;
             u.pitch = opts.pitch || 1.05;
             u.volume = volume();
@@ -233,6 +235,8 @@ const Speak = (function () {
   return {
     say, stop, on, set, unlock, ahead, refresh, hush,
     house: () => house, recorded: () => recorded.slice(), _voiceFor: voiceFor,
+    /** This screen's own voices, as plain facts: { name, lang, local, main }. */
+    screenVoices: () => { load(); return voices.map(v => ({ name: String(v.name || ''), lang: String(v.lang || ''), local: !!v.localService, main: !!v.default })); },
   };
 })();
 

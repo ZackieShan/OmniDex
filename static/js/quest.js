@@ -231,6 +231,27 @@ const Quest = (function () {
       <path d="M60 4 L60 22 M110 32 L96 84 M10 32 L24 84 M60 116 L24 84 M60 116 L96 84 M110 88 L96 84 M10 88 L24 84 M110 32 L60 22 M10 32 L60 22" stroke="#3b1fa3" stroke-width="2.5"/>
       <text class="qx-die-n" x="60" y="72" text-anchor="middle" font-size="${n >= 10 ? 30 : 34}" font-weight="900" fill="#fff">${n}</text></svg>`;
 
+  // ---- the cast's voices, from the screen's own: a woman's for a she, a man's for a he ----------
+  // A voice's name sometimes says which it is ("... Female", or the code of one of Android's own voices).
+  const SHE = /female|woman|girl|-x-(sfg|tpf|tpc|iob|iog|gba|gbc|gbg|afa|aua|auc|ena|enc|ahp|cxx)-/i;
+  const HE = /(^|[^e])male\b|\bman\b|-x-(iol|iom|tpd|gbb|gbd|rjs|aub|aud|end|ene)-/i;
+  /** From a screen's voices ({ name, lang }): the one for a she (the grown-ups' choice, else one whose name
+   *  says she is a woman, else a British one, else any not known to be a man's), the one for a he (only
+   *  one known to be a man's), whether each is known, and every English voice, women's first. */
+  function castVoices(list, chosen) {
+    const english = (Array.isArray(list) ? list : []).filter(v => v && typeof v.name === 'string' && /^en/i.test(String(v.lang || '')));
+    const women = english.filter(v => SHE.test(v.name));
+    const men = english.filter(v => HE.test(v.name) && !SHE.test(v.name));
+    const others = english.filter(v => !women.includes(v) && !men.includes(v));
+    const tag = v => String(v.lang || '').toLowerCase().replace('_', '-');
+    const byLang = (pool, lang) => pool.find(v => tag(v).startsWith(lang)) || pool[0] || null;
+    const picked = chosen ? english.find(v => v.name === chosen) || null : null;
+    const she = picked || byLang(women, 'en-gb') || byLang(others, 'en-gb');
+    const he = byLang(men, 'en-us');
+    return { she: she ? she.name : '', he: he ? he.name : '', knownShe: !!picked || women.length > 0, knownHe: men.length > 0,
+      order: women.concat(others, men).map(v => v.name) };
+  }
+
   // ---- understanding what a child said they do (the box looks: keywords first, then its model) ----
   const Hearing = (function () { try { return (typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition)) || null; } catch (e) { return null; } })();
 
@@ -269,7 +290,7 @@ const Quest = (function () {
       const talk = async (text, extra) => {
         const mine = ++talkN;
         const bubble = ctx.stage.querySelector('.qx-talk .qg-cc-bubble span');
-        if (bubble && text) bubble.textContent = text;
+        if (bubble && text) { bubble.textContent = text; bubble.parentElement.classList.remove('told'); }
         const prof = ctx.stage.querySelector('.qx-talk .qg-cc-prof');
         if (prof) prof.classList.add('talking');
         const began = Date.now();
@@ -278,14 +299,38 @@ const Quest = (function () {
         if (mine === talkN) { const p = ctx.stage.querySelector('.qx-talk .qg-cc-prof'); if (p) p.classList.remove('talking'); }
         return ok;
       };
-      /** A friend says it, in this screen's own voice made higher or lower, in a bubble by the friend. */
+      // the cast: the grown-ups may choose her voice by ear (kept on this screen)
+      const HER = 'quest_her_voice';
+      const herChoice = () => { try { return localStorage.getItem(HER) || ''; } catch (e) { return ''; } };
+      const screenVoices = () => { try { return window.Speak && Speak.screenVoices ? Speak.screenVoices() : []; } catch (e) { return []; } };
+      /** One of the cast says it, in this screen's own voice: a woman's for a she, a man's for a he. */
+      const castSay = (id, text) => {
+        const v = B.VOICES[id] || B.VOICES.storyteller, cast = castVoices(screenVoices(), herChoice());
+        const name = v.who === 'she' ? cast.she : (v.who === 'he' ? cast.he : '');
+        let pitch = v.pitch;
+        if (v.who === 'she' && !cast.knownShe) pitch += 0.08;          // a voice not known to be a woman's: a little higher
+        if (v.who === 'he' && !cast.knownHe) pitch *= 0.85;            // and one not known to be a man's, a little lower
+        return Promise.resolve(ctx.say(text, Object.assign({ own: true, lang: 'en-US', pitch, rate: v.rate }, name ? { voiceName: name } : {})));
+      };
+      /** A friend says it, in their own voice, in a bubble by the friend. */
       const friendTalk = async (id, text) => {
         const bubble = ctx.stage.querySelector('.qx-says');
         if (bubble) { bubble.hidden = false; bubble.querySelector('span').textContent = text; }
-        const v = B.VOICES[id] || {};
         const began = Date.now();
-        await Promise.resolve(ctx.say(text, { own: true, lang: 'en-US', pitch: v.pitch || 1, rate: v.rate || 0.95 }));
+        await castSay(id, text);
         if (window.Speak && !Speak.on()) await wait(Math.max(0, readTime(text) - (Date.now() - began)));
+      };
+      /** The storyteller tells what happens (in her voice; the professor's bubble shows it, his mouth still). */
+      const narrate = async text => {
+        ++talkN;
+        const bubble = ctx.stage.querySelector('.qx-talk .qg-cc-bubble');
+        if (bubble && text) { bubble.classList.add('told'); bubble.querySelector('span').textContent = text; }
+        const prof = ctx.stage.querySelector('.qx-talk .qg-cc-prof');
+        if (prof) prof.classList.remove('talking');
+        const began = Date.now();
+        const ok = await castSay('storyteller', text);
+        if (window.Speak && !Speak.on()) await wait(Math.max(0, readTime(text) - (Date.now() - began)));
+        return ok;
       };
       const lines = async (list, mine) => { for (const text of list) { if (!live(mine)) return false; await talk(text); if (!live(mine)) return false; await wait(250); } return live(mine); };
       /** Wait for one of the page's buttons: resolves with its data-go. */
@@ -428,6 +473,10 @@ const Quest = (function () {
             <div class="qg-cc-voice" role="group" aria-label="The professor's voice"><span>His voice:</span>
               <button type="button" data-voice="deep" class="${voiceMode() === 'deep' ? 'on' : ''}">🎩 Deep</button>
               <button type="button" data-voice="british" class="${voiceMode() === 'british' ? 'on' : ''}">🇬🇧 British</button></div>
+            <div class="qg-cc-voice qx-her" role="group" aria-label="The storyteller's and Nessie's voice" hidden><span>Her voice:</span>
+              <button type="button" data-her="-1" aria-label="Another voice">‹</button>
+              <button type="button" data-her="0" class="on">🔊 <b></b></button>
+              <button type="button" data-her="1" aria-label="Another voice">›</button></div>
             <div class="qg-foot">
               ${S.hero ? `<button type="button" class="quiz-big" data-go="on">▶ ${S.part === 'done' ? 'Solve it again' : 'Carry on'}</button>
                 <button type="button" class="qg-again" data-go="pack">🎒 Backpack</button>` : '<button type="button" class="quiz-big" data-go="new">🧭 Become a field agent</button>'}
@@ -442,6 +491,28 @@ const Quest = (function () {
         }));
         const speakHome = async text => { if (prof) prof.classList.add('talking'); await talk(text); if (prof) prof.classList.remove('talking'); };
         if (S.hero) heroOn(ctx.stage.querySelector('.qx-agent canvas'), undefined, 'float');
+        // her voice: the screen's English voices, a woman's first; a tap hears it, the arrows try another
+        const herRow = ctx.stage.querySelector('.qx-her');
+        const showHer = () => {
+          const cast = castVoices(screenVoices(), herChoice());
+          if (!herRow || cast.order.length < 2) return;
+          herRow.hidden = false;
+          herRow.querySelector('b').textContent = `Voice ${cast.order.indexOf(cast.she) + 1} of ${cast.order.length}`;
+        };
+        if (herRow) {
+          herRow.querySelectorAll('[data-her]').forEach(b => b.addEventListener('click', () => {
+            if (!live(mine)) return;
+            const cast = castVoices(screenVoices(), herChoice()), by = Number(b.dataset.her);
+            if (by && cast.order.length) {
+              const at = (cast.order.indexOf(cast.she) + by + cast.order.length) % cast.order.length;
+              try { localStorage.setItem(HER, cast.order[at]); } catch (e) { /* this time only */ }
+            }
+            showHer();
+            castSay('storyteller', B.SAYS.herSample);
+          }));
+          showHer();
+          later(showHer, 1500);                            // (a screen's voices can arrive a moment after the page)
+        }
         speakHome(said);
         const go = await tapped(ctx.stage, mine);
         if (!live(mine)) return;
@@ -675,7 +746,7 @@ const Quest = (function () {
             <div class="qx-clue-icon" aria-hidden="true">${esc(clue.icon || '🔎')}</div><div class="qx-clue-text">${esc(clue.text)}</div>
             <div class="qx-row"><button type="button" class="quiz-big" data-go="ok">Into the notebook ›</button></div></div>`, 'qx-dim');
         ctx.sound(true);
-        await talk(clue.text);
+        await narrate(clue.text);
         if (live(mine)) talk(line('clue'));
         await tapped(box, mine);
         box.remove();
@@ -832,7 +903,7 @@ const Quest = (function () {
         if (gotHat) drawHatOn(box.querySelector('canvas'), gotHat);
         box.querySelector('.qx-row').insertAdjacentHTML('beforeend', '<button type="button" class="quiz-big" data-go="ok">Onward ›</button>');
         ctx.sound(total >= 9);
-        await talk(`${roll === 20 ? 'Twenty!' : total + '!'} ${what.say}`);
+        await narrate(`${roll === 20 ? 'Twenty!' : total + '!'} ${what.say}`);
         await tapped(box, mine);
         box.remove();
         await celebrate(mine);
@@ -910,6 +981,7 @@ const Quest = (function () {
         const o = {
           level: levelFor(step.subject || 'letters'), subject: step.subject || 'letters', player: who,
           say: text => talk(text), ahead: texts => ctx.ahead(texts), sound: right => ctx.sound(right), pop: () => ctx.pop(),
+          narrate: text => narrate(text), voice: (id, text) => castSay(id, text),
           alive: () => live(mine), rng: Math.random, friend: where.friend || '', hero: { name: name(), drawing: S.hero ? S.hero.drawing : null, hat: S.hero ? S.hero.hat : '' },
           place: where.place, when: where.when, data,
         };
@@ -976,7 +1048,7 @@ const Quest = (function () {
         ctx.stage.querySelector('.qx-foot').innerHTML = '';
         if (scene) scene.set({ look: 'portrait', peek: 1 });
         const said = M.deeds[deed] || M.deeds.other;
-        await talk(said[0]);
+        await narrate(said[0]);
         if (!live(mine)) return;
         if (scene && (deed === 'dance' || deed === M.favourite)) scene.set({ dance: true });
         await friendTalk(friend, said[1]);
@@ -1004,8 +1076,8 @@ const Quest = (function () {
             <div class="qx-row"><button type="button" class="quiz-big" data-go="ok">Hooray! ›</button></div></div>`, 'qx-cheer');
         try { if (F) F.portrait(box.querySelector('canvas'), friend, 0.6); } catch (e) { /* no picture */ }
         if (window.QuizDex && QuizDex.sound) ctx.sound(true);
-        await talk(fill(B.SAYS.joins, { friend: fname }));
-        if (live(mine)) await talk(M.token);
+        await narrate(fill(B.SAYS.joins, { friend: fname }));
+        if (live(mine)) await narrate(M.token);
         await tapped(box, mine);
         box.remove();
         if (!live(mine)) return;
@@ -1022,7 +1094,7 @@ const Quest = (function () {
         const fname = one ? one.name.split(',')[0] : where.friend;
         const mine = scenePage({ stop, place: true, text: fill(B.SAYS.visit, { friend: fname }), scene: { friend: where.friend, look: 'portrait', peek: 1, dance: true } });
         ctx.stage.querySelector('.qx-foot').innerHTML = onward('🗺️ To the map ›');
-        talk(fill(B.SAYS.visit, { friend: fname }));
+        narrate(fill(B.SAYS.visit, { friend: fname }));
         await tapped(ctx.stage, mine);
         if (live(mine)) map();
       }
@@ -1195,6 +1267,6 @@ const Quest = (function () {
     },
   });
 
-  return { newSave, fresh, nextStop, starsFor, heroArt, deckOf, routeOf, ROUTES, dayOf };
+  return { newSave, fresh, nextStop, starsFor, heroArt, deckOf, routeOf, ROUTES, dayOf, castVoices };
 })();
 if (typeof window !== 'undefined') window.Quest = Quest;

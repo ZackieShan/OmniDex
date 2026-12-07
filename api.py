@@ -629,12 +629,12 @@ _SCREENS_KEPT = 24
 _SCREEN_NUMBERS = ("size", "want", "sw", "sh", "dpr", "iw", "ih", "ow", "oh", "vvw", "vvh", "vvs", "cw", "ch", "touch",
                    "zoom", "ew")
 _SCREEN_FLAGS = ("wall", "awake", "coarse", "standalone", "full")
-_SCREEN_WORDS = ("meta", "path", "orient", "ua")
+_SCREEN_WORDS = ("meta", "path", "orient", "ua", "voices")      # voices: the screen's own English voices, by name and language
 
 
 def _screen_report(body: Any) -> Optional[Dict[str, Any]]:
     """What may be kept of a screen's report: its short id, plain numbers, yes/no answers and
-    four short pieces of text. Everything else that was sent is dropped; a report without a
+    five short pieces of text. Everything else that was sent is dropped; a report without a
     usable id is refused."""
     if not isinstance(body, dict):
         return None

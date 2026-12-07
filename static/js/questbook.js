@@ -55,6 +55,7 @@ const QuestBook = (function () {
     clubhouse: "The clubhouse wall: every field agent of the Society.",
     deed: "Or tap the microphone, and tell me what you do.",
     sample: "This is how I sound. Rather distinguished, I think.",
+    herSample: "Hello! I am the storyteller. I tell you what happens on your adventure.",
   };
 
   // ---- hats: drawn, so that they look the same on every screen. Each is drawn about 32 units wide, its
@@ -237,12 +238,15 @@ const QuestBook = (function () {
     joke: { icon: '😄', label: 'Tell a joke', words: ['joke', 'jokes', 'funny', 'laugh', 'silly', 'tickle'] },
   };
 
-  // ---- the friends' own voices: this screen's voice, higher or lower (the professor has the recorded one) ----
+  // ---- the cast's voices. The professor speaks in the house's recorded voice; everybody else in this
+  // screen's own: a woman's voice for a she, a man's for a he (where the screen's voices say which is
+  // which), each a little higher or lower. The storyteller (a she) tells what happens. ----
   const VOICES = {
-    bigfoot: { pitch: 0.5, rate: 0.82 },
-    nessie: { pitch: 1.55, rate: 0.98 },
-    mothman: { pitch: 1.25, rate: 0.9 },
-    robodad: { pitch: 0.2, rate: 1.05 },
+    storyteller: { who: 'she', pitch: 1.0, rate: 0.95 },
+    nessie: { who: 'she', pitch: 1.12, rate: 0.97 },
+    bigfoot: { who: 'he', pitch: 0.62, rate: 0.84 },
+    mothman: { who: 'he', pitch: 0.95, rate: 0.9 },
+    robodad: { who: 'robot', pitch: 0.2, rate: 1.05 },
   };
 
   // ---- Chapter 1 ----

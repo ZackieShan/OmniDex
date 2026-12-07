@@ -308,6 +308,14 @@ const Whodunit = (function () {
     mothman: "Mothman's red eyes go very wide. 'The treehouse light was so lovely, I flew straight in, and the muffins were just there!'",
     robodad: "RoboDad's lights flash pink. 'I WAS TESTING THEM FOR SCIENCE. ALL OF THEM. THE RESULTS ARE: DELICIOUS.'",
   };
+  // the same, as it is said: what the culprit does (the professor says it), then their own words (in their
+  // own voice, where the game gives them one: Cryptid Quest's cast)
+  const CONFESS_SAID = {
+    bigfoot: ['Bigfoot turns pink under all that fur, and mumbles.', 'I only meant to have one, but they smelled of blueberries!'],
+    nessie: ['Nessie blushes right down to her flippers.', 'I am so sorry! I popped up for one, and then I ate the lot. They were scrumptious!'],
+    mothman: ["Mothman's red eyes go very wide.", 'The treehouse light was so lovely, I flew straight in, and the muffins were just there!'],
+    robodad: ["RoboDad's lights flash pink.", 'I was testing them for science. All of them. The results are: delicious.'],
+  };
   // how a friend tells an alibi; RoboDad's own way of starting
   const OPEN_FRIEND = ['{F} {knows} something.', '{F} {has} news for you.', '{F} {whispers} a secret.', '{F} {thinks} hard for a moment.'];
   const OPEN_ROBO = ['RoboDad beeps importantly.', 'RoboDad whirrs and clicks.', 'RoboDad puffs out his chest.'];
@@ -585,7 +593,7 @@ const Whodunit = (function () {
     } finally { c.restore(); }
   }
 
-  return { make, solve, fits, ruledOut, valid, nameOf, plainName, titleOf, drawRobo, portrait, tierOf, TRAITS, TAGS, ALIBI, CONFESS, CHAPTER_ONE, _clueFits: clueFits, _options: options, _whyOut: whyOut };
+  return { make, solve, fits, ruledOut, valid, nameOf, plainName, titleOf, drawRobo, portrait, tierOf, TRAITS, TAGS, ALIBI, CONFESS, CHAPTER_ONE, CONFESS_SAID, _clueFits: clueFits, _options: options, _whyOut: whyOut };
 })();
 if (typeof window !== 'undefined') window.Whodunit = Whodunit;
 
@@ -692,7 +700,7 @@ if (typeof window !== 'undefined') window.Whodunit = Whodunit;
 
       // every line the board can say, made ready
       try {
-        o.ahead && o.ahead([SAYS.hello, SAYS.helloRead, SAYS.tapClue, SAYS.wrong, SAYS.last, SAYS.hint, SAYS.hintAsk, SAYS.right, SAYS.share, aCase.confess]
+        o.ahead && o.ahead([SAYS.hello, SAYS.helloRead, SAYS.tapClue, SAYS.wrong, SAYS.last, SAYS.hint, SAYS.hintAsk, SAYS.right, SAYS.share, (CONFESS_SAID[aCase.culprit] && typeof o.voice === 'function' ? CONFESS_SAID[aCase.culprit][0] : aCase.confess)]
           .concat(clues.map(k => k.text), Object.values(aCase.why || {}), suspects.map(id => sentence(SAYS.sure, id))));
       } catch (e) { /* said when it is needed */ }
 
@@ -794,7 +802,16 @@ if (typeof window !== 'undefined') window.Whodunit = Whodunit;
           try { strings(); } catch (e) { /* the string is a picture only */ }
           await tell(SAYS.right, 1200);
           if (gone()) return leave();
-          await tell(aCase.confess, reading(aCase.confess));
+          const owned = CONFESS_SAID[aCase.culprit];
+          if (owned && typeof o.voice === 'function') {             // the culprit owns up in their own voice
+            line.textContent = aCase.confess;
+            const began = Date.now();
+            await say(owned[0]);
+            if (gone()) return leave();
+            try { await o.voice(aCase.culprit, owned[1]); } catch (e) { /* it is written all the same */ }
+            const left = reading(aCase.confess) - (Date.now() - began);
+            if (left > 0 && !gone()) await wait(left);
+          } else await tell(aCase.confess, reading(aCase.confess));
           if (gone()) return leave();
           await tell(SAYS.share, reading(SAYS.share));
           if (gone()) return leave();

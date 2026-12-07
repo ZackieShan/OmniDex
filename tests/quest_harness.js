@@ -141,4 +141,16 @@ const drawing = { start: [], lines: [{ color: '#fff', width: 3, pts: [[40, 30], 
 out.art = Q.heroArt(drawing);
 out.artEmpty = Q.heroArt(null);
 
+// ---- the cast's voices, from what a screen has ----
+const android = [{ name: 'en-us-x-iol-local', lang: 'en-US' }, { name: 'en-us-x-sfg-local', lang: 'en-US' }, { name: 'en-gb-x-gba-local', lang: 'en-GB' },
+  { name: 'en-gb-x-rjs-local', lang: 'en-GB' }, { name: 'de-de-x-nfh-local', lang: 'de-DE' }];
+const desk = [{ name: 'Google US English', lang: 'en-US' }, { name: 'Google UK English Female', lang: 'en-GB' }, { name: 'Google UK English Male', lang: 'en-GB' }];
+const plain = [{ name: 'English United States', lang: 'en-US' }, { name: 'English United Kingdom', lang: 'en-GB' }];
+out.cast = {
+  android: Q.castVoices(android, ''), desk: Q.castVoices(desk, ''), plain: Q.castVoices(plain, ''),
+  chosen: Q.castVoices(plain, 'English United States'), gone: Q.castVoices(plain, 'A Voice No Longer Here'),
+  none: Q.castVoices([{ name: 'Deutsch', lang: 'de-DE' }], ''), nothing: Q.castVoices(null, ''),
+};
+out.voices = B.VOICES;
+
 process.stdout.write(JSON.stringify(out));

@@ -202,6 +202,11 @@
       ua: String(navigator.userAgent || '').slice(0, 300),
     };
     try { said.orient = screen.orientation.type; } catch (e) { said.orient = ''; }
+    try {                                              // the screen's own English voices (the games' characters speak in them)
+      said.voices = ((window.speechSynthesis && window.speechSynthesis.getVoices()) || [])
+        .filter(function (v) { return /^en/i.test(v.lang || ''); })
+        .map(function (v) { return (v.name || '') + '|' + (v.lang || ''); }).join(';').slice(0, 300);
+    } catch (e) { said.voices = ''; }
     try {
       said.coarse = window.matchMedia('(pointer: coarse)').matches;
       said.standalone = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches;

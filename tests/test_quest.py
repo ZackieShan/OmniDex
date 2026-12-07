@@ -315,3 +315,32 @@ def test_the_hat_sits_on_top_of_the_agent_and_its_feet_on_the_ground(book):
     art = book["art"]
     assert art["hat"] == [50, 32] and art["bottom"] == 87 and 0.65 <= art["size"] <= 1.25
     assert book["artEmpty"]["hat"] == [50, 30] and book["artEmpty"]["bottom"] == 85
+
+
+def test_the_cast_speaks_in_a_woman_s_voice_and_a_man_s_where_the_screen_has_them(book):
+    c = book["cast"]
+    assert c["android"]["she"] == "en-gb-x-gba-local" and c["android"]["he"] == "en-us-x-iol-local" and c["android"]["knownShe"] and c["android"]["knownHe"]
+    assert c["android"]["order"][:2] == ["en-us-x-sfg-local", "en-gb-x-gba-local"] and "de-de-x-nfh-local" not in c["android"]["order"]   # women first; English only
+    assert c["desk"]["she"] == "Google UK English Female" and c["desk"]["he"] == "Google UK English Male"
+    assert c["plain"] == {"she": "English United Kingdom", "he": "", "knownShe": False, "knownHe": False,
+                          "order": ["English United States", "English United Kingdom"]}                       # names that say nothing: the British one for her
+    assert c["chosen"]["she"] == "English United States" and c["chosen"]["knownShe"] is True                    # a grown-up chose by ear
+    assert c["gone"]["she"] == "English United Kingdom"                                                          # a choice the screen no longer has
+    assert c["none"]["she"] == c["none"]["he"] == "" and c["nothing"]["order"] == []
+    v = book["voices"]
+    assert v["storyteller"]["who"] == v["nessie"]["who"] == "she" and v["bigfoot"]["who"] == v["mothman"]["who"] == "he" and v["robodad"]["who"] == "robot"
+
+
+def test_a_culprit_owns_up_in_their_own_words():
+    if not NODE:
+        pytest.skip("node is not installed")
+    script = ("const fs=require('fs'),vm=require('vm');globalThis.window=globalThis;"
+              "vm.runInThisContext(fs.readFileSync('static/js/whodunit.js','utf8'));"
+              "process.stdout.write(JSON.stringify(window.Whodunit.CONFESS_SAID));")
+    done = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=60, cwd=str(ROOT))
+    assert done.returncode == 0, done.stderr[-2000:]
+    said = json.loads(done.stdout)
+    assert set(said) == {"bigfoot", "nessie", "mothman", "robodad"}
+    for who, (does, words) in said.items():
+        assert A_LINE.match(does) and A_LINE.match(words) and len(does) <= 220 and len(words) <= 220, (who, does, words)
+
