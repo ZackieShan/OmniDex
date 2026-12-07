@@ -411,6 +411,49 @@ carry). The page's own sound switch and volume are obeyed; with
 the sound off the bar still runs and the player is told why nothing is heard. If the house's
 radio or music is playing, it is left alone and the player is told once.
 
+### The board games
+
+Five old games of a board and two sides, on the **Together** shelf: **Tic-Tac-Toe**, **Four in
+a Row**, **Checkers**, **Reversi** and **Dots and Boxes**. Each is played by two people at one
+screen, a move at a time, or by one player against the tablet (the page that asks who is
+playing offers "The tablet" as the second player). The first player is blue and the second
+orange in all of them.
+
+One player at a time has the board. Whose turn it is stands lit above it in that player's
+colour, and after a move by one of two people the board rests for a moment, so that the finger
+which has just moved cannot make the other's move as well. Who moves first changes from game to
+game: tic-tac-toe is five games, four in a row three, the others one.
+
+| Game | The rules that might be asked about |
+|---|---|
+| Tic-Tac-Toe | three in a row; the first player's mark is a cross, the second's a ring |
+| Four in a Row | seven columns, six high; four in a line wins, across, up or slanting; a full board is a draw |
+| Checkers | men step and jump forward only, kings both ways, one square at a time; a jump must be taken, and a piece that can jump again goes on; a man that reaches the far row is crowned and its move ends there; who cannot move has lost; forty moves each with no jump and no man moved is a draw |
+| Reversi | a disc must trap at least one of the other side's in a line; who cannot move passes; when neither can, the count decides |
+| Dots and Boxes | a line between two dots at a time; the fourth side of a box takes it, and the taker moves again; three boxes a side up to level 5, four up to 9, five from 10 |
+
+Checkers shows which pieces can move (only the jumping ones, when a jump must be taken); a tap
+on a piece shows where it can go, and a chain of jumps is tapped square by square. Reversi
+shows the squares that can be played.
+
+**Against the tablet** the player's level sets how well the tablet plays, and the − and + in
+the bar change it (the game begins again with the same player). At the lowest levels it plays
+any move at all, so that a small child wins; then it takes a win and stops one; then it looks
+ahead, further at each step. Tic-tac-toe is looked through to the end from level 9: it can be
+held to a draw then, not beaten. A move can be taken back (the player's last, with the tablet's
+answer), and 💡 Idea shows the move the tablet would make at its best. The score is 100 for a
+game won, 75 for a draw and 25 for a game lost, taken over the games played; two people each
+keep their share of the games as their score.
+
+The rules and the tablet's play are in `static/js/boardrules.js` (tic-tac-toe, four in a row,
+dots and boxes), `static/js/checkers.js` and `static/js/reversi.js`: no drawing, the same few
+things in each (`start`, `moves`, `play`, `over`, `think`, `count`, `LEVELS`), so that the tests
+play whole games without a browser. `static/js/boardgames.js` is the frame every one of them is
+played in (`run`), and for each game how its board is drawn and what a tap on it means. A game
+that one can also play against the tablet is registered with `two: true, solo: true` and
+`alone: 'The tablet'`. To add another, write its rules with those few things and its entry in
+`GAMES` and `LIST`.
+
 ## Locked until a grown-up says so
 
 Where the house has switched it on, the games are locked on every screen until a grown-up types

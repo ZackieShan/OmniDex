@@ -42,6 +42,10 @@ run(js('circuitsim.js'));
 run(js('circuit.js'));
 run(js('tunes.js'));
 run(js('tunebuilder.js'));
+run(js('boardrules.js'));
+run(js('checkers.js'));
+run(js('reversi.js'));
+run(js('boardgames.js'));
 
 (async () => {
   const QD = globalThis.QuizDex, QG = globalThis.QuizGames;
@@ -692,6 +696,96 @@ run(js('tunebuilder.js'));
         tapped: [UI.tapped('cell', { a: 0, b: 8 }), UI.tapped('cell', { a: 0, b: 1 }), UI.tapped('led', { a: 0, b: 8 }), UI.tapped('bulb', { a: 0, b: 1 })],
         numbers: [UI.numbersOf({ kind: 'cell', i: 0.2967 }), UI.numbersOf({ kind: 'res', value: 200, v: 2, i: 0.01 }), UI.numbersOf({ kind: 'bulb', blown: true }), UI.numbersOf({ kind: 'wire', i: 1 }), UI.numbersOf({ kind: 'cap', vc: -2.5 })],
         describe: [UI.describe({ kind: 'bulb', i: 0.2967, v: 1.48 }, true), UI.describe({ kind: 'bulb', i: 0.2967, v: 1.48 }, false), UI.describe({ kind: 'switch', on: true }, true), UI.describe({ kind: 'led', blown: true }, true), UI.describe({ kind: 'cell', value: 3, i: 0.03 }, true)],
+      },
+    };
+  }
+  // ---- the board games: tic-tac-toe, four in a row, dots and boxes played against themselves ----
+  {
+    const R = globalThis.BoardRules, BG = globalThis.BoardGames, T = R.TicTacToe, F = R.FourInARow, D = R.DotsAndBoxes;
+    const dice = seed => { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+    let slowest = 0;
+    const game = (G, levels, random, options) => {            // a whole game: who won (null a draw), and every move was one of the moves there were
+      let p = G.start(options);
+      for (let n = 0; n < 400; n++) {
+        const done = G.over(p);
+        if (done) return done.winner;
+        const began = Date.now(), move = G.think(p, levels[p.turn], random);
+        slowest = Math.max(slowest, Date.now() - began);
+        if (!G.moves(p).some(m => R.same(m, move))) { bad('the tablet made a move there is not', [levels, move]); return null; }
+        const kept = JSON.stringify(p);
+        p = G.play(p, JSON.parse(JSON.stringify(move)));
+        if (JSON.stringify(G.play(JSON.parse(kept), move)) !== JSON.stringify(p)) bad('the same move from the same position gives another position');
+      }
+      bad('a game that does not end', levels);
+      return null;
+    };
+    const match = (G, a, b, games, options, seed) => {         // level a against level b: [a's wins, b's wins, draws]; a moves first in every other game
+      const tally = [0, 0, 0];
+      for (let k = 0; k < games; k++) {
+        const first = k % 2 === 0, winner = game(G, first ? [a, b] : [b, a], dice((seed || 7) * 1000 + k * 13 + a * 31 + b), options);
+        tally[winner === null ? 2 : (first ? winner : 1 - winner)] += 1;
+      }
+      return tally;
+    };
+    const board = (G, rows) => ({ board: rows.join('').split('').map(ch => (ch === 'x' ? 1 : (ch === 'o' ? -1 : 0))), turn: 0 });
+    const threw = work => { try { work(); return false; } catch (e) { return true; } };
+    // tic-tac-toe
+    const lines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]].map(line => { const p = T.start(); line.forEach(at => { p.board[at] = -1; }); const done = T.over(p); return !!done && done.winner === 1 && done.line.join() === line.join(); });
+    const start3 = T.start(), after3 = T.play(start3, { at: 4 });
+    // four in a row
+    const four = rows => board(F, rows);
+    const wins4 = [
+      F.over(four(['.......', '.......', '.......', '.......', '.......', 'xxxx...'])),             // across
+      F.over(four(['.......', '.......', 'o......', 'o......', 'o......', 'o......'])),             // up
+      F.over(four(['.......', '.......', '...x...', '..xo...', '.xoo...', 'xooo...'])),             // slanting up
+      F.over(four(['.......', '.......', 'o......', 'xo.....', 'xxo....', 'xxxo...'])),             // slanting down
+      F.over(four(['.......', '.......', '.......', '.......', '.......', 'xxx.xxx'])),             // three and three: not four
+    ].map(done => (done ? done.winner : 'on'));
+    const full = four(['xxoxxox', 'ooxooxo', 'xxoxxox', 'ooxooxo', 'xxoxxox', 'ooxooxo']);
+    const threat = four(['.......', '.......', '.......', '.......', 'o......', 'xxx....']);           // x to move can win at once in the fourth column
+    const danger = Object.assign(four(['.......', '.......', '.......', '.......', 'x......', 'ooo....']), { turn: 0 });   // x to move must stop o there
+    // dots and boxes
+    const three = D.start({ n: 3 });
+    const edges = three.lines.map((v, k) => D.beside(3, k).length);
+    let box = D.start({ n: 2 });
+    [D.flat(2, 0, 0), D.flat(2, 1, 0), D.upright(2, 0, 0)].forEach(at => { box = D.put(box, at); });          // three sides of the first box: turns 0, 1, 0
+    const fourth = D.play(box, { at: D.upright(2, 0, 1) });                                                 // player 1 draws its fourth side
+    let pair = D.start({ n: 2 });                                                                           // two boxes side by side, each wanting only the line between them
+    [D.flat(2, 0, 0), D.flat(2, 1, 0), D.upright(2, 0, 0), D.flat(2, 0, 1), D.flat(2, 1, 1), D.upright(2, 0, 2)].forEach(at => { pair = D.put(pair, at); });
+    const both = D.play(pair, { at: D.upright(2, 0, 1) });
+    // the last two boxes of a row: box (0,0) has three sides, box (0,1) two, and beyond it is the edge
+    let row = D.start({ n: 3 });
+    [D.flat(3, 0, 0), D.flat(3, 1, 0), D.upright(3, 0, 0), D.flat(3, 0, 1), D.flat(3, 1, 1)].forEach(at => { row = D.put(row, at); });
+    const far = D.lastTwo(row);
+    const longer = D.put(D.put(row, D.flat(3, 0, 2)), D.flat(3, 1, 2));                                      // the row goes on into a third box: not its last two
+    const v = (W, p) => ({ W, H: W, p });
+    out.board = {
+      games: QD._games.filter(g => g.alone).map(g => ({ id: g.id, alone: g.alone, two: !!g.two, solo: !!g.solo, min: g.min, steps: g.steps, subject: g.subject, blurb: g.blurb.length })),
+      ttt: {
+        lines, start: [start3.board.join(''), start3.turn, T.moves(start3).length], after: [after3.board.join(''), after3.turn, start3.board.join('')],
+        full: T.over(board(T, ['xox', 'xox', 'oxo'])), bad: [threw(() => T.play(after3, { at: 4 })), threw(() => T.play(start3, { at: 9 })), threw(() => T.play(start3, { col: 1 }))],
+        never: [match(T, 9, 3, 200), match(T, 9, 7, 200), match(T, 9, 9, 100)],                     // looked through to the end: it is never beaten
+        steps: [match(T, 5, 3, 200), match(T, 7, 5, 200), match(T, 9, 7, 200)],
+        small: match(T, 3, 3, 200),
+      },
+      four: {
+        wins: wins4, full: F.over(full), lands: [F.lands(F.start().board, 3), F.lands(threat.board, 0), F.lands(full.board, 0)], moves: [F.moves(F.start()).length, F.moves(full).length],
+        takes: [6, 8, 10, 12].map(L => F.think(threat, L, dice(L)).col), stops: [6, 8, 10, 12].map(L => F.think(danger, L, dice(L)).col),
+        steps: [match(F, 6, 4, 20), match(F, 8, 6, 20), match(F, 10, 8, 20), match(F, 12, 10, 20)], ends: match(F, 12, 4, 20),
+      },
+      boxes: {
+        sizes: [3, 5, 6, 9, 10, 14].map(L => D.size(L)), lines: [three.lines.length, edges.filter(n => n === 1).length, edges.filter(n => n === 2).length],
+        fourth: [fourth.boxes.join(''), fourth.turn, D.count(fourth)], both: [both.boxes.join(''), both.turn, D.count(both)], turnAfterPlain: D.play(D.start({ n: 2 }), { at: 0 }).turn,
+        over: [D.over(three), (() => { let p = D.start({ n: 2 }); while (!D.over(p)) p = D.put(p, D.moves(p)[0].at); return [D.over(p).why, D.count(p)[0] + D.count(p)[1]]; })()],
+        far: far && far.at === D.upright(3, 0, 2), longer: D.lastTwo(longer), bad: threw(() => D.play(box, { at: D.flat(2, 0, 0) })),
+        steps: [match(D, 6, 4, 20, { n: 4 }), match(D, 8, 6, 20, { n: 4 }), match(D, 10, 8, 20, { n: 4 }), match(D, 12, 10, 20, { n: 5 })], ends: match(D, 12, 4, 20, { n: 3 }),
+      },
+      slowest,
+      points: [BG.points(5, 0, 0), BG.points(0, 5, 0), BG.points(0, 0, 5), BG.points(2, 1, 2), BG.points(0, 0, 0)],
+      taps: {
+        ttt: [BG.GAMES.ttt.tap(v(300, T.start()), 150, 150), BG.GAMES.ttt.tap(v(300, T.start()), 299, 299), BG.GAMES.ttt.tap(v(300, after3), 150, 150)],
+        four: [BG.GAMES.four.tap(v(700, F.start()), 350), BG.GAMES.four.tap(v(700, F.start()), 699), BG.GAMES.four.tap(v(700, full), 50)],
+        boxes: (() => { const e = BG.GAMES.boxes.ends(3, D.upright(3, 1, 2), 600); return [BG.GAMES.boxes.tap(v(600, three), (e[0] + e[2]) / 2 + 9, (e[1] + e[3]) / 2 - 7), BG.GAMES.boxes.tap(v(600, three), 2, 2), BG.GAMES.boxes.tap(v(600, D.put(three, D.upright(3, 1, 2))), (e[0] + e[2]) / 2, (e[1] + e[3]) / 2)]; })(),
       },
     };
   }

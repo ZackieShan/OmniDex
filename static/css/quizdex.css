@@ -52,7 +52,8 @@
   background: color-mix(in srgb, var(--tint) 22%, transparent); color: var(--text-bright);
 }
 /* on the wall a shelf is one screen: where it is taller, the small print is cut shorter (fitShelf() in quizdex.js) */
-.qd-tiles.tight3 .qd-tile small, .qd-tiles.tight2 .qd-tile small { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.qd-tiles.tight4 .qd-tile small, .qd-tiles.tight3 .qd-tile small, .qd-tiles.tight2 .qd-tile small { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; align-self: start; }
+.qd-tiles.tight4 .qd-tile small { -webkit-line-clamp: 4; line-clamp: 4; }
 .qd-tiles.tight3 .qd-tile small { -webkit-line-clamp: 3; line-clamp: 3; }
 .qd-tiles.tight2 .qd-tile small { -webkit-line-clamp: 2; line-clamp: 2; }
 .qd-tiles.tight0 .qd-tile small { display: none; }
@@ -398,6 +399,21 @@
 .qg-bridge-fast.on { border-color: var(--accent-yellow); background: #2a2f37; }
 .qg-bridge-tools button:disabled, .qg-bridge-top button:disabled { opacity: 0.4; }
 .qg-bridge .qg-foot { margin-top: 8px; }
+
+/* ---- the board games: the two sides (the one whose turn it is, lit), and the board ------------ */
+.qg-board-who { display: flex; align-items: stretch; justify-content: center; gap: 10px; margin-bottom: 8px; }
+.qg-board-side { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 5px 12px; border-radius: 18px; border: 3px solid color-mix(in srgb, var(--mine) 30%, transparent); background: #1b2028; opacity: 0.55; transition: opacity 0.2s, border-color 0.2s, background-color 0.2s; }
+.qg-board-side.turn { opacity: 1; border-color: var(--mine); background: color-mix(in srgb, var(--mine) 20%, #1b2028); }
+.qg-board-side.won { animation: qg-wake 1.3s ease-in-out 3; }
+.qg-board-side .qd-av { color: var(--mine); }
+.qg-board-side b { flex: 1 1 auto; min-width: 0; font-size: 17px; color: var(--text-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qg-board-side em { font-style: normal; font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--mine); }
+.qg-board-side i { font-style: normal; font-size: 13px; letter-spacing: 2px; color: var(--accent-yellow); }
+.qg-board-sheet { margin: 0 auto; border-radius: 18px; overflow: hidden; background: #101a26; box-shadow: 0 0 0 3px rgba(255,255,255,0.14); }
+.qg-board .qg-foot { margin-top: 10px; flex-wrap: nowrap; }
+.qg-board .qg-say { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 52px; font-size: 16.5px; }
+.qg-board .quiz-big[hidden] { display: none; }
+.qg-board .qg-foot button:disabled { opacity: 0.4; }
 
 /* ---- Circuit Builder: what is asked, the board, the chosen part, what to build with ---------- */
 .qg-circuit-sort { font-size: 13px; line-height: 1.2; color: var(--text-dim); }

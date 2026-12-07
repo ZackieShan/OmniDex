@@ -280,10 +280,11 @@ def test_every_sum_pattern_picture_and_question_holds_together(games):
 
 def test_every_game_can_be_scored_and_every_mark_can_be_kept(games):
     ids = [g["id"] for g in games["games"]]
-    assert len(ids) == len(set(ids)) == 31
+    assert len(ids) == len(set(ids)) == 36
     assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science", "race", "dots", "paint", "bug", "gallery", "bridge", "namethat",
-                                                                     "circuit", "tunes"]
-    assert [g["id"] for g in games["games"] if g["two"]] == ["race", "dots", "paint"] and [g["id"] for g in games["games"] if g["solo"]] == ["dots"]
+                                                                     "circuit", "tunes", "ttt", "four", "boxes", "checkers", "reversi"]
+    assert [g["id"] for g in games["games"] if g["two"]] == ["race", "dots", "paint", "ttt", "four", "boxes", "checkers", "reversi"]
+    assert [g["id"] for g in games["games"] if g["solo"]] == ["dots", "ttt", "four", "boxes", "checkers", "reversi"]
     unscored = {"wx", "gallery"}                                   # the daily weather guess keeps its own score; the gallery is to look at
     assert set(ids) - unscored <= api.GAMES, set(ids) - unscored - api.GAMES
     assert set(games["skills"]) <= set(quizdex.SKILLS)
@@ -607,6 +608,57 @@ def test_a_bridge_is_worth_what_it_carried_what_it_cost_and_what_it_had_in_hand(
     assert dear["thrift"] == 150 and dear["strength"] == 30                                   # dear and near its limit: less
     assert two_loads["loads"] == 400 and two_loads["total"] < 600                             # a cheap road that carries two is not a good bridge
     assert nothing["total"] == 0 and overworked["strength"] == 0
+
+
+# ---- the board games -----------------------------------------------------------------------------
+# (checkers and reversi have a file of their own: tests/test_board_rules.py)
+
+def test_the_board_games_are_for_two_or_for_one_against_the_tablet(games):
+    listed = {g["id"]: g for g in games["board"]["games"]}
+    assert list(listed) == ["ttt", "four", "boxes", "checkers", "reversi"]
+    for game in listed.values():
+        assert game["two"] and game["solo"] and game["alone"] == "The tablet" and game["subject"] == "numbers"
+        assert game["steps"][0] == game["min"] and game["blurb"] <= 95       # (a tile's small print is short)
+    assert listed["ttt"]["steps"] == [3, 5, 7, 9] and listed["checkers"]["steps"] == [5, 6, 8, 10, 12] == listed["reversi"]["steps"]
+    assert games["board"]["points"] == [100, 75, 25, 65, 0]                  # a win 100, a draw 75, a game lost 25, over the games played
+    assert games["board"]["slowest"] < 1500                                  # ms for the tablet's slowest move here (a tablet is several times slower)
+
+
+def test_tic_tac_toe_and_a_tablet_that_cannot_be_beaten_from_level_nine(games):
+    t = games["board"]["ttt"]
+    assert all(t["lines"]) and len(t["lines"]) == 8                           # three in a row, in every row there is
+    assert t["start"] == ["000000000", 0, 9] and t["after"] == ["000010000", 1, "000000000"]       # a move makes a new board; the old one is left alone
+    assert t["full"] == {"winner": None, "why": "full"} and t["bad"] == [True, True, True]         # a taken square, a square that is not there, a move of another game
+    assert all(lost == 0 for _, lost, _ in t["never"])                        # looked through to the end, it never loses
+    assert t["never"][0][0] > 150 and t["never"][2] == [0, 0, 100]            # it beats play at random; against itself every game is a draw
+    assert all(won > lost for won, lost, _ in t["steps"])                     # each step up plays better than the one below
+    assert abs(t["small"][0] - t["small"][1]) < 60                            # at the bottom it is anybody's game
+
+
+def test_four_in_a_row_sees_four_in_every_direction_and_looks_ahead(games):
+    f = games["board"]["four"]
+    assert f["wins"] == [0, 1, 0, 1, "on"]                                    # across, up, slanting both ways; three and three are not four
+    assert f["full"] == {"winner": None, "why": "full"} and f["lands"] == [5, 3, -1] and f["moves"] == [7, 0]
+    assert f["takes"] == [3, 3, 3, 3] and f["stops"] == [3, 3, 3, 3]          # from level 6 a four is taken, and the other side's is stopped
+    assert all(won > lost for won, lost, _ in f["steps"]) and f["ends"][0] >= 18
+
+
+def test_dots_and_boxes_gives_the_box_and_the_next_move_to_whoever_closes_it(games):
+    b = games["board"]["boxes"]
+    assert b["sizes"] == [3, 3, 4, 4, 5, 5] and b["lines"] == [24, 12, 12]    # a board of three: 24 lines, half of them on the edge
+    assert b["turnAfterPlain"] == 1                                           # a line that closes nothing: the other player's turn
+    assert b["fourth"] == ["2000", 1, [0, 1]]                                 # the fourth side: the box is the closer's, who moves again
+    assert b["both"] == ["1100", 0, [2, 0]]                                   # one line can close two
+    assert b["over"] == [None, ["count", 4]] and b["bad"] is True
+    assert b["far"] is True and b["longer"] is None                           # the last two boxes of a row are known for what they are
+    assert all(won > lost for won, lost, _ in b["steps"]) and b["ends"][0] >= 18
+
+
+def test_a_tap_on_a_board_is_the_move_under_the_finger(games):
+    taps = games["board"]["taps"]
+    assert taps["ttt"] == [{"move": {"at": 4}}, {"move": {"at": 8}}, None]    # the middle, the last corner, a square that is taken
+    assert taps["four"] == [{"move": {"col": 3}}, {"move": {"col": 6}}, None] # a column; a full one takes no disc
+    assert taps["boxes"] == [{"move": {"at": 18}}, None, None]                # near a line is on it; far from any is nowhere; a drawn line is not drawn again
 
 
 # ---- Circuit Builder ---------------------------------------------------------------------------

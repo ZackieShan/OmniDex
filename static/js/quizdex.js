@@ -421,7 +421,7 @@ const QuizDex = (function () {
 
   function tile(game) {
     const l = gameLevel(game), right = game.two || fits(game);
-    const note = game.show ? 'to look at' : (game.two ? '2 players, in turns' : (game.party ? '1 to 4 players' : (right ? 'Level ' + l : (l < game.min ? 'from level ' + game.min : 'up to level ' + game.max))));
+    const note = game.show ? 'to look at' : (game.two ? (game.alone ? '1 or 2 players' : '2 players, in turns') : (game.party ? '1 to 4 players' : (right ? 'Level ' + l : (l < game.min ? 'from level ' + game.min : 'up to level ' + game.max))));
     return `<button class="qd-tile s-${game.subject} ${right ? 'fits' : 'off'} ${game.two || game.party ? 'two' : ''}" data-game="${game.id}">
         <span class="qd-tile-icon" aria-hidden="true">${game.icon}</span>
         <b>${_esc(game.title)}</b>
@@ -469,10 +469,10 @@ const QuizDex = (function () {
     who();
   }
 
-  /** On the wall a shelf of games is one screen: where it is taller, the tiles' small print is cut to three lines, then to two, then left out. */
+  /** On the wall a shelf of games is one screen: where it is taller, the tiles' small print is cut to four lines, then three, then two, then left out. */
   function fitShelf(view, tiles) {
     if (!tiles || !document.documentElement.classList.contains('wall')) return;
-    for (const tight of ['', 'tight3', 'tight2', 'tight0']) {
+    for (const tight of ['', 'tight4', 'tight3', 'tight2', 'tight0']) {
       tiles.className = 'qd-tiles' + (tight ? ' ' + tight : '');
       if (view.scrollHeight <= view.clientHeight + 1) break;
     }
@@ -484,7 +484,7 @@ const QuizDex = (function () {
     if (!bar || !now) return;
     const g = now.game, c = card();
     const up = stepTo(g, now.level, 1), down = stepTo(g, now.level, -1);
-    const stepper = !now.sides && !g.plain && !g.show && tiers(g).length > 1;        // (a thing to look at has no level)
+    const stepper = (!now.sides || (now.sides.length === 1 && !!g.alone)) && !g.plain && !g.show && tiers(g).length > 1;        // (a thing to look at has no level; nor have two people playing each other)
     const base = ageLevel(c);
     const mark = !c || c.age == null || now.level === base ? '' : (now.level > base ? ' <i title="above your age">▲</i>' : ' <i title="below your age">▼</i>');
     bar.hidden = false;
@@ -558,8 +558,8 @@ const QuizDex = (function () {
           <div class="qd-versus-blurb">${_esc(game.blurb)}</div>
           ${second === '' ? '' : '<div class="qd-versus-turns">One at a time: the screen is handed from one player to the other. Who goes first changes every round.</div>'}
           <div class="qd-versus-side"><b>Player 1</b><div class="qd-versus-names">${chips(first, 0)}</div></div>
-          <div class="qd-versus-vs" aria-hidden="true">${second === '' ? 'on my own' : 'against'}</div>
-          <div class="qd-versus-side"><b>Player 2</b><div class="qd-versus-names">${chips(second, 1)}${game.solo ? `<button class="qd-chip ${second === '' ? 'on' : ''}" data-side="1" data-name="">Just me</button>` : ''}</div></div>
+          <div class="qd-versus-vs" aria-hidden="true">${second === '' && !game.alone ? 'on my own' : 'against'}</div>
+          <div class="qd-versus-side"><b>Player 2</b><div class="qd-versus-names">${chips(second, 1)}${game.solo ? `<button class="qd-chip ${second === '' ? 'on' : ''}" data-side="1" data-name="">${game.alone ? '<span class="qd-av">🤖</span>' + _esc(game.alone) : 'Just me'}</button>` : ''}</div></div>
           <button class="quiz-big" data-do="go" ${first && (second || second === '') && second !== undefined ? '' : 'disabled'}>Start!</button>
         </div>`;
       stage.querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => {
@@ -754,9 +754,10 @@ const QuizDex = (function () {
     if (!now) return;
     const game = now.game, to = stepTo(game, now.level, by);
     if (to == null) return;
+    const alone = now.sides && now.sides.length === 1 ? now.sides[0].name : null;       // one player against the tablet: the same player again
     await saveBoost('g:' + game.id, to - level(game.subject));
     showToast(by > 0 ? `Level ${to}: harder!` : `Level ${to}: a bit easier`);
-    play(game.id);                                               // the game starts again at the new level
+    play(game.id, alone ? [side(game, alone)] : undefined);     // the game starts again at the new level
   }
 
   function voice() { Speak.set(!Speak.on()); top(); if (Speak.on()) Speak.say('Voice on'); }
