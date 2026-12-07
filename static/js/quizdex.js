@@ -201,7 +201,7 @@ const Speak = (function () {
             const named = opts.voiceName ? voices.find(v => v.name === opts.voiceName) : null;
             const voice = named || voiceFor(lang);
             if (voice) u.voice = voice;
-            u.lang = named ? (named.lang || lang) : lang;
+            u.lang = named ? String(named.lang || lang).replace('_', '-') : lang;      // (a tablet may write en_GB)
             u.rate = opts.rate || 0.92;
             u.pitch = opts.pitch || 1.05;
             u.volume = volume();
