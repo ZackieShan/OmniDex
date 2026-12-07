@@ -226,12 +226,49 @@ def test_every_page_of_the_book_passes_the_check_whatever_the_words():
 
 def test_the_book_s_story_has_the_professor_s_lines_around_it():
     told = C.book(asked(), random.Random(1), 0)
-    assert told["intro"] == "The Fluffy Sockasaurus. A field report by Professor Sasquatch. No relation."
+    assert told["intro"] == "The story of the Fluffy Sockasaurus. By Professor Sasquatch. No relation."
     assert told["outro"] in C.OUTROS and told["food"] in C.FOODS and told["talent"] in C.TALENTS
     assert told["source"] == "book" and told["latin"] == "Fluffius sockicus" and told["swapped"] == []
     assert told["sentences"][0] == "Just as the sun came up, Kid 1 spotted something fluffy deep in the forest."
-    assert C.book(asked(name="Sir Wobbles"), random.Random(1), 0)["intro"].startswith("Sir Wobbles. A field report")
+    assert C.book(asked(name="Sir Wobbles"), random.Random(1), 0)["intro"].startswith("The story of Sir Wobbles. By")
+    # the case file is in the story: its food and its talent, each once, just before the last sentence
+    whole = " ".join(told["sentences"])
+    assert told["food"] in whole and told["talent"] in whole and told["sentences"][-1] == "Then it waved goodbye and tiptoed home for tea."
     assert all(len(line) <= 220 for line in C.OUTROS) and all(not C._blocked(x) for x in C.FOODS + C.TALENTS + C.OUTROS)
+
+
+def test_the_case_file_is_in_the_story_once():
+    rng = random.Random(4)
+    story = ["Kid 1 and I saw the Fluffy Sockasaurus.", "It was very fluffy.", "Then it went home."]
+    told = C.with_case_file(story, "blueberry pancakes", "whistling backwards", rng)
+    assert len(told) == 5 and told[0] == story[0] and told[-1] == story[-1]
+    assert sum("blueberry pancakes" in line for line in told) == 1 and sum("whistling backwards" in line for line in told) == 1
+    # a story that speaks of them already is left as it is (the whole of it, or its longest word)
+    said = ["It ate a stack of pancakes.", "It was whistling backwards all day.", "Then it went home."]
+    assert C.with_case_file(said, "blueberry pancakes", "whistling backwards", rng) == said
+    one = ["It ate one marshmallow pillow.", "Its special talent is whistling backwards.", "Then it went home."]
+    assert C.with_case_file(one, "marshmallow pillows", "whistling backwards", rng) == one       # one or many, the same food
+    assert C.with_case_file(["One line."], "toast", "", rng)[0] == "One line."      # (never before the first line)
+    # a sentence of the story that has "special talent:" in it is the story's own, not a case-file line
+    a = asked()
+    inside = GOOD.replace("It carried a sock", "Then it showed us its special talent: hopping backwards. It carried a sock")
+    ok, why, parsed = C.check(inside, a)
+    assert ok and "Then it showed us its special talent: hopping backwards." in parsed["sentences"], (why, parsed.get("sentences"))
+    for food in C.FOODS:                                                            # every line reads right with every food and talent
+        for line in C.FOOD_LINES:
+            assert len(line.format(food=food)) <= 200 and not C._blocked(line.format(food=food))
+    for talent in C.TALENTS:
+        for line in C.TALENT_LINES:
+            assert len(line.format(talent=talent)) <= 200 and not C._blocked(line.format(talent=talent))
+
+
+def test_the_labels_a_model_writes_before_its_parts_are_not_read_out():
+    a = asked()
+    text = "Case file:\nFavourite food: cinnamon cake\nSpecial talent: sneezing sparkles\nStory: " + GOOD.split("\nFavourite")[0]
+    ok, why, parsed = C.check(text, a)
+    assert ok, why
+    assert parsed["food"] == "cinnamon cake" and parsed["talent"] == "sneezing sparkles"
+    assert parsed["sentences"][0].startswith("Just as the sun came up") and not any("Case file" in x or x.startswith("Story") for x in parsed["sentences"])
 
 
 # ---- the writer -------------------------------------------------------------------------------------
@@ -268,11 +305,12 @@ def test_the_model_s_story_is_told_when_it_passes_the_check():
     m = Model()
     told = writer(m).write(asked(), random.Random(2))
     assert told["source"] == "model" and told["why"] == "" and told["food"] == "buttered crumpets"
-    assert told["intro"].endswith("No relation.") and told["latin"] == "Fluffius sockicus" and len(told["sentences"]) == 6
+    assert told["intro"].endswith("No relation.") and told["latin"] == "Fluffius sockicus" and len(told["sentences"]) == 8
+    assert "buttered crumpets" in told["sentences"][5] + told["sentences"][6] and "hopping backwards" in " ".join(told["sentences"][5:7])
     url, sent, timeout = m.asked[0]
     assert url == "http://engine.test/v1/chat/completions" and sent["model"] == "a-story-model" and timeout == C.DEADLINE
     assert sent["messages"][0]["content"] == C.PROMPT and "Kid 1" in sent["messages"][1]["content"]
-    assert "Describing words: fluffy, grumpy." in sent["messages"][1]["content"] and sent["messages"][1]["content"].endswith("Story:")
+    assert "Describing words: fluffy, grumpy." in sent["messages"][1]["content"] and sent["messages"][1]["content"].endswith("Case file:")
     assert set(told) == {"name", "latin", "words", "swapped", "intro", "sentences", "outro", "food", "talent", "source", "why", "took"}
 
 

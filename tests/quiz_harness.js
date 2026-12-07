@@ -741,7 +741,7 @@ run(js('boardgames.js'));
         if (why.length && bad.length < 10) bad.push([level, kind, why.join('; ')]);
       }
     }
-    const said = Object.values(CR.SAYS).flat().concat(['adjective', 'verb', 'noun'].flatMap(k => [CR.askFor(k, false), CR.askFor(k, true), CR.rightWord('fluffy', k),
+    const said = Object.values(CR.SAYS).flat().concat(Object.values(CR.EVIDENCE), ['adjective', 'verb', 'noun'].flatMap(k => [CR.askFor(k, false), CR.askFor(k, true), CR.rightWord('fluffy', k),
       CR.notThat('banana', 'noun', k === 'noun' ? 'verb' : k), CR.notThat('wiggle', 'verb', k === 'verb' ? 'adjective' : k)]));
     const drawing = { start: [], lines: [{ color: '#fff', width: 2.6, pts: [[5, 10], [30, 90], [95, 60]] }], eyes: [[20, 30]], parts: [{ kind: 'arm', at: [10, 50], to: [2, 70] }] };
     const fitted = CR.fit(drawing), pts = fitted.lines[0].pts.concat(fitted.eyes, [fitted.parts[0].at, fitted.parts[0].to]);
@@ -761,6 +761,7 @@ run(js('boardgames.js'));
       skies: menu ? menu.times.map(x => x.key).filter(k => !(k in CR.SKIES) || !(k in CR.CLOCK)) : null,
       moves: menu ? menu.doings.filter(x => !(x.move in D.MOVES)).map(x => x.key) : null,
       extras: menu ? menu.doings.map(x => x.key).filter(k => !CR.EXTRAS.includes(k)) : null,
+      evidence: Object.keys(CR.EVIDENCE).sort().join() === CR.STYLES.map(x => x.id).sort().join(),
       game: game ? { subject: game.subject, min: game.min, max: game.max, steps: game.steps, two: !!game.two, party: !!game.party } : null,
       kept: (() => { localStorage.removeItem(CR.KEEP); const a = CR.keepCase({ name: 'the A', sentences: ['One.'] }); const b = CR.keepCase({ name: 'the B', sentences: ['Two.'] });
         for (let i = 0; i < 30; i++) CR.keepCase({ name: 'x' + i, sentences: ['Three.'] });

@@ -5,11 +5,13 @@
  * when, what it was doing, and some words for his report: describing words, doing words and
  * thing words, picked from picture cards as in a game of fill-in-the-blanks. Among the cards
  * there are words of the wrong kind, and he says why they will not do: that is the lesson in it.
- * Then he develops the photographs, writes it all up (cryptid.py on the server, with a small
- * language model when the box has one, from his own book of stories when it has not) and reads
- * the story aloud while the photographs come up one by one: a trail camera at night, a blurry
- * one, a shaky one, one from very far away, one in the newspaper, one with his thumb in it.
- * The child's drawing is alive in every one of them, doing what it was doing when it was seen.
+ * Then he develops the photographs and shows them one by one, his evidence, with a word on each:
+ * a trail camera at night, a blurry one, a shaky one, one from very far away, one in the newspaper,
+ * one with his thumb in it. The child's drawing is alive in every one of them, doing what it was
+ * doing when it was seen. Then his case file (its name in Latin, its favourite food, its special
+ * talent), and the case file leads to story time: he reads the child the story of the creature,
+ * page by page, from a storybook. The story is written from the case file (cryptid.py on the
+ * server, with a small language model when the box has one, from his own book when it has not).
  *
  * He speaks deeper than the other games: the house's recorded voice played slower, so that it
  * goes down as it slows, or this screen's own British voice, made deep (chosen on his first page).
@@ -94,7 +96,11 @@ const Cryptid = (function () {
     develop: 'Now I shall develop the photographs. In my darkroom. Which is definitely not a cave.',
     waiting: ['Nearly there. Science takes a moment.', 'Am I Bigfoot? Certainly not. I am merely big-boned.', 'These are not big feet. These are sensible shoes.',
       'Fur? This is a tweed jacket. Very fluffy tweed.', 'Sasquatch is my name. No relation, I assure you.', 'Developing, developing. Do not open the door.'],
-    notes: 'Here are my field notes. Another triumph for science!',
+    notes: 'Here is my case file. And now, story time! Tap the book, and I shall read you the story.',
+    notesAgain: 'Here is my case file. Would you like the story again? Tap the book.',
+    notReady: 'I am still writing the story. Nearly there.',
+    begin: 'Sit comfortably, and I shall begin.',
+    end: 'And that is the end of the story.',
     book: 'My casebook. Every creature ever discovered at Cryptid Corner.',
     bookEmpty: 'My casebook is empty. Shocking! Let us discover something.',
     sample: 'Good day. Professor Sasquatch. No relation.',
@@ -392,6 +398,18 @@ const Cryptid = (function () {
     dancing(c, x, y, s, t) { c.fillStyle = '#ffd23f'; c.textAlign = 'center'; c.font = `${Math.round(s * 0.07)}px sans-serif`; for (let i = 0; i < 4; i++) { c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 5 + i * 1.6); c.fillText('✦', x + Math.cos(i * 1.6) * s * 0.36, y - s * 0.1 + Math.sin(i * 1.6) * s * 0.26); } c.globalAlpha = 1; },
   };
 
+  // what he says about each photograph
+  const EVIDENCE = {
+    trailcam: 'My trail camera caught it in the act. Definitely real.',
+    blurry: 'This one is a little blurry. I was very excited.',
+    polaroid: 'An instant photograph. I shall have it framed.',
+    shaky: 'A little shaky, I am afraid. My hands are a perfectly normal size.',
+    faraway: 'From very far away. It is there, I promise.',
+    newspaper: 'It made the front page of the newspaper!',
+    thumb: 'That is my thumb. A perfectly normal-sized thumb.',
+    selfie: 'A selfie. That is not me in it. No relation.',
+    sketch: 'And my field sketch. Every whisker, exactly as you drew it.',
+  };
   // the styles a photograph comes in
   const STYLES = [
     { id: 'trailcam', label: 'Trail camera' }, { id: 'blurry', label: 'Blurry' }, { id: 'polaroid', label: 'Instant photo' },
@@ -449,7 +467,7 @@ const Cryptid = (function () {
     const front = PLACES[o.place + 'Front'] || null;
     const extra = EXTRAS[o.doing] || null;
     const moves = (window.Doodle && Doodle.MOVES) || {};
-    let style = STYLES[0].id, began = Date.now(), frame = 0, gone = false, last = 0;
+    let style = STYLES[0].id, variant = 0, began = Date.now(), frame = 0, gone = false, last = 0;
 
     // the scene with the creature in it, at a moment
     function scenery(t, far) {
@@ -552,6 +570,22 @@ const Cryptid = (function () {
         filtered('saturate(1.2) contrast(1.05)', () => c.drawImage(work, 70, 0, W - 70, H, 0, 0, W, H));        // (the creature a little to the left: he is in the way on the right)
         face(c, W * 0.86, H * 0.62 + 4 * Math.sin(t * 2), H * 0.27);
         c.textAlign = 'center'; hand('(not me)', W * 0.84, H * 0.22, 32, '#fff');
+      } else if (style === 'storybook') {            // a picture in a storybook: the place, the creature, warm and soft
+        const spot = scenery(t);
+        const zoom = [1, 1.35, 1.15][variant % 3] || 1, aimX = variant % 3 === 2 ? W * 0.36 : spot.x;
+        const sw = W / zoom, sh = H / zoom, sx = Math.max(0, Math.min(W - sw, aimX - sw / 2)), sy = Math.max(0, Math.min(H - sh, spot.y - sh * 0.45));
+        filtered('saturate(1.18) brightness(1.04)', () => c.drawImage(work, sx, sy, sw, sh, 0, 0, W, H));
+        const v = c.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.9);
+        v.addColorStop(0, 'rgba(255,240,210,0)'); v.addColorStop(1, 'rgba(110,70,30,0.42)');
+        c.fillStyle = v; c.fillRect(0, 0, W, H);
+        if (o.banner) {                                // the title, or the end
+          c.fillStyle = 'rgba(253,246,227,0.94)'; c.strokeStyle = '#b03a2e'; c.lineWidth = 5;
+          c.beginPath(); c.moveTo(W * 0.08, 26); c.lineTo(W * 0.92, 26); c.lineTo(W * 0.88, 92); c.lineTo(W * 0.92, 158); c.lineTo(W * 0.08, 158); c.lineTo(W * 0.12, 92); c.closePath(); c.fill(); c.stroke();
+          c.textAlign = 'center'; c.fillStyle = '#7a2a1e';
+          let size = 50; c.font = `bold ${size}px Georgia, serif`;
+          while (c.measureText(o.banner).width > W * 0.7 && size > 24) { size -= 2; c.font = `bold ${size}px Georgia, serif`; }
+          c.fillText(o.banner, W / 2, 92 + size * 0.36);
+        }
       } else {                                         // the field sketch: on squared paper, still alive
         c.fillStyle = '#fbf8ee'; c.fillRect(0, 0, W, H);
         c.strokeStyle = 'rgba(80,140,210,0.25)'; c.lineWidth = 1;
@@ -575,7 +609,8 @@ const Cryptid = (function () {
     }
     draw();
     return {
-      show(id) { style = STYLES.some(x => x.id === id) ? id : STYLES[0].id; },
+      /** The style, and (a storybook's page) which picture of the place: 0 wide, 1 close, 2 from the side; `banner` its title or its end. */
+      show(id, which, banner) { style = id === 'storybook' || STYLES.some(x => x.id === id) ? id : STYLES[0].id; variant = which || 0; o.banner = banner || ''; },
       stop() { gone = true; cancelAnimationFrame(frame); },
       _style: () => style,
     };
@@ -624,7 +659,7 @@ const Cryptid = (function () {
       const bubble = text => { const b = ctx.stage.querySelector('.qg-cc-bubble span'); if (b) b.textContent = text; };
       const steps = 1 + 3 + asks.length + 1;
       const head = n => ctx.head(n, steps, picks.filter(p => p.first && p.counted !== false).length);
-      ctx.ahead([SAYS.hello, SAYS.draw, SAYS.eyes, SAYS.where, SAYS.when, SAYS.doing, SAYS.name, SAYS.develop, SAYS.notes, SAYS.empty].concat(SAYS.drawn, SAYS.waiting,
+      ctx.ahead([SAYS.hello, SAYS.draw, SAYS.eyes, SAYS.where, SAYS.when, SAYS.doing, SAYS.name, SAYS.develop, SAYS.notes, SAYS.empty, SAYS.begin, SAYS.end].concat(SAYS.drawn, SAYS.waiting, Object.values(EVIDENCE),
         Object.keys(KINDS).flatMap(k => [askFor(k, false), askFor(k, true)])));
 
       const getMenu = () => (menu ? Promise.resolve(menu) : fetch('/api/cryptid/menu').then(r => r.json()).then(m => { menu = m; return m; }));
@@ -869,7 +904,7 @@ const Cryptid = (function () {
           .then(r => (r.ok ? r.json() : null)).then(s => (s && Array.isArray(s.sentences) && s.sentences.length ? s : local())).catch(() => local());
       };
 
-      // ---- the darkroom: the photographs come up while he writes ----
+      // ---- the darkroom: the photographs come up; the story is written meanwhile ----
       const darkroom = async asked => {
         clear();
         ctx.stage.innerHTML = `
@@ -878,43 +913,33 @@ const Cryptid = (function () {
             <div class="qg-cc-tray"><canvas width="${W}" height="${H}" aria-label="A photograph coming up"></canvas></div>
             <div class="qg-cc-wait" aria-live="polite">Developing…</div>
           </div>`;
-        const fitted = fit(drawing || { start: [], lines: [] });
         const doingOf = menu.doings.find(x => x.key === answers.doing) || {};
-        reel = film(ctx.stage.querySelector('.qg-cc-tray canvas'), { place: answers.place, when: answers.when, doing: answers.doing, move: doingOf.move || 'float', drawing: fitted, name: answers.name });
+        reel = film(ctx.stage.querySelector('.qg-cc-tray canvas'), { place: answers.place, when: answers.when, doing: answers.doing, move: doingOf.move || 'float', drawing: fit(drawing || { start: [], lines: [] }), name: answers.name });
         reel.show('sketch');
-        const begun = Date.now();
-        let ready = null;
-        asked.then(s => {                                // the story is there: the voice starts making its lines at once
-          ready = s;
-          if (!gone) ctx.ahead([s.intro].concat(s.sentences || [], [s.outro]).filter(Boolean));
+        // the case file, as far as it is known; the story is added when it comes, and the case kept then
+        const entry = { at: Date.now(), child, place: answers.place, when: answers.when, doing: answers.doing, words: answers.words, name: answers.name, drawing, sentences: null };
+        entry.ready = asked.then(story => {
+          if (gone) return entry;
+          Object.assign(entry, {
+            name: story.name || answers.name, latin: story.latin || '', intro: story.intro || '', sentences: story.sentences || [], outro: story.outro || '',
+            words: story.words || answers.words, food: story.food || '', talent: story.talent || '', source: story.source || '',
+          });
+          const keep = Object.assign({}, entry); delete keep.ready;
+          entry.n = keepCase(keep);
+          ctx.ahead([entry.intro].concat(entry.sentences, [entry.outro]).filter(Boolean));     // the voice makes his story's lines while the evidence is shown
+          return entry;
         });
+        const begun = Date.now();
         await talk(SAYS.develop);
-        // while he writes: a line now and then, each once
-        while (!gone && ctx.alive() && (!ready || Date.now() - begun < 5000)) {
-          const left = SAYS.waiting.filter(x => !spoken.has(x));
-          if (!ready && left.length) { const line = pick(left); spoken.add(line); bubble(line); await talk(line); }
-          await wait(600);
-          if (Date.now() - begun > 60000) break;
-        }
+        while (!gone && ctx.alive() && Date.now() - begun < 4500) await wait(300);
         if (gone || !ctx.alive()) return;
-        story = ready || await asked;
-        if (gone || !ctx.alive()) return;
-        const entry = {
-          at: Date.now(), child, place: answers.place, when: answers.when, doing: answers.doing,
-          name: story.name || answers.name, latin: story.latin || '', intro: story.intro || '', sentences: story.sentences, outro: story.outro || '',
-          words: story.words || answers.words,
-          food: story.food || '', talent: story.talent || '', source: story.source || '', drawing,
-        };
-        entry.n = keepCase(entry);
-        show(entry, false);
+        evidence(entry, false);
       };
 
-      // ---- the photographs, and the story read aloud ----
-      const show = (entry, fromBook) => {
+      // ---- his evidence: the photographs, one by one, with a word on each ----
+      const evidence = (entry, fromBook) => {
         clear();
-        const lines = [entry.intro].concat(entry.sentences, [entry.outro]).filter(Boolean);
-        ctx.ahead(lines);
-        const looks = stylesFor(lines.length);
+        const looks = stylesFor(STYLES.length);
         const label = (list, key) => (((menu && menu[list]) || []).find(x => x.key === key) || {}).label || '';
         const doingOf = ((menu && menu.doings) || []).find(x => x.key === entry.doing) || {};
         const words = entry.words || {};
@@ -925,8 +950,7 @@ const Cryptid = (function () {
             <div class="qg-cc-reading">${professor('tiny')}<div class="qg-cc-caption" aria-live="polite"></div></div>
             <div class="qg-foot qg-cc-controls">
               <button type="button" class="qg-again" data-do="pause">⏸ Pause</button>
-              <button type="button" class="qg-again" data-do="again">↻ From the start</button>
-              <button type="button" class="quiz-big" data-do="notes">${fromBook ? 'His notes' : 'Field notes'} ›</button>
+              <button type="button" class="quiz-big" data-do="notes">Case file ›</button>
             </div>
           </div>`;
         const canvas = ctx.stage.querySelector('.qg-cc-photo canvas'), tag = ctx.stage.querySelector('.qg-cc-photo-tag'), caption = ctx.stage.querySelector('.qg-cc-caption');
@@ -936,41 +960,119 @@ const Cryptid = (function () {
           date: `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}-${now.getFullYear()}`,
           labels: [(words.adjective || [])[0], (words.adjective || [])[1] ? `very ${(words.adjective || [])[1]}` : '', label('doings', entry.doing).toLowerCase()].filter(Boolean),
         });
-        let at = 0, paused = false, reading = 0;
+        let at = 0, paused = false, round = 0;
         const shown = i => {
-          const look = looks[Math.min(i, looks.length - 1)];
+          const look = looks[i];
           reel.show(look.id);
-          tag.textContent = `📷 ${look.label} · ${i + 1} of ${lines.length}`;
-          caption.textContent = lines[i];
+          tag.textContent = `📷 ${look.label} · ${i + 1} of ${looks.length}`;
+          caption.textContent = EVIDENCE[look.id];
         };
-        const read = async () => {
-          const mine = ++reading;
-          while (!gone && ctx.alive() && !paused && mine === reading && at < lines.length) {
+        const run = async () => {
+          const mine = ++round;
+          while (!gone && ctx.alive() && !paused && mine === round && at < looks.length) {
             shown(at);
-            const ok = await talk(lines[at], { patient: true });
-            if (gone || paused || mine !== reading) return;
-            if (ok === false && !ctx.alive()) return;
-            await wait(450);
-            if (gone || paused || mine !== reading) return;
+            await talk(EVIDENCE[looks[at].id]);
+            if (gone || paused || mine !== round) return;
+            await wait(900);
+            if (gone || paused || mine !== round) return;
             at += 1;
           }
-          if (!gone && mine === reading && at >= lines.length) later(() => { if (mine === reading) notes(entry, fromBook); }, 2600);     // the end of the story: his notes
+          if (!gone && mine === round && at >= looks.length) later(() => { if (mine === round) caseFile(entry, fromBook); }, 600);     // his case file comes by itself
         };
         const pauseButton = ctx.stage.querySelector('[data-do="pause"]');
         pauseButton.addEventListener('click', () => {
           paused = !paused;
           pauseButton.textContent = paused ? '▶ Go on' : '⏸ Pause';
-          if (paused) { reading += 1; Speak.stop(); const p = ctx.stage.querySelector('.qg-cc-prof'); if (p) p.classList.remove('talking'); }
-          else { if (at >= lines.length) at = 0; read(); }
+          if (paused) { round += 1; Speak.stop(); const p = ctx.stage.querySelector('.qg-cc-prof'); if (p) p.classList.remove('talking'); } else run();
         });
-        ctx.stage.querySelector('[data-do="again"]').addEventListener('click', () => { at = 0; paused = false; pauseButton.textContent = '⏸ Pause'; reading += 1; Speak.stop(); read(); });
-        ctx.stage.querySelector('[data-do="notes"]').addEventListener('click', () => { reading += 1; Speak.stop(); notes(entry, fromBook); });
+        ctx.stage.querySelector('[data-do="notes"]').addEventListener('click', () => { round += 1; Speak.stop(); ctx.pop(); caseFile(entry, fromBook); });
         shown(0);
-        read();
+        run();
       };
 
-      // ---- his field notes ----
-      const notes = (entry, fromBook) => {
+      // ---- story time: he reads the child the story, page by page, from a storybook ----
+      /** The pages of a story: its title, its sentences two to a page (one where a sentence is long), and its end. */
+      const pagesOf = entry => {
+        const pages = [{ title: true, lines: [SAYS.begin, entry.intro].filter(Boolean) }];
+        let page = [];
+        (entry.sentences || []).forEach(line => {
+          if (page.length && (page.length >= 2 || page[0].length + line.length > 170)) { pages.push({ lines: page }); page = []; }
+          page.push(line);
+        });
+        if (page.length) pages.push({ lines: page });
+        pages.push({ end: true, lines: [entry.outro, SAYS.end].filter(Boolean) });
+        return pages;
+      };
+      const storyTime = (entry, fromBook) => {
+        clear();
+        const pages = pagesOf(entry);
+        ctx.ahead(pages.flatMap(pg => pg.lines));
+        const doingOf = ((menu && menu.doings) || []).find(x => x.key === entry.doing) || {};
+        ctx.stage.innerHTML = `
+          <div class="qg-round qg-cc qg-cc-story">
+            <div class="qg-cc-storybook">
+              <div class="qg-cc-pic"><canvas width="${W}" height="${H}" aria-label="A picture of ${esc(entry.name)}"></canvas></div>
+              <div class="qg-cc-page"><div class="qg-cc-page-text" aria-live="polite"></div><div class="qg-cc-page-foot">${professor('tiny')}<small class="qg-cc-page-no"></small></div></div>
+            </div>
+            <div class="qg-foot qg-cc-controls">
+              <button type="button" class="qg-again" data-do="pause">⏸ Pause</button>
+              <button type="button" class="qg-again" data-do="again">↻ From the start</button>
+              <button type="button" class="quiz-big" data-do="done" hidden>${fromBook ? '📒 Casebook' : 'Finish ✓'}</button>
+            </div>
+          </div>`;
+        const canvas = ctx.stage.querySelector('.qg-cc-pic canvas'), text = ctx.stage.querySelector('.qg-cc-page-text'), number = ctx.stage.querySelector('.qg-cc-page-no');
+        const pageBox = ctx.stage.querySelector('.qg-cc-page');
+        reel = film(canvas, { place: entry.place, when: entry.when, doing: entry.doing, move: doingOf.move || 'float', drawing: fit(entry.drawing || { start: [], lines: [] }), name: entry.name });
+        let at = 0, paused = false, round = 0;
+        const shown = (i, line) => {
+          const pg = pages[i];
+          reel.show('storybook', i, pg.title ? cap(entry.name) : (pg.end ? 'The End' : ''));
+          if (text.dataset.page !== String(i)) {          // a new page: it turns
+            text.dataset.page = String(i);
+            pageBox.classList.remove('turn'); void pageBox.offsetWidth; pageBox.classList.add('turn');
+            text.innerHTML = pg.title ? `<b class="qg-cc-page-title">${esc(cap(entry.name))}</b><span>by Professor Sasquatch (no relation)</span>`
+              : (pg.end ? '<b class="qg-cc-page-title">The End</b>' : pg.lines.map((l, k) => `<span data-line="${k}">${esc(l)}</span>`).join(' '));
+            number.textContent = pg.title ? '' : (pg.end ? '' : `Page ${i} of ${pages.length - 2}`);
+          }
+          text.querySelectorAll('[data-line]').forEach(el => el.classList.toggle('now', Number(el.dataset.line) === line));
+        };
+        const ending = () => {
+          const done = ctx.stage.querySelector('[data-do="done"]');
+          if (done) done.hidden = false;
+          const endRound = round;                        // (read again, or paused: no longer the end)
+          if (!fromBook) later(() => { if (!paused && round === endRound) finish(); }, 15000);       // nobody tapped: the stars all the same
+        };
+        const run = async () => {
+          const mine = ++round;
+          while (!gone && ctx.alive() && !paused && mine === round && at < pages.length) {
+            const pg = pages[at];
+            for (let k = 0; k < pg.lines.length; k++) {
+              shown(at, k);
+              await talk(pg.lines[k], { patient: true });
+              if (gone || paused || mine !== round) return;
+              await wait(350);
+              if (gone || paused || mine !== round) return;
+            }
+            if (at < pages.length - 1) { await wait(700); if (gone || paused || mine !== round) return; at += 1; } else break;
+          }
+          if (!gone && mine === round && at >= pages.length - 1) ending();
+        };
+        const pauseButton = ctx.stage.querySelector('[data-do="pause"]');
+        pauseButton.addEventListener('click', () => {
+          paused = !paused;
+          pauseButton.textContent = paused ? '▶ Go on' : '⏸ Pause';
+          if (paused) { round += 1; Speak.stop(); const p = ctx.stage.querySelector('.qg-cc-prof'); if (p) p.classList.remove('talking'); } else run();
+        });
+        ctx.stage.querySelector('[data-do="again"]').addEventListener('click', () => { at = 0; paused = false; pauseButton.textContent = '⏸ Pause'; round += 1; Speak.stop(); text.dataset.page = ''; run(); });
+        ctx.stage.querySelector('[data-do="done"]').addEventListener('click', () => { round += 1; Speak.stop(); ctx.pop(); if (fromBook) casebook(); else finish(); });
+        shown(0, 0);
+        run();
+      };
+      let finished = false;
+      const finish = () => { if (finished || gone) return; finished = true; ctx.finish(scoreOf(picks)); };
+
+      // ---- his case file: it leads to story time ----
+      const caseFile = async (entry, fromBook) => {
         clear();
         const label = (list, key) => (((menu && menu[list]) || []).find(x => x.key === key) || {}).label || '';
         const row = (what, value) => (value ? `<div><dt>${esc(what)}</dt><dd>${esc(value)}</dd></div>` : '');
@@ -983,27 +1085,40 @@ const Cryptid = (function () {
                 <dl>
                   ${row('Name', cap(entry.name))}${row('In Latin', entry.latin)}${row('Discovered by', entry.child || 'A young assistant')}
                   ${row('Spotted', [label('places', entry.place), label('times', entry.when)].filter(Boolean).join(', '))}${row('It was', label('doings', entry.doing))}
-                  ${row('Favourite food', entry.food)}${row('Special talent', entry.talent)}${row('Danger level', 'None whatsoever. Extremely huggable.')}
+                  ${row('Favourite food', entry.sentences ? entry.food : '…')}${row('Special talent', entry.sentences ? entry.talent : '…')}${row('Danger level', 'None whatsoever. Extremely huggable.')}
                 </dl>
                 <canvas class="qg-cc-notes-pic" width="300" height="300" aria-label="${esc(cap(entry.name))}, alive"></canvas>
               </div>
             </div>
             <div class="qg-foot">
-              <button type="button" class="qg-again" data-do="hear">↻ Hear it again</button>
-              ${fromBook ? '<button type="button" class="qg-again" data-do="book">📒 Casebook</button><button type="button" class="quiz-big" data-do="new">🔍 A new one</button>'
-                : '<button type="button" class="quiz-big" data-do="finish">Finish ✓</button>'}
+              <button type="button" class="quiz-big qg-cc-storytime" data-do="story" ${entry.sentences ? '' : 'disabled'}>📖 Story time!</button>
+              ${fromBook ? '<button type="button" class="qg-again" data-do="photos">📷 The photos</button><button type="button" class="qg-again" data-do="book">📒 Casebook</button><button type="button" class="qg-again" data-do="new">🔍 A new one</button>' : ''}
             </div>
           </div>`;
         const pic = ctx.stage.querySelector('.qg-cc-notes-pic'), pen = pic.getContext('2d'), began = Date.now(), fitted = fit(entry.drawing || { start: [], lines: [] });
         const doingOf = ((menu && menu.doings) || []).find(x => x.key === entry.doing) || {};
         const loop = () => { if (gone || !document.body.contains(pic)) return; pen.clearRect(0, 0, 300, 300); Doodle.paint(pen, fitted, { at: [0, 0, 300], kind: doingOf.move || 'float', t: (Date.now() - began) / 1000, white: true }); requestAnimationFrame(loop); };
         loop();
-        const act = {
-          hear: () => show(entry, fromBook), book: casebook, new: draw,
-          finish: () => { ctx.finish(scoreOf(picks)); },
-        };
-        ctx.stage.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => { ctx.pop(); act[b.dataset.do](); }));
-        talk(SAYS.notes);
+        let moved = false;
+        const act = { story: () => storyTime(entry, fromBook), photos: () => evidence(entry, true), book: casebook, new: draw };
+        ctx.stage.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => { if (b.disabled) return; moved = true; ctx.pop(); act[b.dataset.do](); }));
+        const box = ctx.stage.querySelector('.qg-cc-notes');
+        if (!entry.sentences) {                          // the story is still being written: he says so, and the book opens when it comes
+          bubble(SAYS.notReady);
+          talk(SAYS.notReady);
+          await entry.ready;
+          if (gone || !ctx.alive() || !document.body.contains(box)) return;
+          const rows = [...box.querySelectorAll('dl div')];
+          rows.forEach(r => { const dt = r.querySelector('dt').textContent; if (dt === 'Favourite food') r.querySelector('dd').textContent = entry.food; if (dt === 'Special talent') r.querySelector('dd').textContent = entry.talent; });
+          const latinRow = rows.find(r => r.querySelector('dt').textContent === 'In Latin');
+          if (!latinRow && entry.latin) box.querySelector('dl div').insertAdjacentHTML('afterend', `<div><dt>In Latin</dt><dd>${esc(entry.latin)}</dd></div>`);
+          const button = ctx.stage.querySelector('[data-do="story"]');
+          if (button) button.disabled = false;
+        }
+        const line = fromBook ? SAYS.notesAgain : SAYS.notes;
+        bubble(line);
+        await talk(line);
+        if (!fromBook) later(() => { if (!moved && document.body.contains(box)) { moved = true; storyTime(entry, fromBook); } }, 9000);    // nobody tapped the book: he begins
       };
 
       // ---- the casebook ----
@@ -1017,7 +1132,7 @@ const Cryptid = (function () {
             <div class="qg-foot"><button type="button" class="qg-again" data-do="back">‹ Back</button><button type="button" class="quiz-big" data-do="new">🔍 I found a new one!</button></div>
           </div>`;
         ctx.stage.querySelectorAll('.qg-cc-case canvas').forEach((small, i) => { try { Doodle.paint(small.getContext('2d'), fit(all[i].drawing || { start: [], lines: [] }), { at: [0, 0, 160], t: 0 }); } catch (e) { /* a case without its picture */ } });
-        ctx.stage.querySelectorAll('[data-case]').forEach(b => b.addEventListener('click', () => { ctx.pop(); getMenu().catch(() => null).then(() => show(all[Number(b.dataset.case)], true)); }));
+        ctx.stage.querySelectorAll('[data-case]').forEach(b => b.addEventListener('click', () => { ctx.pop(); getMenu().catch(() => null).then(() => caseFile(all[Number(b.dataset.case)], true)); }));
         ctx.stage.querySelector('[data-do="back"]').addEventListener('click', () => { ctx.pop(); hello(); });
         ctx.stage.querySelector('[data-do="new"]').addEventListener('click', () => { ctx.pop(); draw(); });
         talk(all.length ? SAYS.book : SAYS.bookEmpty);
@@ -1028,6 +1143,6 @@ const Cryptid = (function () {
     },
   });
 
-  return { an, cap, capWords, KINDS, SAYS, asksFor, tierFor, cardsFor, nameIdeas, scoreOf, askFor, notThat, rightWord, voiceOf, fit, STYLES, stylesFor, SKIES, CLOCK, PLACES: Object.keys(PLACES).filter(k => !/Front$/.test(k)), EXTRAS: Object.keys(EXTRAS), cases, keepCase, professor, KEEP, KEEP_MOST };
+  return { an, cap, capWords, KINDS, SAYS, EVIDENCE, asksFor, tierFor, cardsFor, nameIdeas, scoreOf, askFor, notThat, rightWord, voiceOf, fit, STYLES, stylesFor, SKIES, CLOCK, PLACES: Object.keys(PLACES).filter(k => !/Front$/.test(k)), EXTRAS: Object.keys(EXTRAS), cases, keepCase, professor, KEEP, KEEP_MOST };
 })();
 window.Cryptid = Cryptid;

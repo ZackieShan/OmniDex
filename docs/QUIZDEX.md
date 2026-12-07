@@ -160,17 +160,24 @@ score: the words of the right kind at the first try. From level 8 a child may al
 their own, and from level 10 the words are harder. Then the creature gets a name (three made of
 the child's words, or one of their own from level 8).
 
-He develops the photographs in his darkroom while he writes it up, and then reads the story
-aloud while they come up one by one, the child's drawing alive in each of them and doing what it
-was doing: a trail camera at night, a blurry one, a shaky one, an instant photo, one from very
-far away, one in the newspaper, one with his thumb over the lens, a selfie with a face in it
-that is not his, and his field sketch. Then his field notes: the name in Latin, its favourite
-food, its special talent, and its danger level (none whatsoever; extremely huggable). Every
-discovery is kept in his **casebook** on that screen (the newest twenty-four), to be read again.
+He develops the photographs in his darkroom and shows them one by one, his evidence, with a
+word of his on each, the child's drawing alive in every one and doing what it was doing: a trail
+camera at night, a blurry one, a shaky one, an instant photo, one from very far away, one in the
+newspaper, one with his thumb over the lens, a selfie with a face in it that is not his, and his
+field sketch. Then his **case file**: the name in Latin, where and when it was spotted, its
+favourite food, its special talent, and its danger level (none whatsoever; extremely huggable).
+
+The case file leads to **story time**: he reads the child the story of the creature, written
+from the case file (its favourite food and its special talent are in it), page by page from a
+storybook, a picture of the creature on every page and the line he is reading lit. A tap on the
+book starts it; nobody tapping, he begins by himself after a few seconds. Finish comes at The
+End. Every discovery is kept in his **casebook** on that screen (the newest twenty-four), and a
+case opens at its case file, to be read again.
 
 The story (`cryptid.py`) is written by a small language model when the box runs one (the setting
-`cryptid_model`, on the model server at `voice_engine_url`; empty: no model). It is told what kind
-of story it may write, and what it writes is looked at in code before anybody hears it: too long,
+`cryptid_model`, on the model server at `voice_engine_url`; empty: no model). It fills in the case
+file first and then writes the story from it; where the story leaves out the food or the talent,
+a line with it is added in code. It is told what kind of story it may write, and what it writes is looked at in code before anybody hears it: too long,
 too short, the creature's name or the child's words missing, a word on the list of what is not
 for this game, or not a story at all, and he reads from his own book of stories instead (nine of
 them, with the child's words in). So does a box without a model, or one that does not answer in

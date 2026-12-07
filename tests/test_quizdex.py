@@ -502,6 +502,7 @@ def test_cryptid_corner_deals_word_cards_of_the_right_kind_at_every_level(games)
 def test_cryptid_corner_says_everything_as_a_sentence_and_draws_every_place(games):
     told = games["cryptid"]
     assert told["lines"]["count"] > 40 and told["lines"]["long"] == [] and told["lines"]["unended"] == [] and told["lines"]["short"] == []
+    assert told["evidence"] is True                                             # a word of his on every kind of photograph
     assert told["an"] == ["an", "a", "an", "a", "an", "a", "an", "a", "a", "an"]
     assert told["names"][0] == ["Fluffy Duckasaurus", "Great Fluffy Wumpus", "Duck-Snorkel"]        # the last word of a thing that is two words
     assert told["names"][1][0] == "Enormous Bananasaurus" and all(len(n) <= 34 for names in told["names"] for n in names)

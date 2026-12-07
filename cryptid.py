@@ -333,7 +333,7 @@ def _cap(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
-INTRO = "{Name}. A field report by Professor Sasquatch. No relation."
+INTRO = "The story of {name}. By Professor Sasquatch. No relation."      # the title he reads first
 OUTROS = (
     "Another triumph for science!",
     "I shall file it under Extremely Real.",
@@ -345,6 +345,11 @@ OUTROS = (
 FOODS = ("buttered toast", "blueberry pancakes", "cheese on crackers", "spaghetti with sprinkles", "strawberry jelly",
          "toasted marshmallows", "apple pie", "banana bread", "warm porridge", "carrot cake", "jam on crumpets",
          "peanut butter cookies")
+# the case file in the story: a line with its favourite food, a line with its special talent (each
+# reads right with every food and talent, the model's own included)
+FOOD_LINES = ("It loves {food} more than anything in the world.", "For tea it had {food}, which is its favourite food.",
+              "Its favourite food is {food}, so we shared some.")
+TALENT_LINES = ("Its special talent is {talent}, and it showed us twice.", "Then it showed us its special talent, which is {talent}.")
 TALENTS = ("whistling backwards", "juggling jellybeans", "tap dancing", "hiding in plain sight", "the longest yawn ever",
            "playing the kazoo", "balancing spoons on its nose", "humming in the bath", "standing on one toe",
            "telling knock-knock jokes", "blowing enormous bubbles", "very polite bowing")
@@ -445,7 +450,29 @@ def _facts(a: Dict[str, Any]) -> Dict[str, str]:
 def _frame(a: Dict[str, Any], rng: Any) -> Dict[str, Any]:
     """What goes round every story: the name, its Latin, the professor's first and last line."""
     return {"name": a["name"], "latin": latin(a["name"], a["words"]), "words": a["words"], "swapped": list(a.get("swapped") or []),
-            "intro": INTRO.format(Name=_cap(a["name"])), "outro": rng.choice(OUTROS)}
+            "intro": _cap(INTRO.format(name=a["name"])), "outro": rng.choice(OUTROS)}
+
+
+def _mentions(text: str, thing: str, last_word: bool = False) -> bool:
+    """Does the story speak of this? The whole of it; or, for a food, its last word (pancakes, for
+    blueberry pancakes) when that is a word of five letters or more."""
+    low, thing = text.lower(), thing.lower().strip()
+    if not thing or thing in low:
+        return True
+    last = (re.findall(r"[^\W\d_]+", thing) or [""])[-1]
+    one = last[:-1] if last.endswith("s") and not last.endswith("ss") and len(last) > 5 else last    # (one pancake or many)
+    return last_word and len(one) >= 5 and has_word(text, one)
+
+
+def with_case_file(sentences: List[str], food: str, talent: str, rng: Any) -> List[str]:
+    """The story with its case file in it: a line with the favourite food and one with the special
+    talent, each just before the last sentence, where the story does not speak of them already."""
+    told = list(sentences)
+    whole = " ".join(told)
+    for thing, lines, slot in ((food, FOOD_LINES, "food"), (talent, TALENT_LINES, "talent")):
+        if thing and not _mentions(whole, thing, last_word=slot == "food"):
+            told.insert(max(1, len(told) - 1), rng.choice(lines).format(**{slot: thing}))
+    return told
 
 
 def book(a: Dict[str, Any], rng: Optional[Any] = None, page: Optional[int] = None) -> Dict[str, Any]:
@@ -454,8 +481,9 @@ def book(a: Dict[str, Any], rng: Optional[Any] = None, page: Optional[int] = Non
     facts = _facts(a)
     lines = BOOK[page if page is not None else rng.randrange(len(BOOK))]
     told = _frame(a, rng)
-    told.update({"sentences": [_fill(line, facts) for line in lines], "food": rng.choice(FOODS),
-                 "talent": rng.choice(TALENTS), "source": "book"})
+    food, talent = rng.choice(FOODS), rng.choice(TALENTS)
+    told.update({"sentences": with_case_file([_fill(line, facts) for line in lines], food, talent, rng), "food": food,
+                 "talent": talent, "source": "book"})
     return told
 
 
@@ -463,7 +491,9 @@ def book(a: Dict[str, Any], rng: Optional[Any] = None, page: Optional[int] = Non
 _KEEP = set(".,!?'\"-:;() \n")
 # a note: "Favourite food: ...", "Special talent: ..."; and any other the model makes up ("Favourite drink: ...",
 # "Danger level: ..."), which is dropped: it would be read out as if it were part of the story
-_NOTE = re.compile(r"(favou?rite\s+[a-z]+|special\s+[a-z]+|danger\s+level|habitat|diet)\s*[:\-]\s*([^\n]*)", re.IGNORECASE)
+# (at the start of a line or of a sentence only: "its special talent: whistling" inside a sentence is the story's own)
+_NOTE = re.compile(r"(?:^[ \t]*|(?<=[.!?])[ \t]+)(?:[-•][ \t]*)?(favou?rite\s+[a-z]+|special\s+[a-z]+|danger\s+level|habitat|diet)\s*[:\-]\s*([^\n]*)",
+                   re.IGNORECASE | re.MULTILINE)
 _ABBREVIATIONS = ("Dr.", "Mr.", "Mrs.", "Ms.", "St.", "Prof.", "e.g.", "i.e.", "etc.")
 _SENTENCE = re.compile(r"[^.!?]*[.!?]+[\"')]*|[^.!?]+$")
 
@@ -543,8 +573,9 @@ def check(text: Any, a: Dict[str, Any]) -> Tuple[bool, str, Dict[str, Any]]:
             notes.setdefault(kind, _note(m.group(2)))
     story = _NOTE.sub("", plain)
     lines = [line.strip() for line in story.split("\n") if line.strip()]
-    lines = [line for line in lines if not re.match(r"^(title|story|report|field report)\s*:", line, re.IGNORECASE) or
+    lines = [line for line in lines if not re.match(r"^(title|story|report|field report|case file)\s*:", line, re.IGNORECASE) or
              re.search(r"[.!?]$", line) and len(line.split()) > 8]
+    lines = [re.sub(r"^(title|story|report|field report|case file)\s*:\s*", "", line, flags=re.IGNORECASE) for line in lines]
     if len(lines) > 1 and not re.search(r"[.!?\"']$", lines[0]) and len(lines[0].split()) <= 10:
         lines = lines[1:]                                # a title above the story
     said: List[str] = []
@@ -584,8 +615,10 @@ PROMPT = (
     "NOT Bigfoot: you are simply big-boned. Whenever Sasquatch or Bigfoot comes up, you say \"no relation\". "
     "(Secretly you are a Sasquatch and very bad at hiding it, with your big feet and the fur you call a tweed "
     "jacket, but you never admit it.)\n\n"
-    "Write the story of the child's discovery like the example below: 6 to 8 short sentences, at most 130 words, "
-    "told by you, then the two note lines. Plain sentences only: no title, no list, no questions, no emoji. "
+    "First fill in the creature's case file, two lines exactly as in the example: its favourite food and its special "
+    "talent. Then write the story you will read aloud to the child about the discovery, like the example: 6 to 8 "
+    "short sentences, at most 130 words, told by you, with its favourite food and its special talent in it. "
+    "Plain sentences only: no title, no list, no questions, no emoji. "
     "Silly, warm and happy. Nothing scary, sad, gross or rude. Nobody is hurt, lost, chased, frightened or eaten. "
     "Simple words a five-year-old knows. Use the creature's name, and every one of the child's words exactly as "
     "it is written. Never call the child he or she: use the child's name, or my young assistant.\n\n"
@@ -593,14 +626,16 @@ PROMPT = (
     "Facts: The child: Kid 1. The creature: the Wobbly Muffin-Snorkel. Where: down by the lake. When: one sunny "
     "afternoon. Doing: flying a kite. Describing words: wobbly, shiny. Doing words: hop, giggle. Thing words: "
     "spoon, hat.\n"
+    "Case file:\n"
+    "Favourite food: blueberry muffins\n"
+    "Special talent: hopping backwards\n"
     "Story:\n"
     "One sunny afternoon, Kid 1 and I were strolling down by the lake when we saw something wobbly in the sky. "
     "It was the Wobbly Muffin-Snorkel, flying a kite! It wore a shiny hat and held the string with a spoon, which "
-    "I thought was most clever. When it saw us, it began to hop up and down and giggle. I said good afternoon and "
-    "raised my hat, which is very polite and not at all hairy. Then the Muffin-Snorkel shared its picnic with us, "
-    "and we laughed until teatime. A splendid day for science!\n"
-    "Favourite food: blueberry muffins\n"
-    "Special talent: hopping backwards"
+    "I thought was most clever. When it saw us, it began to hop up and down and giggle. Then it showed us its "
+    "special talent, hopping backwards all the way round the lake. I said good afternoon and raised my hat, which "
+    "is very polite and not at all hairy. We shared a plate of blueberry muffins, its favourite food, and laughed "
+    "until teatime. A splendid day for science!"
 )
 
 
@@ -614,7 +649,7 @@ def messages(a: Dict[str, Any]) -> List[Dict[str, str]]:
         f"When: {_TIME[a['when']]['says']}.",
         f"Doing: {_DOING[a['doing']]['says']}.",
     ] + [f"{SAYS_KIND[kind]}: {', '.join(w[kind])}." for kind in KINDS])
-    return [{"role": "system", "content": PROMPT}, {"role": "user", "content": facts + "\nStory:"}]
+    return [{"role": "system", "content": PROMPT}, {"role": "user", "content": facts + "\nCase file:"}]
 
 
 def _send(url: str, body: Dict[str, Any], timeout: float = DEADLINE) -> Dict[str, Any]:
@@ -687,9 +722,9 @@ class Writer:
                     ok, why, parsed = check(text, a)
                     if ok:
                         told = _frame(a, rng)
-                        told.update({"sentences": parsed["sentences"], "food": parsed["food"] or rng.choice(FOODS),
-                                     "talent": parsed["talent"] or rng.choice(TALENTS), "source": "model", "why": "",
-                                     "took": round(self._clock() - began, 1)})
+                        food, talent = parsed["food"] or rng.choice(FOODS), parsed["talent"] or rng.choice(TALENTS)
+                        told.update({"sentences": with_case_file(parsed["sentences"], food, talent, rng), "food": food,
+                                     "talent": talent, "source": "model", "why": "", "took": round(self._clock() - began, 1)})
                         logger.info("cryptid story: written in %.1f s", told["took"])
                         return told
                     why = "check: " + why
