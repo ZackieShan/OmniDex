@@ -36,6 +36,7 @@ run(js('strokes.js'));
 run(js('quizgames.js'));
 run(js('duelgames.js'));
 run(js('doodle.js'));
+run(js('cryptid.js'));
 run(js('bridgephys.js'));
 run(js('bridge.js'));
 run(js('namethat.js'));
@@ -704,6 +705,67 @@ run(js('boardgames.js'));
       lines: [QD._timeLine([]), QD._timeLine(null), QD._timeLine([{ name: 'Kid 1', minutes: 15, has: 15 }]), QD._timeLine([{ name: 'Kid 1', minutes: 1, has: 1 }]), QD._timeLine([{ name: 'Kid 1', minutes: 0, has: 60 }]),
         QD._timeLine([{ name: 'Kid <1>', minutes: 15, has: 15 }, { name: 'Kid 2', minutes: 0, has: 60 }])],
       playing: QD.playing(), most: GL.MOST, says: GL.SAYS.first,
+    };
+  }
+  // ---- Cryptid Corner: the word cards at every level, what the professor says, the photographs ----
+  {
+    const CR = globalThis.Cryptid, D = globalThis.Doodle;
+    let menu = null;
+    try { menu = JSON.parse(fs.readFileSync(process.env.CRYPTID_MENU || '', 'utf8')); } catch (e) { menu = null; }
+    let seed = 20261207;
+    const rng = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const bad = [];
+    let decks = 0;
+    if (menu) {
+      const kindOf = {};
+      Object.keys(menu.words).forEach(k => menu.words[k].forEach(w => { kindOf[w.word] = [k, w.tier]; }));
+      for (const level of [3, 4, 5, 6, 7, 8, 9, 10, 12, 14]) for (const kind of ['adjective', 'verb', 'noun']) for (let n = 0; n < 60; n++) {
+        const used = new Set(n % 3 ? [] : menu.words[kind].slice(0, 2).map(w => w.word));
+        const deck = CR.cardsFor(kind, level, menu.words, used, rng);
+        decks += 1;
+        const right = deck.filter(c => c.right), wrong = deck.filter(c => !c.right), top = CR.tierFor(level);
+        const why = [];
+        if (deck.length !== (level >= 7 ? 6 : 4)) why.push('size ' + deck.length);
+        if (right.length !== (level >= 7 ? 4 : 3)) why.push('right ' + right.length);
+        if (new Set(deck.map(c => c.word)).size !== deck.length) why.push('a word twice');
+        deck.forEach(c => {
+          const known = kindOf[c.word];
+          if (!known) why.push('unknown ' + c.word);
+          else if (known[0] !== c.kind) why.push('kind of ' + c.word);
+          else if (c.right !== (known[0] === kind)) why.push('right of ' + c.word);
+          else if (known[1] > top) why.push('too hard ' + c.word);
+          else if (!c.right && known[1] !== 1) why.push('a hard wrong one ' + c.word);
+          if (used.has(c.word)) why.push('used ' + c.word);
+        });
+        if (top > 1 && right.filter(c => kindOf[c.word][1] === top).length < 2) why.push('too few of the hardest');
+        if (why.length && bad.length < 10) bad.push([level, kind, why.join('; ')]);
+      }
+    }
+    const said = Object.values(CR.SAYS).flat().concat(['adjective', 'verb', 'noun'].flatMap(k => [CR.askFor(k, false), CR.askFor(k, true), CR.rightWord('fluffy', k),
+      CR.notThat('banana', 'noun', k === 'noun' ? 'verb' : k), CR.notThat('wiggle', 'verb', k === 'verb' ? 'adjective' : k)]));
+    const drawing = { start: [], lines: [{ color: '#fff', width: 2.6, pts: [[5, 10], [30, 90], [95, 60]] }], eyes: [[20, 30]], parts: [{ kind: 'arm', at: [10, 50], to: [2, 70] }] };
+    const fitted = CR.fit(drawing), pts = fitted.lines[0].pts.concat(fitted.eyes, [fitted.parts[0].at, fitted.parts[0].to]);
+    const game = QD._games.find(g => g.id === 'cryptid');
+    out.cryptid = {
+      decks, bad, menu: !!menu,
+      an: ['apple', 'banana', 'umbrella', 'unicorn', 'hour', 'one', 'enormous', 'useful', 'rubber duck', 'Ice cream'].map(w => CR.an(w)),
+      asks: [CR.asksFor(4), CR.asksFor(6), CR.asksFor(7), CR.asksFor(14)].map(a => a.join(',')),
+      names: [CR.nameIdeas('fluffy', 'rubber duck', () => 0.1), CR.nameIdeas('enormous', 'banana', () => 0.99), CR.nameIdeas('magnificent', 'accordion', () => 0.5)],
+      scores: [CR.scoreOf([]), CR.scoreOf([{ first: true }, { first: false }]), CR.scoreOf([{ first: false, counted: false }, { first: true }]), CR.scoreOf([{ first: true }, { first: true }, { first: false }])],
+      styles: [CR.stylesFor(9, rng).map(x => x.id), CR.stylesFor(12, rng).map(x => x.id), CR.stylesFor(2, rng).map(x => x.id), CR.stylesFor(1, rng).map(x => x.id)],
+      lines: { count: said.length, long: said.filter(x => x.length > 220), unended: said.filter(x => !/[.!?]$/.test(x)), short: said.filter(x => x.split(' ').length < 3) },
+      fitted: [Math.min(...pts.map(p => p[0])), Math.max(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[1]))].map(x => Math.round(x)),
+      empty: CR.fit({ start: [], lines: [] }),
+      voice: CR.voiceOf(), voiceBritish: (() => { localStorage.setItem('quiz_professor', 'british'); const v = CR.voiceOf({ patient: true }); localStorage.removeItem('quiz_professor'); return v; })(),
+      places: menu ? menu.places.map(x => x.key).filter(k => !CR.PLACES.includes(k)) : null,
+      skies: menu ? menu.times.map(x => x.key).filter(k => !(k in CR.SKIES) || !(k in CR.CLOCK)) : null,
+      moves: menu ? menu.doings.filter(x => !(x.move in D.MOVES)).map(x => x.key) : null,
+      extras: menu ? menu.doings.map(x => x.key).filter(k => !CR.EXTRAS.includes(k)) : null,
+      game: game ? { subject: game.subject, min: game.min, max: game.max, steps: game.steps, two: !!game.two, party: !!game.party } : null,
+      kept: (() => { localStorage.removeItem(CR.KEEP); const a = CR.keepCase({ name: 'the A', sentences: ['One.'] }); const b = CR.keepCase({ name: 'the B', sentences: ['Two.'] });
+        for (let i = 0; i < 30; i++) CR.keepCase({ name: 'x' + i, sentences: ['Three.'] });
+        const all = CR.cases(); localStorage.setItem(CR.KEEP, 'not json'); const spoiled = CR.cases(); localStorage.removeItem(CR.KEEP);
+        return { first: [a, b], count: all.length, newest: all[0].name, numbers: all[0].n, spoiled: spoiled.length }; })(),
     };
   }
   // ---- Circuit Builder: every task as it starts and as its own answer leaves it, and what the electricity does ----

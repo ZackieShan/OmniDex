@@ -33,12 +33,15 @@ Born on the shoulder of Long Island Sound.
   page also plays Spotify, and the screen becomes a speaker music can be sent
   to ([docs/SPOTIFY.md](docs/SPOTIFY.md)).
 
-- **QuizDex** — the games' own world: 35 games that start at each player's
+- **QuizDex** — the games' own world: 36 games that start at each player's
   age and can always be made harder, eight of them made for learning (first
   sounds, letters, writing them stroke by stroke, counting, patterns, sums,
   science, words), three drawn with a finger by two players taking turns,
   **Doodle Bug** (a shape to turn into a thing: the drawing comes alive and
-  is judged), **Bridge Builder** (draw a bridge of road, wood, steel and
+  is judged), **Cryptid Corner** (draw a creature nobody has ever seen, give
+  Professor Sasquatch, no relation, the words for his report, and he reads
+  you its story while the blurry photographs come up), **Bridge Builder**
+  (draw a bridge of road, wood, steel and
   cable, on pillars if you like, at twelve places; then five things try to
   cross it, and the best bridges go into a hall of fame), **Name That!**
   (a board of dinosaurs, animals, birds, cats, dogs and fish: a fact is the

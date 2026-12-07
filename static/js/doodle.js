@@ -135,6 +135,7 @@ const Doodle = (function () {
     dance: t => ({ dx: 7 * Math.sin(t * 2.2), dy: -5 * Math.abs(Math.sin(t * 4.4)), rot: 0.22 * Math.sin(t * 4.4), sx: 1 + 0.05 * Math.sin(t * 8.8), sy: 1 - 0.05 * Math.sin(t * 8.8), flip: Math.sin(t * 1.1) < 0 }),
     zoom: t => ({ dx: 19 * tri(t * 0.42), dy: 0.6 * Math.sin(t * 30), rot: 0.02 * Math.sin(t * 12), sx: 1.04, sy: 0.96, flip: tri(t * 0.42 + 0.25) > 0 }),
     sway: t => ({ dx: 0, dy: 0, rot: 0.1 * Math.sin(t * 1.6), sx: 1, sy: 1 + 0.02 * Math.sin(t * 3.2), flip: false }),
+    sleep: t => ({ dx: 0, dy: 0.8 * Math.sin(t * 1.3), rot: 0.025 * Math.sin(t * 0.65), sx: 1 + 0.04 * Math.sin(t * 1.3), sy: 1 - 0.03 * Math.sin(t * 1.3), flip: false }),   // breathing, its eyes shut
   };
   const STILL = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, flip: false };
   // a little unrest for every point of every line, new eight times a second: the look of a drawing that is alive
@@ -145,14 +146,15 @@ const Doodle = (function () {
     return kind === 'arm' ? [at[0] + (at[0] < 50 ? -15 : 15), at[1] + 5] : [at[0], at[1] + 17];
   }
 
-  /** Draw a drawing. `o`: { t, kind (a living drawing moves), white (for the judge), talk (it is saying its line), at: [x, y, size] on the canvas }. */
+  /** Draw a drawing. `o`: { t, kind (a living drawing moves), white (for the judge), talk (it is saying its line), at: [x, y, size] on the canvas,
+   *  free (not cut off at the edge of its square: a drawing walking about a bigger picture), light (on a light picture: the inks the judge gets) }. */
   function paint(c, drawing, o) {
     const at = o.at, k = at[2] / 100;
     const m = o.kind ? (MOVES[o.kind] || MOVES.float)(o.t) : STILL;
     const beat = Math.floor((o.t || 0) * 8);
     c.save();
     c.translate(at[0], at[1]);
-    c.beginPath(); c.rect(0, 0, at[2], at[2]); c.clip();
+    if (!o.free) { c.beginPath(); c.rect(0, 0, at[2], at[2]); c.clip(); }
     if (o.white) { c.fillStyle = '#fff'; c.fillRect(0, 0, at[2], at[2]); }
     c.translate((50 + m.dx) * k, (56 + m.dy) * k);
     c.rotate(m.rot);
@@ -164,7 +166,7 @@ const Doodle = (function () {
       if (o.kind) { x += 0.8 * unrest(line, i, beat); y += 0.8 * unrest(line + 57, i, beat); }
       return [x * k, y * k];
     };
-    const ink = color => (o.white ? (ON_WHITE[color] || color) : color);
+    const ink = color => ((o.white || o.light) ? (ON_WHITE[color] || color) : color);       // (light: drawn on a light picture, without the white square)
     c.lineCap = 'round'; c.lineJoin = 'round';
     const parts = drawing.parts || [];
     // its legs and arms first: they are behind the body. They swing as it goes.
@@ -218,7 +220,7 @@ const Doodle = (function () {
       c.restore();
     });
     // its eyes: they look about, and blink
-    const blink = o.kind && ((o.t + 0.4) % 3.3) < 0.14;
+    const blink = o.kind === 'sleep' || (o.kind && ((o.t + 0.4) % 3.3) < 0.14);
     (drawing.eyes || []).forEach((eye, n) => {
       const q = place(eye, 900 + n, 0);
       c.save();

@@ -129,7 +129,9 @@ const Speak = (function () {
   // own voice says it this once, and the server has it ready for the next time. A `patient`
   // caller would rather wait for the recorded voice (the sample heard when a voice is chosen):
   // it asks again while the line is being made, for a quarter of a minute at most.
-  function recordedSay(text, mine, done, own, patient) {
+  // `deep` (below 1) plays the clip that much slower, its pitch going down with it: a bigger,
+  // deeper voice made of the same recording (Cryptid Corner's professor speaks so).
+  function recordedSay(text, mine, done, own, patient, deep) {
     const key = house + '\n' + text;
     const play = url => {
       if (mine !== turn) return;
@@ -139,6 +141,10 @@ const Speak = (function () {
       try {
         player.src = url;
         player.volume = volume();
+        const rate = deep > 0.5 && deep < 1 ? deep : 1;
+        player.defaultPlaybackRate = rate;
+        player.playbackRate = rate;
+        ['preservesPitch', 'mozPreservesPitch', 'webkitPreservesPitch'].forEach(k => { try { if (k in player) player[k] = rate === 1; } catch (e) { /* as it is */ } });
         const begun = player.play();
         if (begun && begun.catch) begun.catch(() => { if (clip === player) clip = null; if (mine === turn) own(); });
       } catch (e) { clip = null; own(); }
@@ -166,7 +172,9 @@ const Speak = (function () {
   }
 
   /** Say something. Resolves true once it has been said (or at once when the voice is off),
-   *  and false when something else was said, or the game left, before it had finished. */
+   *  and false when something else was said, or the game left, before it had finished.
+   *  opts: { lang, rate, pitch (the screen's own voice), deep (a recorded voice slowed and
+   *  lowered), own (the screen's own voice even where a recorded one is chosen), patient, always }. */
   function say(text, opts) {
     opts = opts || {};
     const lang = opts.lang || 'en-US';
@@ -213,7 +221,7 @@ const Speak = (function () {
       };
 
       // English lines are said in the recorded voice when one is chosen; another language keeps the screen's own
-      if (house && player && /^en/i.test(lang) && text.length <= 220) return recordedSay(text, mine, done, () => own(false), opts.patient);
+      if (house && player && !opts.own && /^en/i.test(lang) && text.length <= 220) return recordedSay(text, mine, done, () => own(false), opts.patient, opts.deep);
       own(wasBusy);
     });
   }

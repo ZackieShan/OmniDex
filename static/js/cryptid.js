@@ -1,0 +1,1033 @@
+/* OmniDex cryptid.js — Cryptid Corner, a story game with Professor Sasquatch.
+ *
+ * Professor Sasquatch (no relation) studies creatures nobody has ever proved are real. A child
+ * draws one they have just discovered, and the professor asks about it: where it was spotted,
+ * when, what it was doing, and some words for his report: describing words, doing words and
+ * thing words, picked from picture cards as in a game of fill-in-the-blanks. Among the cards
+ * there are words of the wrong kind, and he says why they will not do: that is the lesson in it.
+ * Then he develops the photographs, writes it all up (cryptid.py on the server, with a small
+ * language model when the box has one, from his own book of stories when it has not) and reads
+ * the story aloud while the photographs come up one by one: a trail camera at night, a blurry
+ * one, a shaky one, one from very far away, one in the newspaper, one with his thumb in it.
+ * The child's drawing is alive in every one of them, doing what it was doing when it was seen.
+ *
+ * He speaks deeper than the other games: the house's recorded voice played slower, so that it
+ * goes down as it slows, or this screen's own British voice, made deep (chosen on his first page).
+ * Every discovery is kept in his casebook on this screen, and can be read again.
+ *
+ * The score is how many of the words were of the right kind at the first try.
+ */
+const Cryptid = (function () {
+  'use strict';
+
+  const KEEP = 'quiz_cryptids', KEEP_MOST = 24, VOICE = 'quiz_professor';
+  const W = 800, H = 600;                                  // a photograph, as it is drawn
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const pick = (list, rng) => list[Math.floor((rng || Math.random)() * list.length)];
+  const shuffle = (list, rng) => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor((rng || Math.random)() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const esc = text => String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const cap = text => (text ? text.charAt(0).toUpperCase() + text.slice(1) : '');
+  const capWords = text => String(text || '').split(/([ \-])/).map(cap).join('');
+
+  // ---- words -----------------------------------------------------------------------------
+  /** "a" or "an" before a word, by how it sounds. */
+  function an(word) {
+    const w = String(word || '').toLowerCase();
+    if (/^(hour|honest|honou?r|heir)/.test(w)) return 'an';
+    if (/^(uni|use|usu|uk|eu|one|once|ewe)/.test(w)) return 'a';
+    return /^[aeiou]/.test(w) ? 'an' : 'a';
+  }
+  // the three kinds of word, as the professor explains them
+  const KINDS = {
+    adjective: { word: 'describing word', also: 'an adjective', what: 'it tells us what something is like', hint: 'What is it like?' },
+    verb: { word: 'doing word', also: 'a verb', what: 'something you can do', hint: 'What can you do?' },
+    noun: { word: 'thing word', also: 'a noun', what: 'a person, an animal, a place or a thing', hint: 'What thing is it?' },
+  };
+  /** The kinds of word asked for, in order: one of each for a small player, two of each from level 7. */
+  const asksFor = level => (level >= 7 ? ['adjective', 'verb', 'noun', 'adjective', 'verb', 'noun'] : ['adjective', 'verb', 'noun']);
+  const tierFor = level => (level >= 10 ? 3 : (level >= 7 ? 2 : 1));
+  /** The cards for one word: some of the kind asked for (the harder words first at a high level), and some
+   *  of the other kinds, mixed. A small player gets four cards and one of the wrong kind; from level 7, six and two. */
+  function cardsFor(kind, level, words, used, rng) {
+    rng = rng || Math.random;
+    const top = tierFor(level), taken = used || new Set();
+    const usable = k => (words[k] || []).filter(w => w.tier <= top && !taken.has(w.word));
+    const mine = usable(kind), hardest = mine.filter(w => w.tier === top), rest = mine.filter(w => w.tier !== top);
+    const rightCount = level >= 7 ? 4 : 3, wrongCount = level >= 7 ? 2 : 1;
+    const right = shuffle(hardest, rng).slice(0, top > 1 ? 2 : rightCount);
+    shuffle(rest.concat(hardest.filter(w => !right.includes(w))), rng).forEach(w => { if (right.length < rightCount) right.push(w); });
+    const others = Object.keys(KINDS).filter(k => k !== kind);
+    const wrong = shuffle(others.flatMap(k => usable(k).filter(w => w.tier === 1).map(w => Object.assign({ kind: k }, w))), rng).slice(0, wrongCount);
+    return shuffle(right.map(w => Object.assign({ kind }, w)).concat(wrong), rng).map(w => ({ word: w.word, emoji: w.emoji, kind: w.kind, right: w.kind === kind }));
+  }
+  /** Three names for a creature, made of a describing word and a thing word ("Fluffy Sockasaurus"). */
+  function nameIdeas(adjective, noun, rng) {
+    rng = rng || Math.random;
+    const a = capWords(adjective), last = capWords(String(noun || 'Creature').split(' ').pop());
+    const stem = /[aeiouy]$/i.test(last) ? last.slice(0, -1) : last;
+    return [
+      `${a} ${stem}asaurus`,
+      `Great ${a} ${pick(['Wumpus', 'Snoot', 'Floof', 'Bumble', 'Gobbler'], rng)}`,
+      `${last}-${pick(['Snorkel', 'Muncher', 'Boodle', 'Wiggler', 'Nibbler'], rng)}`,
+    ].map(n => n.slice(0, 34));
+  }
+  /** Out of a hundred: the words that were of the right kind at the first try (a word typed by the player counts as right). */
+  function scoreOf(picks) {
+    const counted = (picks || []).filter(p => p.counted !== false);
+    if (!counted.length) return 100;
+    return Math.round(100 * counted.filter(p => p.first).length / counted.length);
+  }
+
+  // ---- what the professor says (every line a sentence: the recorded voice is at its best with sentences) ----
+  const SAYS = {
+    hello: 'Good day! I am Professor Sasquatch. No relation. Welcome to Cryptid Corner, where we study creatures nobody has ever proved are real. Yet.',
+    draw: 'Have you discovered a new creature? Splendid! Draw it for me, please. Every whisker.',
+    empty: 'Hmm. I cannot see anything at all. Is it invisible? Draw it for me, please.',
+    eyes: 'Where do its eyes go? Tap two times.',
+    drawn: ['Extraordinary! Science has never seen anything like it.', 'Good heavens! What a magnificent specimen.', 'Remarkable! I must sit down. On a perfectly normal-sized chair.'],
+    where: 'Now then. Where did you discover it?',
+    when: 'And when, precisely?',
+    doing: 'What was it doing when you spotted it?',
+    heard: ['{x}! How splendid.', '{x}. How very curious.', '{x}! I knew it.', '{x}. Jolly good show.'],
+    name: 'Every discovery needs a name. What shall we call it?',
+    named: '{x}! Magnificent. I shall write it up for the Journal of Extremely Real Creatures.',
+    develop: 'Now I shall develop the photographs. In my darkroom. Which is definitely not a cave.',
+    waiting: ['Nearly there. Science takes a moment.', 'Am I Bigfoot? Certainly not. I am merely big-boned.', 'These are not big feet. These are sensible shoes.',
+      'Fur? This is a tweed jacket. Very fluffy tweed.', 'Sasquatch is my name. No relation, I assure you.', 'Developing, developing. Do not open the door.'],
+    notes: 'Here are my field notes. Another triumph for science!',
+    book: 'My casebook. Every creature ever discovered at Cryptid Corner.',
+    bookEmpty: 'My casebook is empty. Shocking! Let us discover something.',
+    sample: 'Good day. Professor Sasquatch. No relation.',
+    own: 'Type your own word, and tap OK.',
+    ownNo: 'Hmm. I do not know that word. Try another one, please.',
+  };
+  /** What he asks for a word of this kind: the first time with what the kind is, the second time shorter. */
+  function askFor(kind, again) {
+    const k = KINDS[kind];
+    return again ? `Another ${k.word}, please. ${k.hint}` : `Now I need a ${k.word}. ${cap(k.also)}: ${k.what}.`;
+  }
+  /** What he says when a word of the wrong kind is picked. */
+  function notThat(word, got, want) {
+    return `Hmm. ${cap(word)} is a ${KINDS[got].word}, ${KINDS[got].also}. I need a ${KINDS[want].word}. ${KINDS[want].hint}`;
+  }
+  const rightWord = (word, kind) => `${cap(word)}! A splendid ${KINDS[kind].word}.`;
+  const fill = (line, x) => line.replace('{x}', x);
+
+  // ---- the voice: deeper than the other games, or this screen's British voice -----------------------
+  const voiceMode = () => { try { return localStorage.getItem(VOICE) === 'british' ? 'british' : 'deep'; } catch (e) { return 'deep'; } };
+  const setVoice = mode => { try { localStorage.setItem(VOICE, mode === 'british' ? 'british' : 'deep'); } catch (e) { /* this time only */ } };
+  /** How he is to be said: the recorded voice slowed (and so lowered); the screen's own voice British and low. */
+  const voiceOf = extra => Object.assign({ lang: 'en-GB', deep: 0.84, pitch: 0.7, rate: 0.88, own: voiceMode() === 'british' }, extra || {});
+
+  // ---- the professor, drawn ---------------------------------------------------------------
+  /** Professor Sasquatch: big, furry (it is a tweed jacket, he says), spectacles, a bow tie, a
+   *  mortarboard, and enormous feet in sensible shoes. His mouth moves while he talks. */
+  function professor(cls) {
+    return `<svg class="qg-cc-prof ${cls || ''}" viewBox="0 0 120 160" aria-hidden="true">
+      <defs><pattern id="cc-tweed" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#8b6a44"/><path d="M0 3h6M3 0v6" stroke="#6d5133" stroke-width="1"/><path d="M0 0l6 6" stroke="#a3835a" stroke-width="0.6"/></pattern></defs>
+      <path d="M14 150 C 8 116 12 88 28 72 L 22 66 L 31 66 L 27 58 L 37 62 C 40 64 80 64 83 62 L 93 58 L 89 66 L 98 66 L 92 72 C 108 88 112 116 106 150 Z" fill="#7a4828"/>
+      <path d="M30 150 C 28 120 32 96 44 84 L 60 104 L 76 84 C 88 96 92 120 90 150 Z" fill="url(#cc-tweed)" stroke="#4e3820" stroke-width="1"/>
+      <path d="M44 84 L 60 104 L 76 84 L 68 80 L 60 92 L 52 80 Z" fill="#f2e6cf"/>
+      <path d="M48 112 h8 v9 h-8 z M64 112 h8 v9 h-8 z" fill="none" stroke="#4e3820" stroke-width="0.8"/>
+      <g class="cc-tie"><path d="M50 82 L 60 87 L 50 92 Z M70 82 L 60 87 L 70 92 Z" fill="#c0392b"/><circle cx="60" cy="87" r="2.6" fill="#962d22"/></g>
+      <g class="cc-hand"><path d="M96 96 C 104 92 110 100 106 108 C 102 114 94 110 94 104 Z" fill="#6b3f22"/><circle cx="104" cy="88" r="8" fill="rgba(190,225,255,0.35)" stroke="#c4cad3" stroke-width="2.4"/><path d="M100 95 L 97 104" stroke="#6b4a2a" stroke-width="3" stroke-linecap="round"/></g>
+      <path d="M30 46 L 27 40 L 33 40 L 32 32 L 39 35 L 41 27 L 47 31 L 51 24 L 56 29 L 60 23 L 64 29 L 69 24 L 73 31 L 79 27 L 81 35 L 88 32 L 87 40 L 93 40 L 90 46 C 96 58 92 72 80 78 L 76 82 L 60 84 L 44 82 L 40 78 C 28 72 24 58 30 46 Z" fill="#6b3f22"/>
+      <ellipse cx="60" cy="56" rx="19" ry="17" fill="#c99a6b"/>
+      <path class="cc-brow" d="M45 41 Q 51 36 57 41" stroke="#3d2412" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+      <path class="cc-brow" d="M63 41 Q 69 36 75 41" stroke="#3d2412" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+      <g class="cc-eyes"><circle cx="51" cy="48" r="4.3" fill="#fff"/><circle cx="69" cy="48" r="4.3" fill="#fff"/><circle cx="52" cy="48.6" r="2.1" fill="#24160c"/><circle cx="70" cy="48.6" r="2.1" fill="#24160c"/></g>
+      <circle cx="51" cy="48" r="6.6" fill="none" stroke="#d4af37" stroke-width="1.5"/><circle cx="69" cy="48" r="6.6" fill="none" stroke="#d4af37" stroke-width="1.5"/><path d="M57.6 47.4 Q 60 45.6 62.4 47.4" stroke="#d4af37" stroke-width="1.3" fill="none"/>
+      <ellipse cx="60" cy="57" rx="5.4" ry="3.8" fill="#3a2214"/>
+      <ellipse class="cc-mouth" cx="60" cy="65" rx="6.2" ry="2.9" fill="#5a1d12"/>
+      <path d="M33 19 L 60 9 L 87 19 L 60 29 Z" fill="#1d1d22"/><path d="M44 23 L 44 29 Q 60 35 76 29 L 76 23 L 60 29 Z" fill="#2b2b33"/>
+      <path class="cc-tassel" d="M60 19 L 84 23 L 84 33" stroke="#f2c230" stroke-width="1.6" fill="none"/><rect x="82" y="32" width="4" height="6" rx="1" fill="#f2c230"/>
+      <ellipse cx="36" cy="153" rx="25" ry="7" fill="#5b3a1e"/><ellipse cx="84" cy="153" rx="25" ry="7" fill="#5b3a1e"/>
+      <path d="M18 151 h30 M66 151 h30" stroke="#7d5530" stroke-width="1" stroke-dasharray="2 2"/>
+    </svg>`;
+  }
+
+  // ---- a drawing made to fit a photograph: its middle at the middle, its size the same each time ----
+  /** A copy of the drawing moved and scaled so that all of it lies within the middle of its sheet
+   *  (it can then walk about a photograph without being cut off). */
+  function fit(drawing) {
+    const pts = [];
+    const lines = (drawing.start || []).concat(drawing.lines || []);
+    lines.forEach(l => l.pts.forEach(p => pts.push(p)));
+    (drawing.eyes || []).forEach(p => pts.push(p));
+    (drawing.parts || []).forEach(p => { pts.push(p.at); if (p.to) pts.push(p.to); });
+    if (!pts.length) return { start: [], lines: [], eyes: [], parts: [] };
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const k = 58 / Math.max(12, x1 - x0, y1 - y0), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    const at = p => [50 + (p[0] - mx) * k, 56 + (p[1] - my) * k];
+    const line = l => ({ color: l.color, width: Math.max(1.6, l.width * Math.min(k, 1.6)), pts: l.pts.map(at) });
+    return {
+      start: (drawing.start || []).map(line), lines: (drawing.lines || []).map(line), eyes: (drawing.eyes || []).map(at),
+      parts: (drawing.parts || []).map(p => Object.assign({}, p, { at: at(p.at) }, p.to ? { to: at(p.to) } : {})),
+    };
+  }
+
+  // ---- the places, drawn: a sky for each time, and a picture for each place -----------------------
+  const SKIES = {
+    sunrise: { top: '#ff9a76', mid: '#ffc89a', bottom: '#ffe7c2', sun: [0.18, 0.66, '#fff1b8'], light: 0.95 },
+    breakfast: { top: '#7cc4ff', bottom: '#dff2ff', sun: [0.22, 0.24, '#fff6c2'], light: 1 },
+    lunch: { top: '#3f9ff5', bottom: '#bfe3ff', sun: [0.8, 0.14, '#fffbe0'], light: 1 },
+    afternoon: { top: '#5aa6ee', bottom: '#ffe9b8', sun: [0.8, 0.3, '#ffe9a0'], light: 1 },
+    sunset: { top: '#4b3b8f', mid: '#ff7e5f', bottom: '#ffc078', sun: [0.72, 0.6, '#ffb347'], light: 0.82 },
+    bedtime: { top: '#232463', bottom: '#7a5ca8', moon: [0.8, 0.2], stars: 30, light: 0.62 },
+    midnight: { top: '#050a24', bottom: '#17255c', moon: [0.78, 0.16], stars: 70, light: 0.48 },
+    rainy: { top: '#5d6c7b', bottom: '#a7b3bf', rain: true, light: 0.8 },
+    snowy: { top: '#aab9ca', bottom: '#eef3f8', snow: true, light: 0.96 },
+  };
+  // a clock time for the trail camera's corner
+  const CLOCK = { sunrise: '06:12 AM', breakfast: '07:45 AM', lunch: '12:31 PM', afternoon: '03:20 PM', sunset: '06:48 PM', bedtime: '08:05 PM', midnight: '12:00 AM', rainy: '10:17 AM', snowy: '08:30 AM' };
+  const INDOORS = ['store', 'library', 'bathtub'];
+  const seeded = seed => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  function shade(hex, k) {
+    const n = parseInt(hex.slice(1), 16);
+    const f = v => Math.max(0, Math.min(255, Math.round(v * k)));
+    return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
+  }
+  function sky(c, x, y, w, h, when, R) {
+    const s = SKIES[when] || SKIES.afternoon;
+    const g = c.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, s.top); if (s.mid) g.addColorStop(0.55, s.mid); g.addColorStop(1, s.bottom);
+    c.fillStyle = g; c.fillRect(x, y, w, h);
+    if (s.sun) {
+      const sx = x + s.sun[0] * w, sy = y + s.sun[1] * h, r = Math.max(8, 0.075 * h);
+      const glow = c.createRadialGradient(sx, sy, r * 0.4, sx, sy, r * 3);
+      glow.addColorStop(0, 'rgba(255,250,220,0.8)'); glow.addColorStop(1, 'rgba(255,250,220,0)');
+      c.fillStyle = glow; c.fillRect(x, y, w, h);
+      c.fillStyle = s.sun[2]; c.beginPath(); c.arc(sx, sy, r, 0, 7); c.fill();
+    }
+    if (s.stars) {
+      c.fillStyle = '#fff';
+      for (let i = 0; i < s.stars; i++) { const px = x + R() * w, py = y + R() * h * 0.7, r = 0.6 + R() * 1.4; c.globalAlpha = 0.4 + R() * 0.6; c.beginPath(); c.arc(px, py, r, 0, 7); c.fill(); }
+      c.globalAlpha = 1;
+    }
+    if (s.moon) {
+      const mx = x + s.moon[0] * w, my = y + s.moon[1] * h, r = Math.max(7, 0.06 * h);
+      c.fillStyle = '#fdf6d8'; c.beginPath(); c.arc(mx, my, r, 0, 7); c.fill();
+      c.fillStyle = s.top; c.beginPath(); c.arc(mx + r * 0.45, my - r * 0.2, r * 0.9, 0, 7); c.fill();
+    }
+  }
+  function pine(c, x, base, h, color) {
+    c.fillStyle = color;
+    for (let i = 0; i < 3; i++) {
+      const top = base - h + i * h * 0.22, wide = h * (0.22 + i * 0.09);
+      c.beginPath(); c.moveTo(x, top); c.lineTo(x + wide, top + h * 0.42); c.lineTo(x - wide, top + h * 0.42); c.closePath(); c.fill();
+    }
+    c.fillRect(x - h * 0.03, base - h * 0.16, h * 0.06, h * 0.16);
+  }
+  function blob(c, x, y, r, color) { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.arc(x + r * 0.8, y + r * 0.2, r * 0.8, 0, 7); c.arc(x - r * 0.8, y + r * 0.25, r * 0.75, 0, 7); c.fill(); }
+  function windowOf(c, x, y, w, h, when, R) {
+    c.fillStyle = '#5b4632'; c.fillRect(x - 8, y - 8, w + 16, h + 16);
+    sky(c, x, y, w, h, when, R);
+    c.strokeStyle = '#5b4632'; c.lineWidth = 6; c.beginPath(); c.moveTo(x + w / 2, y); c.lineTo(x + w / 2, y + h); c.moveTo(x, y + h / 2); c.lineTo(x + w, y + h / 2); c.stroke();
+  }
+  // each place: its picture behind the creature, and (some) a little in front of it
+  const GROUND = 0.76;
+  const PLACES = {
+    forest(c, when, k, R) {
+      const gy = H * GROUND;
+      c.fillStyle = shade('#4b7f55', k * 0.8); c.beginPath(); c.moveTo(0, gy); for (let x = 0; x <= W; x += 40) c.lineTo(x, gy - 60 - 30 * Math.sin(x / 90)); c.lineTo(W, gy); c.fill();
+      for (let i = 0; i < 15; i++) pine(c, (i + R() * 0.7) * W / 14, gy + 4, H * (0.24 + R() * 0.12), shade('#2f6b3a', k * 0.78));
+      c.fillStyle = shade('#4f9a3a', k); c.fillRect(0, gy, W, H - gy);
+      pine(c, W * 0.07, gy + 60, H * 0.62, shade('#1e5a2c', k)); pine(c, W * 0.93, gy + 70, H * 0.66, shade('#1e5a2c', k));
+    },
+    swamp(c, when, k, R) {
+      const gy = H * 0.68;
+      for (let i = 0; i < 9; i++) blob(c, (i + R() * 0.5) * W / 8, gy - 30 - R() * 40, 40 + R() * 30, shade('#3e5f3a', k * 0.8));
+      c.fillStyle = shade('#566b45', k); c.fillRect(0, gy, W, H - gy);
+      c.strokeStyle = shade('#6f8a5c', k); c.lineWidth = 2;
+      for (let i = 0; i < 8; i++) { const y = gy + 20 + i * 22; c.beginPath(); c.moveTo(R() * W * 0.3, y); c.lineTo(W * 0.5 + R() * W * 0.5, y); c.stroke(); }
+      for (let i = 0; i < 7; i++) { c.fillStyle = shade('#6aa84f', k); c.beginPath(); c.ellipse(R() * W, gy + 40 + R() * (H - gy - 60), 26, 10, 0, 0.3, 6.1); c.lineTo(R() * W, gy); c.fill(); }
+    },
+    swampFront(c, when, k) {
+      for (let i = 0; i < 16; i++) {
+        const x = i < 8 ? 20 + i * 16 : W - 150 + (i - 8) * 16, h = 90 + (i * 37 % 60);
+        c.strokeStyle = shade('#5a7a3a', k); c.lineWidth = 4; c.beginPath(); c.moveTo(x, H); c.quadraticCurveTo(x + 6, H - h / 2, x + (i % 3 - 1) * 8, H - h); c.stroke();
+        if (i % 2) { c.fillStyle = shade('#6b4423', k); c.beginPath(); c.ellipse(x + (i % 3 - 1) * 8, H - h + 10, 5, 14, 0, 0, 7); c.fill(); }
+      }
+    },
+    mountain(c, when, k) {
+      const gy = H * GROUND;
+      const peak = (x, top, wide, color) => {
+        c.fillStyle = color; c.beginPath(); c.moveTo(x - wide, gy); c.lineTo(x, top); c.lineTo(x + wide, gy); c.fill();
+        c.fillStyle = shade('#ffffff', Math.max(0.75, k)); c.beginPath(); c.moveTo(x, top); c.lineTo(x + wide * 0.28, top + (gy - top) * 0.28); c.lineTo(x + wide * 0.1, top + (gy - top) * 0.24); c.lineTo(x - wide * 0.05, top + (gy - top) * 0.3); c.lineTo(x - wide * 0.28, top + (gy - top) * 0.28); c.fill();
+      };
+      peak(W * 0.22, H * 0.2, W * 0.32, shade('#7d8899', k * 0.85)); peak(W * 0.7, H * 0.08, W * 0.4, shade('#6a7586', k)); peak(W * 0.98, H * 0.3, W * 0.25, shade('#848fa0', k * 0.9));
+      c.fillStyle = shade('#e9eef3', k); c.fillRect(0, gy, W, H - gy);
+      c.fillStyle = shade('#b8c1cb', k); for (let i = 0; i < 6; i++) { c.beginPath(); c.ellipse(80 + i * 140, gy + 50 + (i % 2) * 40, 40, 12, 0, 0, 7); c.fill(); }
+    },
+    beach(c, when, k) {
+      const sea = H * 0.56, gy = H * 0.7;
+      c.fillStyle = shade('#2f8fd0', k); c.fillRect(0, sea, W, gy - sea);
+      c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 3;
+      for (let i = 0; i < 12; i++) { const x = (i * 97) % W, y = sea + 12 + (i * 23) % (gy - sea - 20); c.beginPath(); c.arc(x, y, 14, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+      c.fillStyle = shade('#f2d68c', k); c.fillRect(0, gy, W, H - gy);
+      c.strokeStyle = shade('#8b5a2b', k); c.lineWidth = 16; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(W * 0.88, H); c.quadraticCurveTo(W * 0.92, H * 0.6, W * 0.84, H * 0.3); c.stroke();
+      c.strokeStyle = shade('#2f9e44', k); c.lineWidth = 12;
+      [[-1, 0.2], [-0.6, -0.1], [0.4, -0.15], [0.9, 0.15], [0.1, 0.25]].forEach(([dx, dy]) => { c.beginPath(); c.moveTo(W * 0.84, H * 0.3); c.quadraticCurveTo(W * (0.84 + dx * 0.08), H * (0.24 + dy * 0.3), W * (0.84 + dx * 0.16), H * (0.32 + dy * 0.6)); c.stroke(); });
+      c.fillStyle = shade('#e0b860', k); c.fillRect(W * 0.08, gy + 40, 70, 40); c.fillRect(W * 0.08 + 10, gy + 18, 16, 22); c.fillRect(W * 0.08 + 44, gy + 18, 16, 22);
+    },
+    lake(c, when, k) {
+      const far = H * 0.55, gy = H * 0.82;
+      c.fillStyle = shade('#5d8f5d', k * 0.85); c.beginPath(); c.moveTo(0, far); for (let x = 0; x <= W; x += 50) c.lineTo(x, far - 40 - 35 * Math.sin(x / 120 + 1)); c.lineTo(W, far); c.fill();
+      c.fillStyle = shade('#3d8fd8', k); c.fillRect(0, far, W, gy - far);
+      c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 2;
+      for (let i = 0; i < 10; i++) { const y = far + 14 + i * 14; c.beginPath(); c.moveTo((i * 131) % W, y); c.lineTo((i * 131) % W + 120, y); c.stroke(); }
+      c.fillStyle = shade('#b5651d', k); c.beginPath(); c.moveTo(W * 0.12, far + 40); c.lineTo(W * 0.3, far + 40); c.lineTo(W * 0.27, far + 58); c.lineTo(W * 0.15, far + 58); c.fill();
+      c.fillStyle = shade('#5aa83c', k); c.fillRect(0, gy, W, H - gy);
+    },
+    backyard(c, when, k, R) {
+      const gy = H * GROUND;
+      blob(c, W * 0.15, H * 0.32, 70, shade('#3e8e41', k * 0.9)); c.fillStyle = shade('#6b4423', k); c.fillRect(W * 0.15 - 10, H * 0.38, 20, H * 0.3);
+      c.fillStyle = shade('#d9b382', k);
+      for (let x = 0; x < W; x += 46) { c.beginPath(); c.moveTo(x + 4, gy); c.lineTo(x + 4, H * 0.48); c.lineTo(x + 21, H * 0.44); c.lineTo(x + 38, H * 0.48); c.lineTo(x + 38, gy); c.fill(); }
+      c.fillRect(0, H * 0.54, W, 10); c.fillRect(0, H * 0.68, W, 10);
+      c.fillStyle = shade('#5cb85c', k); c.fillRect(0, gy, W, H - gy);
+      for (let i = 0; i < 26; i++) { c.fillStyle = pick(['#ff7ac6', '#ffd23f', '#ffffff', '#ff8a3d'], R); c.beginPath(); c.arc(R() * W, gy + 10 + R() * (H - gy - 20), 5, 0, 7); c.fill(); }
+    },
+    school(c, when, k) {
+      const gy = H * GROUND;
+      c.fillStyle = shade('#5cb85c', k); c.fillRect(0, gy, W, H - gy);
+      c.fillStyle = shade('#b5523b', k); c.fillRect(W * 0.28, H * 0.3, W * 0.62, gy - H * 0.3);
+      c.fillStyle = shade('#8e3d2c', k); c.fillRect(W * 0.26, H * 0.27, W * 0.66, 16);
+      c.fillStyle = shade('#cfe8ff', k);
+      for (let r = 0; r < 2; r++) for (let i = 0; i < 5; i++) c.fillRect(W * 0.32 + i * W * 0.11, H * 0.36 + r * H * 0.16, W * 0.07, H * 0.1);
+      c.fillStyle = shade('#6b4423', k); c.fillRect(W * 0.55, gy - H * 0.14, W * 0.08, H * 0.14);
+      c.strokeStyle = shade('#bbbbbb', k); c.lineWidth = 5; c.beginPath(); c.moveTo(W * 0.14, gy); c.lineTo(W * 0.14, H * 0.18); c.stroke();
+      c.fillStyle = shade('#3b6bd6', k); c.fillRect(W * 0.14, H * 0.18, 60, 36);
+      c.fillStyle = shade('#ffffff', k); c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.fillText('SCHOOL', W * 0.59, H * 0.3 - 2);
+    },
+    store(c, when, k, R) {
+      c.fillStyle = '#f4efe4'; c.fillRect(0, 0, W, H);
+      windowOf(c, W * 0.04, H * 0.05, W * 0.2, H * 0.14, when, R);
+      c.fillStyle = '#d9d2c3'; c.fillRect(0, H * 0.8, W, H * 0.2);
+      c.strokeStyle = '#c4bcab'; c.lineWidth = 2; for (let x = 0; x < W; x += 60) { c.beginPath(); c.moveTo(x, H * 0.8); c.lineTo(x - 40, H); c.stroke(); }
+      [0.06, 0.38, 0.7].forEach(x0 => {
+        c.fillStyle = '#8d99a6'; c.fillRect(W * x0, H * 0.24, W * 0.26, H * 0.56);
+        for (let r = 0; r < 4; r++) {
+          const y = H * 0.26 + r * H * 0.135;
+          c.fillStyle = '#6c7783'; c.fillRect(W * x0, y + H * 0.11, W * 0.26, 6);
+          for (let i = 0; i < 6; i++) { c.fillStyle = pick(['#ff5a5f', '#ffd23f', '#30a7d7', '#3ddc84', '#ff8a3d', '#b57bff'], R); c.fillRect(W * x0 + 6 + i * W * 0.042, y + 10 + R() * 10, W * 0.034, H * 0.11 - 12 - R() * 10); }
+        }
+      });
+      c.fillStyle = '#ffd23f'; c.fillRect(W * 0.4, H * 0.08, W * 0.22, H * 0.09);
+      c.fillStyle = '#7a1022'; c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.fillText('CEREAL', W * 0.51, H * 0.145);
+    },
+    library(c, when, k, R) {
+      c.fillStyle = '#e9dcc4'; c.fillRect(0, 0, W, H);
+      windowOf(c, W * 0.74, H * 0.06, W * 0.2, H * 0.16, when, R);
+      c.fillStyle = '#a0703f'; c.fillRect(0, H * 0.8, W, H * 0.2);
+      [0.03, 0.36].forEach(x0 => {
+        c.fillStyle = '#7a4b24'; c.fillRect(W * x0, H * 0.06, W * 0.3, H * 0.74);
+        for (let r = 0; r < 5; r++) {
+          const y = H * 0.08 + r * H * 0.142;
+          let x = W * x0 + 8;
+          while (x < W * (x0 + 0.3) - 14) { const w = 8 + R() * 10; c.fillStyle = pick(['#c0392b', '#2e86c1', '#27ae60', '#f39c12', '#8e44ad', '#d35400', '#16a085'], R); c.fillRect(x, y + 6 + R() * 8, w, H * 0.12 - 8 - R() * 8); x += w + 2; }
+          c.fillStyle = '#5c3618'; c.fillRect(W * x0, y + H * 0.125, W * 0.3, 7);
+        }
+      });
+    },
+    bathtub(c, when, k, R) {
+      c.fillStyle = '#d6eef5'; c.fillRect(0, 0, W, H);
+      c.strokeStyle = '#b9dbe6'; c.lineWidth = 2;
+      for (let x = 0; x < W; x += 50) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H * 0.82); c.stroke(); }
+      for (let y = 0; y < H * 0.82; y += 50) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+      windowOf(c, W * 0.06, H * 0.08, W * 0.18, H * 0.15, when, R);
+      c.fillStyle = '#9fc9d6'; c.fillRect(0, H * 0.82, W, H * 0.18);
+    },
+    bathtubFront(c) {
+      c.fillStyle = '#ffffff'; c.strokeStyle = '#c9d6dc'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(W * 0.12, H * 0.62); c.lineTo(W * 0.88, H * 0.62); c.quadraticCurveTo(W * 0.88, H * 0.88, W * 0.74, H * 0.88); c.lineTo(W * 0.26, H * 0.88); c.quadraticCurveTo(W * 0.12, H * 0.88, W * 0.12, H * 0.62); c.fill(); c.stroke();
+      c.fillStyle = '#d4af37'; c.fillRect(W * 0.26, H * 0.88, 16, 26); c.fillRect(W * 0.72, H * 0.88, 16, 26);
+      c.fillStyle = 'rgba(255,255,255,0.95)';
+      for (let i = 0; i < 18; i++) { c.beginPath(); c.arc(W * 0.16 + i * W * 0.04, H * 0.61 - (i % 3) * 8, 14 + (i % 4) * 4, 0, 7); c.fill(); }
+    },
+    moon(c, when, k, R) {
+      c.fillStyle = '#05060f'; c.fillRect(0, 0, W, H);
+      c.fillStyle = '#fff'; for (let i = 0; i < 90; i++) { c.globalAlpha = 0.3 + R() * 0.7; c.beginPath(); c.arc(R() * W, R() * H * 0.6, 0.6 + R() * 1.2, 0, 7); c.fill(); } c.globalAlpha = 1;
+      c.fillStyle = '#2e86c1'; c.beginPath(); c.arc(W * 0.8, H * 0.2, 44, 0, 7); c.fill();
+      c.fillStyle = '#3ddc84'; c.beginPath(); c.ellipse(W * 0.79, H * 0.18, 18, 12, 0.6, 0, 7); c.ellipse(W * 0.82, H * 0.24, 12, 8, -0.4, 0, 7); c.fill();
+      c.fillStyle = '#b9b9b9'; c.beginPath(); c.moveTo(0, H * 0.66); for (let x = 0; x <= W; x += 40) c.lineTo(x, H * 0.66 - 12 * Math.sin(x / 70)); c.lineTo(W, H); c.lineTo(0, H); c.fill();
+      c.fillStyle = '#9a9a9a'; [[0.15, 0.8, 50], [0.45, 0.9, 34], [0.8, 0.78, 60], [0.62, 0.72, 22]].forEach(([x, y, r]) => { c.beginPath(); c.ellipse(W * x, H * y, r, r * 0.32, 0, 0, 7); c.fill(); });
+      c.strokeStyle = '#ddd'; c.lineWidth = 3; c.beginPath(); c.moveTo(W * 0.12, H * 0.7); c.lineTo(W * 0.12, H * 0.48); c.stroke();
+      c.fillStyle = '#ffcb05'; c.fillRect(W * 0.12, H * 0.48, 54, 30); c.fillStyle = '#1d1d22'; c.font = 'bold 22px sans-serif'; c.textAlign = 'left'; c.fillText('👣', W * 0.12 + 14, H * 0.48 + 23);
+    },
+    zoo(c, when, k) {
+      const gy = H * GROUND;
+      c.fillStyle = shade('#5cb85c', k); c.fillRect(0, H * 0.52, W, H);
+      c.fillStyle = shade('#4aa3df', k); c.beginPath(); c.ellipse(W * 0.74, H * 0.6, W * 0.2, H * 0.07, 0, 0, 7); c.fill();
+      c.fillStyle = shade('#c8c8c8', k); c.beginPath(); c.ellipse(W * 0.6, H * 0.57, 50, 18, 0, 0, 7); c.fill();
+      [[0.56, 0.5], [0.62, 0.49], [0.86, 0.52]].forEach(([x, y]) => {
+        c.fillStyle = shade('#1d1d22', k); c.beginPath(); c.ellipse(W * x, H * y, 13, 22, 0, 0, 7); c.fill();
+        c.fillStyle = shade('#ffffff', k); c.beginPath(); c.ellipse(W * x, H * y + 5, 8, 15, 0, 0, 7); c.fill();
+        c.fillStyle = shade('#ff8a3d', k); c.beginPath(); c.moveTo(W * x, H * y - 14); c.lineTo(W * x + 10, H * y - 11); c.lineTo(W * x, H * y - 8); c.fill();
+      });
+      c.fillStyle = shade('#8b6b4a', k);
+      for (let x = 0; x < W; x += 32) c.fillRect(x, H * 0.6, 8, gy - H * 0.6);
+      c.fillRect(0, H * 0.62, W, 8); c.fillRect(0, H * 0.7, W, 8);
+      c.fillStyle = shade('#a0703f', k); c.fillRect(W * 0.06, H * 0.36, 150, 46); c.fillRect(W * 0.06 + 70, H * 0.36 + 46, 10, 60);
+      c.fillStyle = shade('#fff7e0', k); c.font = 'bold 24px sans-serif'; c.textAlign = 'center'; c.fillText('PENGUINS', W * 0.06 + 75, H * 0.36 + 32);
+      c.fillStyle = shade('#5cb85c', k); c.fillRect(0, gy, W, H - gy);
+    },
+  };
+
+  // what the creature was doing, drawn with it: [how it moves, what goes with it]
+  const EXTRAS = {
+    sleeping(c, x, y, s, t) { c.fillStyle = '#fff'; c.textAlign = 'center'; for (let i = 0; i < 3; i++) { const p = (t * 0.35 + i / 3) % 1; c.globalAlpha = 1 - p; c.font = `bold ${Math.round(s * (0.06 + 0.04 * p))}px sans-serif`; c.fillText('Z', x + s * (0.18 + 0.12 * p), y - s * (0.2 + 0.28 * p)); } c.globalAlpha = 1; },
+    singing(c, x, y, s, t) { c.fillStyle = '#ffd23f'; c.textAlign = 'center'; c.font = `${Math.round(s * 0.09)}px sans-serif`; for (let i = 0; i < 3; i++) { const p = (t * 0.45 + i / 3) % 1; c.globalAlpha = 1 - p; c.fillText(i % 2 ? '♪' : '♫', x - s * 0.2 + i * s * 0.2 + Math.sin(t * 3 + i) * 10, y - s * (0.25 + 0.3 * p)); } c.globalAlpha = 1; },
+    bubblebath(c, x, y, s, t) { c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 2; for (let i = 0; i < 7; i++) { const p = (t * 0.3 + i / 7) % 1; c.globalAlpha = 1 - p; c.beginPath(); c.arc(x - s * 0.3 + (i * 53 % 100) / 100 * s * 0.6, y - s * 0.1 - p * s * 0.5, 6 + (i % 3) * 5, 0, 7); c.stroke(); } c.globalAlpha = 1; },
+    juggling(c, x, y, s, t) { c.fillStyle = '#ff8a3d'; for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.1; c.beginPath(); c.arc(x + Math.cos(a) * s * 0.18, y - s * 0.42 + Math.sin(a) * s * 0.1 - Math.abs(Math.cos(a)) * s * 0.08, s * 0.035, 0, 7); c.fill(); } },
+    spaghetti(c, x, y, s) { c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(x + s * 0.22, y + s * 0.16, s * 0.12, s * 0.05, 0, 0, Math.PI); c.fill(); c.strokeStyle = '#ffd27a'; c.lineWidth = 3; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(x + s * (0.14 + i * 0.05), y + s * 0.16); c.quadraticCurveTo(x + s * (0.12 + i * 0.05), y + s * 0.02, x + s * (0.2 + i * 0.02), y - s * 0.04); c.stroke(); } },
+    baking(c, x, y, s) { const cx = x + s * 0.3, cy = y + s * 0.12; c.fillStyle = '#ff9fc7'; c.fillRect(cx - s * 0.09, cy - s * 0.08, s * 0.18, s * 0.08); c.fillStyle = '#fff3e0'; c.fillRect(cx - s * 0.1, cy, s * 0.2, s * 0.07); c.fillStyle = '#ffd23f'; c.fillRect(cx - 2, cy - s * 0.14, 4, s * 0.06); },
+    kite(c, x, y, s, t) { const kx = x + s * 0.5 + Math.sin(t) * 20, ky = y - s * 0.75 + Math.cos(t * 1.3) * 10; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + s * 0.12, y - s * 0.05); c.quadraticCurveTo(x + s * 0.4, y - s * 0.2, kx, ky); c.stroke(); c.fillStyle = '#ff5a5f'; c.beginPath(); c.moveTo(kx, ky - 26); c.lineTo(kx + 18, ky); c.lineTo(kx, ky + 30); c.lineTo(kx - 18, ky); c.fill(); },
+    skateboarding(c, x, y, s) { c.fillStyle = '#ff8a3d'; c.beginPath(); c.roundRect ? c.roundRect(x - s * 0.22, y + s * 0.24, s * 0.44, s * 0.04, 6) : c.rect(x - s * 0.22, y + s * 0.24, s * 0.44, s * 0.04); c.fill(); c.fillStyle = '#222'; c.beginPath(); c.arc(x - s * 0.14, y + s * 0.3, s * 0.025, 0, 7); c.arc(x + s * 0.14, y + s * 0.3, s * 0.025, 0, 7); c.fill(); },
+    reading(c, x, y, s) { const bx = x + s * 0.02, by = y + s * 0.12; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(bx, by); c.lineTo(bx - s * 0.12, by - s * 0.03); c.lineTo(bx - s * 0.12, by + s * 0.07); c.lineTo(bx, by + s * 0.1); c.lineTo(bx + s * 0.12, by + s * 0.07); c.lineTo(bx + s * 0.12, by - s * 0.03); c.fill(); c.strokeStyle = '#30a7d7'; c.lineWidth = 2; c.stroke(); },
+    swimming(c, x, y, s, t) { c.fillStyle = 'rgba(48,140,220,0.75)'; c.beginPath(); c.moveTo(x - s * 0.5, y + s * 0.3); for (let i = 0; i <= 20; i++) c.lineTo(x - s * 0.5 + i * s / 20, y + s * 0.12 + Math.sin(i * 0.9 + t * 3) * 6); c.lineTo(x + s * 0.5, y + s * 0.3); c.fill(); },
+    hideseek(c, x, y, s) { blob(c, x - s * 0.08, y + s * 0.14, s * 0.15, '#2f7d32'); },
+    dancing(c, x, y, s, t) { c.fillStyle = '#ffd23f'; c.textAlign = 'center'; c.font = `${Math.round(s * 0.07)}px sans-serif`; for (let i = 0; i < 4; i++) { c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 5 + i * 1.6); c.fillText('✦', x + Math.cos(i * 1.6) * s * 0.36, y - s * 0.1 + Math.sin(i * 1.6) * s * 0.26); } c.globalAlpha = 1; },
+  };
+
+  // the styles a photograph comes in
+  const STYLES = [
+    { id: 'trailcam', label: 'Trail camera' }, { id: 'blurry', label: 'Blurry' }, { id: 'polaroid', label: 'Instant photo' },
+    { id: 'shaky', label: 'Shaky' }, { id: 'faraway', label: 'Very far away' }, { id: 'newspaper', label: 'In the newspaper' },
+    { id: 'thumb', label: 'Thumb in the way' }, { id: 'selfie', label: 'Selfie' }, { id: 'sketch', label: 'Field sketch' },
+  ];
+  /** The styles for a story of so many lines: the trail camera first, the field sketch last, the rest in a new order each time. */
+  function stylesFor(count, rng) {
+    const middle = shuffle(STYLES.filter(s => s.id !== 'trailcam' && s.id !== 'sketch'), rng);
+    const out = [STYLES[0]];
+    for (let i = 1; i < count - 1; i++) out.push(middle[(i - 1) % middle.length]);
+    if (count > 1) out.push(STYLES[STYLES.length - 1]);
+    return out.slice(0, Math.max(1, count));
+  }
+
+  /** His face, at the edge of a selfie (it is not him, he says). */
+  function face(c, x, y, r) {
+    c.fillStyle = '#6b3f22'; c.beginPath();
+    for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, rr = r * (i % 2 ? 0.9 : 1.05); c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    c.fill();
+    c.fillStyle = '#c99a6b'; c.beginPath(); c.ellipse(x, y + r * 0.2, r * 0.68, r * 0.62, 0, 0, 7); c.fill();
+    [-1, 1].forEach(side => {
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(x + side * r * 0.3, y + r * 0.02, r * 0.15, 0, 7); c.fill();
+      c.fillStyle = '#24160c'; c.beginPath(); c.arc(x + side * r * 0.3 - r * 0.04, y + r * 0.04, r * 0.075, 0, 7); c.fill();
+      c.strokeStyle = '#d4af37'; c.lineWidth = r * 0.05; c.beginPath(); c.arc(x + side * r * 0.3, y + r * 0.02, r * 0.24, 0, 7); c.stroke();
+      c.strokeStyle = '#3d2412'; c.lineWidth = r * 0.09; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + side * r * 0.14, y - r * 0.28); c.quadraticCurveTo(x + side * r * 0.3, y - r * 0.4, x + side * r * 0.46, y - r * 0.26); c.stroke();
+    });
+    c.fillStyle = '#3a2214'; c.beginPath(); c.ellipse(x, y + r * 0.32, r * 0.18, r * 0.12, 0, 0, 7); c.fill();
+    c.fillStyle = '#5a1d12'; c.beginPath(); c.arc(x, y + r * 0.46, r * 0.3, 0.05 * Math.PI, 0.95 * Math.PI); c.fill();
+    c.fillStyle = '#1d1d22'; c.beginPath(); c.moveTo(x - r * 1.05, y - r * 0.72); c.lineTo(x, y - r * 1.12); c.lineTo(x + r * 1.05, y - r * 0.72); c.lineTo(x, y - r * 0.38); c.fill();
+    c.strokeStyle = '#f2c230'; c.lineWidth = r * 0.04; c.beginPath(); c.moveTo(x, y - r * 0.75); c.lineTo(x - r * 0.8, y - r * 0.6); c.lineTo(x - r * 0.8, y - r * 0.3); c.stroke();
+  }
+
+  // ---- a photograph, alive ----------------------------------------------------------------------
+  const canFilter = (function () { try { return typeof document !== 'undefined' && 'filter' in document.createElement('canvas').getContext('2d'); } catch (e) { return false; } })();
+  function made(w, h) { const el = document.createElement('canvas'); el.width = w; el.height = h; return el; }
+  /** Draw photographs of a discovery onto a canvas, alive, until stopped. `o`: { place, when, doing, move, drawing (fitted), name, labels }.
+   *  -> { show(style), stop() } */
+  function film(canvas, o) {
+    const c = canvas.getContext('2d');
+    const scene = made(W, H), work = made(W, H), grain = made(160, 160);
+    const R = seeded(7 + (o.place || '').length * 13 + (o.when || '').length);
+    const s = SKIES[o.when] || SKIES.afternoon, indoors = INDOORS.includes(o.place);
+    // the place, once
+    (function () {
+      const p = scene.getContext('2d');
+      p.save();
+      if (o.place !== 'moon') sky(p, 0, 0, W, H, o.when, R);
+      (PLACES[o.place] || PLACES.forest)(p, o.when, indoors ? 1 : s.light, R);
+      p.restore();
+      const g = grain.getContext('2d'), dots = g.createImageData(160, 160);
+      for (let i = 0; i < dots.data.length; i += 4) { const v = Math.floor(Math.random() * 255); dots.data[i] = dots.data[i + 1] = dots.data[i + 2] = v; dots.data[i + 3] = 255; }
+      g.putImageData(dots, 0, 0);
+    })();
+    const front = PLACES[o.place + 'Front'] || null;
+    const extra = EXTRAS[o.doing] || null;
+    const moves = (window.Doodle && Doodle.MOVES) || {};
+    let style = STYLES[0].id, began = Date.now(), frame = 0, gone = false, last = 0;
+
+    // the scene with the creature in it, at a moment
+    function scenery(t, far) {
+      const p = work.getContext('2d');
+      p.save();
+      p.drawImage(scene, 0, 0);
+      const size = far ? H * 0.24 : H * 0.8;
+      const cx = far ? W * 0.7 : W * 0.5, base = far ? H * 0.66 : H * (o.place === 'bathtub' ? 0.84 : 0.9);
+      const at = [cx - size / 2, base - size * 0.86, size];
+      if (o.drawing && window.Doodle) {                // (a dark edge round every line: a white crayon shows against a daytime sky too)
+        p.save(); p.shadowColor = 'rgba(0,0,0,0.6)'; p.shadowBlur = 5;
+        Doodle.paint(p, o.drawing, { at, kind: o.move, t, free: true });
+        p.restore();
+      }
+      const m = (moves[o.move] || moves.float || (() => ({ dx: 0, dy: 0 })))(t);
+      const k = size / 100, x = cx + (m.dx || 0) * k, y = at[1] + (56 + (m.dy || 0)) * k;
+      if (extra) { try { extra(p, x, y, size, t); } catch (e) { /* a picture without its extra */ } }
+      if (front) front(p, o.when, indoors ? 1 : s.light);
+      if (s.rain && !indoors) { p.strokeStyle = 'rgba(220,230,255,0.55)'; p.lineWidth = 2; for (let i = 0; i < 70; i++) { const rx = (i * 97 + t * 400) % (W + 60) - 30, ry = (i * 61 + t * 700) % H; p.beginPath(); p.moveTo(rx, ry); p.lineTo(rx - 8, ry + 22); p.stroke(); } }
+      if (s.snow && !indoors) { p.fillStyle = '#fff'; for (let i = 0; i < 60; i++) { const sx = (i * 113 + Math.sin(t + i) * 20) % W, sy = (i * 71 + t * 60) % H; p.beginPath(); p.arc(sx, sy, 2 + (i % 3), 0, 7); p.fill(); } }
+      p.restore();
+      return { x: cx, y: base - size * 0.4, size };
+    }
+    const filtered = (filter, draw) => { if (canFilter) c.filter = filter; draw(); if (canFilter) c.filter = 'none'; };
+    const hand = (text, x, y, size, color) => { c.font = `bold ${size}px "Comic Sans MS", "Chalkboard SE", "Marker Felt", cursive`; c.fillStyle = color; c.fillText(text, x, y); };
+
+    function draw() {
+      if (gone) return;
+      const now = Date.now();
+      if (now - last < 40) { frame = requestAnimationFrame(draw); return; }       // about 25 a second is plenty
+      last = now;
+      const t = (now - began) / 1000;
+      c.save();
+      c.clearRect(0, 0, W, H);
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      if (style === 'trailcam') {
+        scenery(t);
+        filtered('grayscale(1) contrast(1.35) brightness(1.15)', () => c.drawImage(work, 0, 0));
+        c.globalCompositeOperation = 'multiply'; c.fillStyle = '#86ff8f'; c.fillRect(0, 0, W, H);
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 0.16; c.drawImage(grain, -Math.random() * 60, -Math.random() * 60, W + 80, H + 80); c.globalAlpha = 1;
+        c.fillStyle = 'rgba(0,0,0,0.12)'; for (let y = 0; y < H; y += 4) c.fillRect(0, y, W, 1);
+        const v = c.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.85); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.7)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
+        c.font = 'bold 26px "Courier New", monospace'; c.fillStyle = '#eaffea';
+        c.fillText(`TRAIL CAM 3   ${o.date || ''}   ${CLOCK[o.when] || ''}`, 22, H - 24);
+        if (Math.floor(t * 1.5) % 2 === 0) { c.fillStyle = '#ff3b3b'; c.beginPath(); c.arc(W - 90, 38, 10, 0, 7); c.fill(); c.font = 'bold 24px "Courier New", monospace'; c.fillText('REC', W - 72, 46); }
+      } else if (style === 'blurry') {
+        scenery(t);
+        filtered('blur(6px) saturate(1.15)', () => c.drawImage(work, 0, 0));
+        c.globalAlpha = 0.35; filtered('blur(3px)', () => c.drawImage(work, 18, 6)); c.globalAlpha = 1;
+      } else if (style === 'shaky') {
+        scenery(t);
+        const jx = 9 * Math.sin(t * 23) + 5 * Math.sin(t * 37), jy = 7 * Math.cos(t * 29), turn = 0.025 * Math.sin(t * 17);
+        c.translate(W / 2 + jx, H / 2 + jy); c.rotate(turn); c.scale(1.08, 1.08); c.translate(-W / 2, -H / 2);
+        for (let i = 0; i < 3; i++) { c.globalAlpha = i ? 0.3 : 1; c.drawImage(work, i * 14, i * 5); }
+        c.globalAlpha = 1;
+      } else if (style === 'faraway') {
+        const spot = scenery(t, true);
+        filtered('blur(1.2px)', () => c.drawImage(work, 0, 0));
+        c.strokeStyle = '#ff3b3b'; c.lineWidth = 7; c.beginPath(); c.ellipse(spot.x, spot.y, spot.size * 0.55, spot.size * 0.5, 0, 0, 7); c.stroke();
+        c.beginPath(); c.moveTo(spot.x - spot.size * 1.9, spot.y - spot.size * 1.3); c.lineTo(spot.x - spot.size * 0.65, spot.y - spot.size * 0.42); c.stroke();
+        c.beginPath(); c.moveTo(spot.x - spot.size * 0.65, spot.y - spot.size * 0.42); c.lineTo(spot.x - spot.size * 0.95, spot.y - spot.size * 0.46); c.moveTo(spot.x - spot.size * 0.65, spot.y - spot.size * 0.42); c.lineTo(spot.x - spot.size * 0.75, spot.y - spot.size * 0.7); c.stroke();
+        c.textAlign = 'center'; hand("IT'S THERE!", spot.x - spot.size * 2.2, spot.y - spot.size * 1.45, 40, '#ff3b3b');
+      } else if (style === 'polaroid') {
+        scenery(t);
+        c.fillStyle = '#3b2a1e'; c.fillRect(0, 0, W, H);
+        c.translate(W / 2, H / 2); c.rotate(-0.035); c.translate(-W / 2, -H / 2);
+        const fx = W * 0.14, fy = H * 0.04, fw = W * 0.72, fh = H * 0.9;
+        c.fillStyle = '#fbfaf5'; c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 18; c.fillRect(fx, fy, fw, fh); c.shadowBlur = 0;
+        const ix = fx + fw * 0.06, iy = fy + fw * 0.06, iw = fw * 0.88, ih = iw * 0.75;
+        filtered('sepia(0.35) saturate(1.3) contrast(0.92) brightness(1.06)', () => c.drawImage(work, 0, 0, W, H, ix, iy, iw, ih));
+        c.textAlign = 'center'; hand(o.name ? `${cap(o.name)}!` : 'Found it!', W / 2, iy + ih + (fy + fh - iy - ih) * 0.62, 34, '#2b2116');
+      } else if (style === 'newspaper') {
+        scenery(t);
+        c.fillStyle = '#efe6d0'; c.fillRect(0, 0, W, H);
+        c.fillStyle = '#2b2116'; c.textAlign = 'center'; c.font = 'bold 22px Georgia, serif'; c.fillText('THE DAILY CRYPTID', W / 2, 32);
+        c.fillRect(30, 42, W - 60, 3);
+        const head = `${(o.name || 'a creature').replace(/^the\s+/i, '').toUpperCase()} SPOTTED!`;
+        let size = 50; c.font = `bold ${size}px Georgia, serif`; while (c.measureText(head).width > W - 70 && size > 26) { size -= 2; c.font = `bold ${size}px Georgia, serif`; }
+        c.fillText(head, W / 2, 56 + size);
+        const ix = 60, iy = 76 + size, iw = W * 0.56, ih = H - iy - 30;
+        const sw = Math.min(W, H * iw / ih), sx = (W - sw) / 2;                 // the middle of the picture, as much of it as fits the column
+        filtered('grayscale(1) contrast(1.4) sepia(0.45)', () => c.drawImage(work, sx, 0, sw, H, ix, iy, iw, ih));
+        c.globalAlpha = 0.18; c.fillStyle = '#2b2116'; for (let y = iy; y < iy + ih; y += 6) for (let x = ix + ((y / 6) % 2) * 3; x < ix + iw; x += 6) c.fillRect(x, y, 2, 2); c.globalAlpha = 1;
+        c.fillStyle = '#7d705c'; for (let y = iy + 6; y < H - 36; y += 16) c.fillRect(ix + iw + 26, y, W - ix - iw - 86, 6);
+      } else if (style === 'thumb') {
+        scenery(t);
+        filtered('saturate(1.12)', () => c.drawImage(work, 0, 0));
+        c.save();                                      // a thumb over the corner of the lens, much too close to be sharp
+        if (canFilter) c.filter = 'blur(10px)';
+        c.translate(W * 0.02, H * 1.04); c.rotate(0.62);
+        const g = c.createLinearGradient(-110, 0, 110, 0);
+        g.addColorStop(0, '#b97a63'); g.addColorStop(0.5, '#eab7a0'); g.addColorStop(1, '#b97a63');
+        c.fillStyle = g; c.beginPath(); c.ellipse(0, -160, 105, 240, 0, 0, 7); c.fill();
+        c.fillStyle = 'rgba(255,228,218,0.85)'; c.beginPath(); c.ellipse(0, -318, 62, 72, 0, 0, 7); c.fill();
+        c.restore();
+      } else if (style === 'selfie') {
+        scenery(t);
+        c.translate(W / 2, H / 2); c.rotate(0.035); c.scale(1.06, 1.06); c.translate(-W / 2, -H / 2);         // held at arm's length, a little crooked
+        filtered('saturate(1.2) contrast(1.05)', () => c.drawImage(work, 70, 0, W - 70, H, 0, 0, W, H));        // (the creature a little to the left: he is in the way on the right)
+        face(c, W * 0.86, H * 0.62 + 4 * Math.sin(t * 2), H * 0.27);
+        c.textAlign = 'center'; hand('(not me)', W * 0.84, H * 0.22, 32, '#fff');
+      } else {                                         // the field sketch: on squared paper, still alive
+        c.fillStyle = '#fbf8ee'; c.fillRect(0, 0, W, H);
+        c.strokeStyle = 'rgba(80,140,210,0.25)'; c.lineWidth = 1;
+        for (let x = 0; x < W; x += 24) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+        for (let y = 0; y < H; y += 24) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+        if (o.drawing && window.Doodle) Doodle.paint(c, o.drawing, { at: [W * 0.18, H * 0.02, H * 0.96], kind: 'float', t, free: true, light: true });
+        c.textAlign = 'center'; hand(o.name ? cap(o.name) : 'A new creature', W / 2, 52, 38, '#1d3b6b');
+        c.textAlign = 'left';
+        (o.labels || []).slice(0, 3).forEach((label, i) => {
+          const y = H * (0.3 + i * 0.22), x = i % 2 ? W * 0.74 : W * 0.03;
+          hand(label, x, y, 26, '#1d3b6b');
+          c.strokeStyle = '#1d3b6b'; c.lineWidth = 2; c.beginPath(); c.moveTo(i % 2 ? x - 6 : x + 120, y + 8); c.lineTo(W / 2 + (i % 2 ? 60 : -60), y + 30); c.stroke();
+        });
+        c.save(); c.translate(W * 0.8, H * 0.86); c.rotate(-0.2);
+        c.strokeStyle = 'rgba(200,30,40,0.75)'; c.lineWidth = 5; c.strokeRect(-110, -30, 220, 56);
+        c.fillStyle = 'rgba(200,30,40,0.75)'; c.font = 'bold 34px Georgia, serif'; c.textAlign = 'center'; c.fillText('CONFIRMED', 0, 10);
+        c.restore();
+      }
+      c.restore();
+      frame = requestAnimationFrame(draw);
+    }
+    draw();
+    return {
+      show(id) { style = STYLES.some(x => x.id === id) ? id : STYLES[0].id; },
+      stop() { gone = true; cancelAnimationFrame(frame); },
+      _style: () => style,
+    };
+  }
+
+  // ---- the casebook: every discovery on this screen -----------------------------------------------
+  function cases() { try { const all = JSON.parse(localStorage.getItem(KEEP) || '[]'); return Array.isArray(all) ? all.filter(x => x && typeof x === 'object' && Array.isArray(x.sentences)) : []; } catch (e) { return []; } }
+  /** Keep a discovery (newest first, so many and no more). Says the number it was given. */
+  function keepCase(entry) {
+    const all = cases();
+    const n = all.reduce((most, x) => Math.max(most, Number(x.n) || 0), 0) + 1;
+    all.unshift(Object.assign({ n }, entry));
+    try { localStorage.setItem(KEEP, JSON.stringify(all.slice(0, KEEP_MOST))); } catch (e) { /* kept for this visit only */ }
+    return n;
+  }
+
+  // ==========================================================================
+  // CRYPTID CORNER
+  // ==========================================================================
+  QuizDex.register({
+    id: 'cryptid', title: 'Cryptid Corner', icon: '👣', subject: 'letters', min: 4, max: 14, steps: [4, 7, 10],
+    blurb: 'Draw a creature nobody has ever seen. Professor Sasquatch (no relation) needs words for his report, then reads you the story.',
+    start(ctx) {
+      const level = ctx.level, child = ctx.player && ctx.player !== 'Guest' ? ctx.player : '';
+      const asks = asksFor(level);
+      const answers = { place: '', when: '', doing: '', words: { adjective: [], verb: [], noun: [] }, name: '' };
+      const picks = [];                                   // every word picked: { kind, word, first, counted }
+      const spoken = new Set();                           // the waiting lines said already this game
+      let menu = null, sheetTool = null, reel = null, drawing = null, gone = false, talkN = 0, story = null, timers = [];
+      const later = (fn, ms) => { const id = setTimeout(() => { if (!gone && ctx.alive()) fn(); }, ms); timers.push(id); return id; };
+      this.stop = () => {
+        gone = true;
+        timers.forEach(clearTimeout); timers = [];
+        if (sheetTool) { sheetTool.destroy(); sheetTool = null; }
+        if (reel) { reel.stop(); reel = null; }
+      };
+      const clear = () => { timers.forEach(clearTimeout); timers = []; if (sheetTool) { sheetTool.destroy(); sheetTool = null; } if (reel) { reel.stop(); reel = null; } };
+      /** He says it, his mouth going while he does. */
+      const talk = (text, extra) => {
+        const mine = ++talkN;
+        const prof = ctx.stage.querySelector('.qg-cc-prof');
+        if (prof) prof.classList.add('talking');
+        const said = ctx.say(text, voiceOf(extra));
+        return Promise.resolve(said).then(ok => { if (mine === talkN) { const p = ctx.stage.querySelector('.qg-cc-prof'); if (p) p.classList.remove('talking'); } return ok; });
+      };
+      const bubble = text => { const b = ctx.stage.querySelector('.qg-cc-bubble span'); if (b) b.textContent = text; };
+      const steps = 1 + 3 + asks.length + 1;
+      const head = n => ctx.head(n, steps, picks.filter(p => p.first && p.counted !== false).length);
+      ctx.ahead([SAYS.hello, SAYS.draw, SAYS.eyes, SAYS.where, SAYS.when, SAYS.doing, SAYS.name, SAYS.develop, SAYS.notes, SAYS.empty].concat(SAYS.drawn, SAYS.waiting,
+        Object.keys(KINDS).flatMap(k => [askFor(k, false), askFor(k, true)])));
+
+      const getMenu = () => (menu ? Promise.resolve(menu) : fetch('/api/cryptid/menu').then(r => r.json()).then(m => { menu = m; return m; }));
+
+      // ---- his first page: hello, the casebook, his voice ----
+      const hello = () => {
+        clear();
+        const book = cases();
+        ctx.stage.innerHTML = `
+          <div class="qg-round qg-cc qg-cc-hello">
+            <div class="qg-cc-title"><span aria-hidden="true">👣</span> Cryptid Corner</div>
+            <div class="qg-cc-hero">${professor('big')}<div class="qg-cc-bubble big"><span>${esc(SAYS.hello)}</span></div></div>
+            <div class="qg-cc-voice" role="group" aria-label="The professor's voice"><span>His voice:</span>
+              <button type="button" data-voice="deep" class="${voiceMode() === 'deep' ? 'on' : ''}">🎩 Deep</button>
+              <button type="button" data-voice="british" class="${voiceMode() === 'british' ? 'on' : ''}">🇬🇧 British</button></div>
+            <div class="qg-foot">
+              <button type="button" class="quiz-big" data-do="go">🔍 I found a new one!</button>
+              <button type="button" class="qg-again" data-do="book">📒 Casebook${book.length ? ` (${book.length})` : ''}</button>
+            </div>
+          </div>`;
+        ctx.stage.querySelectorAll('[data-voice]').forEach(b => b.addEventListener('click', () => {
+          setVoice(b.dataset.voice);
+          ctx.stage.querySelectorAll('[data-voice]').forEach(o => o.classList.toggle('on', o === b));
+          talk(SAYS.sample, { always: true });
+        }));
+        ctx.stage.querySelector('[data-do="go"]').addEventListener('click', () => { ctx.pop(); draw(); });
+        ctx.stage.querySelector('[data-do="book"]').addEventListener('click', () => { ctx.pop(); casebook(); });
+        talk(SAYS.hello);
+      };
+
+      // ---- he asks for a drawing ----
+      const draw = () => {
+        clear();
+        try { fetch('/api/cryptid/warm', { method: 'POST' }).catch(() => { /* he has his book */ }); } catch (e) { /* he has his book */ }   // (the story writer wakes while the child draws)
+        ctx.stage.innerHTML = head(0) + `
+          <div class="qg-round qg-cc qg-doodle qg-cc-draw">
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(SAYS.draw)}</span></div></div>
+            <div class="qg-doodle-sheet"><canvas class="qg-canvas" width="720" height="720" aria-label="The sheet to draw the creature on"></canvas></div>
+            <div class="qg-doodle-tools">
+              <div class="qg-crayons" role="group" aria-label="Crayons">${Doodle.CRAYONS.map((ink, i) => `<button type="button" class="${i ? '' : 'on'}" data-color="${ink}" style="--ink:${ink}" aria-label="Crayon ${i + 1}"></button>`).join('')}</div>
+              <button type="button" class="qg-thick on" data-width="2.6" aria-label="A thin line"><i style="--w:6px"></i></button>
+              <button type="button" class="qg-thick" data-width="5.4" aria-label="A thick line"><i style="--w:13px"></i></button>
+              <div class="qg-stickers" role="group" aria-label="Stick on">${Object.keys(Doodle.PARTS).map(part => `<button type="button" data-part="${part}" aria-label="${Doodle.PARTS[part][1]}">${Doodle.PARTS[part][0]}</button>`).join('')}</div>
+            </div>
+            <div class="qg-foot"><button type="button" class="qg-again" data-do="undo">↶ Undo</button><button type="button" class="qg-clear" data-do="clear">Start over</button><button type="button" class="quiz-big" data-do="done">Done ✓</button></div>
+          </div>`;
+        const root = ctx.stage.querySelector('.qg-cc-draw');
+        // on a short screen the sheet is what matters: the professor and the crayons make room for it, step by step
+        for (const tight of ['', 'tight', 'tighter']) {
+          root.classList.remove('tight', 'tighter');
+          if (tight) root.classList.add(tight);
+          if (root.querySelector('canvas').getBoundingClientRect().width >= 300) break;
+        }
+        const tool = sheetTool = Doodle.sheet(root.querySelector('canvas'), { start: [] });
+        const crayons = [...root.querySelectorAll('[data-color]')], stickers = [...root.querySelectorAll('[data-part]')], thick = [...root.querySelectorAll('[data-width]')];
+        const tips = { eye: 'Tap where an eye goes.', mouth: 'Tap where its mouth goes.', nose: 'Tap where its nose goes.', arm: 'Pull an arm out from its body.', leg: 'Pull a leg out from its body.' };
+        crayons.forEach(b => b.addEventListener('click', () => { crayons.forEach(o => o.classList.toggle('on', o === b)); stickers.forEach(o => o.classList.remove('on')); tool.setColor(b.dataset.color); tool.stick(''); }));
+        stickers.forEach(b => b.addEventListener('click', () => {
+          const off = b.classList.contains('on');
+          stickers.forEach(o => o.classList.toggle('on', o === b && !off));
+          tool.stick(off ? '' : b.dataset.part);
+          if (!off) bubble(tips[b.dataset.part]);
+        }));
+        thick.forEach(b => b.addEventListener('click', () => { thick.forEach(o => o.classList.toggle('on', o === b)); tool.setWidth(Number(b.dataset.width)); }));
+        root.querySelector('[data-do="undo"]').addEventListener('click', () => tool.undo());
+        root.querySelector('[data-do="clear"]').addEventListener('click', () => tool.clear());
+        let done = false;
+        const alive = async () => {
+          if (gone || tool !== sheetTool) return;
+          root.querySelector('.qg-foot').innerHTML = '';
+          drawing = Doodle.plain(tool.drawing());
+          tool.alive('wiggle');
+          ctx.sound(true);
+          const line = pick(SAYS.drawn);
+          bubble(line);
+          await talk(line);
+          if (gone || tool !== sheetTool || !ctx.alive()) return;
+          later(() => where(), 300);
+        };
+        root.querySelector('[data-do="done"]').addEventListener('click', () => {
+          if (done || gone) return;
+          const count = tool.count();
+          if (!(count.lines + count.parts)) { bubble(SAYS.empty); talk(SAYS.empty); return; }
+          done = true;
+          tool.lock();
+          root.querySelector('.qg-doodle-tools').hidden = true;
+          root.querySelector('.qg-foot').innerHTML = '';
+          if (tool.drawing().eyes.length) return alive();
+          // its eyes: two taps anywhere on the sheet (nothing is put over it), or none
+          root.querySelector('.qg-foot').innerHTML = '<span class="qg-cc-eyes-tip">👀 Tap two times on the sheet</span><button type="button" class="qg-skip" data-do="noeyes">No eyes</button>';
+          bubble(SAYS.eyes);
+          talk(SAYS.eyes);
+          tool.eyes(alive);
+          root.querySelector('[data-do="noeyes"]').addEventListener('click', () => tool.noEyes());
+        });
+        talk(SAYS.draw);
+        getMenu().catch(() => null);                    // (the cards, ready for the next page)
+      };
+
+      // ---- a page of picture cards: where, when, what it was doing ----
+      const cards = (step, ask, list, chosen, then) => {
+        clear();
+        ctx.stage.innerHTML = head(step) + `
+          <div class="qg-round qg-cc qg-cc-pick">
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(ask)}</span></div></div>
+            <div class="qg-cc-cards" style="--cols:${list.length > 9 ? 4 : 3}">${list.map(item => `<button type="button" class="qg-cc-card" data-key="${esc(item.key)}"><i aria-hidden="true">${item.emoji}</i><b>${esc(item.label)}</b></button>`).join('')}</div>
+          </div>`;
+        let taken = false;
+        ctx.stage.querySelectorAll('[data-key]').forEach(b => b.addEventListener('click', async () => {
+          if (taken || gone) return;
+          taken = true;
+          const item = list.find(x => x.key === b.dataset.key);
+          b.classList.add('right');
+          ctx.stage.querySelectorAll('[data-key]').forEach(o => { if (o !== b) o.classList.add('dim'); });
+          ctx.pop();
+          chosen(item);
+          const line = fill(pick(SAYS.heard), item.label);
+          bubble(line);
+          await talk(line);
+          if (!gone && ctx.alive()) later(then, 250);
+        }));
+        talk(ask);
+      };
+      const where = () => getMenu().then(m => cards(1, SAYS.where, m.places, item => { answers.place = item.key; }, when))
+        .catch(() => { ctx.stage.innerHTML = '<div class="qg-round qg-cc"><div class="qg-cc-bubble"><span>My notebook is not here just now. Try again in a moment.</span></div></div>'; });
+      const when = () => cards(2, SAYS.when, menu.times, item => { answers.when = item.key; }, doing);
+      const doing = () => cards(3, SAYS.doing, menu.doings, item => { answers.doing = item.key; }, () => word(0));
+
+      // ---- the words: a card of the right kind, or the professor says why that one will not do ----
+      const word = i => {
+        if (i >= asks.length) return naming();
+        clear();
+        const kind = asks[i], again = asks.indexOf(kind) < i;
+        const used = new Set(Object.values(answers.words).flat());
+        const deck = cardsFor(kind, level, menu.words, used);
+        const ask = askFor(kind, again);
+        const own = level >= 8;
+        ctx.stage.innerHTML = head(4 + i) + `
+          <div class="qg-round qg-cc qg-cc-pick qg-cc-words">
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(ask)}</span></div></div>
+            <div class="qg-cc-cards" style="--cols:${deck.length + (own ? 1 : 0) > 4 ? 3 : 2}">${deck.map((c, n) => `<button type="button" class="qg-cc-card word" data-card="${n}"><i aria-hidden="true">${c.emoji}</i><b>${esc(c.word)}</b></button>`).join('')}
+              ${own ? '<button type="button" class="qg-cc-card word own" data-do="own"><i aria-hidden="true">✏️</i><b>My own word</b></button>' : ''}</div>
+            <form class="qg-cc-own" hidden><input type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your own word"><button type="submit" class="quiz-big">OK</button></form>
+          </div>`;
+        let missed = false, taken = false;
+        const take = async (text, counted) => {
+          taken = true;
+          answers.words[kind].push(text);
+          picks.push({ kind, word: text, first: !missed, counted });
+          ctx.stage.querySelectorAll('.qg-cc-card').forEach(o => { if (!o.classList.contains('right')) o.classList.add('dim'); });
+          const line = rightWord(text, kind);
+          bubble(line);
+          await talk(line);
+          if (!gone && ctx.alive()) later(() => word(i + 1), 250);
+        };
+        ctx.stage.querySelectorAll('[data-card]').forEach(b => b.addEventListener('click', () => {
+          if (taken || gone || b.classList.contains('wrong')) return;
+          const card = deck[Number(b.dataset.card)];
+          if (card.right) { b.classList.add('right'); ctx.sound(true); take(card.word, true); return; }
+          missed = true;
+          b.classList.add('wrong');
+          ctx.sound(false);
+          const line = notThat(card.word, card.kind, kind);
+          bubble(line);
+          talk(line);
+        }));
+        const form = ctx.stage.querySelector('.qg-cc-own');
+        const ownCard = ctx.stage.querySelector('[data-do="own"]');
+        if (ownCard) ownCard.addEventListener('click', () => {
+          if (taken) return;
+          form.hidden = false;
+          form.querySelector('input').focus();
+          bubble(SAYS.own);
+        });
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          if (taken) return;
+          const typed = form.querySelector('input').value.trim();
+          let said = null;
+          try { said = await (await fetch('/api/cryptid/word', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ word: typed }) })).json(); } catch (e) { said = null; }
+          if (gone || taken) return;
+          if (!said || !said.ok || !said.word) { form.querySelector('input').value = ''; bubble(SAYS.ownNo); talk(SAYS.ownNo); return; }
+          if (ownCard) ownCard.classList.add('right');
+          form.hidden = true;
+          take(said.word, false);
+        });
+        talk(ask);
+      };
+
+      // ---- a name ----
+      const naming = () => {
+        clear();
+        const ideas = nameIdeas(answers.words.adjective[0], answers.words.noun[0]);
+        const own = level >= 8;
+        ctx.stage.innerHTML = head(steps - 1) + `
+          <div class="qg-round qg-cc qg-cc-pick qg-cc-names">
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(SAYS.name)}</span></div></div>
+            <div class="qg-cc-cards" style="--cols:1">${ideas.map((n, k) => `<button type="button" class="qg-cc-card name" data-name="${k}"><i aria-hidden="true">${['🦕', '🐾', '🔭'][k]}</i><b>The ${esc(n)}</b></button>`).join('')}
+              ${own ? '<button type="button" class="qg-cc-card name own" data-do="own"><i aria-hidden="true">✏️</i><b>A name of my own</b></button>' : ''}</div>
+            <form class="qg-cc-own" hidden><input type="text" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Its name"><button type="submit" class="quiz-big">OK</button></form>
+          </div>`;
+        let taken = false;
+        const named = async name => {
+          taken = true;
+          answers.name = name;
+          const line = fill(SAYS.named, cap(name));
+          bubble(line);
+          ctx.sound(true);
+          const asked = write();
+          await talk(line);
+          if (!gone && ctx.alive()) darkroom(asked);
+        };
+        ctx.stage.querySelectorAll('[data-name]').forEach(b => b.addEventListener('click', () => { if (taken || gone) return; b.classList.add('right'); named('the ' + ideas[Number(b.dataset.name)]); }));
+        const form = ctx.stage.querySelector('.qg-cc-own'), ownCard = ctx.stage.querySelector('[data-do="own"]');
+        if (ownCard) ownCard.addEventListener('click', () => { if (taken) return; form.hidden = false; form.querySelector('input').focus(); });
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          if (taken) return;
+          const typed = form.querySelector('input').value.trim();
+          let said = null;
+          try { said = await (await fetch('/api/cryptid/word', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: typed }) })).json(); } catch (e) { said = null; }
+          if (gone || taken) return;
+          if (!said || !said.ok || !said.name) { form.querySelector('input').value = ''; bubble(SAYS.ownNo); talk(SAYS.ownNo); return; }
+          if (ownCard) ownCard.classList.add('right');
+          form.hidden = true;
+          named(said.name);
+        });
+        talk(SAYS.name);
+      };
+
+      // ---- he writes it up (the server: cryptid.py) ----
+      const write = () => {
+        const label = (list, key) => (list.find(x => x.key === key) || {}).label || key;
+        const body = { child, level, place: answers.place, when: answers.when, doing: answers.doing, words: answers.words, name: answers.name };
+        const local = () => ({                            // the server could not be asked: a few lines of his own
+          name: answers.name, latin: '', intro: `${cap(answers.name)}. A field report by Professor Sasquatch. No relation.`,
+          sentences: [`It was spotted ${label(menu.places, answers.place).toLowerCase()}, ${label(menu.times, answers.when).toLowerCase()}.`, `It was ${label(menu.doings, answers.doing).toLowerCase()}.`,
+            `It was ${an(answers.words.adjective[0])} ${answers.words.adjective[0]} creature, and it liked to ${answers.words.verb[0]} with ${an(answers.words.noun[0])} ${answers.words.noun[0]}.`],
+          outro: 'Another triumph for science!', food: 'buttered toast', talent: 'waving', source: 'page',
+        });
+        return fetch('/api/cryptid/story', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+          .then(r => (r.ok ? r.json() : null)).then(s => (s && Array.isArray(s.sentences) && s.sentences.length ? s : local())).catch(() => local());
+      };
+
+      // ---- the darkroom: the photographs come up while he writes ----
+      const darkroom = async asked => {
+        clear();
+        ctx.stage.innerHTML = `
+          <div class="qg-round qg-cc qg-cc-dark">
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(SAYS.develop)}</span></div></div>
+            <div class="qg-cc-tray"><canvas width="${W}" height="${H}" aria-label="A photograph coming up"></canvas></div>
+            <div class="qg-cc-wait" aria-live="polite">Developing…</div>
+          </div>`;
+        const fitted = fit(drawing || { start: [], lines: [] });
+        const doingOf = menu.doings.find(x => x.key === answers.doing) || {};
+        reel = film(ctx.stage.querySelector('.qg-cc-tray canvas'), { place: answers.place, when: answers.when, doing: answers.doing, move: doingOf.move || 'float', drawing: fitted, name: answers.name });
+        reel.show('sketch');
+        const begun = Date.now();
+        let ready = null;
+        asked.then(s => {                                // the story is there: the voice starts making its lines at once
+          ready = s;
+          if (!gone) ctx.ahead([s.intro].concat(s.sentences || [], [s.outro]).filter(Boolean));
+        });
+        await talk(SAYS.develop);
+        // while he writes: a line now and then, each once
+        while (!gone && ctx.alive() && (!ready || Date.now() - begun < 5000)) {
+          const left = SAYS.waiting.filter(x => !spoken.has(x));
+          if (!ready && left.length) { const line = pick(left); spoken.add(line); bubble(line); await talk(line); }
+          await wait(600);
+          if (Date.now() - begun > 60000) break;
+        }
+        if (gone || !ctx.alive()) return;
+        story = ready || await asked;
+        if (gone || !ctx.alive()) return;
+        const entry = {
+          at: Date.now(), child, place: answers.place, when: answers.when, doing: answers.doing,
+          name: story.name || answers.name, latin: story.latin || '', intro: story.intro || '', sentences: story.sentences, outro: story.outro || '',
+          words: story.words || answers.words,
+          food: story.food || '', talent: story.talent || '', source: story.source || '', drawing,
+        };
+        entry.n = keepCase(entry);
+        show(entry, false);
+      };
+
+      // ---- the photographs, and the story read aloud ----
+      const show = (entry, fromBook) => {
+        clear();
+        const lines = [entry.intro].concat(entry.sentences, [entry.outro]).filter(Boolean);
+        ctx.ahead(lines);
+        const looks = stylesFor(lines.length);
+        const label = (list, key) => (((menu && menu[list]) || []).find(x => x.key === key) || {}).label || '';
+        const doingOf = ((menu && menu.doings) || []).find(x => x.key === entry.doing) || {};
+        const words = entry.words || {};
+        ctx.stage.innerHTML = `
+          <div class="qg-round qg-cc qg-cc-show">
+            <div class="qg-cc-photo-tag" aria-live="polite"></div>
+            <div class="qg-cc-photo"><canvas width="${W}" height="${H}" aria-label="A photograph of ${esc(entry.name)}"></canvas></div>
+            <div class="qg-cc-reading">${professor('tiny')}<div class="qg-cc-caption" aria-live="polite"></div></div>
+            <div class="qg-foot qg-cc-controls">
+              <button type="button" class="qg-again" data-do="pause">⏸ Pause</button>
+              <button type="button" class="qg-again" data-do="again">↻ From the start</button>
+              <button type="button" class="quiz-big" data-do="notes">${fromBook ? 'His notes' : 'Field notes'} ›</button>
+            </div>
+          </div>`;
+        const canvas = ctx.stage.querySelector('.qg-cc-photo canvas'), tag = ctx.stage.querySelector('.qg-cc-photo-tag'), caption = ctx.stage.querySelector('.qg-cc-caption');
+        const now = new Date();
+        reel = film(canvas, {
+          place: entry.place, when: entry.when, doing: entry.doing, move: doingOf.move || 'float', drawing: fit(entry.drawing || { start: [], lines: [] }), name: entry.name,
+          date: `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}-${now.getFullYear()}`,
+          labels: [(words.adjective || [])[0], (words.adjective || [])[1] ? `very ${(words.adjective || [])[1]}` : '', label('doings', entry.doing).toLowerCase()].filter(Boolean),
+        });
+        let at = 0, paused = false, reading = 0;
+        const shown = i => {
+          const look = looks[Math.min(i, looks.length - 1)];
+          reel.show(look.id);
+          tag.textContent = `📷 ${look.label} · ${i + 1} of ${lines.length}`;
+          caption.textContent = lines[i];
+        };
+        const read = async () => {
+          const mine = ++reading;
+          while (!gone && ctx.alive() && !paused && mine === reading && at < lines.length) {
+            shown(at);
+            const ok = await talk(lines[at], { patient: true });
+            if (gone || paused || mine !== reading) return;
+            if (ok === false && !ctx.alive()) return;
+            await wait(450);
+            if (gone || paused || mine !== reading) return;
+            at += 1;
+          }
+          if (!gone && mine === reading && at >= lines.length) later(() => { if (mine === reading) notes(entry, fromBook); }, 2600);     // the end of the story: his notes
+        };
+        const pauseButton = ctx.stage.querySelector('[data-do="pause"]');
+        pauseButton.addEventListener('click', () => {
+          paused = !paused;
+          pauseButton.textContent = paused ? '▶ Go on' : '⏸ Pause';
+          if (paused) { reading += 1; Speak.stop(); const p = ctx.stage.querySelector('.qg-cc-prof'); if (p) p.classList.remove('talking'); }
+          else { if (at >= lines.length) at = 0; read(); }
+        });
+        ctx.stage.querySelector('[data-do="again"]').addEventListener('click', () => { at = 0; paused = false; pauseButton.textContent = '⏸ Pause'; reading += 1; Speak.stop(); read(); });
+        ctx.stage.querySelector('[data-do="notes"]').addEventListener('click', () => { reading += 1; Speak.stop(); notes(entry, fromBook); });
+        shown(0);
+        read();
+      };
+
+      // ---- his field notes ----
+      const notes = (entry, fromBook) => {
+        clear();
+        const label = (list, key) => (((menu && menu[list]) || []).find(x => x.key === key) || {}).label || '';
+        const row = (what, value) => (value ? `<div><dt>${esc(what)}</dt><dd>${esc(value)}</dd></div>` : '');
+        ctx.stage.innerHTML = `
+          <div class="qg-round qg-cc qg-cc-notes-page">
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(SAYS.notes)}</span></div></div>
+            <div class="qg-cc-notes">
+              <div class="qg-cc-notes-head"><b>Case file No. ${esc(entry.n || '')}</b><span>Cryptid Corner</span></div>
+              <div class="qg-cc-notes-body">
+                <dl>
+                  ${row('Name', cap(entry.name))}${row('In Latin', entry.latin)}${row('Discovered by', entry.child || 'A young assistant')}
+                  ${row('Spotted', [label('places', entry.place), label('times', entry.when)].filter(Boolean).join(', '))}${row('It was', label('doings', entry.doing))}
+                  ${row('Favourite food', entry.food)}${row('Special talent', entry.talent)}${row('Danger level', 'None whatsoever. Extremely huggable.')}
+                </dl>
+                <canvas class="qg-cc-notes-pic" width="300" height="300" aria-label="${esc(cap(entry.name))}, alive"></canvas>
+              </div>
+            </div>
+            <div class="qg-foot">
+              <button type="button" class="qg-again" data-do="hear">↻ Hear it again</button>
+              ${fromBook ? '<button type="button" class="qg-again" data-do="book">📒 Casebook</button><button type="button" class="quiz-big" data-do="new">🔍 A new one</button>'
+                : '<button type="button" class="quiz-big" data-do="finish">Finish ✓</button>'}
+            </div>
+          </div>`;
+        const pic = ctx.stage.querySelector('.qg-cc-notes-pic'), pen = pic.getContext('2d'), began = Date.now(), fitted = fit(entry.drawing || { start: [], lines: [] });
+        const doingOf = ((menu && menu.doings) || []).find(x => x.key === entry.doing) || {};
+        const loop = () => { if (gone || !document.body.contains(pic)) return; pen.clearRect(0, 0, 300, 300); Doodle.paint(pen, fitted, { at: [0, 0, 300], kind: doingOf.move || 'float', t: (Date.now() - began) / 1000, white: true }); requestAnimationFrame(loop); };
+        loop();
+        const act = {
+          hear: () => show(entry, fromBook), book: casebook, new: draw,
+          finish: () => { ctx.finish(scoreOf(picks)); },
+        };
+        ctx.stage.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => { ctx.pop(); act[b.dataset.do](); }));
+        talk(SAYS.notes);
+      };
+
+      // ---- the casebook ----
+      const casebook = () => {
+        clear();
+        const all = cases();
+        ctx.stage.innerHTML = `
+          <div class="qg-round qg-cc qg-cc-book">
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(all.length ? SAYS.book : SAYS.bookEmpty)}</span></div></div>
+            <div class="qg-cc-cases">${all.slice(0, 8).map((x, i) => `<button type="button" class="qg-cc-case" data-case="${i}"><canvas width="160" height="160"></canvas><b>${esc(cap(x.name))}</b><small>${esc(x.child || 'A young assistant')}</small></button>`).join('')}</div>
+            <div class="qg-foot"><button type="button" class="qg-again" data-do="back">‹ Back</button><button type="button" class="quiz-big" data-do="new">🔍 I found a new one!</button></div>
+          </div>`;
+        ctx.stage.querySelectorAll('.qg-cc-case canvas').forEach((small, i) => { try { Doodle.paint(small.getContext('2d'), fit(all[i].drawing || { start: [], lines: [] }), { at: [0, 0, 160], t: 0 }); } catch (e) { /* a case without its picture */ } });
+        ctx.stage.querySelectorAll('[data-case]').forEach(b => b.addEventListener('click', () => { ctx.pop(); getMenu().catch(() => null).then(() => show(all[Number(b.dataset.case)], true)); }));
+        ctx.stage.querySelector('[data-do="back"]').addEventListener('click', () => { ctx.pop(); hello(); });
+        ctx.stage.querySelector('[data-do="new"]').addEventListener('click', () => { ctx.pop(); draw(); });
+        talk(all.length ? SAYS.book : SAYS.bookEmpty);
+      };
+
+      getMenu().catch(() => null);
+      hello();
+    },
+  });
+
+  return { an, cap, capWords, KINDS, SAYS, asksFor, tierFor, cardsFor, nameIdeas, scoreOf, askFor, notThat, rightWord, voiceOf, fit, STYLES, stylesFor, SKIES, CLOCK, PLACES: Object.keys(PLACES).filter(k => !/Front$/.test(k)), EXTRAS: Object.keys(EXTRAS), cases, keepCase, professor, KEEP, KEEP_MOST };
+})();
+window.Cryptid = Cryptid;

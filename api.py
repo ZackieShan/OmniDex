@@ -1986,7 +1986,7 @@ FAMILY = [n.strip() for n in os.environ.get("SKYDEX_FAMILY", "").split(",") if n
 # Every game scores from 0 to 100 (see the endGame() calls in static/js/games.js).
 GAMES = {"plane", "flags", "match", "what", "ispy", "tune", "lang", "years", "morse", "clouds", "storm", "mapm", "post", "quiz",
          "sounds", "letters", "count", "trace", "words", "math", "next", "science",
-         "race", "dots", "paint", "bug", "bridge", "namethat", "circuit", "tunes",
+         "race", "dots", "paint", "bug", "cryptid", "bridge", "namethat", "circuit", "tunes",
          "ttt", "four", "boxes", "checkers", "reversi"}
 
 

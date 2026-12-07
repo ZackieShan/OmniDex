@@ -929,3 +929,92 @@
   .qg-tunes-keys .qg-again, .qg-tunes-keys .qg-clear, .qg-tunes-keys .qg-watch { padding: 0 10px; font-size: 13px; }
   .qg-tunes-keys .quiz-big.hear { min-height: 54px; padding: 0 22px; font-size: 17px; }
 }
+
+/* ------------------------------------------------------------------------------------------
+   Cryptid Corner: Professor Sasquatch (no relation), his questions, his darkroom, the
+   photographs and his field notes. Every page fills the room it has and nothing scrolls. */
+#game-stage > .qg-round.qg-cc { flex: 1 1 auto; min-height: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.qg-cc-title { flex: 0 0 auto; text-align: center; font-family: Georgia, 'Times New Roman', serif; font-size: 34px; font-weight: 800; color: var(--accent-yellow); letter-spacing: 0.4px; }
+.qg-cc-hero { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 18px; }
+.qg-cc-prof { display: block; flex: 0 0 auto; width: auto; overflow: visible; }
+.qg-cc-prof.big { height: 100%; max-height: 320px; min-height: 150px; }
+.qg-cc-prof.small { height: 104px; }
+.qg-cc-prof.tiny { height: 72px; }
+.qg-cc-prof .cc-eyes { transform-box: fill-box; transform-origin: center; animation: cc-blink 4.6s infinite; }
+.qg-cc-prof .cc-mouth { transform-box: fill-box; transform-origin: center; }
+.qg-cc-prof.talking .cc-mouth { animation: cc-talk 0.2s ease-in-out infinite alternate; }
+.qg-cc-prof.talking .cc-brow { animation: cc-brow 0.8s ease-in-out infinite alternate; }
+.qg-cc-prof .cc-tassel { transform-box: view-box; transform-origin: 60px 19px; animation: cc-tassel 3.2s ease-in-out infinite; }
+@keyframes cc-talk { from { transform: scaleY(0.35); } to { transform: scaleY(1.4); } }
+@keyframes cc-blink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes cc-brow { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+@keyframes cc-tassel { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(7deg); } }
+.qg-cc-talk { flex: 0 0 auto; display: flex; align-items: flex-end; gap: 14px; }
+.qg-cc-bubble { position: relative; flex: 1 1 auto; min-width: 0; margin-bottom: 16px; padding: 12px 18px; border-radius: 22px; background: #fff8ea; color: #2b2116; font-size: 19px; font-weight: 700; line-height: 1.34; box-shadow: 0 6px 18px rgba(0,0,0,0.35); }
+.qg-cc-bubble::before { content: ''; position: absolute; left: -16px; bottom: 18px; border-style: solid; border-width: 9px 18px 9px 0; border-color: transparent #fff8ea transparent transparent; }
+.qg-cc-bubble.big { flex: 0 1 380px; margin-bottom: 0; font-size: 21px; }
+.qg-cc-voice { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; color: var(--text); }
+.qg-cc-voice button { min-height: 42px; padding: 0 16px; border-radius: 21px; border: 2px solid rgba(255,255,255,0.2); background: #1b2028; color: var(--text-bright); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.qg-cc-voice button.on { border-color: var(--accent-yellow); background: #3a3320; }
+.qg-cc .qg-foot { flex: 0 0 auto; margin-top: 0; }
+/* the drawing: the sheet takes the room the professor and the crayons leave */
+.qg-cc .qg-doodle-sheet { flex: 1 1 auto; min-height: 0; width: auto; height: auto; max-width: 100%; align-self: center; aspect-ratio: 1; }
+.qg-cc .qg-doodle-tools { flex: 0 0 auto; margin-top: 0; }
+.qg-cc-eyes-tip { font-size: 18px; font-weight: 700; color: var(--accent-yellow); }
+.qg-cc-draw.tight .qg-cc-prof.small, .qg-cc-draw.tighter .qg-cc-prof.small { height: 62px; }
+.qg-cc-draw.tight .qg-cc-bubble, .qg-cc-draw.tighter .qg-cc-bubble { margin-bottom: 8px; padding: 8px 14px; font-size: 16px; }
+.qg-cc-draw.tight .qg-crayons button, .qg-cc-draw.tighter .qg-crayons button { width: 30px; height: 30px; }
+.qg-cc-draw.tight .qg-thick, .qg-cc-draw.tighter .qg-thick { width: 36px; height: 36px; }
+.qg-cc-draw.tight .qg-stickers button, .qg-cc-draw.tighter .qg-stickers button { width: 38px; height: 38px; font-size: 20px; border-radius: 12px; }
+.qg-cc-draw.tight .qg-doodle-tools, .qg-cc-draw.tighter .qg-doodle-tools { gap: 5px; }
+.qg-cc-draw.tighter .qg-cc-talk { display: none; }
+/* the cards: places, times, what it was doing, words, names */
+.qg-cc-cards { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); grid-auto-rows: minmax(60px, 132px); align-content: center; gap: 10px; }
+.qg-cc-card { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px; border-radius: 18px; border: 3px solid rgba(255,255,255,0.14); background: #1b2028; color: var(--text-bright); font: inherit; cursor: pointer; transition: transform 0.12s ease, opacity 0.2s ease; }
+.qg-cc-card:active { transform: scale(0.96); }
+.qg-cc-card i { font-style: normal; font-size: 40px; line-height: 1.05; }
+.qg-cc-card b { font-size: 16px; line-height: 1.2; text-align: center; }
+.qg-cc-card.word i { font-size: 46px; }
+.qg-cc-card.word b { font-size: 22px; }
+.qg-cc-card.name { flex-direction: row; justify-content: flex-start; gap: 16px; padding: 8px 20px; }
+.qg-cc-card.name b { font-size: 23px; text-align: left; }
+.qg-cc-card.own { border-style: dashed; }
+.qg-cc-card.wrong { opacity: 0.4; animation: qd-shake 0.35s ease; }
+.qg-cc-own { flex: 0 0 auto; display: flex; justify-content: center; gap: 10px; }
+.qg-cc-own[hidden] { display: none; }
+.qg-cc-own input { flex: 0 1 340px; min-width: 0; min-height: 54px; padding: 0 16px; border-radius: 16px; border: 2px solid var(--accent-yellow); background: #12161c; color: #fff; font: inherit; font-size: 22px; }
+/* the darkroom */
+.qg-cc-dark { padding: 12px; border-radius: 24px; background: radial-gradient(ellipse at 50% 15%, #5e1010, #1a0303 72%); }
+.qg-cc-dark .qg-cc-bubble { background: #ffe9e0; }
+.qg-cc-dark .qg-cc-bubble::before { border-right-color: #ffe9e0; }
+.qg-cc-tray { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 14px; border-radius: 18px; background: #250808; box-shadow: inset 0 0 34px rgba(0,0,0,0.85); }
+.qg-cc-tray canvas { max-width: 100%; max-height: 100%; border-radius: 6px; animation: cc-develop 10s ease-out forwards; }
+@keyframes cc-develop { from { opacity: 0.05; filter: blur(9px) sepia(1); } to { opacity: 0.9; filter: blur(0px) sepia(0.55); } }
+.qg-cc-wait { flex: 0 0 auto; text-align: center; font-size: 16px; font-weight: 700; letter-spacing: 3px; color: #ffb3a3; animation: cc-glow 1.6s ease-in-out infinite; }
+@keyframes cc-glow { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+/* the photographs, and the story read aloud */
+.qg-cc-photo-tag { flex: 0 0 auto; text-align: center; font-size: 15px; font-weight: 800; letter-spacing: 0.4px; color: var(--accent-yellow); }
+.qg-cc-photo { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.qg-cc-photo canvas { max-width: 100%; max-height: 100%; border-radius: 10px; background: #000; box-shadow: 0 10px 30px rgba(0,0,0,0.55); }
+.qg-cc-reading { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; }
+.qg-cc-caption { flex: 1 1 auto; min-width: 0; min-height: 4em; display: flex; align-items: center; font-family: Georgia, 'Times New Roman', serif; font-size: 21px; line-height: 1.32; color: #fff; }
+/* his field notes */
+.qg-cc-notes { flex: 0 1 auto; min-height: 0; margin: auto 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; color: #2b2116; box-shadow: 0 10px 28px rgba(0,0,0,0.5);
+  background: #fdf6e3 repeating-linear-gradient(to bottom, transparent 0 33px, rgba(80,140,210,0.22) 33px 34px); }
+.qg-cc-notes-head { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: baseline; padding: 10px 18px; background: #b03a2e; color: #fff; font-family: Georgia, serif; }
+.qg-cc-notes-head b { font-size: 20px; }
+.qg-cc-notes-head span { font-size: 14px; opacity: 0.85; }
+.qg-cc-notes-body { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; gap: 14px; padding: 10px 16px; }
+.qg-cc-notes dl { flex: 1 1 auto; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.qg-cc-notes dl div { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 8px; font-size: 17px; line-height: 1.55; }
+.qg-cc-notes dt { font-weight: 800; color: #7a4828; }
+.qg-cc-notes dt::after { content: ':'; }
+.qg-cc-notes dd { margin: 0; font-family: "Comic Sans MS", "Chalkboard SE", "Marker Felt", cursive; color: #1d3b6b; }
+.qg-cc-notes-pic { flex: 0 0 auto; width: 38%; max-width: 210px; aspect-ratio: 1; height: auto; background: #fff; border: 8px solid #fff; box-shadow: 0 4px 14px rgba(0,0,0,0.3); transform: rotate(3deg); }
+/* the casebook */
+.qg-cc-cases { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: center; gap: 10px; overflow: hidden; }
+.qg-cc-case { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.14); background: #1b2028; color: var(--text-bright); font: inherit; cursor: pointer; }
+.qg-cc-case canvas { width: 100%; max-width: 112px; aspect-ratio: 1; height: auto; border-radius: 10px; background: #12161c; }
+.qg-cc-case b { max-width: 100%; font-size: 14px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.qg-cc-case small { font-size: 12px; color: var(--text-dim); }
+

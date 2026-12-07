@@ -144,6 +144,43 @@ A model of three billion parameters, on the processor alone, answers in about th
 which the drawing spends being alive. It must not be one that puts the box's main chat model out
 of memory: on a llama-swap server, give it an entry of its own in a group that swaps nothing.
 
+### Cryptid Corner
+
+Professor Sasquatch (no relation: he says so every time his name comes up; he is definitely not
+Bigfoot, simply big-boned) studies creatures nobody has ever proved are real. A child draws one
+they have just discovered, with the crayons, eyes, mouths, arms and legs of Doodle Bug, and he
+asks about it, each question aloud and on picture cards: **where** it was spotted (twelve
+places, from a forest to the cereal aisle of the grocery store), **when** (nine times of day and
+kinds of weather), **what it was doing** (twelve things, from dancing to a bubble bath), and
+then words for his report, as in a game of fill-in-the-blanks: a **describing word**, a **doing
+word** and a **thing word** (one of each below level 7, two of each from 7). Among the cards
+there are words of the wrong kind; a wrong one is not taken, and he says why ("Balloon is a
+thing word, a noun. I need a describing word. What is it like?"). That is the lesson, and the
+score: the words of the right kind at the first try. From level 8 a child may also type a word of
+their own, and from level 10 the words are harder. Then the creature gets a name (three made of
+the child's words, or one of their own from level 8).
+
+He develops the photographs in his darkroom while he writes it up, and then reads the story
+aloud while they come up one by one, the child's drawing alive in each of them and doing what it
+was doing: a trail camera at night, a blurry one, a shaky one, an instant photo, one from very
+far away, one in the newspaper, one with his thumb over the lens, a selfie with a face in it
+that is not his, and his field sketch. Then his field notes: the name in Latin, its favourite
+food, its special talent, and its danger level (none whatsoever; extremely huggable). Every
+discovery is kept in his **casebook** on that screen (the newest twenty-four), to be read again.
+
+The story (`cryptid.py`) is written by a small language model when the box runs one (the setting
+`cryptid_model`, on the model server at `voice_engine_url`; empty: no model). It is told what kind
+of story it may write, and what it writes is looked at in code before anybody hears it: too long,
+too short, the creature's name or the child's words missing, a word on the list of what is not
+for this game, or not a story at all, and he reads from his own book of stories instead (nine of
+them, with the child's words in). So does a box without a model, or one that does not answer in
+40 seconds. The running joke is in lines made in code around the story, so it never depends on
+the model. The model is woken while the child draws (it can take half a minute to start).
+
+He speaks deeper than the other games: the house's recorded voice played slower, so that it goes
+down as it slows, or this screen's own British voice, low and slow. His first page has the
+switch (🎩 Deep, 🇬🇧 British), kept on that screen.
+
 ### Bridge Builder
 
 There is a gap with water under it, and bolts in the rock. The player draws a bridge; a line
@@ -545,6 +582,12 @@ A game played in turns by one to four players is registered with `party: true`, 
 for each player when they played for different stakes).
 
 ## Checks
+
+`tests/test_cryptid.py`: Cryptid Corner's lists, the words a child may type, the check every story
+passes before it is heard, the professor's book (every story with every kind of word), the writer
+with a model that answers, fails, is late or writes what is not allowed, and the routes. Its
+word cards at every level, what the professor says, and the photographs are in
+`tests/test_quizdex.py`.
 
 `tests/test_quizdex.py`: the level rules, the database, the routes, the page, and (under Node)
 every sum, pattern, picture and question the games can produce, 280 Name That! boards for

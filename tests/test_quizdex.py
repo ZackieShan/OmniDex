@@ -293,8 +293,15 @@ PLAYERS = [{"name": "Kid 1", "age": 5, "boosts": {}},
 def games():
     if not NODE:
         pytest.skip("node is not installed")
-    done = subprocess.run([NODE, str(ROOT / "tests" / "quiz_harness.js"), json.dumps(PLAYERS)],
-                          capture_output=True, text=True, timeout=120)
+    import tempfile
+    import cryptid
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as menu:     # Cryptid Corner's lists, as the server gives them
+        json.dump(cryptid.menu(), menu)
+    try:
+        done = subprocess.run([NODE, str(ROOT / "tests" / "quiz_harness.js"), json.dumps(PLAYERS)],
+                              capture_output=True, text=True, timeout=120, env=dict(os.environ, CRYPTID_MENU=menu.name))
+    finally:
+        os.unlink(menu.name)
     assert done.returncode == 0, done.stderr[-800:]
     return json.loads(done.stdout)
 
@@ -305,8 +312,8 @@ def test_every_sum_pattern_picture_and_question_holds_together(games):
 
 def test_every_game_can_be_scored_and_every_mark_can_be_kept(games):
     ids = [g["id"] for g in games["games"]]
-    assert len(ids) == len(set(ids)) == 36
-    assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science", "race", "dots", "paint", "bug", "gallery", "bridge", "namethat",
+    assert len(ids) == len(set(ids)) == 37
+    assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science", "race", "dots", "paint", "bug", "gallery", "cryptid", "bridge", "namethat",
                                                                      "circuit", "tunes", "ttt", "four", "boxes", "checkers", "reversi"]
     assert [g["id"] for g in games["games"] if g["two"]] == ["race", "dots", "paint", "ttt", "four", "boxes", "checkers", "reversi"]
     assert [g["id"] for g in games["games"] if g["solo"]] == ["dots", "ttt", "four", "boxes", "checkers", "reversi"]
@@ -460,9 +467,9 @@ def test_which_games_are_learning_games(games):
     assert sorted(kinds["play"]) == sorted(["ttt", "four", "boxes", "checkers", "reversi", "bridge", "bug", "paint", "tunes"])
     assert sorted(kinds["free"]) == ["gallery", "wx"]
     assert sorted(kinds["learn"]) == sorted([
-        "sounds", "letters", "trace", "words", "count", "next", "math", "science", "namethat", "circuit", "race", "dots",
+        "sounds", "letters", "trace", "words", "count", "next", "math", "science", "namethat", "circuit", "race", "dots", "cryptid",
         "what", "match", "flags", "lang", "mapm", "tune", "post", "morse", "clouds", "storm", "years", "plane", "quiz"])
-    assert len(kinds["play"]) + len(kinds["free"]) + len(kinds["learn"]) == len(games["games"]) == 36
+    assert len(kinds["play"]) + len(kinds["free"]) + len(kinds["learn"]) == len(games["games"]) == 37
     assert told["tasks"] == ["circuit"]                           # the one game that says itself what its tasks are worth
     import settings as settings_mod
     first, star = settings_mod.SPEC["learning_first"], settings_mod.SPEC["star_minutes"]
@@ -480,6 +487,36 @@ def test_every_screen_is_told_whether_learning_games_come_first(tmp_path):
     assert kept.set_many({"learning_first": True, "star_minutes": "10"})["applied"] == {"learning_first": True, "star_minutes": 10}
     again = settings_mod.Settings(path=tmp_path / "settings.json").client_values()
     assert again["learning_first"] is True and again["star_minutes"] == 10
+
+
+def test_cryptid_corner_deals_word_cards_of_the_right_kind_at_every_level(games):
+    """The professor asks for a describing, a doing or a thing word: the cards hold some of that kind and some
+    of the others (that is the lesson), at the player's level, never a word twice or one already used."""
+    told = games["cryptid"]
+    assert told["menu"] is True and told["decks"] == 10 * 3 * 60
+    assert told["bad"] == []
+    assert told["asks"] == ["adjective,verb,noun", "adjective,verb,noun", "adjective,verb,noun,adjective,verb,noun", "adjective,verb,noun,adjective,verb,noun"]
+    assert told["game"] == {"subject": "letters", "min": 4, "max": 14, "steps": [4, 7, 10], "two": False, "party": False}
+
+
+def test_cryptid_corner_says_everything_as_a_sentence_and_draws_every_place(games):
+    told = games["cryptid"]
+    assert told["lines"]["count"] > 40 and told["lines"]["long"] == [] and told["lines"]["unended"] == [] and told["lines"]["short"] == []
+    assert told["an"] == ["an", "a", "an", "a", "an", "a", "an", "a", "a", "an"]
+    assert told["names"][0] == ["Fluffy Duckasaurus", "Great Fluffy Wumpus", "Duck-Snorkel"]        # the last word of a thing that is two words
+    assert told["names"][1][0] == "Enormous Bananasaurus" and all(len(n) <= 34 for names in told["names"] for n in names)
+    assert told["scores"] == [100, 50, 100, 67]                                 # a word of the child's own counts as neither
+    for styles in told["styles"]:
+        assert styles[0] == "trailcam"
+    assert told["styles"][0][-1] == "sketch" and len(told["styles"][0]) == 9 and len(set(told["styles"][0])) == 9
+    assert told["styles"][2] == ["trailcam", "sketch"] and told["styles"][3] == ["trailcam"]
+    low, high, top, bottom = told["fitted"]
+    assert 18 <= low and high <= 82 and 24 <= top and bottom <= 88               # a drawing made to fit is in the middle of its sheet
+    assert told["empty"] == {"start": [], "lines": [], "eyes": [], "parts": []}
+    assert told["places"] == [] and told["skies"] == [] and told["moves"] == [] and told["extras"] == []   # every place drawn, every time a sky, every doing a way of moving
+    assert told["voice"] == {"lang": "en-GB", "deep": 0.84, "pitch": 0.7, "rate": 0.88, "own": False}
+    assert told["voiceBritish"]["own"] is True and told["voiceBritish"]["patient"] is True
+    assert told["kept"] == {"first": [1, 2], "count": 24, "newest": "x29", "numbers": 32, "spoiled": 0}
 
 
 def test_every_screen_is_told_whether_the_games_are_locked(tmp_path):
@@ -579,7 +616,7 @@ def test_every_thing_doodle_bug_asks_for_can_be_named_to_the_judge(games):
     import doodle
     names = games["doodle"]["things"]
     assert len(names) > 200 and all(doodle.thing(name) == name for name in names), [n for n in names if doodle.thing(n) != n]
-    assert games["doodle"]["shapes"] == 20 and games["doodle"]["moves"] == 17
+    assert games["doodle"]["shapes"] == 20 and games["doodle"]["moves"] == 18          # (the eighteenth, sleep, is Cryptid Corner's)
 
 
 def test_the_youngest_are_asked_for_the_plainest_shapes_and_things(games):
