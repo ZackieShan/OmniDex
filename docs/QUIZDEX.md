@@ -150,14 +150,20 @@ Professor Sasquatch (no relation: he says so every time his name comes up; he is
 Bigfoot, simply big-boned) studies creatures nobody has ever proved are real. A child draws one
 they have just discovered, with the crayons, eyes, mouths, arms and legs of Doodle Bug, and he
 asks about it, each question aloud and on picture cards: **where** it was spotted (twelve
-places, from a forest to the cereal aisle of the grocery store), **when** (nine times of day and
-kinds of weather), **what it was doing** (twelve things, from dancing to a bubble bath), and
-then words for his report, as in a game of fill-in-the-blanks: a **describing word**, a **doing
+places dealt from twenty-four, from a forest or the cereal aisle of the grocery store to the
+bottom of the sea, a castle with a moat or a spaceship), **when** (nine dealt from nineteen times
+of day and kinds of weather, from sunrise to fog, autumn leaves, an eclipse or the northern
+lights), **what it was doing** (twelve dealt from twenty-four, from dancing to surfing or doing
+magic tricks): a fresh hand every round, in a new order. Then words for his report, as in a game of fill-in-the-blanks: a **describing word**, a **doing
 word** and a **thing word** (one of each below level 7, two of each from 7). Among the cards
 there are words of the wrong kind; a wrong one is not taken, and he says why ("Balloon is a
 thing word, a noun. I need a describing word. What is it like?"). That is the lesson, and the
 score: the words of the right kind at the first try. From level 8 a child may also type a word of
-their own, and from level 10 the words are harder. Then the creature gets a name (three made of
+their own, and from level 10 the words are harder. The cards are drawn from about ninety
+describing words, sixty-odd doing words and eighty thing words, each with a picture of its own:
+no picture means two words, nor do two that look alike (one star, one musical note), and none
+is newer than the emoji an older tablet can draw. A doing word that changes in the past ("swam")
+is left out: the check finds a child's word in a story by its regular forms. Then the creature gets a name (three made of
 the child's words, or one of their own from level 8).
 
 He develops the photographs in his darkroom and shows them one by one, his evidence, with a
@@ -166,6 +172,10 @@ camera at night, a blurry one, a shaky one, an instant photo, one from very far 
 newspaper, one with his thumb over the lens, a selfie with a face in it that is not his, and his
 field sketch. Then his **case file**: the name in Latin, where and when it was spotted, its
 favourite food, its special talent, and its danger level (none whatsoever; extremely huggable).
+Every place has a picture of its own and every time its own sky: wind with leaves blown along,
+fog drifting over everything, falling leaves or blossom, the air wobbling on a hot day, a
+rainbow, a black sun in an eclipse, the northern lights, a star falling now and then; on the
+moon, under the sea and in a spaceship no weather falls.
 
 The case file leads to **story time**: he reads the child the story of the creature, written
 from the case file (its favourite food and its special talent are in it), page by page from a
@@ -179,8 +189,10 @@ The story (`cryptid.py`) is written by a small language model when the box runs 
 file first and then writes the story from it; where the story leaves out the food or the talent,
 a line with it is added in code. It is told what kind of story it may write, and what it writes is looked at in code before anybody hears it: too long,
 too short, the creature's name or the child's words missing, a word on the list of what is not
-for this game, or not a story at all, and he reads from his own book of stories instead (nine of
-them, with the child's words in). So does a box without a model, or one that does not answer in
+for this game, or not a story at all, and he reads from his own book of stories instead (fourteen of
+them, with the child's words in; forty-odd favourite foods and as many special talents for its
+case file, none of them a food whose last word a story could use for something else, so that the
+food is always said whole). So does a box without a model, or one that does not answer in
 40 seconds. The running joke is in lines made in code around the story, so it never depends on
 the model. The model is woken while the child draws (it can take half a minute to start).
 

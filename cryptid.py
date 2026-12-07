@@ -71,6 +71,18 @@ PLACES = _entries([
     ("bathtub", "The bathtub", "🛁", "in the bathtub"),
     ("moon", "The moon", "🌕", "on the moon"),
     ("zoo", "The zoo", "🦁", "next to the penguins at the zoo"),
+    ("desert", "A desert", "🏜️", "in the middle of a sandy desert"),
+    ("jungle", "The jungle", "🦜", "deep in the steamy jungle"),
+    ("farm", "The farm", "🚜", "behind the big red barn on the farm"),
+    ("fair", "The fair", "🎡", "beside the Ferris wheel at the fair"),
+    ("castle", "A castle", "🏰", "outside an old castle with a moat"),
+    ("sea", "Under the sea", "🐠", "at the bottom of the sea"),
+    ("northpole", "The North Pole", "⛄", "at the North Pole"),
+    ("treehouse", "A treehouse", "🌳", "up in a treehouse"),
+    ("kitchen", "The kitchen", "🍳", "next to the fridge in the kitchen"),
+    ("spaceship", "A spaceship", "🚀", "on board a shiny spaceship"),
+    ("ship", "A sailing ship", "⛵", "on the deck of a tall sailing ship"),
+    ("airport", "The airport", "🛫", "beside the runway at the airport"),
 ], ("key", "label", "emoji", "says"))
 
 TIMES = _entries([
@@ -83,6 +95,16 @@ TIMES = _entries([
     ("midnight", "At midnight", "🌙", "at the stroke of midnight"),
     ("rainy", "On a rainy day", "☔", "on a very rainy Tuesday"),
     ("snowy", "On a snowy day", "❄️", "on a snowy morning"),
+    ("windy", "On a windy day", "🌬️", "on a very windy day"),
+    ("foggy", "On a foggy morning", "🌫️", "on a foggy morning"),
+    ("starry", "On a starry night", "🌠", "under a sky full of stars"),
+    ("autumn", "In autumn", "🍂", "one crisp autumn day"),
+    ("spring", "In springtime", "🌸", "on a fine spring morning"),
+    ("summer", "On a hot summer day", "🌞", "on the hottest day of the summer"),
+    ("rainbow", "After the rain", "🌈", "just after the rain, under a rainbow"),
+    ("teatime", "At teatime", "☕", "at four o'clock, which is teatime"),
+    ("eclipse", "During an eclipse", "🌑", "during an eclipse of the sun"),
+    ("aurora", "Under the northern lights", "🌌", "under the dancing northern lights"),
 ], ("key", "label", "emoji", "says"))
 
 # `move`: how the drawing moves in the photographs (one of the drawing game's ways of moving, or
@@ -100,6 +122,18 @@ DOINGS = _entries([
     ("kite", "Flying a kite", "🪁", "flying a kite", "fly"),
     ("swimming", "Swimming", "🏊", "doing the backstroke", "swim"),
     ("hideseek", "Playing hide-and-seek", "🙈", "playing hide-and-seek, very badly", "trot"),
+    ("drums", "Playing the drums", "🥁", "playing the drums very loudly", "stomp"),
+    ("painting", "Painting a picture", "🎨", "painting a beautiful picture", "sway"),
+    ("icecream", "Eating ice cream", "🍦", "licking an enormous ice cream", "wiggle"),
+    ("yoga", "Doing yoga", "🧘", "doing yoga on a little mat", "float"),
+    ("fishing", "Going fishing", "🎣", "fishing with a very small rod", "sway"),
+    ("knitting", "Knitting a scarf", "🧶", "knitting the longest scarf in the world", "wiggle"),
+    ("magic", "Doing magic tricks", "🪄", "doing magic tricks with a top hat", "shine"),
+    ("picnic", "Having a picnic", "🧺", "having a picnic on a checked blanket", "bounce"),
+    ("skating", "Roller skating", "🛼", "roller skating round and round", "drive"),
+    ("ball", "Kicking a ball", "⚽", "kicking a ball about", "trot"),
+    ("surfing", "Surfing", "🏄", "surfing on a giant wave", "sway"),
+    ("photos", "Taking photos", "📷", "taking photographs with a tiny camera", "hop"),
 ], ("key", "label", "emoji", "says", "move"))
 
 # The words for the blanks: [word, its picture, tier]. Tier 1 is for every level, 2 from level 7,
@@ -107,34 +141,70 @@ DOINGS = _entries([
 # A word with no picture a small child can read it from is left out (juggle, hiccup, wobble,
 # tumble and skip among the verbs; clumsy; sandwich, pillow and kettle): every picture in this
 # file is used once, so that a child who cannot read yet never sees one picture mean two words.
+# Pictures that look alike are kept apart too (one star, one musical note, one chick), and every
+# picture is one an older tablet can draw (nothing newer than the emoji of 2021). A verb that
+# changes in the past ("swam", "dug", "swung") is left out: the check finds a child's word in a
+# story by its regular forms.
 WORDS: Dict[str, List[Dict[str, Any]]] = {
     "adjective": _entries([
         ("fluffy", "☁️", 1), ("sparkly", "✨", 1), ("wobbly", "🍮", 1), ("grumpy", "😠", 1), ("giggly", "😆", 1),
         ("enormous", "🐘", 1), ("tiny", "🐜", 1), ("stinky", "🦨", 1), ("sleepy", "🥱", 1), ("bouncy", "🏀", 1),
         ("stripy", "🦓", 1), ("spotty", "🐞", 1), ("shiny", "💎", 1), ("slimy", "🐌", 1), ("squeaky", "🐭", 1),
+        ("hairy", "🦍", 1), ("spiky", "🦔", 1), ("muddy", "🐷", 1), ("cuddly", "🐨", 1), ("happy", "😀", 1),
+        ("tall", "🦒", 1), ("sticky", "🍯", 1), ("bumpy", "🐊", 1), ("furry", "🐻", 1), ("prickly", "🌵", 1),
+        ("puffy", "🐡", 1), ("curly", "➰", 1), ("lumpy", "🥔", 1), ("speedy", "🏎️", 1), ("slow", "🐢", 1),
+        ("quiet", "🔇", 1), ("red", "🔴", 1), ("blue", "🔵", 1), ("green", "🟢", 1), ("purple", "🟣", 1),
+        ("yellow", "🟡", 1),
         ("polite", "🎩", 2), ("sneaky", "🥷", 2), ("fancy", "👑", 2), ("gigantic", "🦕", 2), ("ticklish", "🪶", 2),
         ("crunchy", "🥕", 2), ("fuzzy", "🐥", 2), ("glittery", "🌟", 2), ("chilly", "🥶", 2), ("soggy", "🧽", 2),
-        ("noisy", "📢", 2),
+        ("noisy", "📢", 2), ("spicy", "🌶️", 2), ("golden", "🥇", 2), ("toothy", "🦷", 2), ("dizzy", "💫", 2),
+        ("crispy", "🍟", 2), ("shy", "🫣", 2), ("brave", "🦸", 2), ("clever", "🦉", 2), ("curious", "🤔", 2),
+        ("woolly", "🐑", 2), ("fizzy", "🥤", 2), ("icy", "🧊", 2), ("shaggy", "🦬", 2), ("rocky", "🪨", 2),
+        ("leafy", "🍃", 2), ("bright", "💡", 2), ("lazy", "🦥", 2), ("musical", "🎼", 2),
         ("magnificent", "🏆", 3), ("mischievous", "😜", 3), ("peculiar", "🧐", 3), ("ridiculous", "🤪", 3),
         ("colossal", "🗿", 3), ("dazzling", "🎆", 3), ("scrumptious", "😋", 3), ("flamboyant", "🦚", 3),
-        ("bewildered", "😕", 3),
+        ("bewildered", "😕", 3), ("elegant", "🦢", 3), ("gargantuan", "🗻", 3), ("enchanted", "🧚", 3),
+        ("extraordinary", "🎪", 3), ("whimsical", "🎠", 3), ("minuscule", "🤏", 3), ("luminous", "🎇", 3),
+        ("boisterous", "🥳", 3), ("dapper", "🤵", 3), ("ravenous", "🍽️", 3), ("majestic", "🦅", 3),
+        ("jubilant", "🎊", 3), ("nocturnal", "🦇", 3), ("aquatic", "🐬", 3), ("prehistoric", "🦖", 3),
+        ("glamorous", "💄", 3), ("iridescent", "💿", 3),
     ], ("word", "emoji", "tier")),
     "verb": _entries([
         ("hop", "🦘", 1), ("wiggle", "🐛", 1), ("sneeze", "🤧", 1), ("giggle", "🤭", 1), ("twirl", "🌀", 1),
         ("splash", "💦", 1), ("snore", "💤", 1), ("dance", "🕺", 1), ("sing", "🎶", 1), ("jump", "🐇", 1),
-        ("clap", "👏", 1), ("wave", "👋", 1),
+        ("clap", "👏", 1), ("wave", "👋", 1), ("climb", "🧗", 1), ("paint", "🖌️", 1), ("bake", "🍞", 1),
+        ("kick", "🦵", 1), ("hug", "🫂", 1), ("wink", "😉", 1), ("knock", "🚪", 1), ("peek", "👀", 1),
+        ("chat", "💬", 1), ("pop", "💥", 1), ("munch", "🌽", 1), ("point", "👉", 1), ("bark", "🐕", 1),
+        ("moo", "🐄", 1), ("buzz", "🐝", 1), ("wash", "🧼", 1), ("jog", "🏃", 1), ("ski", "⛷️", 1),
         ("tiptoe", "🦶", 2), ("gallop", "🐎", 2), ("cartwheel", "🤸", 2), ("whistle", "😗", 2), ("sniff", "👃", 2),
+        ("flutter", "🦋", 2), ("nibble", "🧀", 2), ("sew", "🪡", 2), ("whisper", "🤫", 2), ("purr", "🐱", 2),
+        ("slurp", "🍜", 2), ("doodle", "✏️", 2), ("scribble", "✍️", 2), ("toddle", "👶", 2), ("scuttle", "🦀", 2),
+        ("slither", "🐍", 2), ("wade", "🦩", 2),
         ("somersault", "🙃", 3), ("waddle", "🐧", 3), ("gobble", "🦃", 3), ("scamper", "🐿️", 3),
         ("pirouette", "🩰", 3), ("bamboozle", "🃏", 3), ("yodel", "🏔️", 3), ("zigzag", "⚡", 3),
+        ("prance", "🦌", 3), ("skedaddle", "💨", 3), ("meander", "🏞️", 3), ("tinker", "🔧", 3), ("ponder", "💭", 3),
+        ("rummage", "🧳", 3), ("serenade", "🪕", 3), ("burrow", "🦡", 3), ("investigate", "🔍", 3),
+        ("levitate", "🛸", 3), ("celebrate", "🎉", 3),
     ], ("word", "emoji", "tier")),
     "noun": _entries([
         ("sock", "🧦", 1), ("banana", "🍌", 1), ("teapot", "🫖", 1), ("umbrella", "☂️", 1), ("pancake", "🥞", 1),
         ("rubber duck", "🦆", 1), ("cupcake", "🧁", 1), ("balloon", "🎈", 1), ("cookie", "🍪", 1), ("boot", "👢", 1),
-        ("spoon", "🥄", 1), ("pizza", "🍕", 1), ("hat", "👒", 1), ("bucket", "🪣", 1),
+        ("spoon", "🥄", 1), ("pizza", "🍕", 1), ("hat", "👒", 1), ("bucket", "🪣", 1), ("apple", "🍎", 1),
+        ("egg", "🥚", 1), ("key", "🔑", 1), ("bell", "🔔", 1), ("crayon", "🖍️", 1), ("mushroom", "🍄", 1),
+        ("shell", "🐚", 1), ("robot", "🤖", 1), ("car", "🚗", 1), ("tent", "⛺", 1), ("glove", "🧤", 1),
+        ("gift", "🎁", 1), ("waffle", "🧇", 1), ("pineapple", "🍍", 1), ("unicorn", "🦄", 1), ("octopus", "🐙", 1),
+        ("goat", "🐐", 1), ("panda", "🐼", 1), ("monkey", "🐒", 1), ("fox", "🦊", 1), ("train", "🚂", 1),
         ("trumpet", "🎺", 2), ("bicycle", "🚲", 2), ("telescope", "🔭", 2), ("jellybean", "🍬", 2),
-        ("toothbrush", "🪥", 2), ("backpack", "🎒", 2), ("lollipop", "🍭", 2),
+        ("toothbrush", "🪥", 2), ("backpack", "🎒", 2), ("lollipop", "🍭", 2), ("popcorn", "🍿", 2),
+        ("scooter", "🛴", 2), ("lizard", "🦎", 2), ("llama", "🦙", 2), ("raccoon", "🦝", 2), ("otter", "🦦", 2),
+        ("hippo", "🦛", 2), ("camel", "🐫", 2), ("dragon", "🐉", 2), ("croissant", "🥐", 2), ("coconut", "🥥", 2),
+        ("broccoli", "🥦", 2), ("guitar", "🎸", 2), ("ladder", "🪜", 2), ("flashlight", "🔦", 2),
+        ("snorkel", "🤿", 2), ("helicopter", "🚁", 2), ("yo-yo", "🪀", 2),
         ("accordion", "🪗", 3), ("saxophone", "🎷", 3), ("parachute", "🪂", 3), ("microscope", "🔬", 3),
-        ("boomerang", "🪃", 3), ("magnet", "🧲", 3), ("compass", "🧭", 3),
+        ("boomerang", "🪃", 3), ("magnet", "🧲", 3), ("compass", "🧭", 3), ("hourglass", "⌛", 3),
+        ("comet", "☄️", 3), ("planet", "🪐", 3), ("satellite", "🛰️", 3), ("mammoth", "🦣", 3), ("anchor", "⚓", 3),
+        ("avocado", "🥑", 3), ("telephone", "☎️", 3), ("envelope", "✉️", 3), ("lobster", "🦞", 3),
+        ("piñata", "🪅", 3), ("thermometer", "🌡️", 3), ("stethoscope", "🩺", 3),
     ], ("word", "emoji", "tier")),
 }
 KINDS = ("adjective", "verb", "noun")
@@ -342,9 +412,19 @@ OUTROS = (
     "I must dash. My feet are needed elsewhere. They are perfectly normal-sized feet.",
     "Case closed. And if anybody asks, it was a tweed jacket, not fur.",
 )
-FOODS = ("buttered toast", "blueberry pancakes", "cheese on crackers", "spaghetti with sprinkles", "strawberry jelly",
+# A food reads right in every line about it (mass or many, no "a"), and its last word is one a story
+# would not use for anything else (a story that has it is taken to have said the food): no food ends
+# in a thing word a child may pick ("cookie", "pancake"), "ice cream" is something a creature may be
+# licking, so no food ends in "cream", and the book has "pudding" and "biscuit" in it.
+FOODS = ("buttered toast", "blueberry muffins", "cheese on crackers", "spaghetti with sprinkles", "strawberry jelly",
          "toasted marshmallows", "apple pie", "banana bread", "warm porridge", "carrot cake", "jam on crumpets",
-         "peanut butter cookies")
+         "peanut butter and jam", "cucumber sandwiches", "clotted cream on scones", "fish fingers and custard",
+         "ice cream and jelly", "treacle sponge", "mashed potatoes", "macaroni and cheese", "tomato soup", "fruit salad",
+         "cinnamon buns", "lemon drizzle cake", "jam tarts", "bubble and squeak", "beans on toast", "marmalade sandwiches",
+         "blackberry crumble", "iced buns", "spaghetti hoops", "carrot sticks with dip", "broccoli with cheese sauce",
+         "banana splits", "scrambled eggs", "fish and chips", "sausage rolls", "lemon meringue pie", "corn on the cob",
+         "chocolate fudge cake", "raspberry ripple", "cheese straws", "trifle", "eggy bread", "chocolate mousse",
+         "rice cakes")
 # the case file in the story: a line with its favourite food, a line with its special talent (each
 # reads right with every food and talent, the model's own included)
 FOOD_LINES = ("It loves {food} more than anything in the world.", "For tea it had {food}, which is its favourite food.",
@@ -352,7 +432,16 @@ FOOD_LINES = ("It loves {food} more than anything in the world.", "For tea it ha
 TALENT_LINES = ("Its special talent is {talent}, and it showed us twice.", "Then it showed us its special talent, which is {talent}.")
 TALENTS = ("whistling backwards", "juggling jellybeans", "tap dancing", "hiding in plain sight", "the longest yawn ever",
            "playing the kazoo", "balancing spoons on its nose", "humming in the bath", "standing on one toe",
-           "telling knock-knock jokes", "blowing enormous bubbles", "very polite bowing")
+           "telling knock-knock jokes", "blowing enormous bubbles", "very polite bowing", "counting backwards from a hundred",
+           "painting with its tail", "speaking fluent penguin", "doing the splits", "hiccuping in tune",
+           "remembering everybody's birthday", "sneezing glitter", "walking on its hands", "snoring a lullaby",
+           "finding lost socks", "tying its ears in a bow", "winking with both eyes", "hopping on one foot for an hour",
+           "building towers of teacups", "guessing what is for dinner", "making rainbows in the bath",
+           "purring like a kitten", "bouncing higher than a house", "telling the time by sniffing the air",
+           "playing hopscotch backwards", "yodelling at the moon", "doing card tricks", "spinning plates", "moonwalking",
+           "making friends with every duck", "sleeping standing up", "glowing in the dark", "singing opera in the shower",
+           "riding a unicycle", "drawing perfect circles", "never ever getting lost", "reading upside down",
+           "doing an excellent impression of a teapot", "tidying up in a flash", "stacking pancakes higher than a giraffe")
 
 
 # ---- the professor's own book -------------------------------------------------------------------
@@ -427,6 +516,41 @@ BOOK: Tuple[Tuple[str, ...], ...] = (
      "It laughed {an a2} little laugh and handed {child} {an n1}.",
      "Then it climbed into {an n2} and fell fast asleep.",
      "We tiptoed away, so as not to wake it."),
+    ("{When}, {child} and I went on an expedition {place}.",
+     "We had not gone far when we spotted {name}, {doing}.",
+     "It was ever so {a1}, and just a little bit {a2}, which is the very best way to be.",
+     "It showed us how to {v1}, then how to {v2}, and we practised until teatime.",
+     "{child} gave it {an n1}, and it gave us {an n2} in return.",
+     "We shook hands, which took a while, as my hands are perfectly normal-sized, just rather hairy.",
+     "Then off it went, and I wrote it all down in my notebook."),
+    ("Dear friends at the Society of Extremely Real Creatures, I have news!",
+     "{When}, {child} discovered a brand new creature {place}.",
+     "It is called {name}, and when we found it, it was {doing}.",
+     "It is {a1} from the tip of its nose to the end of its tail, and rather {a2} in between.",
+     "It can {v1} beautifully, and it can {v2} even better.",
+     "It never goes anywhere without {an n1} and {an n2}.",
+     "Yours sincerely, Professor Sasquatch, no relation."),
+    ("{When}, {child} found {name} {place}, {doing}.",
+     "We invited it to tea, and it said yes in a very {a1} voice.",
+     "It had three helpings and asked for more, which I thought was rather {a2}.",
+     "Then it began to {v1}, and soon the teacups began to {v2} too.",
+     "{child} passed it {an n1}, and it said thank you very much indeed.",
+     "When it was time to go, it gave me {an n2} and a little wave.",
+     "Now it comes to tea every Tuesday, and it always brings the biscuits."),
+    ("There was a mystery at Cryptid Corner, and {child} was the one to solve it.",
+     "Every morning, somebody left {an n1} on my doorstep.",
+     "{When}, {child} hid {place} and waited.",
+     "Along came {name}, {doing}, with another {n1} under its arm.",
+     "It was so {a1}, and so {a2}, that we simply had to say hello.",
+     "It was so pleased that it began to {v1}, and then to {v2}.",
+     "Now it brings {an n2} as well, and we have a lovely time together."),
+    ("{When}, we held a talent show {place}.",
+     "First, {child} sang a lovely song, and everybody cheered.",
+     "Then on came {name}, {doing}.",
+     "It began to {v1} and {v2} at the same time, which is very hard indeed.",
+     "Its costume was {a1}, its hat was {a2}, and it carried {an n1}.",
+     "The judges gave it ten out of ten, and {an n2} as a prize.",
+     "I came second, for dancing in my perfectly normal-sized shoes."),
 )
 
 _SLOT = re.compile(r"\{(an )?(When|child|place|doing|name|a1|a2|v1|v2|n1|n2)\}")

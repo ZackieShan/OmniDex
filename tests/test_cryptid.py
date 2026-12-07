@@ -4,14 +4,19 @@ stood in for: it answers as it is told to, and what it was asked is kept to be l
 The children are "Kid 1" and "Kid 2"; nothing here is anybody's real name."""
 import asyncio
 import collections
+import json
 import os
 import random
+import shutil
 import socket
+import subprocess
 import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+sys.path.insert(0, ROOT)
+NODE = shutil.which("node")
 
 import api  # noqa: E402
 import cryptid as C  # noqa: E402
@@ -42,9 +47,11 @@ def test_the_menu_has_every_list_and_every_picture_once():
     m = C.menu()
     assert set(m) == {"places", "times", "doings", "words", "most"}
     assert [p["key"] for p in m["places"]] == ["forest", "swamp", "mountain", "beach", "lake", "backyard", "school", "store",
-                                               "library", "bathtub", "moon", "zoo"]
-    assert [t["key"] for t in m["times"]] == ["sunrise", "breakfast", "lunch", "afternoon", "sunset", "bedtime", "midnight", "rainy", "snowy"]
-    assert len(m["doings"]) == 12 and all(set(x) == {"key", "label", "emoji", "says", "move"} for x in m["doings"])
+                                               "library", "bathtub", "moon", "zoo", "desert", "jungle", "farm", "fair", "castle",
+                                               "sea", "northpole", "treehouse", "kitchen", "spaceship", "ship", "airport"]
+    assert [t["key"] for t in m["times"]] == ["sunrise", "breakfast", "lunch", "afternoon", "sunset", "bedtime", "midnight", "rainy", "snowy",
+                                              "windy", "foggy", "starry", "autumn", "spring", "summer", "rainbow", "teatime", "eclipse", "aurora"]
+    assert len(m["doings"]) == 24 and all(set(x) == {"key", "label", "emoji", "says", "move"} for x in m["doings"])
     assert all(set(x) == {"key", "label", "emoji", "says"} for x in m["places"] + m["times"])
     moves = {"trot", "stomp", "swim", "fly", "slither", "drive", "shine", "float", "hop", "blast", "waddle", "wiggle", "spin",
              "bounce", "dance", "zoom", "sway", "sleep"}                      # Doodle's ways of moving, and the page's own "sleep"
@@ -59,6 +66,36 @@ def test_the_menu_has_every_list_and_every_picture_once():
         assert len({w["word"] for w in words}) == len(words)
     assert all(not C._blocked(w["word"]) for k in m["words"] for w in m["words"][k])
     assert m["most"] == {"name": 40, "child": 24, "letters": 16, "words": 2}
+
+
+def test_there_is_plenty_of_everything_so_that_no_two_stories_are_alike():
+    m = C.menu()
+    sizes = {kind: len(words) for kind, words in m["words"].items()}
+    assert sizes["adjective"] >= 80 and sizes["verb"] >= 60 and sizes["noun"] >= 70, sizes
+    for kind, words in m["words"].items():
+        tiers = collections.Counter(w["tier"] for w in words)
+        assert tiers[1] >= 30 and tiers[2] >= 16 and tiers[3] >= 18, (kind, tiers)
+    assert len(m["places"]) >= 22 and len(m["times"]) >= 16 and len(m["doings"]) >= 22
+    assert len(C.FOODS) >= 40 and len(C.TALENTS) >= 40 and len(C.BOOK) >= 14
+    assert len(set(C.FOODS)) == len(C.FOODS) and len(set(C.TALENTS)) == len(C.TALENTS)
+    says = [x["says"] for x in m["places"] + m["times"] + m["doings"]]
+    assert all(s == s.strip() and s[:1].islower() and not C._blocked(s) and not s.endswith((".", "!")) for s in says), says
+    assert all(len(x["label"]) <= 26 for x in m["places"] + m["times"] + m["doings"])
+
+
+# pictures newer than the emoji of 2021 (and pictures joined from others, which the newest are), that an
+# older tablet draws as an empty box
+TOO_NEW = set(range(0x1FA75, 0x1FA78)) | {0x1FA87, 0x1FA88, 0x1FA89, 0x1FA8F, 0x1FAAD, 0x1FAAE, 0x1FAAF, 0x1FABB, 0x1FABC,
+                                          0x1FABD, 0x1FABE, 0x1FABF, 0x1FAC6, 0x1FACE, 0x1FACF, 0x1FADA, 0x1FADB, 0x1FADC,
+                                          0x1FADF, 0x1FAE8, 0x1FAE9, 0x1FAF7, 0x1FAF8}
+
+
+def test_every_picture_is_one_an_older_tablet_can_draw():
+    m = C.menu()
+    pictures = [x["emoji"] for x in m["places"] + m["times"] + m["doings"]] + [w["emoji"] for k in m["words"] for w in m["words"][k]]
+    for picture in pictures:
+        assert "\u200d" not in picture and not any(ord(ch) in TOO_NEW for ch in picture), picture
+        assert 1 <= len([ch for ch in picture if ch not in "\ufe0f\ufe0e"]) <= 2, picture
 
 
 # ---- what a child typed ------------------------------------------------------------------------
@@ -222,6 +259,22 @@ def test_every_page_of_the_book_passes_the_check_whatever_the_words():
             for article, word in __import__("re").findall(r"\b(a|an) (\w+)", whole):
                 if word.lower() in {w["word"].split()[0] for k in C.KINDS for w in C.WORDS[k]}:
                     assert article == C.an(word), (article, word)
+
+
+def test_the_case_file_is_whole_in_every_page_of_the_book_whatever_the_food_and_the_talent():
+    """The story says the creature's favourite food and its special talent as the case file has them, in so many
+    words: no food may end in a word that a page or a place or a doing has in it for another reason."""
+    rng = random.Random(5)
+    for page in range(len(C.BOOK)):
+        for _ in range(8):
+            words = {k: rng.sample([w["word"] for w in C.WORDS[k]], 2) for k in C.KINDS}
+            a = C.answers(body(place=rng.choice(C.PLACES)["key"], when=rng.choice(C.TIMES)["key"], doing=rng.choice(C.DOINGS)["key"],
+                               words=words), rng)
+            lines = [C._fill(line, C._facts(a)) for line in C.BOOK[page]]
+            for food in C.FOODS:
+                assert food in " ".join(C.with_case_file(lines, food, "", rng)), (page, food, a["place"], a["doing"])
+            for talent in C.TALENTS:
+                assert talent in " ".join(C.with_case_file(lines, "", talent, rng)), (page, talent)
 
 
 def test_the_book_s_story_has_the_professor_s_lines_around_it():
@@ -395,3 +448,111 @@ def test_the_setting_names_the_model_and_says_what_empty_does():
     spec = SPEC["cryptid_model"]
     assert spec["default"] == "chat-moe-cpu" and spec["type"] == "str" and spec["group"] == "Fun" and not spec["restart"]
     assert "Empty: always the book" in spec["help"] and "chat-lite-cpu" in spec["help"]
+
+
+# ---- the photographs: every place under every sky, with every doing, in every kind of photograph ----------------
+
+FILM = r"""
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const [root, menuFile] = process.argv.slice(2);
+const menu = JSON.parse(fs.readFileSync(menuFile, 'utf8'));
+// a canvas that knows only what a real one knows, and says so when it is asked for anything else
+const METHODS = new Set(['arc', 'arcTo', 'beginPath', 'bezierCurveTo', 'clearRect', 'clip', 'closePath', 'createImageData', 'createLinearGradient',
+  'createPattern', 'createRadialGradient', 'drawImage', 'ellipse', 'fill', 'fillRect', 'fillText', 'getImageData', 'getLineDash', 'lineTo',
+  'measureText', 'moveTo', 'putImageData', 'quadraticCurveTo', 'rect', 'restore', 'rotate', 'save', 'scale', 'setLineDash', 'setTransform',
+  'stroke', 'strokeRect', 'strokeText', 'transform', 'translate', 'roundRect', 'resetTransform']);
+const PROPS = new Set(['fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'font', 'textAlign', 'textBaseline', 'globalAlpha',
+  'globalCompositeOperation', 'shadowColor', 'shadowBlur', 'shadowOffsetX', 'shadowOffsetY', 'filter', 'miterLimit', 'lineDashOffset', 'imageSmoothingEnabled']);
+const faults = [];
+let where = '';
+const fault = why => { if (faults.length < 20 && !faults.includes(where + ': ' + why)) faults.push(where + ': ' + why); };
+function context() {
+  const state = {};
+  const gradient = { addColorStop(at) { if (!(at >= 0 && at <= 1)) fault('a colour stop at ' + at); } };
+  return new Proxy({}, {
+    has: (t, k) => METHODS.has(k) || PROPS.has(k),
+    get(t, k) {
+      if (typeof k === 'symbol') return undefined;
+      if (PROPS.has(k)) return state[k];
+      if (!METHODS.has(k)) { fault('a canvas has no ' + String(k)); return () => {}; }
+      return (...args) => {
+        if (args.some(a => typeof a === 'number' && !Number.isFinite(a))) fault(k + '(' + args.join(', ') + ')');
+        if ((k === 'arc' && args[2] < 0) || (k === 'ellipse' && (args[2] < 0 || args[3] < 0))) fault(k + ' with a radius below nothing');   // a real canvas throws
+        if (k === 'createRadialGradient' && (args[2] < 0 || args[5] < 0)) fault('a gradient with a radius below nothing');
+        if (k === 'measureText') return { width: String(args[0]).length * 10 };
+        if (k === 'createImageData' || k === 'getImageData') return { data: new Uint8ClampedArray(Math.max(4, (args[0] | 0) * (args[1] | 0) * 4)) };
+        if (k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createPattern') return gradient;
+        if (k === 'getLineDash') return [];
+        return undefined;
+      };
+    },
+    set(t, k, v) { if (!PROPS.has(k)) fault('a canvas has no ' + String(k) + ' to set'); if (typeof v === 'number' && !Number.isFinite(v)) fault(k + ' = ' + v); state[k] = v; return true; },
+  });
+}
+const canvas = () => ({ width: 800, height: 600, getContext: () => context() });
+const define = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+define('window', globalThis);
+define('document', { createElement: canvas, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], body: { contains: () => true } });
+define('localStorage', { getItem: () => null, setItem() {}, removeItem() {} });
+define('QuizDex', { register() {} });
+let clock = 1.8e12, next = null;
+Date.now = () => (clock += 50);
+define('requestAnimationFrame', fn => { next = fn; return 1; });
+define('cancelAnimationFrame', () => { next = null; });
+for (const name of ['doodle.js', 'cryptid.js']) vm.runInThisContext(fs.readFileSync(path.join(root, 'static', 'js', name), 'utf8'));
+const C = globalThis.Cryptid;
+const drawing = C.fit({ start: [], lines: [{ color: '#ffffff', width: 3, pts: [[20, 20], [80, 30], [70, 90], [25, 80], [20, 20]] }], eyes: [[40, 40], [60, 40]],
+  parts: [{ kind: 'arm', at: [20, 50], to: [5, 60] }, { kind: 'leg', at: [40, 85], to: [40, 98] }] });
+const styles = C.STYLES.map(x => x.id).concat(['storybook']);
+let frames = 0, combos = 0;
+menu.places.forEach((place, i) => menu.times.forEach((time, j) => {
+  const doing = menu.doings[(i * menu.times.length + j) % menu.doings.length];
+  where = place.key + ' / ' + time.key + ' / ' + doing.key;
+  combos += 1;
+  let reel;
+  try { reel = C._film(canvas(), { place: place.key, when: time.key, doing: doing.key, move: doing.move, drawing, name: 'the Fluffy Sockasaurus', date: '12-07-2026', labels: ['fluffy', 'very grumpy', doing.label.toLowerCase()] }); }
+  catch (e) { fault('film: ' + e.message); return; }
+  styles.forEach((style, n) => {
+    reel.show(style, n % 3, n % 2 ? 'The End' : '');
+    clock += 1300 * (n + 1);                       // a moment later each time: whatever falls, drifts or jumps is somewhere else
+    const go = next; next = null;
+    try { if (go) { go(); frames += 1; } } catch (e) { fault(style + ': ' + String(e.stack).split('\n').slice(0, 2).join(' ')); }
+  });
+  reel.stop();
+}));
+// a fresh hand of cards
+let seed = 7;
+const rng = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const hands = {};
+for (const [list, most] of [['places', C.HAND.places], ['times', C.HAND.times], ['doings', C.HAND.doings]]) {
+  const seen = new Set(), orders = new Set();
+  let wrong = 0;
+  for (let n = 0; n < 200; n++) {
+    const hand = C.deal(menu[list], most, rng), keys = hand.map(x => x.key);
+    if (hand.length !== Math.min(most, menu[list].length) || new Set(keys).size !== keys.length || !hand.every(x => menu[list].includes(x))) wrong += 1;
+    keys.forEach(k => seen.add(k));
+    orders.add(keys.join());
+  }
+  hands[list] = { wrong, seen: seen.size, all: menu[list].length, orders: orders.size, most };
+}
+process.stdout.write(JSON.stringify({ faults, frames, combos, styles: styles.length, hands, empty: C.deal([], 5).length, short: C.deal(menu.times.slice(0, 3), 9).length }));
+"""
+
+
+@pytest.mark.skipif(not NODE, reason="node is not installed")
+def test_every_place_under_every_sky_is_drawn_in_every_photograph_and_every_hand_is_fresh(tmp_path):
+    script, menu = tmp_path / "film.js", tmp_path / "menu.json"
+    script.write_text(FILM)
+    menu.write_text(json.dumps(C.menu()))
+    done = subprocess.run([NODE, str(script), os.path.abspath(ROOT), str(menu)], capture_output=True, text=True, timeout=600)
+    assert done.returncode == 0, done.stderr[-1500:]
+    told = json.loads(done.stdout)
+    assert told["faults"] == [], told["faults"]
+    assert told["combos"] == len(C.PLACES) * len(C.TIMES) and told["frames"] == told["combos"] * told["styles"]
+    for list_, hand in told["hands"].items():
+        # every hand the right size, no card twice, nothing from elsewhere; over many rounds every card turns up, in many orders
+        assert hand["wrong"] == 0 and hand["seen"] == hand["all"] and hand["orders"] > 150, (list_, hand)
+    assert told["hands"]["places"]["most"] == 12 and told["hands"]["times"]["most"] == 9 and told["hands"]["doings"]["most"] == 12
+    assert told["empty"] == 0 and told["short"] == 3
+
