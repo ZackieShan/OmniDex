@@ -978,6 +978,26 @@ const Cryptid = (function () {
   function made(w, h) { const el = document.createElement('canvas'); el.width = w; el.height = h; return el; }
   /** Draw photographs of a discovery onto a canvas, alive, until stopped. `o`: { place, when, doing, move, drawing (fitted), name, labels }.
    *  -> { show(style), stop() } */
+  /** A place on its own, W x H, for the expedition's scenes (quest.js): its sky at that time, then the place. */
+  function backdrop(c, place, when, seed) {
+    const key = PLACES[place] && !/Front$/.test(place) ? place : 'forest';
+    const R = seeded(seed || (7 + key.length * 13 + String(when || '').length));
+    const s = SKIES[when] || SKIES.afternoon, indoors = INDOORS.includes(key);
+    c.save();
+    try {
+      if (!NOSKY.includes(key)) sky(c, 0, 0, W, H, when, R);
+      PLACES[key](c, when, indoors ? 1 : s.light, R);
+    } finally { c.restore(); }
+  }
+  /** What stands in front of whoever is in a place (a fence, the water's edge), at t: drawn after them. */
+  function foreground(c, place, when, t) {
+    const front = PLACES[place + 'Front'];
+    if (!front) return;
+    const s = SKIES[when] || SKIES.afternoon;
+    c.save();
+    try { front(c, when, INDOORS.includes(place) ? 1 : s.light, Number(t) || 0); } finally { c.restore(); }
+  }
+
   function film(canvas, o) {
     const c = canvas.getContext('2d');
     const scene = made(W, H), work = made(W, H), grain = made(160, 160);
@@ -1978,6 +1998,6 @@ const Cryptid = (function () {
     },
   });
 
-  return { an, cap, capWords, KINDS, SAYS, EVIDENCE, NAMES, asksFor, tierFor, cardsFor, nameIdeas, heardName, deckOf, scoreOf, askFor, notThat, rightWord, voiceOf, fit, STYLES, stylesFor, SKIES, CLOCK, PLACES: Object.keys(PLACES).filter(k => !/Front$/.test(k)), EXTRAS: Object.keys(EXTRAS), cases, keepCase, plainCase, fileCase, fileWaiting, professor, KEEP, KEEP_MOST, REFUSED, deal, HAND, _film: film, visitFor, VISIT_ODDS, VISIT_MOST };
+  return { scene: { W, H, GROUND, back: backdrop, front: foreground, INDOORS, NOSKY }, fitDrawing: fit, an, cap, capWords, KINDS, SAYS, EVIDENCE, NAMES, asksFor, tierFor, cardsFor, nameIdeas, heardName, deckOf, scoreOf, askFor, notThat, rightWord, voiceOf, fit, STYLES, stylesFor, SKIES, CLOCK, PLACES: Object.keys(PLACES).filter(k => !/Front$/.test(k)), EXTRAS: Object.keys(EXTRAS), cases, keepCase, plainCase, fileCase, fileWaiting, professor, KEEP, KEEP_MOST, REFUSED, deal, HAND, _film: film, visitFor, VISIT_ODDS, VISIT_MOST };
 })();
 window.Cryptid = Cryptid;

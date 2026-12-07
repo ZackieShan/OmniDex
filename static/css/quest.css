@@ -1,0 +1,5 @@
+/* Cryptid Quest: the expedition (quest.js). */
+
+/* The box a challenge is played in: everything under the expedition's own header, never more. A challenge
+   fills it and nothing in it scrolls. */
+#game-stage > .qm-host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; }
