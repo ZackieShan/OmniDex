@@ -271,7 +271,20 @@ famous blurry-photo shape, and in colour), each at home in some of the places. L
 purpose: beings sacred to the people whose stories they are, legends that are mainly
 frightening, aliens tied to ugly conspiracy theories, and names with a word on the list of what
 is not for this game. The cabinet has a drawer of his friends once the first one has been met:
-those met in colour, with who met them first; the rest a secret.
+those met in colour, with who met them first; the rest a secret. Friends won over in Cryptid Quest
+count here too (and in the badges' count of friends met), once each.
+
+### Cryptid Quest
+
+A role-playing game in the professor's world: the child draws and names a field agent of his
+society, picks a hat, and walks the Society's map, winning his friends over with kindness, rolling
+the dice of destiny, and solving a case from the clues they find. Every challenge on the way is one
+of these games in miniature at the player's own level (a sign to read, a bridge Bigfoot can cross,
+bubbles to count, Draw to the Rescue, a little science, a circuit, a whistle, and who did it), so it
+is a learning game whose challenges pay stars once a day each, as Circuit Builder's tasks do. Each
+player's agent is kept on the box, so a chapter can stop anywhere and go on another day. Chapter 1
+is the case of the professor's missing muffins. How it is made, and how a chapter is written:
+`docs/QUEST.md`.
 
 ### Bridge Builder
 

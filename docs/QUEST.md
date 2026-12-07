@@ -63,6 +63,23 @@ the place and time, the hero's drawing, and the challenge's own `data`. A challe
 few misses it helps, and one finished with help is `first: false`. A challenge that is missing or stops
 on an error is waved on by the professor ("this one is still being built"), never a dead end.
 
+### The challenges, by level
+
+- **Bridge** (Bigfoot's creek): Bridge Builder's physics, with Bigfoot himself as the load. The creek
+  widens and the budget tightens with the level; a road alone never holds him, and after a few splashes
+  the professor offers a bridge that does.
+- **Circuit** (the fair's lights): Circuit Builder's own tasks on its own board, under a picture of the
+  fair whose string of lights glows with the board's bulbs: one wire for the youngest, then a switch,
+  bulbs side by side, the sneaky wire. A clue after a while, then "show me".
+- **Whistle** (the finale): a Copy Cat phrase on pan pipes, 3 notes for the youngest up to 8; the
+  smallest see the colours to play, and a pipe glows after two misses on one note.
+- **Draw to the Rescue** (Nessie's hat): the child draws what will fetch the hat, and their own drawing
+  plays the scene out (a boat sails, a bird flies, a rod casts). What was drawn is told by the box's
+  judge of drawings when it is switched on (`POST /api/doodle/which`, the judge picking from the
+  problem's list, the code deciding whether it helps); without it, or when it is slow, the child taps a
+  picture of what they drew. Older players get rules (no boats; no swimming either). After a few misses
+  a hint, then the professor lends his own boat or rod. The problems are a table, ready for more.
+
 ### What is kept, and where
 
 - `GET /api/quest/save?who=` and `POST /api/quest/save` (`{who, save}`): each player's agent, sent
