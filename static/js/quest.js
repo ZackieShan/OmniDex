@@ -554,12 +554,22 @@ const Quest = (function () {
         let done = null;
         const chosen = new Promise(resolve => { done = resolve; });
         const named = n => { if (taken || !live(mine)) return; taken = true; done(n); };
+        const young = levelFor('letters') < 7;           // a child who is not reading yet hears the names too
+        const readOut = ideas => `How about ${ideas.slice(0, -1).join('? Or ')}? Or ${ideas[ideas.length - 1]}?`;
+        let ideas = [];
         const deal = () => {
-          list.innerHTML = B.nameIdeas().map((n, k) => `<button type="button" class="qg-cc-card name" data-name="${esc(n)}"><i aria-hidden="true">${ICONS[k % ICONS.length]}</i><b>${esc(n)}</b></button>`).join('');
+          ideas = B.nameIdeas();
+          list.innerHTML = ideas.map((n, k) => `<button type="button" class="qg-cc-card name" data-name="${esc(n)}"><i aria-hidden="true">${ICONS[k % ICONS.length]}</i><b>${esc(n)}</b></button>`).join('');
           list.querySelectorAll('[data-name]').forEach(b => b.addEventListener('click', () => { b.classList.add('right'); named(b.dataset.name); }));
         };
         deal();
-        ctx.stage.querySelector('[data-do="more"]').addEventListener('click', () => { if (taken || listening) return; ctx.pop(); deal(); const s = line('moreNames'); bubble(s); talk(s); });
+        ctx.stage.querySelector('[data-do="more"]').addEventListener('click', () => {
+          if (taken || listening) return;
+          ctx.pop(); deal();
+          const s = line('moreNames');
+          bubble(s);
+          talk(young ? readOut(ideas) : s);
+        });
         const mic = ctx.stage.querySelector('[data-do="mic"]');
         if (mic) mic.addEventListener('click', async () => {
           if (taken || listening) return;
@@ -592,7 +602,7 @@ const Quest = (function () {
           form.hidden = true;
           named(n);
         });
-        talk(ctx.stage.querySelector('.qg-cc-bubble span').textContent);
+        talk(ctx.stage.querySelector('.qg-cc-bubble span').textContent).then(() => { if (young && !taken && !listening && live(mine)) talk(readOut(ideas)); });
         const n = await chosen;
         if (!live(mine)) return;
         S = Object.assign(newSave(), { hero: { name: n, drawing, hat: '', made: Date.now() / 1000 }, part: 'hat', t: Date.now() / 1000 });
