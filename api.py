@@ -2399,6 +2399,68 @@ def api_cryptid_friends(who: str = "") -> Dict[str, Any]:
     return {"friends": _db.cryptid_friends(), "met": _db.cryptid_met(who[:40])}
 
 
+# ---- Cryptid Quest: each player's field agent, and what a child said they do (quest.py) ----
+import quest as quest_module  # noqa: E402
+
+_quest_ear = quest_module.Ear(engine=lambda: str(settings.get("voice_engine_url") or ""),
+                              model=lambda: str(settings.get("cryptid_model") or ""))
+
+
+def _quest_who(who: Any) -> Optional[str]:
+    """A player's name as the quest keeps it ('' for a young assistant), or None when it is nobody here."""
+    name = str(who or "")[:40]
+    if not name or name.lower() == "guest":
+        return ""
+    return name if name in FAMILY else None
+
+
+@app.get("/api/quest/save")
+def api_quest_save(who: str = "") -> Dict[str, Any]:
+    """A player's agent ('' = a young assistant): {"save": the agent, or null}."""
+    name = _quest_who(who)
+    return {"save": _db.quest_load(name) if name is not None else None}
+
+
+@app.post("/api/quest/save")
+async def api_quest_keep(request: Request) -> Dict[str, Any]:
+    """Keep a player's agent: {"ok": true, "at": when}. Sent after every step of the game."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    if not isinstance(body, dict):
+        return {"error": "bad request"}
+    name = _quest_who(body.get("who"))
+    save = quest_module.kept_save(body.get("save"))
+    if name is None or save is None:
+        return {"error": "bad request"}
+    return {"ok": True, "at": _db.quest_keep(name, save)}
+
+
+@app.get("/api/quest/agents")
+def api_quest_agents() -> Dict[str, Any]:
+    """The clubhouse wall: every agent on this box, the household's players first in their own order."""
+    order = {name: i for i, name in enumerate(FAMILY)}
+    agents = [quest_module.agent_card(name, save) for name, save, _ in _db.quest_all()
+              if (name == "" or name in FAMILY) and isinstance(save.get("hero"), dict)]
+    agents.sort(key=lambda a: (not a["name"], order.get(a["name"], len(order))))
+    return {"agents": agents}
+
+
+@app.post("/api/quest/hear")
+async def api_quest_hear(request: Request) -> Dict[str, Any]:
+    """What a child said their hero does, as one of the game's choices: {"pick": its id, or "",
+    "how"}. By its words first; the box's small model only when the words do not settle it. Nothing
+    said is kept."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    if not isinstance(body, dict):
+        return {"pick": "", "how": "none"}
+    return await _outside("quest", _quest_ear.hear, body.get("said"), body.get("choices"))
+
+
 @app.post("/api/doodle/keep")
 async def api_doodle_keep(request: Request) -> Dict[str, Any]:
     """A doodle that came alive, for the gallery: who drew it, what it is, and the lines it is made of."""

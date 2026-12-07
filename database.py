@@ -410,6 +410,13 @@ class Database:
                 id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, creature TEXT NOT NULL,
                 friend TEXT NOT NULL DEFAULT '', found REAL NOT NULL, case_json TEXT NOT NULL, at REAL NOT NULL)""")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_cryptid_found ON cryptid_cases(name, found)")
+            # Cryptid Quest (quest.py): each player's field agent, as the page last sent it ('' = a young
+            # assistant), and the professor's friends each player has won over in it (counted with
+            # those met in Cryptid Corner's photographs).
+            conn.execute("""CREATE TABLE IF NOT EXISTS quest_saves (
+                name TEXT PRIMARY KEY, save_json TEXT NOT NULL, at REAL NOT NULL)""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS quest_friends (
+                name TEXT NOT NULL, friend TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY (name, friend))""")
             # QuizDex badges (badges.py): when each player earned each badge. `quiet`: stamped the
             # first time the player's badges were looked at, for what they had done before (not news).
             conn.execute("""CREATE TABLE IF NOT EXISTS game_badges (
@@ -2182,9 +2189,50 @@ class Database:
         return out
 
     def cryptid_met(self, who: str) -> List[str]:
-        """The friends of the professor's that one discoverer ('' = the young assistants) has met."""
+        """The friends of the professor's that one discoverer ('' = the young assistants) has met: in
+        Cryptid Corner's photographs, or won over in Cryptid Quest."""
         with self._transaction() as conn:
-            return [r[0] for r in conn.execute("SELECT DISTINCT friend FROM cryptid_cases WHERE name = ? AND friend != '' ORDER BY friend", (who,)).fetchall()]
+            return [r[0] for r in conn.execute("""SELECT friend FROM cryptid_cases WHERE name = ? AND friend != ''
+                                                  UNION SELECT friend FROM quest_friends WHERE name = ? ORDER BY friend""", (who, who)).fetchall()]
+
+    # -- Cryptid Quest (quest.py) --------------------------------------------------------
+
+    def quest_keep(self, name: str, save: Dict[str, Any]) -> float:
+        """Keep a player's agent (as quest.kept_save made it), and note the friends it has won over."""
+        now = time.time()
+        with self._transaction() as conn:
+            conn.execute("INSERT INTO quest_saves (name, save_json, at) VALUES (?, ?, ?) "
+                         "ON CONFLICT(name) DO UPDATE SET save_json = excluded.save_json, at = excluded.at",
+                         (name, json.dumps(save, separators=(",", ":")), now))
+            for friend in save.get("friends") or []:
+                conn.execute("INSERT OR IGNORE INTO quest_friends (name, friend, at) VALUES (?, ?, ?)", (name, friend, now))
+        return now
+
+    def quest_load(self, name: str) -> Optional[Dict[str, Any]]:
+        """A player's agent, or None."""
+        with self._transaction() as conn:
+            row = conn.execute("SELECT save_json FROM quest_saves WHERE name = ?", (name,)).fetchone()
+        if not row:
+            return None
+        try:
+            save = json.loads(row["save_json"])
+        except ValueError:
+            return None
+        return save if isinstance(save, dict) else None
+
+    def quest_all(self) -> List[Tuple[str, Dict[str, Any], float]]:
+        """Every agent: (player, agent, when it was last kept), the most recently kept first."""
+        out = []
+        with self._transaction() as conn:
+            rows = conn.execute("SELECT name, save_json, at FROM quest_saves ORDER BY at DESC").fetchall()
+        for r in rows:
+            try:
+                save = json.loads(r["save_json"])
+            except ValueError:
+                continue
+            if isinstance(save, dict):
+                out.append((r["name"], save, r["at"]))
+        return out
 
     def cryptid_counts(self) -> Dict[str, Dict[str, int]]:
         """For each discoverer: how many case files, and how many different friends of the professor
@@ -2210,7 +2258,8 @@ class Database:
                     "bridges": how_many("SELECT COUNT(*) FROM bridge_fame WHERE name = ? AND loads > 0"),
                     "wx_wins": how_many("SELECT COUNT(*) FROM wx_guesses WHERE name = ? AND won = 1"),
                     "cryptid_cases": how_many("SELECT COUNT(*) FROM cryptid_cases WHERE name = ?"),
-                    "cryptid_friends": how_many("SELECT COUNT(DISTINCT friend) FROM cryptid_cases WHERE name = ? AND friend != ''")}
+                    "cryptid_friends": int(conn.execute("""SELECT COUNT(*) FROM (SELECT friend FROM cryptid_cases WHERE name = ? AND friend != ''
+                                                             UNION SELECT friend FROM quest_friends WHERE name = ?)""", (name, name)).fetchone()[0] or 0)}
         return plays, kept
 
     def game_badges_earned(self, name: str) -> Dict[str, Dict[str, Any]]:

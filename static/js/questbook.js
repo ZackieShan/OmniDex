@@ -1,3 +1,396 @@
-/* Cryptid Quest: the chapters: what happens where, what is said and found. Filled in on its own line of work. */
+/* Cryptid Quest: the chapters (what happens where, what is said, found and won), and the things an agent
+ * can own (hats, the backpack's things). The expedition itself (quest.js) plays whatever is written here,
+ * so a new chapter is mostly a new entry in CHAPTERS.
+ *
+ * Everything the professor says is a whole sentence or two (the recorded voice is at its best with
+ * sentences), at most 220 characters, kind and silly. {name} is the agent's name. */
 'use strict';
 window.QuestMinis = window.QuestMinis || {};
+
+const QuestBook = (function () {
+  // ---- the professor's lines; where there are several, he never says the same one twice running ----
+  const SAYS = {
+    hello: [
+      "Ah, a visitor! I am Professor Sasquatch. No relation. The Cryptid Society is looking for a brave new field agent. Could it be you?",
+      "Good heavens, a new face! I am Professor Sasquatch. No relation. Fancy joining the Cryptid Society as a field agent?",
+    ],
+    back: [
+      "Welcome back, Agent {name}! The case is waiting for you.",
+      "Agent {name}! Perfect timing. Shall we carry on?",
+      "Ah, {name}, my favourite field agent. Where were we?",
+      "Good to see you again, Agent {name}. Adventure awaits!",
+    ],
+    done: [
+      "Agent {name}! The case is closed, but a field agent's work is never done.",
+      "Ah, {name}, our finest detective. Fancy solving it all over again?",
+    ],
+    draw: ["Every field agent needs a portrait for the Society's wall. Draw your hero! It can be you, or anyone you like."],
+    drawn: ["Marvellous! A true explorer if ever I saw one.", "Now that is a face the Society can trust.", "Magnificent. I shall hang it in the clubhouse at once."],
+    empty: "The page is empty, Agent! Draw your hero first.",
+    name: ["And what shall we call you, Agent?"],
+    moreNames: ["How about one of these?", "More names, fresh from the Society's big book.", "Let me think. Perhaps one of these?"],
+    named: ["Agent {name}. It has a lovely ring to it.", "{name}! Write it in the big book at once.", "{name}. A name for the history books."],
+    hat: ["No explorer goes anywhere without a proper hat. Pick one!"],
+    hatOn: ["Very dashing.", "Oh, that suits you.", "Now you look like a real field agent."],
+    kit: ["Here is your field kit: a magnifying glass, a notebook for clues, and a torch for dark places."],
+    listening: "I am listening.",
+    heardName: "Did you say {name}?",
+    heardNone: "I did not quite catch that. Try again, a little louder.",
+    nameNo: "Hmm, that one is not in the Society's big book. Try another.",
+    micOff: "My ears are not working on this screen. Pick one instead.",
+    ownNo: "Hmm, the big book will not take that one. Try another.",
+    map: ["Where to next, Agent?", "Tap where you want to go.", "The map awaits, Agent."],
+    mapFirst: "This is the Society's map. Tap the forest to set off.",
+    mapNext: { forest: "Tap the forest to set off.", lake: "The lake is next. Tap it!", fair: "On to the fair. Tap it!", treehouse: "Back to the clubhouse! Everybody is waiting." },
+    mapDone: "Every place on the map, visited. What an explorer!",
+    locked: "Not yet, Agent. One adventure at a time.",
+    visit: "{friend} waves at you. You are old friends now.",
+    roll: ["Roll the dice of destiny! Tap it!", "Every explorer needs a little luck. Tap the dice!", "Feeling lucky? Tap the dice!"],
+    clue: ["Into the notebook it goes!", "A clue! Write that down, Agent.", "Interesting. Very interesting."],
+    joins: "{friend} has joined your expedition!",
+    levelUp: ["Agent level {n}! The Society is terribly proud of you.", "Level {n}! Your hat is practically glowing with pride."],
+    newHat: "And you have earned a new hat: {hat}!",
+    backpack: "Your backpack. Tap anything to hear what it is.",
+    notebook: "Your notebook. Tap a clue to hear it again.",
+    clubhouse: "The clubhouse wall: every field agent of the Society.",
+    deed: "Or tap the microphone, and tell me what you do.",
+    sample: "This is how I sound. Rather distinguished, I think.",
+  };
+
+  // ---- hats: drawn, so that they look the same on every screen. Each is drawn about 32 units wide, its
+  // brim at 0 and its middle at 0 (up is minus), in a drawing's own units (a drawing is 100 high). ----
+  const HATS = {
+    pith: { name: 'Explorer helmet', say: 'An explorer helmet, the proper thing for the jungle.' },
+    beanie: { name: 'Woolly beanie', say: 'A woolly beanie with a bobble. Very cosy.' },
+    tophat: { name: 'Top hat', say: 'A top hat, for a very posh explorer.' },
+    propeller: { name: 'Propeller cap', say: 'A propeller cap. It spins round and round.' },
+    wizard: { name: 'Wizard hat', say: 'A wizard hat, covered in stars.' },
+    pirate: { name: 'Pirate hat', say: 'A pirate hat. Arr!' },
+    crown: { name: 'Crown', say: 'A golden crown, fit for a king or a queen.' },
+    cowboy: { name: 'Cowboy hat', say: 'A cowboy hat, for riding the range.' },
+    viking: { name: 'Viking helmet', say: 'A viking helmet with two big horns.' },
+    chef: { name: "Chef's hat", say: "A chef's hat, for baking muffins." },
+    party: { name: 'Party hat', say: 'A party hat. Every day is a party!' },
+    deerstalker: { name: "Detective's cap", say: "A detective's cap, for an agent who has solved a case." },
+  };
+  const STARTER_HATS = ['pith', 'beanie', 'tophat'];
+  const LEVEL_HATS = ['propeller', 'wizard', 'pirate', 'crown', 'cowboy', 'viking', 'chef', 'party'];      // one at each level from 2
+
+  function drawHat(c, id, t) {
+    const T = Number(t) || 0;
+    const ell = (x, y, rx, ry, fill) => { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fillStyle = fill; c.fill(); };
+    const shape = (pts, fill, stroke) => {
+      c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+      c.closePath(); c.fillStyle = fill; c.fill();
+      if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1.2; c.stroke(); }
+    };
+    const dome = (w, h, fill) => { c.beginPath(); c.moveTo(-w, 0); c.bezierCurveTo(-w, -h, w, -h, w, 0); c.closePath(); c.fillStyle = fill; c.fill(); };
+    c.save();
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    switch (id) {
+      case 'pith':
+        ell(0, 0, 19, 4.5, '#c9a86a');
+        dome(13, 22, '#e2c27f');
+        c.fillStyle = '#7a5a2a'; c.fillRect(-13, -4, 26, 3);
+        ell(0, -16, 2.2, 1.5, '#c9a86a');
+        break;
+      case 'beanie':
+        dome(14, 26, '#e8505b');
+        c.fillStyle = '#f7c948'; c.fillRect(-15, -5, 30, 6);
+        ell(0, -20, 5, 5, '#fff3d6');
+        break;
+      case 'tophat':
+        ell(0, 0, 18, 4, '#22252b');
+        c.fillStyle = '#2c3038'; c.fillRect(-11, -24, 22, 24);
+        c.fillStyle = '#b23a48'; c.fillRect(-11, -7, 22, 4);
+        ell(0, -24, 11, 2.6, '#3a3f49');
+        break;
+      case 'propeller': {
+        dome(14, 24, '#4dabf7');
+        c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -17); c.strokeStyle = '#f7c948'; c.lineWidth = 3; c.stroke();
+        ell(-14, 1, 6, 2, '#f03e3e');
+        c.fillStyle = '#333'; c.fillRect(-1, -24, 2, 7);
+        ell(0, -24, 12 * Math.abs(Math.cos(T * 14)) + 1.5, 2, '#f7c948');
+        break;
+      }
+      case 'wizard':
+        ell(0, 0, 18, 4, '#5f3dc4');
+        shape([[-12, 0], [3, -34], [12, 0]], '#7048e8');
+        c.fillStyle = '#ffe066';
+        [[-3, -8], [4, -17], [-5, -15]].forEach(([x, y]) => { c.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 1.2 : 3, a = -Math.PI / 2 + i * Math.PI / 5; c.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); } c.closePath(); c.fill(); });
+        break;
+      case 'pirate':
+        c.beginPath(); c.moveTo(-21, 0); c.quadraticCurveTo(-14, -22, 0, -23); c.quadraticCurveTo(14, -22, 21, 0); c.quadraticCurveTo(0, -7, -21, 0);
+        c.fillStyle = '#212529'; c.fill();
+        ell(0, -11, 3.4, 3, '#f8f9fa');
+        c.strokeStyle = '#f8f9fa'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-5, -5); c.lineTo(5, -9); c.moveTo(-5, -9); c.lineTo(5, -5); c.stroke();
+        break;
+      case 'crown':
+        shape([[-14, 0], [-14, -16], [-7, -8], [0, -19], [7, -8], [14, -16], [14, 0]], '#fcc419', '#e67700');
+        ell(0, -6, 2.4, 2.4, '#e03131'); ell(-8, -5, 1.8, 1.8, '#1c7ed6'); ell(8, -5, 1.8, 1.8, '#2f9e44');
+        break;
+      case 'cowboy':
+        c.beginPath(); c.moveTo(-23, -3); c.quadraticCurveTo(0, 7, 23, -3); c.quadraticCurveTo(18, 4, 0, 4); c.quadraticCurveTo(-18, 4, -23, -3);
+        c.fillStyle = '#8d5a2b'; c.fill();
+        c.beginPath(); c.moveTo(-11, 0); c.bezierCurveTo(-13, -22, -3, -17, 0, -15); c.bezierCurveTo(3, -17, 13, -22, 11, 0); c.closePath(); c.fillStyle = '#a5672f'; c.fill();
+        c.fillStyle = '#5c3a1a'; c.fillRect(-11, -5, 22, 3);
+        break;
+      case 'viking':
+        shape([[-13, -9], [-25, -24], [-21, -11]], '#fff4e6', '#c9a86a');
+        shape([[13, -9], [25, -24], [21, -11]], '#fff4e6', '#c9a86a');
+        dome(14, 24, '#adb5bd');
+        c.fillStyle = '#868e96'; c.fillRect(-15, -4, 30, 4); c.fillRect(-1.5, -18, 3, 14);
+        break;
+      case 'chef':
+        ell(-7, -15, 8, 8, '#ffffff'); ell(7, -15, 8, 8, '#ffffff'); ell(0, -20, 9, 8, '#ffffff');
+        c.fillStyle = '#f8f9fa'; c.fillRect(-11, -10, 22, 10);
+        c.strokeStyle = '#ced4da'; c.lineWidth = 1; c.strokeRect(-11, -10, 22, 10);
+        break;
+      case 'party':
+        shape([[-11, 0], [0, -30], [11, 0]], '#f783ac');
+        c.strokeStyle = '#ffe066'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-7, -9); c.lineTo(6, -13); c.moveTo(-4, -19); c.lineTo(4, -21); c.stroke();
+        ell(0, -31, 3.4, 3.4, '#ffd43b');
+        break;
+      case 'deerstalker':
+        dome(15, 25, '#a17a4d');
+        c.strokeStyle = '#6e4f2c'; c.lineWidth = 1.1;
+        for (let x = -11; x <= 11; x += 4) { c.beginPath(); c.moveTo(x, -1); c.lineTo(x + 2, -15); c.stroke(); }
+        shape([[-15, -1], [-23, 3], [-13, 3]], '#8a6640'); shape([[15, -1], [23, 3], [13, 3]], '#8a6640');
+        c.fillStyle = '#6e4f2c'; c.fillRect(-1, -22, 2, 4);
+        break;
+      default:
+        break;
+    }
+    c.restore();
+  }
+
+  // ---- the backpack's things ----
+  const ITEMS = {
+    glass: { icon: '🔍', name: 'Magnifying glass', say: 'A magnifying glass, for looking at tiny things very closely.' },
+    notebook: { icon: '📓', name: 'Field notebook', say: 'Your field notebook. Every clue you find is written in here.' },
+    torch: { icon: '🔦', name: 'Torch', say: 'A torch, for dark places. Mothman likes it rather too much.' },
+    biscuit: { icon: '🍪', name: 'Biscuit', say: 'A very good biscuit. Friends love a biscuit.' },
+    acorn: { icon: '🌰', name: 'Shiny acorn', say: 'A shiny acorn. A squirrel would swap a lot for this.' },
+    star: { icon: '⭐', name: 'Gold star', say: 'A gold star sticker, for being brilliant.' },
+    sock: { icon: '🧦', name: 'Odd sock', say: 'An odd sock. Whose is it? Nobody knows. Possibly RoboDad.' },
+    compass: { icon: '🧭', name: 'Compass', say: 'A compass. It always knows which way is north.' },
+    footprint: { icon: '👣', name: "Bigfoot's footprint", say: "A plaster cast of Bigfoot's footprint. It is enormous." },
+    shell: { icon: '🐚', name: "Nessie's shell", say: 'A shell from the bottom of the lake, from Nessie herself.' },
+    glowbadge: { icon: '🌟', name: "Mothman's badge", say: 'A glow in the dark badge from Mothman. It shines at night.' },
+    muffin: { icon: '🧁', name: 'Blueberry muffin', say: "One of the professor's blueberry muffins, for closing the case." },
+  };
+  const STARTER_ITEMS = ['glass', 'notebook', 'torch'];
+
+  // ---- a roll of the dice on the way somewhere: a little luck, never a loss ----
+  // [lowest roll, highest roll, what happens]. `item` gives a thing, `hat` a hat not owned yet, `xp` some experience.
+  const LUCK = [
+    [1, 4, { say: "Splash! A puddle. Your boots are soggy, but a brave agent marches on.", xp: 2, icon: '💦' }],
+    [5, 8, { say: "You find a biscuit in your pocket. Lovely!", item: 'biscuit', xp: 3, icon: '🍪' }],
+    [9, 11, { say: "A friendly squirrel shows you a shortcut.", xp: 5, icon: '🐿️' }],
+    [12, 14, { say: "Something shiny under a leaf! A shiny acorn.", item: 'acorn', xp: 5, icon: '🌰' }],
+    [15, 16, { say: "You find an odd sock on a branch. How mysterious.", item: 'sock', xp: 6, icon: '🧦' }],
+    [17, 18, { say: "A compass, dropped by some other explorer. Finders keepers!", item: 'compass', xp: 8, icon: '🧭' }],
+    [19, 19, { say: "A gold star sticker, just lying there. Brilliant!", item: 'star', xp: 10, icon: '⭐' }],
+    [20, 99, { say: "A perfect roll! A brand new hat blows by on the wind. It is yours!", hat: true, xp: 12, icon: '🎉' }],
+  ];
+  const luckFor = roll => (LUCK.find(([lo, hi]) => roll >= lo && roll <= hi) || LUCK[0])[2];
+
+  // ---- names for an agent: four at a time, made at random ----
+  const NAMES = {
+    title: ['Agent', 'Captain', 'Explorer', 'Ranger', 'Scout', 'Detective', 'Doctor', 'Admiral', 'Commander', 'Inspector'],
+    first: ['Pip', 'Sprout', 'Biscuit', 'Pickle', 'Noodle', 'Wiggles', 'Sparks', 'Puddle', 'Moonbeam', 'Twig', 'Pebble', 'Bumble',
+      'Zigzag', 'Comet', 'Skipper', 'Waffles', 'Tumble', 'Jellybean', 'Nugget', 'Sprinkles', 'Zoom', 'Toffee', 'Gizmo', 'Fizz'],
+    surname: ['Muddyboots', 'Fuzzlebottom', 'Quickfoot', 'Starwhistle', 'Thistlewhistle', 'Puddlejump', 'Bramblesworth', 'Wobbleton',
+      'Snickerdoodle', 'Moonwhistle', 'Tumbleweed', 'Fizzwick', 'Pocketwatch', 'Bigboots', 'Sparkletoes', 'Hopscotch'],
+  };
+  function nameIdeas(rng) {
+    const R = typeof rng === 'function' ? rng : Math.random;
+    const p = list => list[Math.floor(R() * list.length)];
+    const ways = [
+      () => `${p(NAMES.title)} ${p(NAMES.first)}`,
+      () => `${p(NAMES.title)} ${p(NAMES.surname)}`,
+      () => `${p(NAMES.first)} ${p(NAMES.surname)}`,
+      () => `${p(NAMES.title)} ${p(NAMES.first)} ${p(NAMES.surname)}`,
+    ];
+    const out = [];
+    for (let i = 0; out.length < 4 && i < 40; i++) {
+      const name = ways[i % ways.length]();
+      if (name.length <= 30 && !out.includes(name)) out.push(name);
+    }
+    return out;
+  }
+
+  // ---- an agent's level, from experience: level 2 at 25, 3 at 75, 4 at 150, 5 at 250... ----
+  const xpFor = n => (n <= 1 ? 0 : 25 * (n - 1) * n / 2);
+  const levelAt = xp => { let n = 1; while (n < 99 && xpFor(n + 1) <= (Number(xp) || 0)) n += 1; return n; };
+  // what is worth experience
+  const XP = { first: 20, helped: 10, meet: 25, favourite: 10, clue: 5, solved: 50, solvedLater: 25 };
+
+  // ---- meeting a friend: what an agent can do, and how each friend takes it (kindness always works) ----
+  const DEEDS = {
+    wave: { icon: '👋', label: 'Wave hello', words: ['wave', 'waving', 'waved', 'hello', 'hi', 'hiya', 'hey', 'greet'] },
+    bow: { icon: '🙇', label: 'Bow politely', words: ['bow', 'bowing', 'bowed', 'curtsy', 'curtsey', 'polite', 'politely'] },
+    sing: { icon: '🎵', label: 'Sing a song', words: ['sing', 'singing', 'sang', 'song', 'songs', 'music', 'hum', 'humming', 'tune'] },
+    snack: { icon: '🍪', label: 'Share a biscuit', words: ['biscuit', 'biscuits', 'cookie', 'cookies', 'snack', 'snacks', 'food', 'feed', 'share', 'give', 'treat', 'eat'] },
+    dance: { icon: '💃', label: 'Do a dance', words: ['dance', 'dancing', 'danced', 'boogie', 'wiggle', 'spin', 'twirl', 'jig'] },
+    joke: { icon: '😄', label: 'Tell a joke', words: ['joke', 'jokes', 'funny', 'laugh', 'silly', 'tickle'] },
+  };
+
+  // ---- the friends' own voices: this screen's voice, higher or lower (the professor has the recorded one) ----
+  const VOICES = {
+    bigfoot: { pitch: 0.5, rate: 0.82 },
+    nessie: { pitch: 1.55, rate: 0.98 },
+    mothman: { pitch: 1.25, rate: 0.9 },
+    robodad: { pitch: 0.2, rate: 1.05 },
+  };
+
+  // ---- Chapter 1 ----
+  const C1 = {
+    id: 'c1', n: 1, title: 'The Case of the Missing Muffins',
+    suspects: ['bigfoot', 'nessie', 'mothman', 'robodad'],
+    home: 'treehouse',
+    order: ['forest', 'lake', 'fair'],          // the adventures, one after the other; then everybody back at the clubhouse
+    stops: {
+      treehouse: { name: 'The Clubhouse', icon: '🏡', place: 'treehouse', when: 'afternoon', x: 300, y: 548 },
+      forest: { name: "Bigfoot's Forest", icon: '🌲', place: 'forest', when: 'afternoon', x: 128, y: 366, friend: 'bigfoot', token: 'footprint' },
+      lake: { name: 'The Misty Lake', icon: '🌊', place: 'lake', when: 'sunrise', x: 300, y: 160, friend: 'nessie', token: 'shell' },
+      fair: { name: 'The Night Fair', icon: '🎡', place: 'fair', when: 'bedtime', x: 472, y: 366, friend: 'mothman', token: 'glowbadge' },
+    },
+    prologue: {
+      first: "Now then, Agent {name}. Welcome to the clubhouse, the Society's very own treehouse.",
+      again: "Oh, crumbs! Not again! Somebody has eaten my muffins AGAIN!",
+      brief: [
+        "Oh, crumbs! And I mean actual crumbs! Somebody has eaten my blueberry muffins. A whole plate of them!",
+        "Last night, three friends of mine were about: Bigfoot in the forest, Nessie at the lake, and Mothman at the fair.",
+        "Your mission: find them, make friends, and ask each one what they saw. A good detective listens.",
+        "And keep an eye out for RoboDad. He thinks he is the greatest explorer in the world. He is not.",
+      ],
+      look: "But first, out with your magnifying glass. Look closely at the muffin plate.",
+      off: "I shall be right here, on the walkie-talkie. Off you go, Agent! Over.",
+    },
+    quests: {
+      forest: {
+        arrive: "The forest! Tall trees, soft moss, and somewhere, a very shy Bigfoot. Over.",
+        steps: [
+          { id: 'read', mini: 'read', subject: 'letters', data: { sign: 'forest' },
+            before: "The path splits here, Agent. Read the signposts to find the way to the creek.",
+            after: "Well read! The creek is just ahead." },
+          { id: 'bridge', mini: 'bridge', subject: 'science', data: { walker: 'bigfoot' },
+            before: "Oh dear. The bridge over the creek has washed away, and Bigfoot lives on the other side. Can you build a new one? He is rather heavy.",
+            after: "It holds! What a magnificent bridge." },
+        ],
+        meet: {
+          peek: "Look, behind that tree! Bigfoot is peeking at you. He is terribly shy. How will you say hello?",
+          favourite: 'bow',
+          deeds: {
+            wave: ["You give Bigfoot a friendly wave.", "Hello, small explorer. You found me."],
+            bow: ["You bow politely. Bigfoot bows back, so low that he topples over into the moss!", "Oof! Nobody has ever bowed to me before. I like you."],
+            sing: ["You sing a little song. Bigfoot hums along. He only knows one song, and it is mostly grunts.", "That was beautiful. I may cry."],
+            snack: ["You share a biscuit. Bigfoot nibbles it very politely.", "Delicious. Do you have forty more?"],
+            dance: ["You do a dance. Bigfoot joins in, and the ground shakes. The birds fly off in a fluster.", "I am a wonderful dancer. Everybody says so."],
+            joke: ["You tell a joke. Bigfoot giggles a big, booming giggle.", "Why are my photos always blurry? Because I never sit still!"],
+            other: ["Bigfoot tilts his big hairy head. He is not sure what that was, but he smiles anyway.", "You are a funny one. I like you."],
+          },
+          again: "You two have met before, in one of your photographs! Bigfoot remembers you.",
+          tell: "Bigfoot says he saw something last night, near the clubhouse.",
+          token: "Bigfoot gives you a plaster cast of his footprint. It is enormous.",
+          bye: "Bigfoot will meet you at the clubhouse later. Back to the map, Agent!",
+        },
+      },
+      lake: {
+        arrive: "The lake. Still water, misty hills, and a very famous friend of mine somewhere underneath. Over.",
+        steps: [
+          { id: 'count', mini: 'count', subject: 'numbers', data: { things: 'bubbles' },
+            before: "Nessie is hiding under the water. Count the bubbles to find where she is!",
+            after: "There she is! Well, there her bubbles are." },
+          { id: 'rescue', mini: 'rescue', subject: 'world', data: { problem: 'hat' },
+            before: "Oh no! Nessie's best hat has floated out to the middle of the lake. Draw something to fetch it!",
+            after: "The hat is back! Nessie is overjoyed." },
+        ],
+        meet: {
+          peek: "Nessie rises out of the water, wearing her hat at a jaunty angle. How will you greet her?",
+          favourite: 'sing',
+          deeds: {
+            wave: ["You wave hello. Nessie waves back with her flipper, and splashes you a little.", "Oops! Sorry about the splash, darling."],
+            bow: ["You bow politely. Nessie dips her long neck in a graceful bow.", "Charmed, I am sure."],
+            sing: ["You sing a song. Nessie sings along in a voice like a foghorn, and every duck on the lake joins in!", "Oh, I do love a sing-song!"],
+            snack: ["You share a biscuit. Nessie gobbles it in one gulp.", "Lovely. Do you have any fish-flavoured ones?"],
+            dance: ["You do a dance. Nessie spins round and round in the water until she is quite dizzy.", "Whee! The whole lake is spinning!"],
+            joke: ["You tell a joke. Nessie laughs so hard she makes waves. Actual waves.", "Stop, stop! My neck hurts from laughing!"],
+            other: ["Nessie blinks her big eyes. She does not quite understand, but she smiles anyway.", "How very interesting, darling."],
+          },
+          again: "You two have met before, in one of your photographs! Nessie remembers you.",
+          tell: "Nessie says she saw something last night, from the middle of the lake.",
+          token: "Nessie gives you a shell from the bottom of the lake.",
+          bye: "Nessie will swim along to the clubhouse later. Back to the map, Agent!",
+        },
+      },
+      fair: {
+        arrive: "The fair, at night. But all the lights are off, and the big wheel is dark. How gloomy. Over.",
+        steps: [
+          { id: 'science', mini: 'science', subject: 'science', data: { topic: 'light' },
+            before: "Mothman loves lights more than anything. Let us learn a little about light first.",
+            after: "Bright work, Agent!" },
+          { id: 'circuit', mini: 'circuit', subject: 'science', data: { lights: 'fair' },
+            before: "The fair's lights need fixing. Finish the circuit and switch them back on!",
+            after: "Let there be light! Look at it all sparkle." },
+        ],
+        meet: {
+          peek: "Something flutters down from the big wheel. Two glowing red eyes. It is Mothman! How will you say hello?",
+          favourite: 'dance',
+          deeds: {
+            wave: ["You wave hello. Mothman waves both wings at once and nearly takes off by accident.", "Hello! Sorry. Wings."],
+            bow: ["You bow politely. Mothman bows too, and his feelers wobble about.", "What lovely manners you have."],
+            sing: ["You sing a song. Mothman hums a soft, buzzy tune, like a very polite fridge.", "Hmm hmm hmm. I know all the words. They are all hmm."],
+            snack: ["You share a biscuit. Mothman nibbles the edge, then nibbles your sleeve, then says sorry.", "Sorry. Sleeves are tasty."],
+            dance: ["You do a dance. Mothman dances in the twinkling lights, round and round the big wheel. What a show!", "Dancing in the lights is my favourite thing in the whole world!"],
+            joke: ["You tell a joke. Mothman chuckles.", "What did the moth say to the lamp? You light up my life!"],
+            other: ["Mothman's red eyes blink slowly. He is not sure what that was, but he smiles anyway.", "How mysterious. I like mysterious."],
+          },
+          again: "You two have met before, in one of your photographs! Mothman remembers you.",
+          tell: "Mothman says he saw something last night, from up on the big wheel.",
+          token: "Mothman gives you a badge that glows in the dark.",
+          bye: "Mothman will flutter over to the clubhouse later. Back to the map, Agent!",
+        },
+      },
+    },
+    // RoboDad turns up on the way to the fair, boasts, and lets his clue slip
+    robodad: {
+      leg: 'fair',
+      lines: [
+        "Beep boop! It is I, RoboDad, the greatest explorer of all time!",
+        "I have already solved the case. The muffin thief was a sandwich. Case closed. Beep.",
+      ],
+      prof: "A sandwich did not eat my muffins, RoboDad.",
+      slip: "Fine. Then I shall tell you what my sensors saw. But only because I am generous.",
+      bye: "Farewell! I must go and be magnificent somewhere else. Beep!",
+    },
+    finale: {
+      arrive: "Splendid work, Agent {name}! Three new friends, and a notebook full of clues.",
+      whistle: "Now we need everybody here. Play the Society's secret whistle to call them!",
+      whistleDone: "Here they all come! And look who has invited himself. RoboDad, of course.",
+      think: "Now, Agent. Look at your clues. Think carefully. Who ate my muffins?",
+      solved: "Case closed! Agent {name}, you are a true detective.",
+      reward: "For solving the case, the Society gives you a proper detective's cap!",
+      party: "And look! I baked a fresh batch. Muffins for everybody! Even RoboDad, who cannot eat them.",
+      tease: "But what is that strange glow over the mountains? A mystery for another day. Chapter two is coming soon!",
+    },
+    end: { hat: 'deerstalker', item: 'muffin' },
+  };
+
+  /** The challenges of a chapter, in order: each with its stop and its key in the save ('c1-forest-read'). */
+  function challengesOf(ch) {
+    const out = [];
+    ch.order.forEach(stop => (ch.quests[stop].steps || []).forEach(step => out.push(Object.assign({ stop, key: `${ch.id}-${stop}-${step.id}` }, step))));
+    out.push({ stop: ch.home, key: `${ch.id}-finale-whistle`, id: 'whistle', mini: 'tune', subject: 'world', data: { tune: 'whistle' } });
+    out.push({ stop: ch.home, key: `${ch.id}-finale-accuse`, id: 'accuse', mini: 'whodunit', subject: 'letters' });
+    return out;
+  }
+
+  return {
+    SAYS, HATS, STARTER_HATS, LEVEL_HATS, drawHat, ITEMS, STARTER_ITEMS, LUCK, luckFor, NAMES, nameIdeas, levelAt, xpFor, XP, DEEDS, VOICES,
+    CHAPTERS: { 1: C1 }, LAST: 1, challengesOf,
+  };
+})();
+if (typeof window !== 'undefined') window.QuestBook = QuestBook;

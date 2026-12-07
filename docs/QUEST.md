@@ -1,0 +1,94 @@
+# Cryptid Quest
+
+A role-playing game on the wall, in Professor Sasquatch's world (Cryptid Corner's professor, no
+relation, and his friends). The child becomes a junior field agent of the Cryptid Society: they draw
+their own hero and name it, pick a hat, and go on an expedition across a map, winning over the
+professor's friends with kindness and solving a case with the clues they find. Every challenge on the
+way is one of the house's other games in miniature, at that child's own level, so the game is a learning
+game: its stars are game time where learning games come first.
+
+One player at a time, each with their own agent kept on the box, so an adventure stops at any moment
+and goes on another day, on this tablet or another.
+
+## Chapter 1: The Case of the Missing Muffins
+
+Somebody has eaten the professor's blueberry muffins at the clubhouse (the Society's treehouse).
+
+| Where | Who | Challenges | Then |
+|---|---|---|---|
+| The clubhouse | the professor | (making an agent) | the case, and its first clue |
+| Bigfoot's forest | Bigfoot | read the signposts; build a bridge he can cross | won over, a clue |
+| The misty lake | Nessie | count her bubbles; draw something to fetch her hat | won over, a clue |
+| The night fair | Mothman | a little science of light; finish the circuit | won over, a clue |
+| On the way to the fair | RoboDad | (he boasts) | a clue all the same |
+| The clubhouse | everybody | the secret whistle (a tune); who did it? | the case closed |
+
+On every path walked for the first time the agent rolls the dice of destiny (a twenty-sided die): a
+little luck (a biscuit, an acorn, a gold star, a hat on a twenty), never a loss, plus one for each friend
+along. Experience comes from challenges (more for one done at the first try), friends, clues and the
+case; every level brings a hat. Each friend gives a keepsake. The finished case brings the detective's
+cap and a muffin, and the case can be solved again (a different culprit each time).
+
+A friend is won over by whatever kindness the child picks (wave, bow, sing, share a biscuit, dance,
+tell a joke) or says out loud with the microphone; each friend has a favourite, worth a little more,
+and nothing unkind is ever needed. Friends won over here are counted with those met in Cryptid Corner's
+photographs (its cabinet's friends drawer and the badges).
+
+## How it is made
+
+| File | What |
+|---|---|
+| `static/js/quest.js` | the expedition: pages, the map, scenes, the dice, meetings, the backpack, the clubhouse wall, saves |
+| `static/js/questbook.js` | the chapters (`CHAPTERS`), what the professor says, hats, things, the dice's luck, names |
+| `static/js/questbuild.js` | challenges: a bridge (Bridge Builder's physics), a circuit (Circuit Builder's), a tune (Copy Cat) |
+| `static/js/questrescue.js` | challenge: Draw to the Rescue (a drawing judged as Doodle Bug's are) |
+| `static/js/whodunit.js` | the case (made in code, exactly one culprit) and its clue board |
+| `static/js/questlessons.js` | challenges: signposts to read, things to count, science |
+| `static/css/quest*.css` | their looks |
+| `quest.py` | an agent looked at before it is kept; what a child said, understood |
+
+A new chapter is mostly a new entry in `QuestBook.CHAPTERS`: its stops (place, time of day, friend,
+keepsake, where on the map), the order of the adventures, what is said at each step, the challenges
+(`mini`, `subject`, `data`), each friend's meeting (their reaction to every kindness, their favourite),
+RoboDad's leg, and the finale. The places are Cryptid Corner's own, painted by `Cryptid.scene`.
+
+### A challenge
+
+    QuestMinis.<kind>(host, o) -> Promise<{ done, first, tries, score }>
+
+`host` is the whole stage under the agent's header; nothing in it may scroll. `o` carries the player's
+level for the challenge's subject (`QuizDex.level`, moved by the game's own − and + in the bar), the
+professor's voice (`say`, `ahead`), the sounds, `alive()` (false once the player has left), the friend,
+the place and time, the hero's drawing, and the challenge's own `data`. A challenge always ends: after a
+few misses it helps, and one finished with help is `first: false`. A challenge that is missing or stops
+on an error is waved on by the professor ("this one is still being built"), never a dead end.
+
+### What is kept, and where
+
+- `GET /api/quest/save?who=` and `POST /api/quest/save` (`{who, save}`): each player's agent, sent
+  after every step. `quest.kept_save` keeps only what an agent is made of, every value in its bounds:
+  the drawing is checked as Doodle Bug checks one, the name as Cryptid Corner checks a creature's, the
+  case as plain short JSON. A Guest plays as a young assistant (`''`). The page also keeps a copy on the
+  screen and uses whichever is newer.
+- `GET /api/quest/agents`: the clubhouse wall (each agent's picture, name, level, friends, cases).
+- `POST /api/quest/hear` (`{said, choices}`): what a child said their hero does, as one of the game's
+  choices: by its words first; only when they do not settle it, by the box's small model
+  (`cryptid_model`, on the CPU), whose answer must be one of the choices. A word not for the game is
+  never sent to the model. Nothing said is kept.
+- Tables `quest_saves` (an agent per player) and `quest_friends` (who has won over whom).
+
+### Checks
+
+- `tests/test_quest.py` (and `tests/quest_harness.js`, which reads the page's own scripts): agents kept
+  and refused, the routes, the friends counted once across both games, what was said understood, every
+  line short enough and plain enough for the recorded voice, every friend's reaction to every kindness,
+  every hat drawn cleanly, levels, stars once a day, the dice.
+- Each part has its own tests (`tests/test_questbuild.py`, `tests/test_questrescue.py`,
+  `tests/test_questclues.py`).
+- In a browser, against the stand-in: a whole chapter played through at the wall's sizes, an agent picked
+  up again after a reload, and every page fitting without scrolling.
+
+## Later
+
+Chapter 2 is teased at the end of Chapter 1 (a strange glow over the mountains, which already shimmers
+on the map). A way for two children to play one adventure together is an idea for later.

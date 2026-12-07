@@ -1,0 +1,144 @@
+// Runs static/js/questbook.js and static/js/quest.js outside a browser and prints, as JSON, what the
+// tests look at: an agent made plain, where an agent goes next, the stars a challenge is worth, names,
+// levels, the dice, every line the professor says, the friends' reactions, the hats drawn on a
+// pretend canvas, and the map's paths. Used by tests/test_quest.py.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+Object.defineProperty(globalThis, 'window', { value: globalThis, configurable: true, writable: true });
+let registered = null;
+globalThis.QuizDex = { register: game => { registered = game; }, level: () => 8 };
+globalThis.Cryptid = { fitDrawing: d => d };               // (the game fits a drawing as Cryptid Corner does; here it is taken as it is)
+const load = file => vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'static', 'js', file), 'utf8'), { filename: file });
+load('questbook.js');
+load('quest.js');
+const B = globalThis.QuestBook, Q = globalThis.Quest;
+const out = { errors: [] };
+const bad = (what, detail) => out.errors.push(what + (detail === undefined ? '' : ': ' + JSON.stringify(detail)));
+let seed = 7;
+const rng = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+out.registered = registered ? { id: registered.id, title: registered.title, subject: registered.subject, min: registered.min, max: registered.max, steps: registered.steps, tasks: registered.tasks } : null;
+
+// ---- an agent made plain ----
+const C1 = B.CHAPTERS[1];
+out.fresh = {
+  nothing: Q.fresh(null),
+  rubbish: Q.fresh({ hero: 'me', xp: 'lots', items: [1, 'glass', 'glass', 'Bad Id', 'torch'], done: { 'c1-forest-read': 1, 'NOPE': 1, 'c1-lake-count': 0 },
+    paid: { 'c1-forest-read': '2026-12-07', 'c1-x': 'yesterday' }, part: 'forest' }),
+  kept: Q.fresh({ hero: { name: 'Agent Pip', drawing: { start: [], lines: [] }, hat: 'pith', made: 5 }, xp: 80, items: ['glass'], hats: ['pith'], friends: ['bigfoot'],
+    part: 'lake', here: 'forest', done: { 'c1-prologue': true, 'c1-forest-meet': true }, clues: ['k1', 'k2'], case: { clues: [{ id: 'k1' }] }, solved: 1, t: 9 }),
+};
+
+// ---- where an agent goes next ----
+const agent = done => Object.assign(Q.newSave(), { hero: { name: 'Agent Pip' }, part: 'forest', done });
+out.next = {
+  none: Q.nextStop(Q.newSave(), C1),
+  first: Q.nextStop(agent({}), C1),
+  second: Q.nextStop(agent({ 'c1-forest-meet': true }), C1),
+  third: Q.nextStop(agent({ 'c1-forest-meet': true, 'c1-lake-meet': true }), C1),
+  home: Q.nextStop(agent({ 'c1-forest-meet': true, 'c1-lake-meet': true, 'c1-fair-meet': true }), C1),
+  closed: Q.nextStop(Object.assign(agent({}), { part: 'done' }), C1),
+};
+
+// ---- stars ----
+const paidToday = Object.assign(Q.newSave(), { paid: { 'c1-forest-read': '2026-12-07' } });
+out.stars = {
+  well: Q.starsFor(Q.newSave(), 'c1-forest-read', { done: true, first: true, score: 100 }, '2026-12-07'),
+  helped: Q.starsFor(Q.newSave(), 'c1-forest-read', { done: true, first: false, score: 40 }, '2026-12-07'),
+  goodScore: Q.starsFor(Q.newSave(), 'c1-forest-read', { done: true, first: false, score: 70 }, '2026-12-07'),
+  again: Q.starsFor(paidToday, 'c1-forest-read', { done: true, first: true, score: 100 }, '2026-12-07'),
+  nextDay: Q.starsFor(paidToday, 'c1-forest-read', { done: true, first: true, score: 100 }, '2026-12-08'),
+  left: Q.starsFor(Q.newSave(), 'c1-forest-read', { done: false }, '2026-12-07'),
+};
+
+// ---- names ----
+out.names = [];
+for (let i = 0; i < 300; i++) out.names.push(B.nameIdeas(rng));
+
+// ---- levels ----
+out.levels = [];
+for (let xp = 0; xp <= 3000; xp += 5) out.levels.push([xp, B.levelAt(xp), B.xpFor(B.levelAt(xp)), B.xpFor(B.levelAt(xp) + 1)]);
+
+// ---- the dice ----
+out.luck = [];
+for (let roll = 1; roll <= 20; roll++) out.luck.push(Object.assign({ roll }, B.luckFor(roll)));
+
+// ---- every line the professor says, with its blanks filled ----
+const facts = { name: 'Agent Pip Wobbleton', friend: 'Bigfoot', n: 12, hat: "Detective's cap" };
+const fillIn = text => String(text).replace(/\{(\w+)\}/g, (m, k) => (k in facts ? String(facts[k]) : m));
+out.lines = [];
+const said = (where, text) => { if (typeof text === 'string') out.lines.push([where, fillIn(text)]); };
+Object.keys(B.SAYS).forEach(k => {
+  const v = B.SAYS[k];
+  if (Array.isArray(v)) v.forEach(t => said('SAYS.' + k, t));
+  else if (typeof v === 'string') said('SAYS.' + k, v);
+  else Object.keys(v).forEach(s => said('SAYS.' + k + '.' + s, v[s]));
+});
+Object.keys(B.HATS).forEach(h => said('HATS.' + h, B.HATS[h].say));
+Object.keys(B.ITEMS).forEach(i => said('ITEMS.' + i, B.ITEMS[i].say));
+B.LUCK.forEach(l => said('LUCK', l[2].say));
+const P = C1.prologue;
+[P.first, P.again, P.look, P.off].concat(P.brief).forEach(t => said('prologue', t));
+Object.keys(C1.quests).forEach(stop => {
+  const q = C1.quests[stop];
+  said(stop + '.arrive', q.arrive);
+  q.steps.forEach(s => { said(stop + '.' + s.id, s.before); said(stop + '.' + s.id, s.after); });
+  ['peek', 'again', 'tell', 'token', 'bye'].forEach(k => said(stop + '.meet.' + k, q.meet[k]));
+  Object.keys(q.meet.deeds).forEach(d => said(stop + '.deed.' + d, q.meet.deeds[d][0]));       // (the friend's own reply is said in the screen's voice)
+});
+said('robodad', C1.robodad.prof);
+Object.keys(C1.finale).forEach(k => said('finale.' + k, C1.finale[k]));
+
+// ---- meeting the friends ----
+out.meet = Object.keys(C1.quests).map(stop => {
+  const m = C1.quests[stop].meet;
+  return { stop, friend: C1.stops[stop].friend, favourite: m.favourite, deeds: Object.keys(m.deeds), pairs: Object.values(m.deeds).every(p => Array.isArray(p) && p.length === 2 && p.every(x => typeof x === 'string' && x.length > 3)) };
+});
+out.deeds = Object.keys(B.DEEDS);
+out.deedWords = Object.keys(B.DEEDS).map(k => [k, B.DEEDS[k].words]);
+
+// ---- hats on a pretend canvas ----
+function pretend(tally) {
+  const grad = { addColorStop() {} };
+  const numbers = (name, args) => args.forEach(a => { if (typeof a === 'number' && !Number.isFinite(a)) tally.bad.push([name].concat(args)); });
+  const fixed = {
+    createLinearGradient: () => grad, createRadialGradient: () => grad, measureText: s => ({ width: String(s).length * 6 }),
+    save: () => { tally.depth += 1; }, restore: () => { tally.depth -= 1; if (tally.depth < 0) tally.under = true; },
+    ellipse: (...a) => { tally.calls += 1; numbers('ellipse', a); if (!(a[2] >= 0 && a[3] >= 0)) tally.bad.push(['a negative radius'].concat(a)); },
+    arc: (...a) => { tally.calls += 1; numbers('arc', a); if (!(a[2] >= 0)) tally.bad.push(['a negative radius'].concat(a)); },
+  };
+  return new Proxy({}, {
+    get(kept, key) { if (key in fixed) return fixed[key]; if (key in kept) return kept[key]; return (...a) => { tally.calls += 1; numbers(String(key), a); }; },
+    set(kept, key, value) { kept[key] = value; return true; },
+  });
+}
+out.hats = Object.keys(B.HATS).map(h => {
+  const tally = { calls: 0, depth: 0, bad: [], under: false };
+  [0, 0.37, 2.5].forEach(t => { try { B.drawHat(pretend(tally), h, t); } catch (e) { tally.bad.push(String(e)); } });
+  return { hat: h, calls: tally.calls, depth: tally.depth, bad: tally.bad, under: tally.under };
+});
+out.hatLists = { starter: B.STARTER_HATS, level: B.LEVEL_HATS, end: C1.end.hat, items: Object.keys(B.ITEMS), starterItems: B.STARTER_ITEMS, tokens: Object.keys(C1.stops).map(s => C1.stops[s].token).filter(Boolean), endItem: C1.end.item };
+
+// ---- the challenges and the map ----
+out.challenges = B.challengesOf(C1).map(c => ({ key: c.key, mini: c.mini, subject: c.subject, stop: c.stop }));
+out.stops = Object.keys(C1.stops);
+out.order = C1.order;
+out.home = C1.home;
+const legs = [[C1.home, C1.order[0]]].concat(C1.order.slice(1).map((s, i) => [C1.order[i], s]), [[C1.order[C1.order.length - 1], C1.home]]);
+out.routes = legs.map(([a, b]) => [a, b, !!Q.routeOf(a, b), !!Q.routeOf(b, a)]);
+out.robodadLeg = C1.robodad.leg;
+out.suspects = C1.suspects;
+
+// ---- a deck never says the same line twice running ----
+const deck = Q.deckOf({ a: ['one', 'two', 'three'], b: ['only'], c: 'plain {name}' }, rng);
+out.deck = { a: Array.from({ length: 60 }, () => deck('a')), b: [deck('b'), deck('b')], c: deck('c', { name: 'Pip' }) };
+
+// ---- an agent's picture: where the hat goes ----
+const drawing = { start: [], lines: [{ color: '#fff', width: 3, pts: [[40, 30], [60, 30], [60, 70], [40, 70]] }], eyes: [[45, 40], [55, 40]], parts: [{ kind: 'leg', at: [45, 70] }] };
+out.art = Q.heroArt(drawing);
+out.artEmpty = Q.heroArt(null);
+
+process.stdout.write(JSON.stringify(out));

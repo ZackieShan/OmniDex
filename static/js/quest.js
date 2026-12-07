@@ -1,3 +1,1184 @@
-/* Cryptid Quest: the expedition: an agent of their own, the map, the friends, the backpack, the saves. Filled in on its own line of work. */
+/* Cryptid Quest: the expedition. A field agent of Professor Sasquatch's society (no relation) of the
+ * player's own drawing and naming, a map, the professor's friends to win over, challenges that are the
+ * house's other games in miniature (questbuild.js, questrescue.js, whodunit.js, questlessons.js), a
+ * backpack, hats, the dice, and a case to solve. Each player's agent is kept on the box (quest.py), so
+ * an adventure can stop at any moment and go on another day.
+ *
+ * What happens in a chapter is written in questbook.js; this file plays it. */
 'use strict';
 window.QuestMinis = window.QuestMinis || {};
+
+const Quest = (function () {
+  const Book = () => window.QuestBook;
+  const Cry = () => window.Cryptid || null;
+  const Friends = () => { try { const F = window.CryptidFriends; return F && Array.isArray(F.LIST) && F.LIST.length ? F : null; } catch (e) { return null; } };
+  const KEEP = 'quest_save:';                        // a copy of each agent on this screen too, in case the box cannot be reached
+  const VOICE = 'quiz_professor';                    // the professor's voice, the same choice as in Cryptid Corner
+  const W = 800, H = 600;                            // a scene, as it is drawn
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const clamp = (lo, hi, v) => Math.max(lo, Math.min(hi, v));
+  const esc = text => String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const fill = (line, facts) => String(line || '').replace(/\{(\w+)\}/g, (m, k) => (facts && facts[k] != null ? String(facts[k]) : m));
+  const shuffle = (list, rng) => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor((rng || Math.random)() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const dayOf = date => { const d = date || new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+  /** A deck of each of his lines: never the same one twice running, every one said before any again. */
+  function deckOf(says, rng) {
+    const decks = {}, last = {};
+    return (key, facts) => {
+      const all = says[key];
+      if (!Array.isArray(all)) return fill(all, facts);
+      if (!decks[key] || !decks[key].length) {
+        decks[key] = shuffle(all, rng);
+        if (all.length > 1 && decks[key][0] === last[key]) decks[key].push(decks[key].shift());
+      }
+      last[key] = decks[key].shift();
+      return fill(last[key], facts);
+    };
+  }
+
+  // ---- an agent, as kept ----------------------------------------------------------------------
+  function newSave() {
+    return { v: 1, hero: null, level: 1, xp: 0, items: [], hats: [], friends: [], chapter: 1, part: 'start', here: 'treehouse',
+      done: {}, paid: {}, solved: 0, case: null, clues: [], t: 0 };
+  }
+  const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+  const ids = (list, most) => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && ID.test(x)))].slice(0, most);
+  /** Whatever came back (from the box, or this screen), in the shape the game uses. */
+  function fresh(raw) {
+    const s = newSave();
+    if (!raw || typeof raw !== 'object') return s;
+    const hero = raw.hero && typeof raw.hero === 'object' ? raw.hero : null;
+    s.hero = hero && typeof hero.name === 'string' && hero.name ? { name: hero.name.slice(0, 40), drawing: hero.drawing || null, hat: ID.test(hero.hat || '') ? hero.hat : '', made: Number(hero.made) || 0 } : null;
+    s.xp = Math.max(0, Math.floor(Number(raw.xp) || 0));
+    s.level = Math.max(1, Book() ? Book().levelAt(s.xp) : 1);
+    s.items = ids(raw.items, 80); s.hats = ids(raw.hats, 60); s.friends = ids(raw.friends, 60);
+    s.chapter = clamp(1, 99, Math.floor(Number(raw.chapter) || 1));
+    s.part = ID.test(raw.part || '') ? raw.part : (s.hero ? 'prologue' : 'start');
+    s.here = ID.test(raw.here || '') ? raw.here : 'treehouse';
+    s.done = {}; Object.keys(raw.done && typeof raw.done === 'object' ? raw.done : {}).forEach(k => { if (ID.test(k) && raw.done[k]) s.done[k] = true; });
+    s.paid = {}; Object.keys(raw.paid && typeof raw.paid === 'object' ? raw.paid : {}).forEach(k => { if (ID.test(k) && /^\d{4}-\d\d-\d\d$/.test(String(raw.paid[k]))) s.paid[k] = String(raw.paid[k]); });
+    s.solved = Math.max(0, Math.floor(Number(raw.solved) || 0));
+    s.case = raw.case && typeof raw.case === 'object' && Array.isArray(raw.case.clues) ? raw.case : null;
+    s.clues = ids(raw.clues, 12);
+    s.t = Number(raw.t) || 0;
+    if (!s.hero) s.part = 'start';
+    return s;
+  }
+
+  /** Where an agent is in a chapter: the next stop whose friend is not yet won over, then the clubhouse
+   *  (the finale), then nothing (the case is closed). */
+  function nextStop(S, ch) {
+    if (!S.hero) return null;
+    if (S.part === 'done') return null;
+    for (const stop of ch.order) if (!S.done[`${ch.id}-${stop}-meet`]) return stop;
+    return ch.home;
+  }
+  /** Stars for a challenge (once a day each, as Circuit Builder pays its missions): 2 for one done well, 1 for one done with help. */
+  function starsFor(S, key, result, day) {
+    if (!result || !result.done || S.paid[key] === day) return 0;
+    return result.first || (Number(result.score) || 0) >= 67 ? 2 : 1;
+  }
+
+  // ---- an agent, drawn: the child's own drawing with a hat on top --------------------------------
+  /** The drawing made to fit (as Cryptid Corner fits one), where its head is (for the hat) and where its feet are. */
+  function heroArt(drawing) {
+    const C = Cry();
+    const fitted = C && C.fitDrawing && drawing ? C.fitDrawing(drawing) : { start: [], lines: [], eyes: [], parts: [] };
+    const pts = [];
+    (fitted.start || []).concat(fitted.lines || []).forEach(l => (l.pts || []).forEach(p => pts.push(p)));
+    (fitted.eyes || []).forEach(p => pts.push(p));
+    let bottom = 0;
+    (fitted.parts || []).forEach(p => {
+      if (p.kind !== 'arm' && p.kind !== 'leg') pts.push(p.at);
+      if (p.kind === 'leg') bottom = Math.max(bottom, p.to ? p.to[1] : p.at[1] + 17);
+    });
+    if (!pts.length) return { drawing: fitted, hat: [50, 30], size: 1, bottom: 85 };
+    const ys = pts.map(p => p[1]), top = Math.min(...ys);
+    bottom = Math.max(bottom, ...ys);
+    const near = pts.filter(p => p[1] <= top + 10);
+    const xs = near.map(p => p[0]), hx = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const wide = Math.max(...xs) - Math.min(...xs);
+    return { drawing: fitted, hat: [hx, top + 2], size: clamp(0.65, 1.25, (wide + 8) / 30), bottom };
+  }
+  const STILL = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, flip: false };
+  /** Draw an agent (heroArt) with its feet at x, y, `size` being its whole box (a drawing is 100 units of it). */
+  function paintHero(c, art, hat, x, feetY, size, t, kind) {
+    if (!art || !window.Doodle) return;
+    const k = size / 100, at = [x - size / 2, feetY - art.bottom * k, size];
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,0.55)'; c.shadowBlur = 4;
+    Doodle.paint(c, art.drawing, { at, kind, t, free: true });
+    c.restore();
+    if (!hat || !Book()) return;
+    const m = kind ? ((Doodle.MOVES && (Doodle.MOVES[kind] || Doodle.MOVES.float)) || (() => STILL))(t) : STILL;
+    c.save();
+    c.translate(at[0], at[1]);
+    c.translate((50 + (m.dx || 0)) * k, (56 + (m.dy || 0)) * k);
+    c.rotate(m.rot || 0);
+    c.scale((m.sx || 1) * (m.flip ? -1 : 1), m.sy || 1);
+    c.translate(-50 * k, -56 * k);
+    c.translate(art.hat[0] * k, art.hat[1] * k);
+    c.scale(k * art.size, k * art.size);
+    Book().drawHat(c, hat, t);
+    c.restore();
+  }
+  /** RoboDad: the board games' own player, as the clue board draws him; a plain robot until it can. */
+  function drawRobo(c, x, y, h, t) {
+    if (window.Whodunit && typeof Whodunit.drawRobo === 'function') { try { return Whodunit.drawRobo(c, x, y, h, t); } catch (e) { /* drawn plainly */ } }
+    const k = h / 100, bob = Math.sin((t || 0) * 3) * 2;
+    c.save(); c.translate(x, y + bob * k); c.scale(k, k);
+    c.fillStyle = '#9aa5b1'; c.fillRect(-22, -62, 44, 40); c.fillRect(-16, -96, 32, 30);
+    c.fillStyle = '#3b82f6'; c.beginPath(); c.arc(-7, -82, 5, 0, 7); c.arc(7, -82, 5, 0, 7); c.fill();
+    c.fillStyle = '#6b7280'; c.fillRect(-18, -22, 10, 22); c.fillRect(8, -22, 10, 22);
+    c.strokeStyle = '#6b7280'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -96); c.lineTo(0, -106); c.stroke();
+    c.fillStyle = '#ef4444'; c.beginPath(); c.arc(0, -108, 4, 0, 7); c.fill();
+    c.restore();
+    return { x: x - 22 * k, y: y - h, w: 44 * k, h };
+  }
+
+  // ---- a scene: a place, the agent, and whoever else is there, alive --------------------------
+  const WATER = { lake: 0.68, beach: 0.62, bathtub: 0.64, ship: 0.6 };
+  /** opts: { place, when, art, hat, heroMove, friend, look ('silhouette'|'portrait'), peek (0 hidden at the edge .. 1 in full view),
+   *  party: [friend ids] (everybody at once), robo (RoboDad too), dance } -> { set(opts), stop() } */
+  function sceneView(canvas, opts) {
+    const C = Cry(), F = Friends();
+    const back = document.createElement('canvas'); back.width = W; back.height = H;
+    try { if (C && C.scene) C.scene.back(back.getContext('2d'), opts.place, opts.when); } catch (e) { /* a plain background */ }
+    const c = canvas.getContext('2d');
+    const state = Object.assign({ heroMove: 'float', look: 'silhouette', peek: 1 }, opts);
+    let frame = 0, stopped = false, lastDraw = 0, peekNow = state.peek;
+    const began = performance.now();
+    const feetOf = (id, x) => {
+      const one = F ? F.byId(id) : null, how = (one && one.moves) || 'walk';
+      if (how === 'swim' && WATER[state.place]) return H * WATER[state.place];
+      if (how === 'fly') return H * 0.62;
+      if (how === 'hover') return H * 0.84;
+      return H * 0.9;
+    };
+    const tallOf = id => { const one = F ? F.byId(id) : null; return clamp(0.5, 1.5, Number(one && one.size) || 1); };
+    function frameAt(now) {
+      if (stopped || !canvas.isConnected) { stopped = true; return; }
+      frame = requestAnimationFrame(frameAt);
+      if (now - lastDraw < 30) return;               // about 30 a second is plenty
+      lastDraw = now;
+      const t = (now - began) / 1000;
+      peekNow += (state.peek - peekNow) * 0.08;
+      c.clearRect(0, 0, W, H);
+      c.drawImage(back, 0, 0);
+      if (F && Array.isArray(state.party)) {
+        const n = state.party.length;
+        state.party.forEach((id, i) => {
+          const x = W * (0.5 + 0.44 * (i + 0.5) / Math.max(1, n)), bob = state.dance ? Math.abs(Math.sin(t * 4 + i)) * 14 : 0;
+          if (id === 'robodad') drawRobo(c, x, H * 0.92 - bob, H * 0.3, t);
+          else F.draw(c, id, x, Math.min(H * 0.92, feetOf(id) + H * 0.02) - bob - (F.byId(id) && F.byId(id).moves === 'fly' ? Math.sin(t * 2 + i) * 8 : 0), H * 0.34 * tallOf(id), t, 'portrait');
+        });
+      }
+      if (F && state.friend) {
+        const x = W * (0.95 - 0.27 * peekNow), fly = F.byId(state.friend) && F.byId(state.friend).moves === 'fly';
+        const y = feetOf(state.friend) - (fly ? 10 * Math.sin(t * 1.6) : 0) - (state.dance ? Math.abs(Math.sin(t * 4)) * 16 : 0);
+        F.draw(c, state.friend, x, y, H * 0.5 * tallOf(state.friend), t, state.look);
+      }
+      if (state.robo) drawRobo(c, W * 0.74, H * 0.92, H * 0.46, t);
+      if (state.art) paintHero(c, state.art, state.hat, W * 0.26, H * 0.93, H * 0.56, t, state.dance ? 'bounce' : state.heroMove);
+      try { if (C && C.scene) C.scene.front(c, state.place, state.when, t); } catch (e) { /* nothing in front */ }
+    }
+    frame = requestAnimationFrame(frameAt);
+    return { set(o) { Object.assign(state, o); }, stop() { stopped = true; cancelAnimationFrame(frame); } };
+  }
+
+  // ---- the map: the Society's own, drawn on old paper ------------------------------------------
+  const ROUTES = {                                   // the paths between the stops, as curves (the agent walks along them)
+    'treehouse>forest': 'M300 548 C 230 540 150 470 128 366',
+    'forest>lake': 'M128 366 C 120 280 200 190 300 160',
+    'lake>fair': 'M300 160 C 400 190 470 270 472 366',
+    'fair>treehouse': 'M472 366 C 460 460 380 540 300 548',
+  };
+  function routeOf(from, to) {
+    if (ROUTES[`${from}>${to}`]) return { d: ROUTES[`${from}>${to}`], back: false };
+    if (ROUTES[`${to}>${from}`]) return { d: ROUTES[`${to}>${from}`], back: true };
+    return null;
+  }
+  function mapArt() {
+    const tree = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-3" y="0" width="6" height="12" fill="#7a5230"/><path d="M0 -30 L 16 2 L -16 2 Z" fill="#3f7d4a"/><path d="M0 -42 L 12 -14 L -12 -14 Z" fill="#4f9a5a"/></g>`;
+    const trees = [[60, 300, 1.1], [92, 330, 0.9], [170, 318, 1.0], [70, 420, 1.2], [190, 410, 0.85], [50, 360, 0.8], [200, 360, 0.7], [104, 440, 0.9]].map(t => tree(...t)).join('');
+    const hill = (x, y, w, h, snow) => `<path d="M${x - w} ${y} L ${x} ${y - h} L ${x + w} ${y} Z" fill="#b59a6a" stroke="#8b6b3e" stroke-width="2"/>${snow ? `<path d="M${x - w * 0.28} ${y - h * 0.72} L ${x} ${y - h} L ${x + w * 0.28} ${y - h * 0.72} L ${x + w * 0.1} ${y - h * 0.66} L ${x - w * 0.08} ${y - h * 0.74} Z" fill="#fffdf6"/>` : ''}`;
+    return `
+      <defs>
+        <radialGradient id="qx-paper" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#f6e7c4"/><stop offset="0.75" stop-color="#ead39f"/><stop offset="1" stop-color="#d6b779"/></radialGradient>
+        <radialGradient id="qx-glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#b8f2ff" stop-opacity="0.9"/><stop offset="1" stop-color="#b8f2ff" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect x="6" y="6" width="588" height="628" rx="22" fill="url(#qx-paper)" stroke="#8b6b3e" stroke-width="5"/>
+      <rect x="18" y="18" width="564" height="604" rx="14" fill="none" stroke="#a8875a" stroke-width="1.5" stroke-dasharray="6 5"/>
+      <g class="qx-map-glow"><circle cx="520" cy="66" r="44" fill="url(#qx-glow)"/></g>
+      ${hill(84, 128, 62, 74, true)}${hill(152, 128, 44, 50, false)}${hill(520, 128, 64, 82, true)}${hill(452, 128, 40, 46, false)}
+      <path d="M300 160 m -118 0 c 0 -58 58 -84 118 -84 c 70 0 120 30 120 82 c 0 50 -56 72 -118 70 c -64 -2 -120 -16 -120 -68 Z" fill="#7cc0e8" stroke="#3f88b8" stroke-width="3"/>
+      <path d="M240 150 q 14 -6 28 0 M300 190 q 14 -6 28 0 M330 128 q 14 -6 28 0" stroke="#e6f6ff" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M190 206 C 160 250 150 300 112 330 C 86 352 70 380 38 400" stroke="#7cc0e8" stroke-width="9" fill="none" stroke-linecap="round"/>
+      ${trees}
+      <g transform="translate(470 312)"><circle r="40" fill="none" stroke="#8b5e34" stroke-width="4"/>${[0, 1, 2, 3, 4, 5].map(i => `<line x1="0" y1="0" x2="${(40 * Math.cos(i * Math.PI / 3)).toFixed(1)}" y2="${(40 * Math.sin(i * Math.PI / 3)).toFixed(1)}" stroke="#8b5e34" stroke-width="2"/>`).join('')}<path d="M-12 48 L 0 0 L 12 48" stroke="#8b5e34" stroke-width="4" fill="none"/></g>
+      <path d="M520 420 l 22 -34 l 22 34 z" fill="#e8505b" stroke="#8b3a3a" stroke-width="2"/><path d="M414 424 l 18 -28 l 18 28 z" fill="#f7c948" stroke="#a27b1a" stroke-width="2"/>
+      <g transform="translate(300 520)"><rect x="-7" y="10" width="14" height="44" fill="#7a5230"/><circle cx="0" cy="0" r="40" fill="#4f9a5a"/><rect x="-22" y="-14" width="44" height="28" fill="#c08552" stroke="#7a5230" stroke-width="3"/><path d="M-28 -14 L 0 -34 L 28 -14 Z" fill="#b23a48"/></g>
+      ${Object.values(ROUTES).map(d => `<path d="${d}" stroke="#7a5230" stroke-width="5" fill="none" stroke-dasharray="2 12" stroke-linecap="round"/>`).join('')}
+      <g transform="translate(64 576)" opacity="0.75"><circle r="26" fill="none" stroke="#8b6b3e" stroke-width="2"/><path d="M0 -24 L 6 0 L 0 24 L -6 0 Z" fill="#8b6b3e"/><text y="-30" text-anchor="middle" font-size="16" font-weight="800" fill="#6b4f2a">N</text></g>
+      <text x="300" y="50" text-anchor="middle" font-family="Georgia, serif" font-size="30" font-weight="800" fill="#6b4f2a">The Society's Map</text>`;
+  }
+
+  // ---- the dice: a big twenty-sided one, rolled with a tap --------------------------------------
+  const dieFace = n => `<svg class="qx-die-svg" viewBox="0 0 120 120" aria-hidden="true">
+      <polygon points="60,4 110,32 110,88 60,116 10,88 10,32" fill="#7048e8" stroke="#3b1fa3" stroke-width="4"/>
+      <polygon points="60,22 96,84 24,84" fill="#845ef7" stroke="#3b1fa3" stroke-width="3"/>
+      <path d="M60 4 L60 22 M110 32 L96 84 M10 32 L24 84 M60 116 L24 84 M60 116 L96 84 M110 88 L96 84 M10 88 L24 84 M110 32 L60 22 M10 32 L60 22" stroke="#3b1fa3" stroke-width="2.5"/>
+      <text class="qx-die-n" x="60" y="72" text-anchor="middle" font-size="${n >= 10 ? 30 : 34}" font-weight="900" fill="#fff">${n}</text></svg>`;
+
+  // ---- understanding what a child said they do (the box looks: keywords first, then its model) ----
+  const Hearing = (function () { try { return (typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition)) || null; } catch (e) { return null; } })();
+
+  // =========================================================================================
+  // The game
+  // =========================================================================================
+  if (typeof QuizDex !== 'undefined' && QuizDex && QuizDex.register) QuizDex.register({
+    id: 'quest', title: 'Cryptid Quest', icon: '🧭', subject: 'letters', min: 4, max: 14, steps: [4, 6, 8, 10], tasks: true,
+    blurb: "Become a field agent of Professor Sasquatch's society. Draw your hero, explore the map, make friends and solve the case.",
+    start(ctx) {
+      const B = Book(), ch = B.CHAPTERS[1];
+      const player = ctx.player || '', who = player && player.toLowerCase() !== 'guest' ? player : '';
+      const line = deckOf(B.SAYS);
+      let S = newSave(), art = null, gone = false, page = 0, scene = null, timers = [], talkN = 0, deaf = false, sheetTool = null;
+      let metBefore = [], saving = null, saveAgain = false, levelUps = [];
+      const boost = ctx.level - clamp(4, 14, QuizDex.level ? QuizDex.level('letters') : ctx.level);
+      const levelFor = subject => clamp(3, 14, (QuizDex.level ? QuizDex.level(subject) : ctx.level) + boost);
+      const live = mine => !gone && mine === page && ctx.alive();
+      const later = (fn, ms) => { const id = setTimeout(() => { if (!gone && ctx.alive()) fn(); }, ms); timers.push(id); return id; };
+      const clear = () => {
+        page += 1;
+        timers.forEach(clearTimeout); timers = [];
+        if (scene) { scene.stop(); scene = null; }
+        if (sheetTool) { try { sheetTool.destroy(); } catch (e) { /* gone already */ } sheetTool = null; }
+        if (window.Speak) Speak.stop();
+        return page;
+      };
+      this.stop = () => { gone = true; clear(); flush(); };
+      const name = () => (S.hero ? S.hero.name : '');
+      const voiceMode = () => { try { return localStorage.getItem(VOICE) === 'british' ? 'british' : 'deep'; } catch (e) { return 'deep'; } };
+      const setVoice = mode => { try { localStorage.setItem(VOICE, mode === 'british' ? 'british' : 'deep'); } catch (e) { /* this time only */ } };
+      const voiceOf = extra => Object.assign({ lang: 'en-GB', deep: 0.84, pitch: 0.62, rate: 0.86, own: voiceMode() === 'british' }, extra || {});
+      const readTime = text => 700 + String(text || '').length * 38;
+
+      /** He says it, his mouth going while he does (and with the voice off, there is time to read it). */
+      const talk = async (text, extra) => {
+        const mine = ++talkN;
+        const bubble = ctx.stage.querySelector('.qx-talk .qg-cc-bubble span');
+        if (bubble && text) bubble.textContent = text;
+        const prof = ctx.stage.querySelector('.qx-talk .qg-cc-prof');
+        if (prof) prof.classList.add('talking');
+        const began = Date.now();
+        const ok = await Promise.resolve(ctx.say(text, voiceOf(extra)));
+        if (window.Speak && !Speak.on()) await wait(Math.max(0, readTime(text) - (Date.now() - began)));
+        if (mine === talkN) { const p = ctx.stage.querySelector('.qx-talk .qg-cc-prof'); if (p) p.classList.remove('talking'); }
+        return ok;
+      };
+      /** A friend says it, in this screen's own voice made higher or lower, in a bubble by the friend. */
+      const friendTalk = async (id, text) => {
+        const bubble = ctx.stage.querySelector('.qx-says');
+        if (bubble) { bubble.hidden = false; bubble.querySelector('span').textContent = text; }
+        const v = B.VOICES[id] || {};
+        const began = Date.now();
+        await Promise.resolve(ctx.say(text, { own: true, lang: 'en-US', pitch: v.pitch || 1, rate: v.rate || 0.95 }));
+        if (window.Speak && !Speak.on()) await wait(Math.max(0, readTime(text) - (Date.now() - began)));
+      };
+      const lines = async (list, mine) => { for (const text of list) { if (!live(mine)) return false; await talk(text); if (!live(mine)) return false; await wait(250); } return live(mine); };
+      /** Wait for one of the page's buttons: resolves with its data-go. */
+      const tapped = (root, mine) => new Promise(resolve => {
+        root.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { if (!live(mine) || b.disabled) return; ctx.pop(); resolve(b.dataset.go); }, { once: false }));
+      });
+
+      // ---- keeping the agent: on the box, and a copy on this screen ----
+      const localKey = KEEP + (who || '~');
+      const readLocal = () => { try { const s = JSON.parse(localStorage.getItem(localKey) || 'null'); return s && typeof s === 'object' ? s : null; } catch (e) { return null; } };
+      async function load() {
+        let kept = null;
+        try { const d = await (await fetch('/api/quest/save?who=' + encodeURIComponent(who))).json(); kept = d && d.save ? d.save : null; } catch (e) { kept = null; }
+        const here = readLocal();
+        if (here && (!kept || (Number(here.t) || 0) > (Number(kept.t) || 0))) kept = here;
+        return fresh(kept);
+      }
+      function flush() {
+        if (!S.hero) return;
+        try { localStorage.setItem(localKey, JSON.stringify(S)); } catch (e) { /* the box has it */ }
+        if (saving) { saveAgain = true; return; }
+        saving = fetch('/api/quest/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ who, save: S }) })
+          .catch(() => null)
+          .then(() => { saving = null; if (saveAgain) { saveAgain = false; flush(); } });
+      }
+      const keep = () => { S.t = Date.now() / 1000; flush(); };
+
+      // ---- experience, levels and stars ----
+      function gain(xp) {
+        S.xp += Math.max(0, Math.round(xp));
+        const now = B.levelAt(S.xp);
+        while (S.level < now) { S.level += 1; levelUps.push(S.level); }
+        head();
+      }
+      function pay(key, result) {
+        const day = dayOf(), stars = starsFor(S, key, result, day);
+        if (!stars) return 0;
+        S.paid[key] = day;
+        try { return ctx.earn ? ctx.earn(stars) : 0; } catch (e) { return 0; }
+      }
+      const give = item => { if (item && !S.items.includes(item)) S.items.push(item); };
+      const giveHat = hat => { if (hat && B.HATS[hat] && !S.hats.includes(hat)) { S.hats.push(hat); return true; } return false; };
+      /** A level or two came: a cheer, and a hat for each. */
+      async function celebrate(mine) {
+        while (levelUps.length && live(mine)) {
+          const n = levelUps.shift();
+          const hat = B.LEVEL_HATS[n - 2] && !S.hats.includes(B.LEVEL_HATS[n - 2]) ? B.LEVEL_HATS[n - 2] : '';
+          if (hat) giveHat(hat);
+          keep();
+          const box = overlay(`<div class="qx-card qx-level">
+              <div class="qx-level-n">⭐ Level ${n}</div>
+              ${hat ? `<canvas class="qx-hat-big" width="200" height="140"></canvas><div class="qx-level-hat">${esc(B.HATS[hat].name)}</div>` : ''}
+              <div class="qx-row">${hat ? '<button type="button" class="quiz-big" data-go="wear">🎩 Wear it</button>' : ''}<button type="button" class="${hat ? 'qg-again' : 'quiz-big'}" data-go="ok">Onward ›</button></div>
+            </div>`, 'qx-cheer');
+          if (hat) drawHatOn(box.querySelector('canvas'), hat);
+          ctx.sound(true);
+          talk(line('levelUp', { n }) + (hat ? ' ' + fill(B.SAYS.newHat, { hat: B.HATS[hat].name }) : ''));
+          const go = await tapped(box, mine);
+          if (go === 'wear' && S.hero) { S.hero.hat = hat; keep(); }
+          box.remove();
+          head();
+        }
+      }
+
+      // ---- what every page is made of ----
+      function overlay(html, cls) {
+        const box = document.createElement('div');
+        box.className = 'qx-over ' + (cls || '');
+        box.innerHTML = html;
+        (ctx.stage.querySelector('.qx') || ctx.stage).appendChild(box);
+        return box;
+      }
+      const headHtml = (nav) => `<div class="qx-head">
+          <canvas class="qx-me" width="96" height="96" aria-hidden="true"></canvas>
+          <div class="qx-who"><b>${esc(name())}</b><span><i class="qx-lv">Level ${S.level}</i><i class="qx-xp"><s></s></i></span></div>
+          ${nav ? `<button type="button" class="qx-nav" data-nav="map" aria-label="The map">🗺️</button><button type="button" class="qx-nav" data-nav="pack" aria-label="The backpack">🎒</button>` : ''}
+        </div>`;
+      const talkHtml = (text, small) => `<div class="qx-talk ${small ? 'small' : ''}">${Cry() ? Cry().professor(small ? 'tiny' : 'small') : ''}<span class="qx-radio" aria-hidden="true">📻</span><div class="qg-cc-bubble"><span>${esc(text || '')}</span></div></div>`;
+      /** The agent's little picture and their progress, at the top of the page. */
+      function head() {
+        const box = ctx.stage.querySelector('.qx-head');
+        if (!box) return;
+        const lv = box.querySelector('.qx-lv'); if (lv) lv.textContent = `Level ${S.level}`;
+        const low = B.xpFor(S.level), high = B.xpFor(S.level + 1);
+        const bar = box.querySelector('.qx-xp s'); if (bar) bar.style.width = `${clamp(3, 100, 100 * (S.xp - low) / Math.max(1, high - low))}%`;
+        const me = box.querySelector('.qx-me');
+        if (me && art) { const c = me.getContext('2d'); c.clearRect(0, 0, 96, 96); paintHero(c, art, S.hero && S.hero.hat, 48, 92, 110, 0, ''); }
+        box.querySelectorAll('[data-nav]').forEach(b => {
+          if (b.dataset.wired) return;
+          b.dataset.wired = '1';
+          b.addEventListener('click', () => { if (gone) return; ctx.pop(); if (b.dataset.nav === 'map') map(); else backpack(map); });
+        });
+      }
+      function drawHatOn(canvas, hat) {
+        if (!canvas) return;
+        const c = canvas.getContext('2d'), k = Math.min(canvas.width / 56, canvas.height / 40);
+        c.clearRect(0, 0, canvas.width, canvas.height);
+        c.save(); c.translate(canvas.width / 2, canvas.height * 0.82); c.scale(k, k); B.drawHat(c, hat, 0); c.restore();
+      }
+      function heroOn(canvas, hat, kind) {
+        if (!canvas || !art) return null;
+        const c = canvas.getContext('2d'), began = performance.now();
+        let frame = 0;
+        const loop = now => {
+          if (!canvas.isConnected) return;
+          c.clearRect(0, 0, canvas.width, canvas.height);
+          paintHero(c, art, hat === undefined ? (S.hero && S.hero.hat) : hat, canvas.width / 2, canvas.height * 0.97, canvas.height * 1.12, (now - began) / 1000, kind);
+          if (kind) frame = requestAnimationFrame(loop);
+        };
+        frame = requestAnimationFrame(loop);
+        return () => cancelAnimationFrame(frame);
+      }
+      /** A page with the agent's head, a scene, the professor on the walkie-talkie and buttons. */
+      function scenePage(o) {
+        const mine = clear();
+        const where = ch.stops[o.stop] || ch.stops[ch.home];
+        ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-scene-page">
+            ${headHtml(o.nav !== false)}
+            <div class="qx-scene"><canvas width="${W}" height="${H}" aria-label="${esc(where.name)}"></canvas>
+              <div class="qx-says" hidden><span></span></div>${o.place ? `<div class="qx-place">${where.icon} ${esc(where.name)}</div>` : ''}</div>
+            ${talkHtml(o.text || '')}
+            <div class="qg-foot qx-foot">${o.foot || ''}</div>
+          </div>`;
+        head();
+        scene = sceneView(ctx.stage.querySelector('.qx-scene canvas'), Object.assign({ place: where.place, when: where.when, art, hat: S.hero && S.hero.hat }, o.scene || {}));
+        return mine;
+      }
+      const onward = (label, go) => `<button type="button" class="quiz-big" data-go="${go || 'on'}">${esc(label || 'Onward ›')}</button>`;
+
+      // ---- the first page: hello, the agent, the professor's voice ----
+      async function home() {
+        const mine = clear();
+        const said = !S.hero ? line('hello') : (S.part === 'done' ? line('done', { name: name() }) : line('back', { name: name() }));
+        ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-home">
+            <div class="qg-cc-title"><span aria-hidden="true">🧭</span> Cryptid Quest</div>
+            <div class="qg-cc-hero">${Cry() ? Cry().professor('big') : ''}<div class="qg-cc-bubble big"><span>${esc(said)}</span></div></div>
+            ${S.hero ? `<div class="qx-agent"><canvas width="220" height="220" aria-hidden="true"></canvas><div><b>${esc(name())}</b>
+                <span>Agent level ${S.level} · ${S.friends.length} ${S.friends.length === 1 ? 'friend' : 'friends'}${S.solved ? ` · ${S.solved} ${S.solved === 1 ? 'case' : 'cases'} solved` : ''}</span>
+                <i class="qx-xp big"><s style="width:${clamp(3, 100, 100 * (S.xp - B.xpFor(S.level)) / Math.max(1, B.xpFor(S.level + 1) - B.xpFor(S.level)))}%"></s></i></div></div>` : ''}
+            <div class="qg-cc-voice" role="group" aria-label="The professor's voice"><span>His voice:</span>
+              <button type="button" data-voice="deep" class="${voiceMode() === 'deep' ? 'on' : ''}">🎩 Deep</button>
+              <button type="button" data-voice="british" class="${voiceMode() === 'british' ? 'on' : ''}">🇬🇧 British</button></div>
+            <div class="qg-foot">
+              ${S.hero ? `<button type="button" class="quiz-big" data-go="on">▶ ${S.part === 'done' ? 'Solve it again' : 'Carry on'}</button>
+                <button type="button" class="qg-again" data-go="pack">🎒 Backpack</button>` : '<button type="button" class="quiz-big" data-go="new">🧭 Become a field agent</button>'}
+              <button type="button" class="qg-again" data-go="club">🏡 Clubhouse</button>
+            </div>
+          </div>`;
+        const prof = ctx.stage.querySelector('.qg-cc-prof');
+        ctx.stage.querySelectorAll('[data-voice]').forEach(b => b.addEventListener('click', () => {
+          setVoice(b.dataset.voice);
+          ctx.stage.querySelectorAll('[data-voice]').forEach(o => o.classList.toggle('on', o === b));
+          speakHome(B.SAYS.sample);
+        }));
+        const speakHome = async text => { if (prof) prof.classList.add('talking'); await talk(text); if (prof) prof.classList.remove('talking'); };
+        if (S.hero) heroOn(ctx.stage.querySelector('.qx-agent canvas'), undefined, 'float');
+        speakHome(said);
+        const go = await tapped(ctx.stage, mine);
+        if (!live(mine)) return;
+        if (go === 'new') return drawHero();
+        if (go === 'club') return clubhouse(home);
+        if (go === 'pack') return backpack(home);
+        if (S.part === 'done') { againCase(); return prologue(); }
+        return carryOn();
+      }
+      /** Wherever the agent was. */
+      function carryOn() {
+        if (!S.hero) return drawHero();
+        if (S.part === 'start') return drawHero();
+        if (!S.done[`${ch.id}-prologue`]) return prologue();
+        return map();
+      }
+
+      // ---- making an agent: a drawing, a name, a hat ----
+      async function drawHero() {
+        const mine = clear();
+        ctx.stage.innerHTML = `<div class="qg-round qg-cc qg-doodle qg-cc-draw qx">
+            <div class="qg-cc-talk">${Cry() ? Cry().professor('small') : ''}<div class="qg-cc-bubble"><span>${esc(line('draw'))}</span></div></div>
+            <div class="qg-doodle-sheet"><canvas class="qg-canvas" width="720" height="720" aria-label="The sheet to draw your hero on"></canvas></div>
+            <div class="qg-doodle-tools">
+              <div class="qg-crayons" role="group" aria-label="Crayons">${Doodle.CRAYONS.map((ink, i) => `<button type="button" class="${i ? '' : 'on'}" data-color="${ink}" style="--ink:${ink}" aria-label="Crayon ${i + 1}"></button>`).join('')}</div>
+              <button type="button" class="qg-thick on" data-width="2.6" aria-label="A thin line"><i style="--w:6px"></i></button>
+              <button type="button" class="qg-thick" data-width="5.4" aria-label="A thick line"><i style="--w:13px"></i></button>
+              <div class="qg-stickers" role="group" aria-label="Stick on">${Object.keys(Doodle.PARTS).map(part => `<button type="button" data-part="${part}" aria-label="${Doodle.PARTS[part][1]}">${Doodle.PARTS[part][0]}</button>`).join('')}</div>
+            </div>
+            <div class="qg-foot"><button type="button" class="qg-again" data-do="undo">↶ Undo</button><button type="button" class="qg-clear" data-do="clear">Start over</button><button type="button" class="quiz-big" data-do="done">Done ✓</button></div>
+          </div>`;
+        const root = ctx.stage.querySelector('.qg-cc-draw');
+        for (const tight of ['', 'tight', 'tighter']) {
+          root.classList.remove('tight', 'tighter');
+          if (tight) root.classList.add(tight);
+          if (root.querySelector('canvas').getBoundingClientRect().width >= 300) break;
+        }
+        const tool = sheetTool = Doodle.sheet(root.querySelector('canvas'), { start: [] });
+        const crayons = [...root.querySelectorAll('[data-color]')], stickers = [...root.querySelectorAll('[data-part]')], thick = [...root.querySelectorAll('[data-width]')];
+        crayons.forEach(b => b.addEventListener('click', () => { crayons.forEach(o => o.classList.toggle('on', o === b)); stickers.forEach(o => o.classList.remove('on')); tool.setColor(b.dataset.color); tool.stick(''); }));
+        stickers.forEach(b => b.addEventListener('click', () => { const off = b.classList.contains('on'); stickers.forEach(o => o.classList.toggle('on', o === b && !off)); tool.stick(off ? '' : b.dataset.part); }));
+        thick.forEach(b => b.addEventListener('click', () => { thick.forEach(o => o.classList.toggle('on', o === b)); tool.setWidth(Number(b.dataset.width)); }));
+        root.querySelector('[data-do="undo"]').addEventListener('click', () => tool.undo());
+        root.querySelector('[data-do="clear"]').addEventListener('click', () => tool.clear());
+        talk(root.querySelector('.qg-cc-bubble span').textContent);
+        const bubble = text => { const b = root.querySelector('.qg-cc-bubble span'); if (b) b.textContent = text; };
+        await new Promise(resolve => root.querySelector('[data-do="done"]').addEventListener('click', () => {
+          if (!live(mine)) return;
+          const count = tool.count();
+          if (!(count.lines + count.parts)) { bubble(B.SAYS.empty); talk(B.SAYS.empty); return; }
+          resolve();
+        }));
+        if (!live(mine)) return;
+        root.querySelector('.qg-foot').innerHTML = '';
+        const drawing = Doodle.plain(tool.drawing());
+        tool.alive('wiggle');
+        ctx.sound(true);
+        const said = line('drawn');
+        bubble(said);
+        await talk(said);
+        if (!live(mine)) return;
+        tool.destroy(); sheetTool = null;
+        nameHero(drawing);
+      }
+      /** Listen for a few seconds with the screen's own ear: what was heard ('' for nothing), or null when the ear is not allowed. */
+      const listen = partly => new Promise(resolve => {
+        let ear = null, over = false, best = '';
+        const end = text => { if (over) return; over = true; try { if (ear) ear.abort(); } catch (e) { /* it has stopped */ } resolve(text); };
+        try {
+          ear = new Hearing();
+          ear.lang = (navigator.language || 'en-US');
+          ear.interimResults = true; ear.maxAlternatives = 1; ear.continuous = false;
+          ear.onresult = event => {
+            const got = event.results[event.results.length - 1];
+            best = (got && got[0] && got[0].transcript) || best;
+            if (got && got.isFinal) end(best); else if (best) partly(best);
+          };
+          ear.onerror = event => end(event && /not-allowed|service-not-allowed|audio-capture/.test(event.error || '') ? null : best);
+          ear.onend = () => end(best);
+          ear.start();
+          later(() => end(best), 9000);
+        } catch (e) { end(null); }
+      });
+      const checkName = async given => {
+        try {
+          const said = await (await fetch('/api/cryptid/word', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: given }) })).json();
+          return said && said.ok && said.name ? said.name : '';
+        } catch (e) { return ''; }
+      };
+      async function nameHero(drawing) {
+        const mine = clear();
+        const own = levelFor('letters') >= 8, ear = !!Hearing && !deaf;
+        const ICONS = ['🧭', '🔭', '🎒', '🗺️'];
+        ctx.stage.innerHTML = `<div class="qg-round qg-cc qg-cc-pick qg-cc-names qx qx-naming">
+            <div class="qg-cc-talk">${Cry() ? Cry().professor('small') : ''}<div class="qg-cc-bubble"><span>${esc(line('name'))}</span></div></div>
+            <div class="qx-naming-me"><canvas width="240" height="240" aria-hidden="true"></canvas></div>
+            <div class="qg-cc-cards" style="--cols:1"></div>
+            <div class="qg-cc-name-more">
+              <button type="button" class="qg-cc-card more" data-do="more"><i aria-hidden="true">🎲</i><b>Other names</b></button>
+              ${ear ? '<button type="button" class="qg-cc-card more mic" data-do="mic"><i aria-hidden="true">🎤</i><b>Say a name</b></button>' : ''}
+              ${own ? '<button type="button" class="qg-cc-card more own" data-do="own"><i aria-hidden="true">✏️</i><b>My own</b></button>' : ''}
+            </div>
+            <form class="qg-cc-own" hidden><input type="text" maxlength="30" autocomplete="off" spellcheck="false" aria-label="Your agent's name"><button type="submit" class="quiz-big">OK</button></form>
+          </div>`;
+        art = heroArt(drawing);
+        heroOn(ctx.stage.querySelector('.qx-naming-me canvas'), '', 'float');
+        const bubble = text => { const b = ctx.stage.querySelector('.qg-cc-bubble span'); if (b) b.textContent = text; };
+        const list = ctx.stage.querySelector('.qg-cc-cards');
+        let taken = false, listening = false;
+        let done = null;
+        const chosen = new Promise(resolve => { done = resolve; });
+        const named = n => { if (taken || !live(mine)) return; taken = true; done(n); };
+        const deal = () => {
+          list.innerHTML = B.nameIdeas().map((n, k) => `<button type="button" class="qg-cc-card name" data-name="${esc(n)}"><i aria-hidden="true">${ICONS[k % ICONS.length]}</i><b>${esc(n)}</b></button>`).join('');
+          list.querySelectorAll('[data-name]').forEach(b => b.addEventListener('click', () => { b.classList.add('right'); named(b.dataset.name); }));
+        };
+        deal();
+        ctx.stage.querySelector('[data-do="more"]').addEventListener('click', () => { if (taken || listening) return; ctx.pop(); deal(); const s = line('moreNames'); bubble(s); talk(s); });
+        const mic = ctx.stage.querySelector('[data-do="mic"]');
+        if (mic) mic.addEventListener('click', async () => {
+          if (taken || listening) return;
+          listening = true;
+          if (window.Speak) Speak.stop();
+          mic.classList.add('listening');
+          bubble('🎤 ' + B.SAYS.listening);
+          const heard = await listen(text => bubble('🎤 ' + text + '…'));
+          mic.classList.remove('listening');
+          listening = false;
+          if (taken || !live(mine)) return;
+          if (heard === null) { deaf = true; mic.remove(); bubble(B.SAYS.micOff); talk(B.SAYS.micOff); return; }
+          const tidy = String(heard || '').replace(/[^\p{L}\s'’-]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 4).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+          const n = tidy ? await checkName(tidy) : '';
+          if (taken || !live(mine)) return;
+          if (!n) { const why = heard ? B.SAYS.nameNo : B.SAYS.heardNone; bubble(why); talk(why); return; }
+          list.innerHTML = `<div class="qg-cc-heard"><b>${esc(n)}</b><span><button type="button" class="quiz-big" data-do="yes">✓ Yes!</button><button type="button" class="qg-again" data-do="again">🎤 Say it again</button></span></div>`;
+          list.querySelector('[data-do="yes"]').addEventListener('click', () => named(n));
+          list.querySelector('[data-do="again"]').addEventListener('click', () => { if (!taken) { deal(); mic.click(); } });
+          const ask = fill(B.SAYS.heardName, { name: n }); bubble(ask); talk(ask);
+        });
+        const form = ctx.stage.querySelector('.qg-cc-own'), ownCard = ctx.stage.querySelector('[data-do="own"]');
+        if (ownCard) ownCard.addEventListener('click', () => { if (!taken) { form.hidden = false; form.querySelector('input').focus(); } });
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          if (taken) return;
+          const n = await checkName(form.querySelector('input').value.trim());
+          if (taken || !live(mine)) return;
+          if (!n) { form.querySelector('input').value = ''; bubble(B.SAYS.ownNo); talk(B.SAYS.ownNo); return; }
+          form.hidden = true;
+          named(n);
+        });
+        talk(ctx.stage.querySelector('.qg-cc-bubble span').textContent);
+        const n = await chosen;
+        if (!live(mine)) return;
+        S = Object.assign(newSave(), { hero: { name: n, drawing, hat: '', made: Date.now() / 1000 }, part: 'hat', t: Date.now() / 1000 });
+        const said = line('named', { name: n });
+        bubble(said);
+        ctx.sound(true);
+        await talk(said);
+        if (live(mine)) pickHat();
+      }
+      async function pickHat() {
+        const mine = clear();
+        ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-hats-page">
+            <div class="qg-cc-talk">${Cry() ? Cry().professor('small') : ''}<div class="qg-cc-bubble"><span>${esc(line('hat'))}</span></div></div>
+            <div class="qx-naming-me"><canvas width="300" height="300" aria-hidden="true"></canvas></div>
+            <div class="qx-hat-pick">${B.STARTER_HATS.map(h => `<button type="button" class="qx-hat" data-hat="${h}"><canvas width="140" height="100"></canvas><b>${esc(B.HATS[h].name)}</b></button>`).join('')}</div>
+            <div class="qg-foot"><button type="button" class="quiz-big" data-go="on" disabled>Ready ✓</button></div>
+          </div>`;
+        ctx.stage.querySelectorAll('[data-hat]').forEach(b => drawHatOn(b.querySelector('canvas'), b.dataset.hat));
+        let hat = '';
+        let stopHero = heroOn(ctx.stage.querySelector('.qx-naming-me canvas'), '', 'float');
+        const ready = ctx.stage.querySelector('[data-go="on"]');
+        ctx.stage.querySelectorAll('[data-hat]').forEach(b => b.addEventListener('click', () => {
+          if (!live(mine)) return;
+          ctx.pop();
+          hat = b.dataset.hat;
+          ctx.stage.querySelectorAll('[data-hat]').forEach(o => o.classList.toggle('on', o === b));
+          if (stopHero) stopHero();
+          stopHero = heroOn(ctx.stage.querySelector('.qx-naming-me canvas'), hat, 'float');
+          ready.disabled = false;
+          const said = line('hatOn');
+          const bub = ctx.stage.querySelector('.qg-cc-bubble span'); if (bub) bub.textContent = `${B.HATS[hat].name}. ${said}`;
+          talk(`${B.HATS[hat].name}. ${said}`);
+        }));
+        talk(ctx.stage.querySelector('.qg-cc-bubble span').textContent);
+        await tapped(ctx.stage, mine);
+        if (!live(mine) || !hat) return;
+        S.hero.hat = hat;
+        B.STARTER_HATS.forEach(giveHat);
+        B.STARTER_ITEMS.forEach(give);
+        S.part = 'prologue';
+        keep();
+        const bub = ctx.stage.querySelector('.qg-cc-bubble span');
+        const said = line('kit');
+        if (bub) bub.textContent = said;
+        ctx.stage.querySelector('.qg-foot').innerHTML = `<div class="qx-kit">${B.STARTER_ITEMS.map(i => `<span>${B.ITEMS[i].icon}<b>${esc(B.ITEMS[i].name)}</b></span>`).join('')}</div>`;
+        ctx.sound(true);
+        await talk(said);
+        if (live(mine)) later(prologue, 400);
+      }
+
+      // ---- the case: the professor's muffins ----
+      function newCase() {
+        let made = null;
+        try { if (window.Whodunit && Whodunit.make) made = Whodunit.make({ suspects: ch.suspects.slice(), level: levelFor('letters'), rng: Math.random }); } catch (e) { made = null; }
+        S.case = made && Array.isArray(made.clues) ? made : null;
+        S.clues = [];
+      }
+      const clueFrom = from => (S.case && Array.isArray(S.case.clues) ? S.case.clues.find(k => k.from === from) : null);
+      /** A clue found: shown on its card, read out, and written in the notebook. */
+      async function showClue(clue, mine) {
+        if (!clue || !live(mine)) return;
+        if (!S.clues.includes(clue.id)) { S.clues.push(clue.id); gain(B.XP.clue); keep(); }
+        const box = overlay(`<div class="qx-card qx-clue"><div class="qx-clue-top">📓 A clue!</div>
+            <div class="qx-clue-icon" aria-hidden="true">${esc(clue.icon || '🔎')}</div><div class="qx-clue-text">${esc(clue.text)}</div>
+            <div class="qx-row"><button type="button" class="quiz-big" data-go="ok">Into the notebook ›</button></div></div>`, 'qx-dim');
+        ctx.sound(true);
+        await talk(clue.text);
+        if (live(mine)) talk(line('clue'));
+        await tapped(box, mine);
+        box.remove();
+      }
+      function againCase() {
+        Object.keys(S.done).forEach(k => { if (k.startsWith(ch.id + '-') && k !== `${ch.id}-hero`) delete S.done[k]; });
+        S.part = 'prologue'; S.here = ch.home; S.case = null; S.clues = [];
+        keep();
+      }
+      async function prologue() {
+        const first = !S.solved && !S.done[`${ch.id}-briefed`];
+        const mine = scenePage({ stop: ch.home, text: '', place: true, scene: { heroMove: 'float' } });
+        if (!S.case) newCase();
+        S.part = 'prologue'; S.here = ch.home; keep();
+        const P = ch.prologue;
+        const intro = first ? [fill(P.first, { name: name() })].concat(P.brief) : [P.again].concat(P.brief.slice(1, 3));
+        ctx.ahead(intro.concat([P.look, P.off]));
+        if (!(await lines(intro, mine))) return;
+        S.done[`${ch.id}-briefed`] = true;
+        const sceneClue = clueFrom('scene');
+        if (sceneClue) {
+          await talk(P.look);
+          if (!live(mine)) return;
+          ctx.stage.querySelector('.qx-foot').innerHTML = `<button type="button" class="quiz-big" data-go="look">🔍 Look closely</button>`;
+          await tapped(ctx.stage, mine);
+          if (!live(mine)) return;
+          await showClue(sceneClue, mine);
+          if (!live(mine)) return;
+        }
+        S.done[`${ch.id}-prologue`] = true;
+        S.part = ch.order[0];
+        keep();
+        ctx.stage.querySelector('.qx-foot').innerHTML = onward('🗺️ To the map ›');
+        talk(P.off);
+        await tapped(ctx.stage, mine);
+        if (live(mine)) map(true);
+      }
+
+      // ---- the map ----
+      async function map(first) {
+        const mine = clear();
+        const next = nextStop(S, ch);
+        const at = ch.stops[S.here] ? S.here : ch.home;
+        const stops = Object.keys(ch.stops);
+        const state = id => {
+          if (id === ch.home) return next === ch.home ? 'next' : 'home';
+          if (S.done[`${ch.id}-${id}-meet`]) return 'done';
+          return id === next ? 'next' : 'locked';
+        };
+        const said = first ? B.SAYS.mapFirst : (next ? (B.SAYS.mapNext[next] || line('map')) : B.SAYS.mapDone);
+        ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-map-page">
+            ${headHtml(false)}
+            <div class="qx-map"><svg viewBox="0 0 600 640" preserveAspectRatio="xMidYMid meet" role="img" aria-label="The Society's map">
+              ${mapArt()}
+              ${stops.map(id => { const s = ch.stops[id], st = state(id); return `<g class="qx-stop ${st}" data-stop="${id}" transform="translate(${s.x} ${s.y})" role="button" aria-label="${esc(s.name)}">
+                  ${st === 'next' ? '<circle class="qx-ring" r="44"/>' : ''}<circle r="36" class="qx-dot"/><text y="13" text-anchor="middle" font-size="36">${st === 'locked' ? '🔒' : s.icon}</text>
+                  ${st === 'done' ? '<circle cx="27" cy="-27" r="13" fill="#2f9e44" stroke="#fff" stroke-width="3"/><text x="27" y="-21" text-anchor="middle" font-size="16" font-weight="900" fill="#fff">✓</text>' : ''}
+                  <text class="qx-stop-name" y="62" text-anchor="middle">${esc(s.name)}</text></g>`; }).join('')}
+              <image class="qx-token" width="96" height="96" x="${ch.stops[at].x - 48}" y="${ch.stops[at].y - 112}"/>
+            </svg></div>
+            ${talkHtml(said, true)}
+            <div class="qg-foot qx-foot">${S.part === 'done' ? '<button type="button" class="quiz-big" data-go="again">🔁 Solve it again</button>' : ''}
+              <button type="button" class="qg-again" data-go="pack">🎒 Backpack</button><button type="button" class="qg-again" data-go="home">🏡 Start</button></div>
+          </div>`;
+        head();
+        const token = ctx.stage.querySelector('.qx-token');
+        const tokenArt = document.createElement('canvas'); tokenArt.width = tokenArt.height = 192;
+        if (art) paintHero(tokenArt.getContext('2d'), art, S.hero && S.hero.hat, 96, 186, 216, 0, '');
+        try { token.setAttribute('href', tokenArt.toDataURL('image/png')); } catch (e) { /* no token */ }
+        talk(said);
+        let busy = false;
+        ctx.stage.querySelectorAll('[data-stop]').forEach(g => g.addEventListener('click', async () => {
+          if (!live(mine) || busy) return;
+          const id = g.dataset.stop, st = state(id);
+          ctx.pop();
+          if (st === 'locked') { talk(B.SAYS.locked); return; }
+          if (st === 'home' && id === at) { talk(line('map')); return; }
+          busy = true;
+          await walk(token, at, id, mine);
+          if (!live(mine)) return;
+          S.here = id; keep();
+          if (st === 'next' && id !== ch.home) return adventure(id);
+          if (st === 'next' && id === ch.home) return finale();
+          if (st === 'done') return visit(id);
+          return map();
+        }));
+        const act = await tapped(ctx.stage, mine);
+        if (!live(mine) || busy) return;
+        if (act === 'pack') return backpack(map);
+        if (act === 'home') return home();
+        if (act === 'again') { againCase(); return prologue(); }
+      }
+      /** The agent walks the path on the map; on a path walked for the first time, the dice are rolled halfway. */
+      async function walk(token, from, to, mine) {
+        const svg = ctx.stage.querySelector('.qx-map svg');
+        const route = routeOf(from, to);
+        const legKey = `${ch.id}-leg-${to}`;
+        const firstTime = !S.done[legKey] && to !== from;
+        let path = null;
+        if (route && svg) { path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', route.d); path.setAttribute('fill', 'none'); svg.insertBefore(path, svg.firstChild); }
+        const go = (a, b, ms) => new Promise(resolve => {
+          if (!path) { resolve(); return; }
+          const total = path.getTotalLength(), began = performance.now();
+          const step = now => {
+            if (!live(mine)) { resolve(); return; }
+            const f = clamp(0, 1, (now - began) / ms), along = a + (b - a) * (0.5 - Math.cos(f * Math.PI) / 2);
+            const p = path.getPointAtLength(total * (route.back ? 1 - along : along));
+            token.setAttribute('x', (p.x - 48).toFixed(1));
+            token.setAttribute('y', (p.y - 112 - Math.abs(Math.sin(f * 14)) * 6).toFixed(1));
+            if (f < 1) requestAnimationFrame(step); else resolve();
+          };
+          requestAnimationFrame(step);
+        });
+        if (!firstTime) { await go(0, 1, 1400); return; }
+        await go(0, 0.5, 1300);
+        if (!live(mine)) return;
+        await luck(mine);
+        if (!live(mine)) return;
+        S.done[legKey] = true; keep();
+        if (ch.robodad && ch.robodad.leg === to && !S.done[`${ch.id}-robodad`]) {
+          await robodad(mine);
+          if (!live(mine)) return;
+        }
+        await go(0.5, 1, 1300);
+      }
+      /** The dice of destiny: a little luck on the way, plus one for each friend along. */
+      async function luck(mine) {
+        const friendsWith = ch.order.filter(s => S.done[`${ch.id}-${s}-meet`]).length;
+        const box = overlay(`<div class="qx-card qx-dice">
+            <div class="qx-dice-title">🎲 The dice of destiny</div>
+            <button type="button" class="qx-die" data-go="roll" aria-label="Roll the dice">${dieFace(20)}</button>
+            <div class="qx-dice-said">${esc(line('roll'))}</div>
+            <div class="qx-row"></div></div>`, 'qx-dim');
+        talk(box.querySelector('.qx-dice-said').textContent);
+        await tapped(box, mine);
+        if (!live(mine)) { box.remove(); return; }
+        const die = box.querySelector('.qx-die');
+        die.disabled = true;
+        die.classList.add('rolling');
+        const roll = 1 + Math.floor(Math.random() * 20);
+        for (let i = 0; i < 12 && live(mine); i++) { die.innerHTML = dieFace(1 + Math.floor(Math.random() * 20)); await wait(70 + i * 12); }
+        die.classList.remove('rolling');
+        die.innerHTML = dieFace(roll);
+        const total = roll === 20 ? 20 : Math.min(19, roll + friendsWith);
+        const what = B.luckFor(total);
+        let gotHat = '';
+        if (what.hat) { const unowned = B.LEVEL_HATS.concat(['deerstalker']).filter(h => !S.hats.includes(h) && h !== 'deerstalker'); gotHat = unowned[Math.floor(Math.random() * unowned.length)] || ''; giveHat(gotHat); }
+        if (what.item) give(what.item);
+        gain(what.xp || 0);
+        keep();
+        const sum = friendsWith && roll !== 20 ? `${roll} + ${friendsWith} for your friends = ${total}` : `${roll}`;
+        box.querySelector('.qx-dice-said').innerHTML = `<b>${esc(sum)}</b><span>${esc(what.icon || '')} ${esc(what.say)}</span>`;
+        box.querySelector('.qx-row').innerHTML = gotHat ? `<canvas class="qx-hat-big" width="160" height="110"></canvas>` : '';
+        if (gotHat) drawHatOn(box.querySelector('canvas'), gotHat);
+        box.querySelector('.qx-row').insertAdjacentHTML('beforeend', '<button type="button" class="quiz-big" data-go="ok">Onward ›</button>');
+        ctx.sound(total >= 9);
+        await talk(`${roll === 20 ? 'Twenty!' : total + '!'} ${what.say}`);
+        await tapped(box, mine);
+        box.remove();
+        await celebrate(mine);
+      }
+      /** RoboDad, boasting. He lets his clue slip all the same. */
+      async function robodad(mine) {
+        const R = ch.robodad;
+        const box = overlay(`<div class="qx-card qx-robo"><canvas width="240" height="240" aria-hidden="true"></canvas>
+            <div class="qx-robo-said"><b>RoboDad</b><span></span></div><div class="qx-row"></div></div>`, 'qx-dim');
+        const pic = box.querySelector('canvas'), pen = pic.getContext('2d'), began = performance.now();
+        const loop = now => { if (!pic.isConnected) return; pen.clearRect(0, 0, 240, 240); drawRobo(pen, 120, 232, 200, (now - began) / 1000); requestAnimationFrame(loop); };
+        requestAnimationFrame(loop);
+        const say = async (text, robot) => {
+          box.querySelector('.qx-robo-said b').textContent = robot ? 'RoboDad' : 'Professor Sasquatch';
+          box.querySelector('.qx-robo-said span').textContent = text;
+          if (robot) await friendTalk('robodad', text); else await talk(text);
+        };
+        ctx.ahead([R.prof, R.slip]);
+        for (const text of R.lines) { if (!live(mine)) return; await say(text, true); }
+        if (!live(mine)) return;
+        await say(R.prof, false);
+        if (!live(mine)) return;
+        await say(R.slip, true);
+        if (!live(mine)) return;
+        S.done[`${ch.id}-robodad`] = true; keep();
+        const clue = clueFrom('robodad');
+        if (clue) { box.hidden = true; await showClue(clue, mine); box.hidden = false; }
+        if (!live(mine)) return;
+        await say(R.bye, true);
+        box.remove();
+      }
+
+      // ---- an adventure at one of the stops ----
+      async function adventure(stop) {
+        const q = ch.quests[stop], where = ch.stops[stop];
+        S.part = stop; keep();
+        let mine = scenePage({ stop, place: true, text: q.arrive, scene: { friend: where.friend, look: 'silhouette', peek: 0 } });
+        ctx.ahead([q.arrive].concat(q.steps.flatMap(s => [s.before, s.after]), [q.meet.peek]));
+        await talk(q.arrive);
+        if (!live(mine)) return;
+        for (const step of q.steps) {
+          const key = `${ch.id}-${stop}-${step.id}`;
+          if (S.done[key]) continue;
+          if (!ctx.stage.querySelector('.qx-scene-page')) mine = scenePage({ stop, place: true, text: step.before, scene: { friend: where.friend, look: 'silhouette', peek: 0 } });
+          ctx.stage.querySelector('.qx-foot').innerHTML = onward("Let's go! ›");
+          talk(step.before);
+          await tapped(ctx.stage, mine);
+          if (!live(mine)) return;
+          const result = await challenge(step, stop);
+          if (!result || !result.done) return;
+          S.done[key] = true;
+          gain(result.first ? B.XP.first : B.XP.helped);
+          pay(key, result);
+          keep();
+          mine = scenePage({ stop, place: true, text: step.after, scene: { friend: where.friend, look: 'silhouette', peek: 0, heroMove: 'hop' } });
+          ctx.stage.querySelector('.qx-foot').innerHTML = onward();
+          await talk(`${step.after}`);
+          if (!live(mine)) return;
+          await celebrate(mine);
+          if (!live(mine)) return;
+          await tapped(ctx.stage, mine);
+          if (!live(mine)) return;
+        }
+        await meet(stop);
+      }
+      /** A challenge: another game in miniature, in the box under the agent's head. */
+      async function challenge(step, stop) {
+        const mine = clear();
+        const where = ch.stops[stop] || ch.stops[ch.home];
+        ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-mini-page">${headHtml(true)}<div class="qm-host"></div></div>`;
+        head();
+        const host = ctx.stage.querySelector('.qm-host');
+        const fn = window.QuestMinis && window.QuestMinis[step.mini];
+        const data = step.mini === 'whodunit' ? { case: S.case } : Object.assign({}, step.data || {});
+        const o = {
+          level: levelFor(step.subject || 'letters'), subject: step.subject || 'letters', player: who,
+          say: text => talk(text), ahead: texts => ctx.ahead(texts), sound: right => ctx.sound(right), pop: () => ctx.pop(),
+          alive: () => live(mine), rng: Math.random, friend: where.friend || '', hero: { name: name(), drawing: S.hero ? S.hero.drawing : null, hat: S.hero ? S.hero.hat : '' },
+          place: where.place, when: where.when, data,
+        };
+        if (typeof fn !== 'function' || (step.mini === 'whodunit' && !S.case)) return stuck(host, mine);
+        try {
+          const result = await fn(host, o);
+          if (!live(mine)) return { done: false };
+          return result && result.done ? result : { done: false };
+        } catch (e) {
+          if (window.console) console.error('Cryptid Quest: a challenge stopped', step.mini, e);
+          return live(mine) ? stuck(host, mine) : { done: false };
+        }
+      }
+      /** A challenge that could not be played here: the professor waves the agent on (it is never a dead end). */
+      async function stuck(host, mine) {
+        host.innerHTML = `<div class="qx-stuck"><div aria-hidden="true">🛠️</div><p>The Society's workshop is fixing this one. Shall we carry on?</p>
+          <button type="button" class="quiz-big" data-go="on">Carry on ›</button></div>`;
+        talk("Good heavens, this one is still being built. Shall we carry on?");
+        await tapped(host, mine);
+        return live(mine) ? { done: true, first: false, tries: 0, score: 50, skipped: true } : { done: false };
+      }
+
+      // ---- meeting a friend ----
+      async function meet(stop) {
+        const q = ch.quests[stop], M = q.meet, where = ch.stops[stop], friend = where.friend;
+        const F = Friends(), one = F ? F.byId(friend) : null, fname = one ? one.name.split(',')[0] : friend;
+        const mine = scenePage({ stop, place: true, text: M.peek, scene: { friend, look: 'silhouette', peek: 0.35 } });
+        const deeds = shuffle(Object.keys(B.DEEDS)).filter(d => d !== M.favourite).slice(0, 3).concat([M.favourite]);
+        const shown = shuffle(deeds);
+        const mic = !!Hearing && !deaf;
+        ctx.stage.querySelector('.qx-foot').innerHTML = `<div class="qx-deeds">${shown.map(d => `<button type="button" class="qx-deed" data-deed="${d}"><i aria-hidden="true">${B.DEEDS[d].icon}</i><b>${esc(B.DEEDS[d].label)}</b></button>`).join('')}
+            ${mic ? '<button type="button" class="qx-deed mic" data-deed="mic"><i aria-hidden="true">🎤</i><b>Say what you do</b></button>' : ''}</div>`;
+        if (mic) { try { fetch('/api/cryptid/warm', { method: 'POST' }).catch(() => null); } catch (e) { /* it answers by keywords */ } }
+        ctx.ahead([M.peek, M.again, M.tell, M.token, M.bye, fill(B.SAYS.joins, { friend: fname })]);
+        talk(M.peek + (mic ? ' ' + B.SAYS.deed : ''));
+        const deed = await new Promise(resolve => {
+          let listening = false;
+          ctx.stage.querySelectorAll('[data-deed]').forEach(b => b.addEventListener('click', async () => {
+            if (!live(mine) || listening) return;
+            ctx.pop();
+            if (b.dataset.deed !== 'mic') { b.classList.add('right'); resolve(b.dataset.deed); return; }
+            listening = true;
+            if (window.Speak) Speak.stop();
+            b.classList.add('listening');
+            const bub = ctx.stage.querySelector('.qx-talk .qg-cc-bubble span');
+            if (bub) bub.textContent = '🎤 ' + B.SAYS.listening;
+            const heard = await listen(text => { if (bub) bub.textContent = '🎤 ' + text + '…'; });
+            b.classList.remove('listening');
+            listening = false;
+            if (!live(mine)) return;
+            if (heard === null) { deaf = true; b.remove(); talk(B.SAYS.micOff); return; }
+            if (!heard) { talk(B.SAYS.heardNone); return; }
+            if (bub) bub.textContent = '🎤 ' + heard;
+            let pick = '';
+            try {
+              const said = await (await fetch('/api/quest/hear', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ said: heard, choices: Object.keys(B.DEEDS).map(id => ({ id, label: B.DEEDS[id].label, words: B.DEEDS[id].words })) }) })).json();
+              pick = said && B.DEEDS[said.pick] ? said.pick : '';
+            } catch (e) { pick = ''; }
+            if (live(mine)) resolve(pick || 'other');
+          }));
+        });
+        if (!live(mine)) return;
+        ctx.stage.querySelector('.qx-foot').innerHTML = '';
+        if (scene) scene.set({ look: 'portrait', peek: 1 });
+        const said = M.deeds[deed] || M.deeds.other;
+        await talk(said[0]);
+        if (!live(mine)) return;
+        if (scene && (deed === 'dance' || deed === M.favourite)) scene.set({ dance: true });
+        await friendTalk(friend, said[1]);
+        if (!live(mine)) return;
+        if (scene) scene.set({ dance: false });
+        const bubble = ctx.stage.querySelector('.qx-says'); if (bubble) bubble.hidden = true;
+        if (deed === M.favourite) { gain(B.XP.favourite); ctx.sound(true); await talk(`That is ${fname}'s favourite thing!`); }
+        if (metBefore.includes(friend)) { await talk(M.again); }
+        if (!live(mine)) return;
+        await talk(M.tell);
+        if (!live(mine)) return;
+        await showClue(clueFrom(friend), mine);
+        if (!live(mine)) return;
+        // the friend joins
+        if (!S.friends.includes(friend)) S.friends.push(friend);
+        give(where.token);
+        S.done[`${ch.id}-${stop}-meet`] = true;
+        S.part = nextStop(S, ch) || ch.home;
+        gain(B.XP.meet);
+        keep();
+        const item = B.ITEMS[where.token];
+        const box = overlay(`<div class="qx-card qx-joins"><canvas width="220" height="220" aria-hidden="true"></canvas>
+            <div class="qx-joins-name">${esc(fill(B.SAYS.joins, { friend: fname }))}</div>
+            ${item ? `<div class="qx-joins-gift"><span aria-hidden="true">${item.icon}</span>${esc(item.name)}</div>` : ''}
+            <div class="qx-row"><button type="button" class="quiz-big" data-go="ok">Hooray! ›</button></div></div>`, 'qx-cheer');
+        try { if (F) F.portrait(box.querySelector('canvas'), friend, 0.6); } catch (e) { /* no picture */ }
+        if (window.QuizDex && QuizDex.sound) ctx.sound(true);
+        await talk(fill(B.SAYS.joins, { friend: fname }));
+        if (live(mine)) await talk(M.token);
+        await tapped(box, mine);
+        box.remove();
+        if (!live(mine)) return;
+        await celebrate(mine);
+        if (!live(mine)) return;
+        ctx.stage.querySelector('.qx-foot').innerHTML = onward('🗺️ To the map ›');
+        talk(M.bye);
+        await tapped(ctx.stage, mine);
+        if (live(mine)) map();
+      }
+      /** A stop already done: its friend says hello again. */
+      async function visit(stop) {
+        const where = ch.stops[stop], F = Friends(), one = F ? F.byId(where.friend) : null;
+        const fname = one ? one.name.split(',')[0] : where.friend;
+        const mine = scenePage({ stop, place: true, text: fill(B.SAYS.visit, { friend: fname }), scene: { friend: where.friend, look: 'portrait', peek: 1, dance: true } });
+        ctx.stage.querySelector('.qx-foot').innerHTML = onward('🗺️ To the map ›');
+        talk(fill(B.SAYS.visit, { friend: fname }));
+        await tapped(ctx.stage, mine);
+        if (live(mine)) map();
+      }
+
+      // ---- everybody back at the clubhouse: who did it? ----
+      async function finale() {
+        const Fz = ch.finale;
+        S.part = 'finale'; keep();
+        let mine = scenePage({ stop: ch.home, place: true, text: fill(Fz.arrive, { name: name() }) });
+        ctx.ahead([fill(Fz.arrive, { name: name() }), Fz.whistle, Fz.whistleDone, Fz.think, fill(Fz.solved, { name: name() }), Fz.reward, Fz.party, Fz.tease]);
+        await talk(fill(Fz.arrive, { name: name() }));
+        if (!live(mine)) return;
+        const whistleKey = `${ch.id}-finale-whistle`, accuseKey = `${ch.id}-finale-accuse`;
+        if (!S.done[whistleKey]) {
+          ctx.stage.querySelector('.qx-foot').innerHTML = onward('🎵 The secret whistle ›');
+          talk(Fz.whistle);
+          await tapped(ctx.stage, mine);
+          if (!live(mine)) return;
+          const result = await challenge({ mini: 'tune', subject: 'world', data: { tune: 'whistle' } }, ch.home);
+          if (!result || !result.done) return;
+          S.done[whistleKey] = true;
+          gain(result.first ? B.XP.first : B.XP.helped);
+          pay(whistleKey, result);
+          keep();
+        }
+        mine = scenePage({ stop: ch.home, place: true, text: Fz.whistleDone, scene: { party: S.friends.filter(f => ch.suspects.includes(f)).concat(['robodad']) } });
+        await talk(Fz.whistleDone);
+        if (!live(mine)) return;
+        await celebrate(mine);
+        if (!live(mine)) return;
+        ctx.stage.querySelector('.qx-foot').innerHTML = onward('🔎 Solve the case ›');
+        talk(Fz.think);
+        await tapped(ctx.stage, mine);
+        if (!live(mine)) return;
+        if (!S.case) newCase();
+        const result = await challenge({ mini: 'whodunit', subject: 'letters' }, ch.home);
+        if (!result || !result.done) return;
+        S.done[accuseKey] = true;
+        gain(result.first ? B.XP.solved : B.XP.solvedLater);
+        pay(accuseKey, result);
+        S.solved += 1;
+        S.part = 'done';
+        const newHat = giveHat(ch.end.hat);
+        give(ch.end.item);
+        keep();
+        theEnd(newHat);
+      }
+      async function theEnd(newHat) {
+        const Fz = ch.finale;
+        const mine = scenePage({ stop: ch.home, place: true, text: fill(Fz.solved, { name: name() }), scene: { party: S.friends.filter(f => ch.suspects.includes(f)).concat(['robodad']), dance: true, heroMove: 'hop' } });
+        overlay('<div class="qx-stamp" aria-hidden="true">CASE CLOSED</div>', 'qx-stamp-box');
+        ctx.sound(true);
+        if (window.QuizDex) { try { QuizDex.sound(true); } catch (e) { /* the stamp is enough */ } }
+        await talk(fill(Fz.solved, { name: name() }));
+        if (!live(mine)) return;
+        if (newHat) {
+          const box = overlay(`<div class="qx-card qx-level"><div class="qx-level-n">🔎 ${esc(B.HATS[ch.end.hat].name)}</div><canvas class="qx-hat-big" width="200" height="140"></canvas>
+              <div class="qx-row"><button type="button" class="quiz-big" data-go="wear">🎩 Wear it</button><button type="button" class="qg-again" data-go="ok">Later</button></div></div>`, 'qx-cheer');
+          drawHatOn(box.querySelector('canvas'), ch.end.hat);
+          talk(Fz.reward);
+          const go = await tapped(box, mine);
+          if (go === 'wear' && S.hero) { S.hero.hat = ch.end.hat; keep(); if (scene) scene.set({ hat: ch.end.hat }); head(); }
+          box.remove();
+        }
+        if (!live(mine)) return;
+        await celebrate(mine);
+        if (!live(mine)) return;
+        await talk(Fz.party);
+        if (!live(mine)) return;
+        const stamp = ctx.stage.querySelector('.qx-stamp-box'); if (stamp) stamp.remove();
+        ctx.stage.querySelector('.qx-foot').innerHTML = `<div class="qx-end">
+            <div class="qx-end-title">Chapter ${ch.n} complete</div><div class="qx-end-name">${esc(ch.title)}</div>
+            <div class="qx-row"><button type="button" class="quiz-big" data-go="home">🏡 The start</button><button type="button" class="qg-again" data-go="again">🔁 Solve it again</button></div></div>`;
+        talk(Fz.tease);
+        const go = await tapped(ctx.stage, mine);
+        if (!live(mine)) return;
+        if (go === 'again') { againCase(); return prologue(); }
+        home();
+      }
+
+      // ---- the backpack: hats, things, and the notebook ----
+      async function backpack(back, tab) {
+        const mine = clear();
+        const open = tab || 'hats';
+        const found = S.case ? S.clues.map(id => S.case.clues.find(k => k.id === id)).filter(Boolean) : [];
+        ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-pack">
+            ${headHtml(false)}
+            <div class="qx-tabs" role="tablist">
+              <button type="button" role="tab" data-tab="hats" class="${open === 'hats' ? 'on' : ''}">🎩 Hats <small>${S.hats.length}</small></button>
+              <button type="button" role="tab" data-tab="things" class="${open === 'things' ? 'on' : ''}">🎒 Things <small>${S.items.length}</small></button>
+              <button type="button" role="tab" data-tab="notes" class="${open === 'notes' ? 'on' : ''}">📓 Clues <small>${found.length}</small></button>
+            </div>
+            <div class="qx-pack-body">
+              ${open === 'hats' ? `<div class="qx-pack-me"><canvas width="260" height="260" aria-hidden="true"></canvas></div><div class="qx-hat-grid">${Object.keys(B.HATS).map(h => S.hats.includes(h)
+                ? `<button type="button" class="qx-hat ${S.hero && S.hero.hat === h ? 'on' : ''}" data-hat="${h}"><canvas width="120" height="86"></canvas><b>${esc(B.HATS[h].name)}</b></button>`
+                : '<div class="qx-hat secret" aria-hidden="true"><span>?</span></div>').join('')}</div>` : ''}
+              ${open === 'things' ? `<div class="qx-thing-grid">${S.items.map(i => B.ITEMS[i] ? `<button type="button" class="qx-thing" data-item="${i}"><span aria-hidden="true">${B.ITEMS[i].icon}</span><b>${esc(B.ITEMS[i].name)}</b></button>` : '').join('') || '<p class="qx-empty">Nothing yet.</p>'}</div>` : ''}
+              ${open === 'notes' ? `<div class="qx-notes">${found.map(k => `<button type="button" class="qx-note" data-clue="${esc(k.id)}"><span aria-hidden="true">${esc(k.icon || '🔎')}</span><b>${esc(k.text)}</b></button>`).join('') || '<p class="qx-empty">No clues yet. A good detective keeps their eyes open!</p>'}</div>` : ''}
+            </div>
+            ${talkHtml(open === 'notes' ? B.SAYS.notebook : B.SAYS.backpack, true)}
+            <div class="qg-foot qx-foot"><button type="button" class="quiz-big" data-go="back">‹ Back</button></div>
+          </div>`;
+        head();
+        ctx.stage.querySelectorAll('[data-hat]').forEach(b => drawHatOn(b.querySelector('canvas'), b.dataset.hat));
+        let stopHero = heroOn(ctx.stage.querySelector('.qx-pack-me canvas'), undefined, 'float');
+        ctx.stage.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (live(mine)) { ctx.pop(); backpack(back, b.dataset.tab); } }));
+        ctx.stage.querySelectorAll('[data-hat]').forEach(b => b.addEventListener('click', () => {
+          if (!live(mine) || !S.hero) return;
+          ctx.pop();
+          S.hero.hat = b.dataset.hat; keep();
+          ctx.stage.querySelectorAll('[data-hat]').forEach(o => o.classList.toggle('on', o === b));
+          if (stopHero) stopHero();
+          stopHero = heroOn(ctx.stage.querySelector('.qx-pack-me canvas'), undefined, 'float');
+          head();
+          talk(B.HATS[b.dataset.hat].say);
+        }));
+        ctx.stage.querySelectorAll('[data-item]').forEach(b => b.addEventListener('click', () => { if (live(mine)) { ctx.pop(); talk(B.ITEMS[b.dataset.item].say); } }));
+        ctx.stage.querySelectorAll('[data-clue]').forEach(b => b.addEventListener('click', () => { if (live(mine)) { ctx.pop(); talk(b.querySelector('b').textContent); } }));
+        talk(open === 'notes' ? B.SAYS.notebook : B.SAYS.backpack);
+        await tapped(ctx.stage, mine);
+        if (live(mine)) (back || map)();
+      }
+
+      // ---- the clubhouse wall: every agent of the Society on this box ----
+      async function clubhouse(back) {
+        const mine = clear();
+        ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-club">
+            <div class="qg-cc-title"><span aria-hidden="true">🏡</span> The Clubhouse</div>
+            <div class="qx-agents"><p class="qx-empty">Looking…</p></div>
+            ${talkHtml(B.SAYS.clubhouse, true)}
+            <div class="qg-foot qx-foot"><button type="button" class="quiz-big" data-go="back">‹ Back</button></div>
+          </div>`;
+        talk(B.SAYS.clubhouse);
+        fetch('/api/quest/agents').then(r => r.json()).then(d => {
+          if (!live(mine)) return;
+          const agents = (d && Array.isArray(d.agents) ? d.agents : []).slice(0, 8);
+          const box = ctx.stage.querySelector('.qx-agents');
+          if (!agents.length) { box.innerHTML = '<p class="qx-empty">No field agents yet. Be the first!</p>'; return; }
+          box.innerHTML = agents.map((a, i) => `<div class="qx-agent-card"><canvas width="160" height="160" data-n="${i}" aria-hidden="true"></canvas>
+              <b>${esc(a.hero && a.hero.name)}</b><small>${esc(a.name || 'A young assistant')}</small>
+              <span>Level ${Number(a.level) || 1}${a.solved ? ` · 🏆 ${Number(a.solved)}` : ''}</span>
+              <span class="qx-agent-friends">${(a.friends || []).slice(0, 6).map(f => `<canvas width="56" height="56" data-friend="${esc(f)}" aria-hidden="true"></canvas>`).join('')}</span></div>`).join('');
+          box.querySelectorAll('canvas[data-n]').forEach(cv => {
+            const a = agents[Number(cv.dataset.n)];
+            if (!a || !a.hero) return;
+            const pic = heroArt(a.hero.drawing);
+            const c = cv.getContext('2d');
+            paintHero(c, pic, a.hero.hat, 80, 156, 180, 0, '');
+          });
+          const F = Friends();
+          box.querySelectorAll('canvas[data-friend]').forEach(cv => { try { if (F) F.portrait(cv, cv.dataset.friend, 0.4); } catch (e) { /* no picture */ } });
+        }).catch(() => { const box = ctx.stage.querySelector('.qx-agents'); if (box && live(mine)) box.innerHTML = '<p class="qx-empty">The clubhouse is locked just now. Try again soon.</p>'; });
+        await tapped(ctx.stage, mine);
+        if (live(mine)) (back || home)();
+      }
+
+      // ---- off we go ----
+      (async () => {
+        const mine = page;
+        ctx.stage.innerHTML = '<div class="qg-round qg-cc qx"><div class="qx-empty">🧭</div></div>';
+        const [kept, met] = await Promise.all([
+          load(),
+          Friends() ? fetch('/api/cryptid/friends?who=' + encodeURIComponent(who)).then(r => r.json()).then(d => (Array.isArray(d.met) ? d.met : [])).catch(() => []) : Promise.resolve([]),
+        ]);
+        if (gone || mine !== page || !ctx.alive()) return;
+        S = kept; metBefore = met;
+        art = S.hero ? heroArt(S.hero.drawing) : null;
+        home();
+      })();
+    },
+  });
+
+  return { newSave, fresh, nextStop, starsFor, heroArt, deckOf, routeOf, ROUTES, dayOf };
+})();
+if (typeof window !== 'undefined') window.Quest = Quest;
