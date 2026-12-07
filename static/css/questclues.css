@@ -1,1 +1,235 @@
-/* Cryptid Quest: the clue board and the short lessons (.qm-who-*, .qm-lesson-*). */
+/* Cryptid Quest: the clue board and the short lessons (.qm-who-*, .qm-lesson-*).
+   Both fill the box a challenge is given (.qm-host) and size themselves from it, never from the window:
+   each is a size container, so its parts are measured in cqw and cqh. Nothing in them scrolls. */
+
+/* ==== the clue board ============================================================================ */
+#game-stage .qm-who {
+  flex: 1 1 auto; min-height: 0; position: relative; container-type: size;
+  display: flex; flex-direction: column; justify-content: space-between; gap: clamp(6px, 1.2cqh, 10px); padding: 2px 2px 4px;
+}
+.qm-who-top { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+.qm-who-top > b { font-size: clamp(19px, 4.2cqw, 27px); line-height: 1.15; color: var(--accent-yellow, #FFCB05); }
+.qm-who-say {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  height: calc(3 * 1.3em); max-width: 96%; font-size: clamp(14px, 2.6cqw, 18px); line-height: 1.3; font-weight: 700; color: var(--text-bright, #fff);
+}
+
+/* the suspects: one row, each a card with its picture, its name, and (for younger players) what it leaves behind */
+/* (one row that takes the height it needs and gives some up when the clues need it: the pictures shrink, never the names) */
+.qm-who-suspects { flex: 0 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: clamp(6px, 1.4cqw, 12px); }
+.qm-who-suspect {
+  position: relative; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 6px 5px 6px; border-radius: 18px; border: 3px solid rgba(255, 255, 255, 0.16); background: #1b2028; color: var(--text-bright, #fff);
+  font: inherit; cursor: pointer; transition: transform 0.12s ease, border-color 0.15s, opacity 0.25s, filter 0.25s;
+}
+.qm-who-suspect:active { transform: scale(0.97); }
+.qm-who-suspect canvas { flex: 0 1 auto; min-height: 0; width: 100%; height: auto; aspect-ratio: 1; max-height: 34cqh; object-fit: contain; border-radius: 12px; }
+.qm-who-suspect > b { flex: none; font-size: clamp(13px, 2.4cqw, 17px); line-height: 1.15; text-align: center; color: var(--accent-yellow, #FFCB05); }
+.qm-who-chips { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; min-height: 1.3em; font-size: clamp(15px, 2.8cqw, 21px); line-height: 1.2; }
+.qm-who-chips i { font-style: normal; }
+.qm-who-t3 .qm-who-chips { display: none; }
+.qm-who-stamp {
+  position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%) rotate(-12deg); pointer-events: none;
+  padding: 2px 10px; border: 3px solid currentColor; border-radius: 10px; background: rgba(255, 255, 255, 0.85);
+  font-style: normal; font-weight: 900; font-size: clamp(14px, 2.8cqw, 20px); color: #b3261e; white-space: nowrap; letter-spacing: 0.02em;
+}
+.qm-who-stamp:empty { display: none; }
+.qm-who-suspect.out { filter: grayscale(1); opacity: 0.5; cursor: default; }
+.qm-who-suspect.wrong { animation: qm-who-shake 0.45s ease; }
+.qm-who-suspect.caught { border-color: var(--accent-yellow, #FFCB05); box-shadow: 0 0 22px rgba(255, 203, 5, 0.55); }
+.qm-who-suspect.caught .qm-who-stamp { color: #1e7b34; }
+.qm-who-suspect.last { border-color: var(--accent-yellow, #FFCB05); animation: qm-who-pulse 1.2s ease-in-out infinite; }
+
+/* the clues: cards pinned to a cork board */
+.qm-who-board {
+  flex: none; display: grid; grid-template-columns: repeat(min(var(--n, 5), 5), minmax(0, 1fr)); gap: clamp(6px, 1.2cqw, 10px);
+  padding: clamp(8px, 1.6cqw, 12px) clamp(6px, 1.2cqw, 10px); border-radius: 16px;
+  background: #a87b4f radial-gradient(circle at 20% 30%, rgba(0, 0, 0, 0.08) 0 2px, transparent 3px) 0 0 / 14px 14px;
+  box-shadow: inset 0 0 0 4px #6b4a2b;
+}
+.qm-who-clue {
+  position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: clamp(78px, 14cqh, 108px); padding: 12px 4px 6px; border: 0; border-radius: 6px;
+  background: #fff8ea; color: #2b2116; font: inherit; cursor: pointer; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.15s;
+}
+.qm-who-clue:nth-child(odd) { transform: rotate(-1.5deg); }
+.qm-who-clue:nth-child(even) { transform: rotate(1.2deg); }
+.qm-who-pin { position: absolute; top: 4px; left: 50%; width: 11px; height: 11px; margin-left: -5px; border-radius: 50%; background: #d62828; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+.qm-who-icon { position: relative; display: flex; align-items: center; justify-content: center; gap: 2px; font-size: clamp(24px, 4.8cqw, 34px); line-height: 1.1; }
+.qm-who-icon i { font-style: normal; }
+.qm-who-icon canvas { width: clamp(26px, 5cqw, 36px); height: clamp(26px, 5cqw, 36px); border-radius: 50%; }
+.qm-who-clue.not .qm-who-icon i { position: relative; }
+.qm-who-clue.not .qm-who-icon i::after {
+  content: ''; position: absolute; left: -8%; right: -8%; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: #d62828; transform: rotate(-35deg);
+}
+.qm-who-short { font-size: clamp(12px, 2.2cqw, 15px); font-weight: 800; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.qm-who-clue.now { transform: scale(1.07); box-shadow: 0 0 0 4px var(--accent-yellow, #FFCB05), 0 6px 14px rgba(0, 0, 0, 0.45); z-index: 2; }
+.qm-who-text { display: none; }
+.qm-who-t1 .qm-who-clue { min-height: clamp(96px, 18cqh, 140px); }
+.qm-who-t1 .qm-who-icon { font-size: clamp(30px, 6.4cqw, 46px); }
+
+/* a reader gets every clue written out, in a list down the board */
+.qm-who-t2 .qm-who-board, .qm-who-t3 .qm-who-board { grid-template-columns: minmax(0, 1fr); gap: clamp(5px, 1cqh, 8px); }
+.qm-who-t2 .qm-who-clue, .qm-who-t3 .qm-who-clue {
+  flex-direction: row; justify-content: flex-start; gap: 10px; min-height: 0; padding: 7px 12px 7px 26px; text-align: left;
+}
+.qm-who-t2 .qm-who-clue:nth-child(n), .qm-who-t3 .qm-who-clue:nth-child(n) { transform: rotate(0.25deg); }
+.qm-who-t2 .qm-who-clue.now, .qm-who-t3 .qm-who-clue.now { transform: scale(1.02); }
+.qm-who-t2 .qm-who-pin, .qm-who-t3 .qm-who-pin { top: 50%; left: 9px; margin: -5px 0 0; }
+.qm-who-t2 .qm-who-icon, .qm-who-t3 .qm-who-icon { flex: none; font-size: clamp(22px, 4.2cqw, 30px); }
+.qm-who-t2 .qm-who-short, .qm-who-t3 .qm-who-short { display: none; }
+.qm-who-t2 .qm-who-text, .qm-who-t3 .qm-who-text { display: block; flex: 1 1 auto; min-width: 0; font-size: clamp(13px, 2.3cqw, 16px); line-height: 1.22; font-weight: 700; }
+.qm-who-clue.hinted { animation: qm-who-pulse 1.2s ease-in-out 3; }
+
+.qm-who-foot { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.qm-who-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 56px; padding: 0 20px; border-radius: 28px;
+  border: 2px solid rgba(255, 255, 255, 0.22); background: #1b2028; color: var(--text-bright, #fff); font: inherit; font-size: clamp(15px, 2.8cqw, 19px); font-weight: 800; cursor: pointer;
+}
+.qm-who-btn:active { transform: scale(0.96); }
+.qm-who-btn.accuse, .qm-who-btn.go { border: 0; background: var(--accent-yellow, #FFCB05); color: #14171c; }
+.qm-who-btn[hidden] { display: none; }
+
+/* who is it? the suspect, big, with their file and the two answers */
+.qm-who-pick { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; justify-content: center; padding: 8px; }
+.qm-who-pick[hidden] { display: none; }
+.qm-who-pick-card {
+  display: flex; align-items: center; gap: clamp(10px, 2cqw, 18px); width: 100%; max-height: 62cqh; padding: clamp(10px, 2cqw, 16px);
+  border-radius: 22px; background: #fff8ea; color: #2b2116; box-shadow: 0 -6px 30px rgba(0, 0, 0, 0.55);
+}
+.qm-who-pick-card canvas { flex: none; width: clamp(140px, 34cqw, 230px); height: clamp(140px, 34cqw, 230px); max-height: 50cqh; max-width: 50cqh; border-radius: 16px; }
+.qm-who-pick-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.qm-who-pick-text > b { font-size: clamp(20px, 4cqw, 28px); line-height: 1.1; }
+.qm-who-file { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.qm-who-file li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 14px; background: #efe3cc; font-size: clamp(13px, 2.3cqw, 16px); font-weight: 700; }
+.qm-who-file i { font-style: normal; }
+.qm-who-pick-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.qm-who-pick-buttons .qm-who-btn:not(.accuse) { background: transparent; color: #2b2116; border-color: rgba(43, 33, 22, 0.35); }
+
+/* red string from every clue to the one who did it */
+.qm-who-strings { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; overflow: visible; }
+.qm-who-strings line { stroke: #d62828; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1400; stroke-dashoffset: 1400; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
+.qm-who-strings.on line { animation: qm-who-string 0.9s ease-out forwards; animation-delay: var(--d, 0s); }
+.qm-who-strings circle { fill: #d62828; stroke: #fff; stroke-width: 2; opacity: 0; }
+.qm-who-strings.on circle { animation: qm-who-show 0.3s ease-out 1.2s forwards; }
+@keyframes qm-who-string { to { stroke-dashoffset: 0; } }
+@keyframes qm-who-show { to { opacity: 1; } }
+@keyframes qm-who-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+@keyframes qm-who-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 203, 5, 0.0); } 50% { box-shadow: 0 0 0 6px rgba(255, 203, 5, 0.75); } }
+
+/* ==== the short lessons ========================================================================= */
+#game-stage .qm-lesson {
+  flex: 1 1 auto; min-height: 0; position: relative; container-type: size; overflow: hidden;
+  display: flex; flex-direction: column; gap: clamp(6px, 1.2cqh, 10px); padding: clamp(8px, 1.6cqw, 12px); border-radius: 20px; background: #1b2028;
+}
+.qm-lesson-scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.qm-lesson > :not(.qm-lesson-scene) { position: relative; z-index: 1; }
+.qm-lesson-title { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.qm-lesson-top { flex: none; display: flex; align-items: center; gap: 8px; }
+.qm-lesson-dots { flex: none; display: flex; flex-direction: column; gap: 5px; padding: 6px; border-radius: 14px; background: rgba(20, 23, 28, 0.6); }
+.qm-lesson-dots i { width: 12px; height: 12px; border-radius: 50%; background: #4a515c; }
+.qm-lesson-dots i.done { background: var(--accent-yellow, #FFCB05); }
+.qm-lesson-dots i.here { background: transparent; box-shadow: 0 0 0 3px var(--accent-yellow, #FFCB05) inset; }
+.qm-lesson-ask {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; padding: clamp(8px, 1.6cqh, 12px) clamp(12px, 2cqw, 18px);
+  border-radius: 20px; background: #fff8ea; color: #2b2116; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.qm-lesson-pic { flex: none; font-size: clamp(34px, 7cqw, 52px); line-height: 1; }
+.qm-lesson-pic[hidden] { display: none; }
+.qm-lesson-ask b { font-size: clamp(17px, 3.3cqw, 24px); line-height: 1.25; font-weight: 800; }
+.qm-lesson-again {
+  flex: none; width: 56px; height: 56px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.3); background: rgba(20, 23, 28, 0.75);
+  color: #fff; font-size: 24px; cursor: pointer;
+}
+.qm-lesson-play { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 1.6cqh, 14px); }
+.qm-lesson-say {
+  flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  height: calc(2 * 1.3em + 16px); padding: 8px 14px; border-radius: 16px; background: rgba(20, 23, 28, 0.72);
+  font-size: clamp(14px, 2.6cqw, 18px); line-height: 1.3; font-weight: 700; color: #fff; text-align: center;
+}
+
+/* what to tap: right, wrong, faded, and the one that glows after two misses */
+.qm-lesson .right { border-color: #4ade80 !important; box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.6), 0 6px 16px rgba(0, 0, 0, 0.4) !important; animation: qm-lesson-pop 0.35s ease; }
+.qm-lesson .wrong { animation: qm-who-shake 0.45s ease; border-color: #ff5d5d !important; }
+.qm-lesson .dim { opacity: 0.4; }
+.qm-lesson .glow { animation: qm-lesson-glow 1s ease-in-out infinite; }
+.qm-lesson button:disabled { cursor: default; }
+@keyframes qm-lesson-pop { 50% { transform: scale(1.08); } }
+@keyframes qm-lesson-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 203, 5, 0); } 50% { box-shadow: 0 0 0 8px rgba(255, 203, 5, 0.85); } }
+
+/* read: a wooden signpost, its signs pointing each way */
+.qm-lesson-post { position: relative; width: min(100%, 560px); height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(10px, 2.4cqh, 20px); }
+.qm-lesson-pole { position: absolute; top: 0; bottom: -20px; left: 50%; width: 22px; margin-left: -11px; border-radius: 6px; background: linear-gradient(90deg, #6b4a2b, #8b5e34 45%, #6b4a2b); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4); }
+.qm-lesson-sign {
+  position: relative; width: min(78%, 420px); min-height: clamp(70px, 14cqh, 104px); padding: 8px 40px; border: 0;
+  background: linear-gradient(180deg, #d9a66b, #c08552 60%, #a86f3f); color: #3a2312; font: inherit; font-weight: 900; cursor: pointer;
+  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.45)); transition: transform 0.2s ease, filter 0.2s;
+}
+.qm-lesson-sign.to-right { clip-path: polygon(0 0, 86% 0, 100% 50%, 86% 100%, 0 100%); transform: translateX(9%); }
+.qm-lesson-sign.to-left { clip-path: polygon(14% 0, 100% 0, 100% 100%, 14% 100%, 0 50%); transform: translateX(-9%); }
+.qm-lesson-sign span { display: block; font-size: clamp(24px, 5.6cqw, 40px); line-height: 1.1; overflow-wrap: anywhere; }
+.qm-lesson-post.t1 .qm-lesson-sign span { font-size: clamp(44px, 10cqw, 72px); }
+.qm-lesson-post.t4 .qm-lesson-sign span, .qm-lesson-post.t5 .qm-lesson-sign span { font-size: clamp(20px, 4.4cqw, 30px); }
+.qm-lesson-sign.to-right.go { transform: translateX(14%) scale(1.06); }
+.qm-lesson-sign.to-left.go { transform: translateX(-14%) scale(1.06); }
+.qm-lesson-sign.glow, .qm-lesson-sign.right { filter: drop-shadow(0 0 10px rgba(255, 203, 5, 0.95)); box-shadow: none !important; }
+.qm-lesson-sign.right { filter: drop-shadow(0 0 12px rgba(74, 222, 128, 0.95)); }
+
+/* count: the water, its bubbles (or fish, or ducks), and the numbers to pick */
+.qm-lesson-pond {
+  width: 100%; max-height: 62cqh; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px;
+  border-radius: 22px; background: rgba(16, 70, 105, 0.55); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25);
+}
+.qm-lesson-pond.rows { flex-direction: column; align-items: stretch; gap: 6px; }
+.qm-lesson-pond.sum { padding: 22px; }
+.qm-lesson-field { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: clamp(6px, 1.2cqw, 10px); max-width: 100%; }
+.qm-lesson-pond.two .qm-lesson-field { flex: 1 1 0; }
+.qm-lesson-sign-op { flex: none; font-size: clamp(32px, 6cqw, 46px); font-weight: 900; color: #fff; }
+.qm-lesson-row { display: flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.1); }
+.qm-lesson-tap { position: relative; display: inline-flex; align-items: center; justify-content: center; width: clamp(52px, 10cqw, 70px); height: clamp(52px, 10cqw, 70px); border: 0; padding: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.qm-lesson-tap i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 900; font-size: clamp(20px, 4cqw, 28px); color: #fff; text-shadow: 0 2px 3px rgba(0, 0, 0, 0.8); pointer-events: none; }
+.qm-lesson-tap.counted .qm-lesson-bubble, .qm-lesson-tap.counted .qm-lesson-thing { opacity: 0.45; transform: scale(0.85); }
+.qm-lesson-bubble {
+  display: inline-block; width: clamp(34px, 6.6cqw, 48px); height: clamp(34px, 6.6cqw, 48px); border-radius: 50%; flex: none;
+  background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.95) 0 14%, rgba(190, 235, 255, 0.55) 28%, rgba(120, 200, 240, 0.25) 62%, rgba(255, 255, 255, 0.7) 100%);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75); transition: opacity 0.2s, transform 0.2s;
+}
+.qm-lesson-thing { display: inline-block; font-size: clamp(30px, 6cqw, 44px); line-height: 1; transition: opacity 0.2s, transform 0.2s; }
+.qm-lesson-tap .qm-lesson-bubble { width: 100%; height: 100%; }
+.qm-lesson-bubble.small, .qm-lesson-row .qm-lesson-bubble { width: clamp(22px, 4.4cqw, 32px); height: clamp(22px, 4.4cqw, 32px); }
+.qm-lesson-thing.small { font-size: clamp(20px, 4cqw, 30px); }
+.qm-lesson-bubble.gone { background: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4); border: 2px dashed rgba(255, 255, 255, 0.55); opacity: 0.7; }
+.qm-lesson-thing.gone { opacity: 0.28; filter: grayscale(1); }
+.qm-lesson-sum { padding: 18px 28px; border-radius: 999px; background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.35), rgba(120, 200, 240, 0.25)); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.75); font-size: clamp(28px, 6.4cqw, 48px); font-weight: 900; color: #fff; text-align: center; }
+.qm-lesson-numbers { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 1.6cqw, 14px); }
+.qm-lesson-numbers.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.qm-lesson-number {
+  min-height: clamp(64px, 12cqh, 92px); border-radius: 20px; border: 3px solid rgba(255, 255, 255, 0.2); background: #fff8ea; color: #2b2116;
+  font: inherit; font-size: clamp(30px, 6.4cqw, 46px); font-weight: 900; cursor: pointer;
+}
+.qm-lesson-number:active { transform: scale(0.96); }
+.qm-lesson-patches { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 1.6cqw, 14px); }
+.qm-lesson-patch {
+  position: relative; min-height: clamp(150px, 34cqh, 250px); display: flex; align-items: center; justify-content: center; padding: 10px 6px; border-radius: 50% / 40%;
+  border: 3px solid rgba(255, 255, 255, 0.35); background: rgba(16, 70, 105, 0.6); cursor: pointer;
+}
+.qm-lesson-cluster { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.qm-lesson-patch .qm-lesson-bubble { width: clamp(22px, 4.6cqw, 34px); height: clamp(22px, 4.6cqw, 34px); }
+.qm-lesson-patch .qm-lesson-thing { font-size: clamp(20px, 4.2cqw, 30px); }
+.qm-lesson-found { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: clamp(40px, 8cqw, 58px); font-style: normal; line-height: 1; }
+.qm-lesson-found:empty { display: none; }
+
+/* science: picture cards for a pre-reader, words for a reader */
+.qm-lesson-answers { width: 100%; display: grid; gap: clamp(8px, 1.6cqw, 14px); }
+.qm-lesson-answers.pics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.qm-lesson-answers.words { grid-template-columns: 1fr; }
+.qm-lesson-answer {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: clamp(64px, 12cqh, 88px); padding: 10px 14px;
+  border-radius: 20px; border: 3px solid rgba(255, 255, 255, 0.2); background: #fff8ea; color: #2b2116; font: inherit; cursor: pointer;
+}
+.qm-lesson-answers.pics .qm-lesson-answer { min-height: clamp(150px, 30cqh, 220px); }
+.qm-lesson-answer span { font-size: clamp(48px, 10cqw, 76px); line-height: 1.05; }
+.qm-lesson-answer b { font-size: clamp(16px, 3.2cqw, 23px); line-height: 1.2; font-weight: 800; text-align: center; }
+.qm-lesson-answer:active { transform: scale(0.97); }
