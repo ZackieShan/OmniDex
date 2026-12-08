@@ -309,7 +309,13 @@ const Quest = (function () {
   /** A line written with choices in it (a bar outside a hidden word), as opposed to one only to be filled in. */
   const hasChoices = t => String(t == null ? '' : t).replace(/⟦[^⟧]*⟧/g, '').indexOf('|') >= 0;
   /** Names in a sentence: 'the forest', 'the forest and the lake', 'the forest, the lake and the fair'. */
-  const listOf = names => (names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
+  /** Places in a sentence: 'the Misty Lake and the Night Fair' (or, for a choice, 'the Misty Lake or the Night Fair'). */
+  const listOf = (names, or) => {
+    const n = names.map(t => String(t).replace(/^The /, 'the '));
+    return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + (or ? ' or ' : ' and ') + n[n.length - 1];
+  };
+  /** A capital letter at the start of every sentence (a place's name may have begun one in small letters). */
+  const sentences = t => String(t).replace(/(^|[.!?]\s+)([a-z])/g, (all, before, letter) => before + letter.toUpperCase());
   /** The crime this time, in a chapter of several: one this agent has not been dealt yet, by chance; once all have
    *  been, the one dealt longest ago. Remembered in the save (S.dealt, newest last). known: the crimes there are. */
   function dealCrime(S, ch, known, rng) {
@@ -1472,7 +1478,7 @@ const Quest = (function () {
         };
         const opens = (ch.order || []).filter(id => state(id) === 'next');
         const said = first ? text(mapFirst()) : (opens.length === 1 ? (text(mapNext()[opens[0]]) || line('map'))
-          : (opens.length > 1 ? fill(line('mapChoose'), { places: listOf(opens.map(id => ch.stops[id].name)) })
+          : (opens.length > 1 ? sentences(fill(line('mapChoose'), { places: listOf(opens.map(id => ch.stops[id].name)), placesOr: listOf(opens.map(id => ch.stops[id].name), true) }))
             : (ready ? (text(mapNext()[ch.home]) || line('map')) : line('mapDone'))));
         const pips = id => {                              // how far along a site of several stages is
           const n = info(id);
@@ -2047,13 +2053,14 @@ const Quest = (function () {
       async function choose(step, key, siteId, look, mine) {
         const C = step.choice || {};
         const ask = vary(text(C.ask) || line('choose'));
-        mine = scenePage({ stop: siteId, place: true, text: ask, scene: Object.assign({}, look, step.scene || {}) });
+        const asker = C.who && C.who !== 'professor' && C.who !== 'storyteller' ? C.who : '';      // (one of the cast, or a figure, asks: in the scene, in their own bubble)
+        mine = scenePage({ stop: siteId, place: true, text: asker ? '' : ask, scene: Object.assign({}, look, asker ? { friend: asker, look: 'portrait', peek: 1 } : {}, step.scene || {}) });
         const opts = (C.options || []).map(o => {
           const open = o.needs === undefined || holds(o.needs, S, ch);
           const label = vary(text(o.label));
           return { o, icon: o.icon, label, say: label, off: open ? '' : vary(text(o.hint) || line('notYet')) };
         });
-        const asking = C.who && C.who !== 'professor' ? (C.who === 'storyteller' ? narrate(ask) : castSay(C.who, ask)) : talk(ask);
+        const asking = asker ? friendTalk(asker, ask) : (C.who === 'storyteller' ? narrate(ask) : talk(ask));
         await asking;
         if (!live(mine)) return null;
         const at = await pickOne(opts, mine, !reads());

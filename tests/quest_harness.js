@@ -182,7 +182,7 @@ out.happen = B.HAPPEN;
 out.happening = (() => { const seen = []; for (let i = 0; i < 8; i++) seen.push(B.happening('block', seen, rng).id); return seen; })();
 
 // ---- every line the professor says, with its blanks filled ----
-const facts = { name: 'Agent Pip Wobbleton', friend: 'Bigfoot', n: 12, hat: "Detective's cap", player: 'Kid 1', places: 'The Misty Lake and The Night Fair',
+const facts = { name: 'Agent Pip Wobbleton', friend: 'Bigfoot', n: 12, hat: "Detective's cap", player: 'Kid 1', places: 'The Misty Lake and the Night Fair', placesOr: 'the Misty Lake or the Night Fair',
   thing: 'shiny acorn', suspect: 'Mothman', who: 'the Skunk Ape', where: 'the swamps of Florida', item: 'apple' };
 const fillIn = text => String(text).replace(/\{(\w+)\}/g, (m, k) => (k in facts ? String(facts[k]) : m));
 out.lines = [];

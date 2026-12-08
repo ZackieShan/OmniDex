@@ -1319,6 +1319,9 @@ const QuizDex = (function () {
       };
       const words = s('words'), trickyWords = Object.keys(words).filter(k => state(words[k]) === 'tricky').slice(0, 14);
       body = `<div class="dex-section-title">Science Lab</div>` + count(s('science'), (bank.SCIENCE || []).length, 'Questions') +
+        `<div class="dex-section-title">Color Lab · Mutant Maker · Field Guide · Wellness</div>` +
+        count(s('color'), 0, '🌈 Colors') + count(s('genes'), 0, '🧬 Gene puzzles') + count(s('nature'), 0, '🐾 Living things') +
+        count(s('rocks'), 0, '💎 Rocks and metals') + count(s('calm'), 0, '🧚 Hard moments') +
         `<div class="dex-section-title">Word Lab</div>` + count(words, (bank.WORDS || []).length, 'Words') +
         (trickyWords.length ? `<div class="qd-facts"><b>Worth another look</b> <i>${trickyWords.map(_esc).join(', ')}</i></div>` : '');
     }

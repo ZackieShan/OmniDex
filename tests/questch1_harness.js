@@ -26,7 +26,7 @@ out.order = C1.order;
 out.finaleNeeds = C1.finaleNeeds;
 
 // ---- every line, every way of saying it (labels kept apart: they are buttons) ----
-const facts = { name: 'Agent Pip Wobbleton', friend: 'Bigfoot', item: 'apple', places: 'the Misty Lake and the Night Fair' };
+const facts = { name: 'Agent Pip Wobbleton', friend: 'Bigfoot', item: 'apple', places: 'the Misty Lake and the Night Fair', placesOr: 'the Misty Lake or the Night Fair' };
 const fillIn = t => String(t).replace(/\{(\w+)\}/g, (m, k) => (k in facts ? facts[k] : m));
 out.lines = [];
 out.labels = [];

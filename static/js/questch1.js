@@ -231,8 +231,8 @@
     },
     says: {
       mapChoose: [
-        { if: OLD_ROAD, say: '{The case can be solved at the clubhouse now.|Everybody is ready at the clubhouse.|The clubhouse is ready for the big reveal.} {Or explore {places} first. You choose!|But {places} have new stories, if you like. You choose!|Or visit {places} first. Your call, Agent!}' },
-        { say: '{Where to next, Agent?|Which way now?|So many places to explore!} {You can go to {places}.|Choose {places}.|Pick {places}.|Tap {places}.}' },
+        { if: OLD_ROAD, say: '{The case can be solved at the clubhouse now.|Everybody is ready at the clubhouse.|The clubhouse is ready for the big reveal.} {Or explore {placesOr} first. You choose!|But {places} have new stories, if you like. You choose!|Or visit {placesOr} first. Your call, Agent!}' },
+        { say: '{Where to next, Agent?|Which way now?|So many places to explore!} {You can go to {placesOr}.|Choose {placesOr}.|Pick {placesOr}.|Tap {placesOr}.}' },
       ],
     },
     prologue: {
