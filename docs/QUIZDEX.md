@@ -749,7 +749,81 @@ whether a small child follows "a big bead hides a small one" without a grown-up.
 
 ### Field Guide
 
-(Field Guide is being built.)
+A field journal (`static/js/fieldbook.js` knows everything and deals the rounds; `fieldguide.js` draws
+them; `fieldguide.css`): paper with ruled lines and a red margin, a ruler down the edge, every picture
+taped in like a photograph. The cover offers **Living Things**, **Rocks & Metals**, or a bit of both
+(a mixed game takes turns, an animal round, then a rock round); a game is eight rounds to a score, and
+its stars are game time. A small player (level 5 and under) is told everything, every choice is a
+picture, and a wrong one is named before trying again; from level 8 the question is read on asking
+(**Read it to me**).
+
+- **Living things.** Who eats what: animals into baskets (plants and meat; from level 5 both; from 7
+  herbivore, carnivore and omnivore), by dragging or a tap and a tap; what does it eat?; which one eats
+  only plants? Food chains laid card by card, the sun first (three cards at 5 and 6, four from 7, and
+  from 9 a card from across the shore that does not belong). From 7: the producer, teeth and eyes as
+  clues; from 9: decomposers, the first consumer, what if one link were gone; from 11: the second
+  consumer and the top predator, the energy pyramid (about a tenth passes up each step) and the tricky
+  eaters (a panda's bamboo, a fox's berries).
+- **Rocks & metals.** Hands on: pan for gold (draw circles on the pan, or **Swirl it with me**: the sand
+  washes over the rim, the gold flecks stay, then they are counted), crack a geode with three taps of the
+  hammer, drop three rocks in the water (pumice floats), try the magnet, rub two nuggets on a white tile
+  (real gold leaves a gold streak, fool's gold a greenish-black one). Then the three kinds of rock (fire,
+  layer and changed rock for the smallest), how each rock is made, what each metamorphic rock was before,
+  the rock cycle (a stage missing; from 11, what turns one stage into the next), the Mohs scale (its
+  numbers from 9) and what a fingernail, a copper coin or a steel nail can scratch, and gold, silver,
+  platinum, copper and iron.
+- **The art** is drawn as SVG: thirteen rocks (each always the same: granite's speckles, sandstone's
+  layers, pumice's bubbles, gneiss's bands), the ten minerals of the scale, nuggets, ingots and a copper
+  coil, teeth, and the living things the tablet has no picture of (a polar bear, a seal, a hawk, a heron,
+  a tadpole, algae, small and big fish, an acorn, grass, an earthworm). The rest are the tablet's own
+  pictures, all from Unicode 12 or before.
+- **The journal** (on the cover) has three pages, Animals, Food chains and Rocks & metals: everything met
+  in a round is taped in, the rest stays a question mark; a tap says what it is. It counts the gold
+  flecks panned and the geodes cracked. Kept per player on the screen (`quiz_fieldguide`).
+- **Marks**: skill `nature` (an animal's diet `eat:rabbit`, a chain `chain:pond` ...) and `rocks`
+  (`kind:granite`, `metal:rust`, `mohs:quartz` ...); what was missed is dealt again sooner.
+
+`tests/test_fieldguide.py` holds the facts in a table of its own (every animal's diet and food, the
+chains, every rock's kind and parent rock, the Mohs scale, what each metal does) and checks 11,520
+rounds of 1,440 games at every level against it: exactly one right answer each, what each level can be
+dealt, every line plain words and at most 160 characters, every picture from Unicode 12 or one it
+draws. `omnidex-wall/fieldguidecheck.js` plays it in a browser.
+
+**In Cryptid Quest** Field Guide is a challenge, `QuestMinis.field(host, o)` in the Quest's contract:
+`fieldbook.js` plans and plays it (`questPlan`, `runQuest`), `fieldguide.js` draws it as a page of the
+journal over the place the Quest is in, with the friend's picture, the title and a dot for each round.
+One to three rounds; `o.data.task` picks what:
+
+- `tracks`: a trail of footprints across the ground (soft ground, mud, snow or sand, by the place), and
+  one print under a hand lens. Whose tracks are these: a deer, a bear, a raccoon, a rabbit, a fox, a
+  songbird, a duck, a frog, a skunk, or a cryptid's own big ones (`animal: 'bigfoot'`, or `yeti`,
+  `yowie`, `skunkape`, `yeren`, `mawas`). From level 6, which way it went (the toes point the way); from 9,
+  whether it walked (prints close and even) or ran (bunches of four far apart; long strides on two feet).
+  `animal`, `dir`, `gait` and `ground` (`soil`, `mud`, `snow`, `sand`) can be given; an `animal` it does
+  not know is dealt at random. The smallest choose between prints that look nothing alike.
+- `eats`: animals into baskets by what they eat; from 7, teeth or eyes as a clue.
+- `chain` with `place` (`woods`, `pond`, `sea`, `arctic`, `desert`, or the like: `forest`, `lake`, `snow`,
+  `dunes` ...): that place's food chain, card by card; from 7, a question about it.
+- `rock`: rocks into their kinds; from 9, what a changed rock was before.
+- `layers`: a cliff with a fossil in each layer (a trilobite, an ammonite, a dinosaur footprint, a mammoth
+  tusk). Which is the oldest (the one at the bottom); from 7, or the youngest; from 9, all in order.
+- `scratch`: rub two things together and see which gets scratched (to level 6); then the scratch test
+  and the Mohs scale in words.
+- `pan` and `geode`, hands on as in the game. With `find: 'key'` an old key is in the pan too (heavy, so
+  it stays with the gold), for a lock in the story.
+- `auto` with `half: 'living'|'rocks'`: one round of each kind (two to level 6, three after, one of them
+  hands on).
+
+`data.theme` (`sign`, `dream`, `lab`, `hike`) gives the storyteller a line first and stamps the page.
+Every line is in the Vary grammar (`o.vary` when the Quest gives it) and settled before anything is
+said, then all of it is handed to `o.ahead`. A wrong choice is named and put aside; after two, the right
+one shines and is said. At the end the friend cheers in its own voice. It resolves `{ done, first,
+tries, score }` and what was found: `animal`, `dir`, `gait`; `animals`; `chain`; `rocks`; `oldest`;
+`gold` (and `key`); `quartz`; for a mix, `tasks` and `half`. A player who leaves ends it with `{ done:
+false }`. `tests/fieldquest_harness.js` plans every form at every level, checked in
+`tests/test_fieldguide.py` against the same tables, and plays the runner on a stand-in stage;
+`omnidex-wall/fieldquestcheck.js` plays every form in a browser in the Quest's box, at both wall sizes
+and in a smaller box.
 
 ### Wellness
 
