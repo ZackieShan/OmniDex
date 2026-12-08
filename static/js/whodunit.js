@@ -4,13 +4,18 @@
  * chapter (the first at the scene, one from each friend as that friend is won over, one from
  * RoboDad when he turns up), and at the end the agent works out who did it on a clue board.
  *
- *   Whodunit.make({ suspects, level, rng, culprit })   a case: plain JSON, kept in a save
+ *   Whodunit.make({ suspects, level, rng, culprit, crime, sources })   a case: plain JSON, kept in a save.
+ *                                  crime: 'muffins' (Chapter 1, the default) or 'battery' (Chapter 2: the Glow Battery
+ *                                  taken from the Little Green Men's saucer). sources: who gives a clue, in order, the
+ *                                  scene first; a friend who is not a suspect may give one too (each crime has its own)
  *   Whodunit.solve(aCase)          the one suspect every clue fits; null when there is not exactly one
  *   Whodunit.fits(aCase, id)       whether every clue fits this suspect
  *   Whodunit.ruledOut(aCase, id)   the first clue that rules this suspect out (null when none does)
  *   Whodunit.nameOf(id)            a suspect's name as a sentence begins with it ('Bigfoot', 'The Yeti')
  *   Whodunit.drawRobo(c, x, y, h, t)  RoboDad: the middle of his wheels at x, y, h pixels tall, alive at t
- *   Whodunit.portrait(canvas, id, t)  a suspect's card: a friend's own (CryptidFriends.portrait), or RoboDad's
+ *   Whodunit.drawRaccoon(c, x, feetY, h, t)  the cheeky raccoon: his feet at x, feetY, h pixels tall, alive at t
+ *   Whodunit.portrait(canvas, id, t)  a suspect's card: a friend's own (CryptidFriends.portrait), RoboDad's or the raccoon's
+ *   Whodunit.crimeOf(crime)        a crime's own words: its title, clues, traits, alibis, confessions, the board's lines
  *   QuestMinis.whodunit(host, o)   the clue board, for o.data.case
  *
  * Every suspect has traits: what it would leave behind (soft fur, wet drips, a glowing light). A
@@ -66,6 +71,8 @@ const Whodunit = (function () {
     teakettler: ['steam', 'small', 'pine'],
     dropbear: ['fur', 'reach', 'pine'],
     batsquatch: ['fur', 'wings', 'reach', 'bigfeet'],
+    nordics: ['space', 'crowd', 'reach', 'hands'],
+    raccoon: ['fur', 'hands', 'small'],               // (no cryptid: the cheeky raccoon who runs the Lost and Found)
     robodad: ['metal', 'beep', 'glow', 'tracks', 'hands'],
   };
   // names, where cryptidfriends.js is not loaded (its own are used where it is)
@@ -75,9 +82,10 @@ const Whodunit = (function () {
     moonrabbit: 'the Moon Rabbit', jackalope: 'the jackalope', skunkape: 'the Skunk Ape', lovelandfrog: 'the Loveland Frog',
     hodag: 'the Hodag', nightcrawlers: 'the Fresno Nightcrawlers', kappa: 'the kappa', tsuchinoko: 'the tsuchinoko',
     bodmin: 'the Beast of Bodmin', gouger: 'the sidehill gouger', hoopsnake: 'the hoop snake', furtrout: 'the fur-bearing trout',
-    teakettler: 'the teakettler', dropbear: 'the drop bear', batsquatch: 'Batsquatch', robodad: 'RoboDad',
+    teakettler: 'the teakettler', dropbear: 'the drop bear', batsquatch: 'Batsquatch', nordics: 'the Nordics',
+    raccoon: 'the cheeky raccoon', robodad: 'RoboDad',
   };
-  const PLURAL = new Set(['melonheads', 'greys', 'littlemen', 'martians', 'nightcrawlers']);
+  const PLURAL = new Set(['melonheads', 'greys', 'littlemen', 'martians', 'nightcrawlers', 'nordics']);
   // where each spends a night far away, for an alibi
   const HOME = {
     forest: 'deep in the forest', mountain: 'high up on a mountain', lake: 'at the bottom of the lake', backyard: 'in a backyard far away',
@@ -326,6 +334,222 @@ const Whodunit = (function () {
     knows: ['{F} {knows} something important: {x}.', 'His memory chip says something important: {x}.'],
   };
 
+  // ==== Chapter 2: who took the Glow Battery from the Little Green Men's saucer? ===================
+  // The crash site in the desert, at night. Its own clues, and its own traits from who they are. What is said of the
+  // visitors is what people say (UFO stories), never more: the Greys are small, smooth and hairless, with long thin
+  // fingers; people say they float along, fly round saucers, and come from Zeta Reticuli, a pair of stars. The
+  // Nordics look almost like people, but tall, with long golden hair and shiny silver suits; people say they fly
+  // saucers too, and come from the Seven Sisters. The cheeky raccoon is small, furry, a nimble climber with long
+  // clever fingers, who loves shiny things. RoboDad as ever: shiny silver steel, heavy, beeps, wheels, an antenna.
+  const CHAPTER_TWO = ['greys', 'nordics', 'raccoon', 'robodad'];
+  const BATTERY_TRAITS = {
+    greys: ['small', 'fingers', 'space', 'starmap'],
+    nordics: ['hairy', 'footprints', 'space', 'silver', 'heavy', 'golden'],
+    raccoon: ['hairy', 'footprints', 'small', 'fingers', 'climb', 'shiny'],
+    robodad: ['silver', 'heavy', 'metal', 'beep', 'tracks', 'antenna'],
+  };
+  const BATTERY_TAGS = {
+    hairy: {
+      icon: '🧶', short: 'A few hairs', file: 'Has hair or fur',
+      scene: 'A few hairs are caught on the saucer door.',
+      seen: ['found', 'a few hairs caught on the ladder'],
+      thief: 'The thief left a few hairs behind', lacks: '{S} {has} no hair at all',
+      not: { short: 'Not one hair', scene: 'There is not one single hair anywhere near the saucer.', seen: 'there was not one single hair on the saucer ladder',
+        thief: 'The thief left no hair at all', has: '{S} {has} plenty of hair' },
+    },
+    footprints: {
+      icon: '👣', short: 'Footprints', file: 'Leaves footprints',
+      scene: 'There are footprints in the sand, all the way up to the saucer.',
+      seen: ['found', 'footprints in the sand by the ladder'],
+      thief: 'The thief left footprints', lacks: '{S} {leaves} no footprints',
+      not: { short: 'No footprints', scene: 'There is not one footprint in the sand. Not one!', seen: 'there was not one footprint anywhere near the saucer',
+        thief: 'The thief left no footprints at all', has: '{S} always {leaves} footprints' },
+    },
+    small: {
+      icon: '🐭', short: 'The tiny hatch', file: 'Very small',
+      scene: 'The saucer door was locked, so the thief squeezed in through the tiny round hatch. Only somebody small could fit!',
+      seen: ['knows', 'the saucer door was locked all night, so the thief must have squeezed in through the tiny round hatch'],
+      thief: 'The thief squeezed in through the tiny hatch', lacks: '{S} {is} far too big for the tiny hatch',
+      not: { short: 'Too big for the hatch', scene: 'A note on the saucer door says: the thief was far too big to fit through the tiny hatch. Signed, the Tortoise.',
+        seen: 'the thief was far too big to fit through the tiny round hatch', thief: 'The thief was far too big for the tiny hatch',
+        has: '{S} could slip through the tiny hatch easily' },
+    },
+    fingers: {
+      icon: '🖐️', short: 'Long thin fingers', file: 'Long, thin fingers',
+      scene: 'The Glow Battery was tucked into a tiny gap. Only long, thin fingers could have pulled it out!',
+      seen: ['knows', 'the Glow Battery sits in a tiny gap, where only long, thin fingers could reach it'],
+      thief: 'The thief pulled it out with long, thin fingers', lacks: '{S} {does} not have long, thin fingers',
+    },
+    space: {
+      icon: '🛸', short: 'Another saucer', file: 'Flies a saucer',
+      scene: 'There is a second round mark in the sand, where another saucer landed in the night!',
+      seen: ['saw', 'another little saucer landing right next to the crash'],
+      thief: 'The thief flew in on a saucer', lacks: '{S} {has} no saucer',
+      not: { short: 'No other saucer', scene: 'There is no other saucer mark anywhere in the sand. The thief did not fly in.', seen: 'no other saucer came anywhere near all night',
+        thief: 'The thief did not come by saucer', has: '{S} always {flies} about in a saucer' },
+    },
+    silver: {
+      icon: '✨', short: 'A silver flash', file: 'Shiny and silver',
+      scene: 'A note on the saucer door says: saw a flash of shiny silver by the saucer at midnight. Signed, the Tortoise.',
+      seen: ['saw', 'a flash of shiny silver by the saucer at midnight'],
+      thief: 'The thief was shiny and silver', lacks: '{S} {is} not shiny and silver',
+      not: { short: 'Nothing silver', scene: 'A note on the saucer door says: nothing shiny or silver came near all night. Signed, the Tortoise.',
+        seen: 'nothing shiny or silver came near the saucer all night', thief: 'Nothing shiny and silver came near', has: '{S} {is} shiny and silver' },
+    },
+    heavy: {
+      icon: '🕳️', short: 'Deep dents', file: 'Big and heavy',
+      scene: 'There are deep dents in the sand by the saucer. The thief was big and heavy!',
+      seen: ['found', 'deep dents in the sand, as if somebody big and heavy had stood there'],
+      thief: 'The thief was big and heavy', lacks: '{S} {is} far too light to make dents like that',
+      not: { short: 'Hardly a dent', scene: 'The sand by the saucer is hardly pressed at all. The thief was as light as a feather.',
+        seen: 'the sand by the saucer was hardly pressed at all, so the thief was very light', thief: 'The thief was very light', has: '{S} {is} big and heavy' },
+    },
+    golden: {
+      icon: '👱', short: 'A golden hair', file: 'Long golden hair',
+      scene: 'One long golden hair is caught on the battery holder.',
+      seen: ['found', 'one long golden hair caught on the battery holder'],
+      thief: 'The thief left a long golden hair', lacks: '{S} {has} no long golden hair',
+    },
+    starmap: {
+      icon: '⭐', short: 'A map of two stars', file: 'From a pair of stars, people say',
+      scene: 'Somebody scratched a little star map in the sand, with two stars side by side.',
+      seen: ['found', 'a little star map scratched in the sand, with two stars side by side'],
+      thief: 'The thief drew a map of two stars side by side', lacks: '{S} {does} not come from a pair of stars',
+    },
+    climb: {
+      icon: '🧗', short: 'Claw marks', file: 'A great climber',
+      scene: 'There are little claw marks all the way up the saucer leg. The thief climbed up!',
+      seen: ['saw', 'somebody climbing up the saucer leg, quick as a flash'],
+      thief: 'The thief climbed up the saucer leg', lacks: '{S} cannot climb',
+      not: { short: 'No claw marks', scene: 'There is not one scratch on the saucer legs. Nobody climbed up.', seen: 'nobody climbed up the saucer legs all night',
+        thief: 'Nobody climbed up the saucer', has: '{S} {climbs} up everything' },
+    },
+    shiny: {
+      icon: '🥄', short: 'Shiny things gone', file: 'Loves shiny things',
+      scene: 'Every shiny little thing on the saucer has gone too: the spoons, the buttons, even the bottle caps!',
+      seen: ['saw', 'somebody filling a sack with every shiny little thing on the saucer'],
+      thief: 'The thief took every shiny thing in sight', lacks: '{S} {does} not collect shiny things',
+      not: { short: 'Spoons still there', scene: 'Every shiny spoon and button is still on the saucer. The thief only took the battery.',
+        seen: 'every shiny spoon and button was still on the saucer in the morning', thief: 'The thief left every shiny thing behind',
+        has: '{S} could never leave a shiny thing behind' },
+    },
+    metal: {
+      icon: '🔩', short: 'A little bolt', file: 'Made of steel',
+      scene: 'A shiny little steel bolt is lying in the sand, right by the saucer.',
+      seen: ['found', 'a shiny little steel bolt in the sand'],
+      thief: 'The thief dropped a shiny little steel bolt', lacks: '{S} {is} not made of steel',
+      not: { short: 'The compass', scene: 'The compass on the saucer never wobbled all night, so nothing made of steel came past.',
+        seen: 'the compass on the saucer never wobbled all night, so nothing made of steel came past',
+        thief: 'Nothing made of steel came past the compass', has: '{S} {is} made of steel' },
+    },
+    beep: {
+      icon: '🔊', short: 'A beep-boop', file: 'Beeps',
+      scene: 'A note on the saucer door says: heard a loud beep-boop at midnight. Signed, the Tortoise.',
+      seen: ['heard', 'a loud beep-boop by the saucer at midnight'],
+      thief: 'The thief went beep-boop', lacks: '{S} {does} not beep',
+      not: { short: 'No beeps', scene: 'A note on the saucer door says: it was quiet all night, not one beep. Signed, the Tortoise.',
+        seen: 'there was not one single beep near the saucer all night', thief: 'Not one beep was heard all night', has: '{S} {beeps} all day long' },
+    },
+    tracks: {
+      icon: '🛤️', short: 'Wheel tracks', file: 'Rolls on wheels',
+      scene: 'There are two little wheel tracks in the sand, right up to the saucer.',
+      seen: ['found', 'little wheel tracks in the sand'],
+      thief: 'The thief left wheel tracks', lacks: '{S} {has} no wheels',
+      not: { short: 'No tracks', scene: 'There are no wheel tracks anywhere in the sand.', seen: 'there were no wheel tracks anywhere in the sand by the saucer',
+        thief: 'The thief left no wheel tracks', has: '{S} {rolls} about on wheels' },
+    },
+    antenna: {
+      icon: '📡', short: 'An antenna', file: 'Has an antenna',
+      scene: 'A note on the saucer door says: saw somebody with an antenna on their head at midnight. Signed, the Tortoise.',
+      seen: ['saw', 'somebody with an antenna on their head, by the saucer'],
+      thief: 'The thief had an antenna on top', lacks: '{S} {has} no antenna',
+      not: { short: 'No antenna', scene: 'A note on the saucer door says: the thief had no antenna at all. Signed, the Tortoise.',
+        seen: 'the thief had no antenna on top at all', thief: 'The thief had no antenna', has: '{S} {has} an antenna on top' },
+    },
+  };
+  // A suspect's own way of saying why a piece of evidence cannot be theirs ...
+  const BATTERY_LACKS = {
+    hairy: { greys: 'The Greys are as smooth as pebbles, with no hair at all.', robodad: 'RoboDad is shiny steel all over, with no hair at all.' },
+    footprints: { greys: 'The Greys float along just above the ground, people say, so they leave no footprints.',
+      robodad: 'RoboDad rolls on wheels, so he leaves tracks, not footprints.' },
+    small: { nordics: 'The Nordics are tall, far too tall for the tiny hatch.', robodad: 'RoboDad is far too square to squeeze through the tiny hatch.' },
+    fingers: { nordics: 'The Nordics have hands just like people, far too big for that tiny gap.', robodad: 'RoboDad has big clumsy claws, not fingers.' },
+    space: { raccoon: 'The cheeky raccoon has no saucer. He has a wheelbarrow.', robodad: 'RoboDad has no saucer. He has never even been on a plane.' },
+    silver: { greys: 'The Greys are grey, not shiny silver.', raccoon: 'The cheeky raccoon is grey and furry. He only wishes he were shiny.' },
+    heavy: { greys: 'The Greys are small and light, and they hardly touch the ground, people say.', raccoon: 'The cheeky raccoon is far too small to make dents like that.' },
+    golden: { greys: 'The Greys have no hair at all.', raccoon: 'The cheeky raccoon has grey fur, not long golden hair.', robodad: 'RoboDad has no hair at all, only an antenna.' },
+    starmap: { nordics: 'The Nordics come from the Seven Sisters, people say, a whole cluster of stars, not a pair.',
+      raccoon: 'The cheeky raccoon comes from the woods, not from the stars.', robodad: 'RoboDad was built in the garden shed, not among the stars.' },
+    climb: { greys: 'The Greys float about, people say. They never climb.', nordics: 'The Nordics never climb. They are far too calm and stately.',
+      robodad: 'RoboDad has wheels, and wheels cannot climb.' },
+    shiny: { greys: 'The Greys only care about stars, not shiny spoons.', nordics: 'The Nordics already have shiny silver suits, so they never take shiny things.',
+      robodad: 'RoboDad is shiny enough already, thank you.' },
+    metal: { greys: 'The Greys are not made of steel.', nordics: 'The Nordics wear silver suits, but they are not made of steel.',
+      raccoon: 'The cheeky raccoon is soft and furry, not steel.' },
+    beep: { greys: 'The Greys never make a sound. People say they talk without moving their mouths.', nordics: 'The Nordics speak softly and calmly. They never beep.',
+      raccoon: 'The cheeky raccoon chitters, but he never beeps.' },
+    tracks: { greys: 'The Greys float along, people say. They have no wheels.', nordics: 'The Nordics walk on two feet. They have no wheels.',
+      raccoon: 'The cheeky raccoon scurries on paws, not wheels.' },
+    antenna: { greys: 'The Greys have big round heads, but no antennas.', nordics: 'The Nordics have long golden hair, not antennas.',
+      raccoon: 'The cheeky raccoon has round fuzzy ears, not antennas.' },
+  };
+  // ... and why a "not" clue cannot be about them
+  const BATTERY_HAS = {
+    hairy: { nordics: 'The Nordics have long golden hair.', raccoon: 'The cheeky raccoon is furry all over, even his stripy tail.' },
+    footprints: { nordics: 'The Nordics walk about just like people, and leave footprints everywhere.', raccoon: 'The cheeky raccoon leaves little paw prints wherever he goes.' },
+    small: { greys: 'The Greys are small enough to slip through it easily.', raccoon: 'The cheeky raccoon is small enough to squeeze through anything.' },
+    space: { greys: 'The Greys fly about in round saucers, people say.', nordics: 'The Nordics fly about in shiny saucers, people say.' },
+    silver: { nordics: 'The Nordics wear shiny silver suits, people say.', robodad: 'RoboDad is shiny silver steel from top to bottom.' },
+    heavy: { nordics: 'The Nordics are very tall, and much heavier than they look.', robodad: 'RoboDad is made of solid steel, and very heavy.' },
+    climb: { raccoon: 'The cheeky raccoon climbs up everything he sees.' },
+    shiny: { raccoon: 'The cheeky raccoon could never leave a shiny thing behind.' },
+    metal: { robodad: 'RoboDad is shiny steel from top to bottom.' },
+    beep: { robodad: 'RoboDad beeps all day long.' },
+    tracks: { robodad: 'RoboDad rolls about on wheels.' },
+    antenna: { robodad: 'RoboDad has an antenna on his head, with a light on the end.' },
+  };
+  // where each was all night: what everybody saw, so whoever tells it need not have been there
+  const BATTERY_ALIBI = {
+    greys: { icon: '🔭', short: 'Greys: star party', text: 'The Greys were at a star party all night, looking through a big telescope. Everybody saw them there.' },
+    nordics: { icon: '🎵', short: 'Nordics: singing', text: 'The Nordics were at the campfire all night, singing calm songs about the stars. Everybody heard them.' },
+    raccoon: { icon: '📦', short: 'Raccoon: Lost and Found', text: 'The cheeky raccoon was at the Lost and Found all night, sorting odd socks. The owls watched him do it.' },
+    robodad: { icon: '🔌', short: 'RoboDad: charging', text: 'RoboDad was plugged into his charger all night. His battery log shows he never moved.' },
+  };
+  // the culprit owns up, funny and kind: what they do (the professor says it), then their own words (their own voice)
+  const BATTERY_SAID = {
+    greys: ['The Greys blink their great big eyes, and turn a little pink.', 'We only wanted to borrow it. Our star map is very hard to read in the dark, and we wanted to find our way home!'],
+    nordics: ['The Nordics smile very calmly, but their cheeks go rosy pink.', 'We are terribly sorry. It glowed just like the stars of home, and we only meant to look at it for a moment.'],
+    raccoon: ['The cheeky raccoon covers his mask with his little hands.', 'It was so shiny! I thought somebody had lost it, so I took it to the Lost and Found. I was going to give it back. Probably.'],
+    robodad: ["RoboDad's lights flash pink, then green, then pink again.", 'My battery was low, and that one glowed so nicely. I only had a little sip of power. Beep.'],
+  };
+  const BATTERY_CONFESS = {};
+  Object.keys(BATTERY_SAID).forEach(id => { BATTERY_CONFESS[id] = `${BATTERY_SAID[id][0]} '${BATTERY_SAID[id][1]}'`; });
+  const BATTERY_WITNESS = {
+    found: ['{F} found something near the saucer: {x}.', 'His sensors found something near the saucer: {x}.'],
+    saw: ['{F} saw something last night: {x}.', 'His camera saw something last night: {x}.'],
+    heard: ['{F} heard something in the night: {x}.', 'His microphone heard something in the night: {x}.'],
+    knows: ['{F} {knows} something important: {x}.', 'His memory chip says something important: {x}.'],
+  };
+  // the board's own lines for it (the rest are the same for every crime)
+  const BATTERY_SAYS = {
+    hello: 'Here are all the clues you found, agent. Who took the Glow Battery? When you know, tap them.',
+    helloRead: 'Here are all the clues you found, agent. Listen carefully. Who took the Glow Battery?',
+    right: 'Case closed! Top notch detective work, agent.',
+    share: 'The Glow Battery goes back to the Little Green Men, and their saucer can fly again!',
+  };
+
+  // ---- the crimes: each has its own clues, traits, alibis, confessions, and lines on the board ----------
+  const CRIMES = {
+    muffins: { id: 'muffins', title: 'Who ate the muffins?', stamp: '🧁', tags: TAGS, traits: TRAITS, alibi: ALIBI, lacks: LACKS, has: HAS, witness: WITNESS,
+      confess: CONFESS, said: CONFESS_SAID, sorry: "{S} looks terribly sorry. 'They smelled so good, I simply could not stop at one!'",
+      suspects: CHAPTER_ONE, sources: null, says: {} },
+    battery: { id: 'battery', title: 'Who took the Glow Battery?', stamp: '🔋', tags: BATTERY_TAGS, traits: BATTERY_TRAITS, alibi: BATTERY_ALIBI, lacks: BATTERY_LACKS,
+      has: BATTERY_HAS, witness: BATTERY_WITNESS, confess: BATTERY_CONFESS, said: BATTERY_SAID, sorry: "{S} looks terribly sorry. 'It glowed so beautifully, I simply had to borrow it!'",
+      suspects: CHAPTER_TWO, sources: ['scene', 'littlemen', 'greys', 'nordics', 'robodad'], says: BATTERY_SAYS },
+  };
+  /** A crime's own words: Chapter 1's muffins for a name it does not know. */
+  const crimeOf = name => (typeof name === 'string' && Object.prototype.hasOwnProperty.call(CRIMES, name) ? CRIMES[name] : CRIMES.muffins);
+
   // ---- names and words ---------------------------------------------------------------------------
   function friendShort(id) {
     try { const F = typeof window !== 'undefined' && window.CryptidFriends; const f = F && F.byId ? F.byId(id) : null; if (f && f.short) return f.short; } catch (e) { /* the list here */ }
@@ -337,7 +561,7 @@ const Whodunit = (function () {
   /** A suspect's name on its card: every word of a title begun with a capital ('The Fur-Bearing Trout'). */
   const titleOf = id => nameOf(id).split(' ').map(w => (/^(of|the)$/i.test(w) && w !== nameOf(id).split(' ')[0] ? w.toLowerCase() : w.split('-').map(cap).join('-'))).join(' ');
   const VERBS = { has: 'have', is: 'are', does: 'do', was: 'were', leaves: 'leave', glows: 'glow', lives: 'live', beeps: 'beep', rolls: 'roll', smells: 'smell', goes: 'go',
-    knows: 'know', whispers: 'whisper', thinks: 'think', hops: 'hop' };
+    knows: 'know', whispers: 'whisper', thinks: 'think', hops: 'hop', flies: 'fly', climbs: 'climb' };
   function fill(line, id, who) {
     const many = PLURAL.has(id);
     return line.replace(/\{S\}/g, nameOf(id)).replace(/\{F\}/g, who || nameOf(id)).replace(/\{(\w+)\}/g, (all, verb) => (VERBS[verb] ? (many ? VERBS[verb] : verb) : all));
@@ -346,7 +570,7 @@ const Whodunit = (function () {
     try { const F = window.CryptidFriends; const f = F && F.byId ? F.byId(id) : null; if (f && f.habitats && HOME[f.habitats[0]]) return HOME[f.habitats[0]]; } catch (e) { /* far away */ }
     return 'far, far away';
   };
-  const alibiOf = id => ALIBI[id] || { icon: '🗺️', short: nameOf(id) + ': far away', text: fill(`{S} {was} ${homeOf(id)} all night. Plenty of friends can say so.`, id) };
+  const alibiOf = (id, crime) => (crime || CRIMES.muffins).alibi[id] || { icon: '🗺️', short: nameOf(id) + ': far away', text: fill(`{S} {was} ${homeOf(id)} all night. Plenty of friends can say so.`, id) };
 
   // ---- the clues, and whom each fits -------------------------------------------------------------
   /** Whether a clue fits a suspect, by the traits the case was made with. */
@@ -360,13 +584,14 @@ const Whodunit = (function () {
   const fitsOf = (clue, suspects, traits) => suspects.filter(id => clueFits(clue, id, traits));
 
   /** Every clue that could be told about this case: each fits the culprit. */
-  function options(suspects, traits, culprit, every) {
+  function options(suspects, traits, culprit, every, known) {
+    known = known || TAGS;
     const out = [];
-    const tags = [...new Set(suspects.flatMap(id => traits[id]))].filter(tag => TAGS[tag]);
+    const tags = [...new Set(suspects.flatMap(id => traits[id]))].filter(tag => known[tag]);
     tags.forEach(tag => {
       const ev = { kind: 'evidence', tag };
       if (clueFits(ev, culprit, traits)) out.push(Object.assign(ev, { fits: fitsOf(ev, suspects, traits) }));
-      if (TAGS[tag].not) {
+      if (known[tag].not) {
         const no = { kind: 'not', tag };
         if (clueFits(no, culprit, traits)) out.push(Object.assign(no, { fits: fitsOf(no, suspects, traits) }));
       }
@@ -444,11 +669,12 @@ const Whodunit = (function () {
   }
 
   // ---- the words of a clue -----------------------------------------------------------------------
-  function words(k, culprit, rng) {
-    const tag = TAGS[k.tag], robo = k.from === 'robodad', scene = k.from === 'scene';
+  function words(k, culprit, rng, crime) {
+    crime = crime || CRIMES.muffins;
+    const tag = crime.tags[k.tag], robo = k.from === 'robodad', scene = k.from === 'scene';
     const robodad = robo ? pickOf(OPEN_ROBO, rng) + ' ' : '';
     if (k.kind === 'alibi') {
-      const al = alibiOf(k.clears);
+      const al = alibiOf(k.clears, crime);
       return { icon: al.icon, short: al.short, text: (robo ? robodad : fill(pickOf(OPEN_FRIEND, rng), k.from) + ' ') + al.text };
     }
     if (k.kind === 'not') {
@@ -457,30 +683,42 @@ const Whodunit = (function () {
     }
     if (scene) return { icon: tag.icon, short: tag.short, text: tag.scene };
     const [how, what] = tag.seen;
-    return { icon: tag.icon, short: tag.short, text: robodad + cap(fill(WITNESS[how][robo ? 1 : 0], k.from).replace('{x}', what)) };
+    return { icon: tag.icon, short: tag.short, text: robodad + cap(fill(crime.witness[how][robo ? 1 : 0], k.from).replace('{x}', what)) };
   }
 
   /** Why an innocent suspect is ruled out by a clue, said gently. */
-  function whyOut(k, id) {
-    if (k.kind === 'alibi') return `It cannot be ${plainName(id)}. ${alibiOf(id).text}`;
-    const tag = TAGS[k.tag];
-    if (k.kind === 'not') return `It cannot be ${plainName(id)}. ${tag.not.thief}. ${(HAS[k.tag] && HAS[k.tag][id]) || fill(tag.not.has, id) + '.'}`;
-    return `It cannot be ${plainName(id)}. ${tag.thief}. ${(LACKS[k.tag] && LACKS[k.tag][id]) || fill(tag.lacks, id) + '.'}`;
+  function whyOut(k, id, crime) {
+    crime = crime || CRIMES.muffins;
+    if (k.kind === 'alibi') return `It cannot be ${plainName(id)}. ${alibiOf(id, crime).text}`;
+    const tag = crime.tags[k.tag];
+    if (k.kind === 'not') return `It cannot be ${plainName(id)}. ${tag.not.thief}. ${(crime.has[k.tag] && crime.has[k.tag][id]) || fill(tag.not.has, id) + '.'}`;
+    return `It cannot be ${plainName(id)}. ${tag.thief}. ${(crime.lacks[k.tag] && crime.lacks[k.tag][id]) || fill(tag.lacks, id) + '.'}`;
   }
 
   // ---- the case ------------------------------------------------------------------------------------
+  /** Who gives a clue, in order: the scene first, then each as given (a suspect, or a friend who is not one, such as
+   *  the Little Green Men, whose saucer it was). Without a list: every suspect, RoboDad last (Chapter 1's way). */
+  function sourcesFor(list, suspects) {
+    if (Array.isArray(list)) {
+      const out = ['scene'];
+      list.forEach(id => { if (typeof id === 'string' && id !== 'scene' && !out.includes(id) && (suspects.includes(id) || NAMES[id])) out.push(id); });
+      if (out.length >= 2) return out;
+    }
+    return ['scene'].concat(suspects.filter(id => id !== 'robodad'), suspects.includes('robodad') ? ['robodad'] : []);
+  }
   function make(opts) {
     opts = opts || {};
     const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
     const level = clamp(3, 14, Math.round(Number(opts.level) || 7));
     const tier = tierOf(level);
-    let suspects = [...new Set((Array.isArray(opts.suspects) ? opts.suspects : CHAPTER_ONE).filter(id => TRAITS[id]))].slice(0, 6);
-    if (suspects.length < 2) suspects = CHAPTER_ONE.slice();
+    const crime = crimeOf(opts.crime);
+    let suspects = [...new Set((Array.isArray(opts.suspects) ? opts.suspects : crime.suspects).filter(id => crime.traits[id]))].slice(0, 6);
+    if (suspects.length < 2) suspects = crime.suspects.slice();
     const culprit = suspects.includes(opts.culprit) ? opts.culprit : pickOf(suspects, rng);
     const traits = {};
-    suspects.forEach(id => { traits[id] = TRAITS[id].slice(); });
-    const sources = ['scene'].concat(suspects.filter(id => id !== 'robodad'), suspects.includes('robodad') ? ['robodad'] : []);
-    const useful = options(suspects, traits, culprit, false), every = options(suspects, traits, culprit, true);
+    suspects.forEach(id => { traits[id] = crime.traits[id].slice(); });
+    const sources = sourcesFor(opts.sources || crime.sources, suspects);
+    const useful = options(suspects, traits, culprit, false, crime.tags), every = options(suspects, traits, culprit, true, crime.tags);
     let chosen = null;
     for (let loose = 0; loose <= 2 && !chosen; loose++) {
       const rule = rulesFor(tier, loose, suspects.length);
@@ -488,7 +726,7 @@ const Whodunit = (function () {
     }
     if (!chosen) chosen = fallback(sources, every, suspects, culprit, tier);
     const clues = chosen.map((k, i) => {
-      const said = words(k, culprit, rng);
+      const said = words(k, culprit, rng, crime);
       const out = { id: 'k' + (i + 1), from: k.from, kind: k.kind, icon: said.icon, short: said.short, text: said.text };
       if (k.kind === 'alibi') out.clears = k.clears; else out.tag = k.tag;
       return out;
@@ -496,10 +734,10 @@ const Whodunit = (function () {
     const why = {};
     suspects.filter(id => id !== culprit).forEach(id => {
       const out = clues.find(k => !clueFits(k, id, traits));
-      if (out) why[id] = whyOut(out, id);
+      if (out) why[id] = whyOut(out, id, crime);
     });
-    const confess = CONFESS[culprit] || fill("{S} looks terribly sorry. 'They smelled so good, I simply could not stop at one!'", culprit);
-    return { v: 1, crime: 'muffins', level, culprit, suspects, traits, clues, confess, why };
+    const confess = crime.confess[culprit] || fill(crime.sorry, culprit);
+    return { v: 1, crime: crime.id, level, culprit, suspects, traits, clues, confess, why };
   }
 
   // ---- working it out --------------------------------------------------------------------------------
@@ -573,10 +811,150 @@ const Whodunit = (function () {
     } finally { c.restore(); }
     return { x: x - 38 * k, y: y - 106 * k, w: 76 * k, h: 106 * k };
   }
+  // ---- the cheeky raccoon, drawn ------------------------------------------------------------------------
+  // Chapter 2's raccoon, who runs the Lost and Found: grey and furry, standing up on his back feet, a black mask
+  // round his eyes, white brows and muzzle, round ears with pale rims, a big bushy tail with dark rings that
+  // swishes, one little black hand waving and the other holding a shiny coin, and a cheeky grin. 100 units tall.
+  function sparkle(c, x, y, r, fill) {
+    if (!(r > 0.2)) return;
+    c.beginPath(); c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r);
+    c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); c.closePath(); c.fillStyle = fill; c.fill();
+  }
+  function oval(c, x, y, rx, ry, fill, turn) { c.beginPath(); c.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), turn || 0, 0, Math.PI * 2); c.fillStyle = fill; c.fill(); }
+  function drawRaccoon(c, x, y, h, t) {
+    if (!c || !(h > 0)) return null;
+    t = Number(t) || 0;
+    const k = h / 100, fur = '#9b9ea8', deep = '#3a3d45', pale = '#eeede8', belly = '#cac9c3', mask = '#2f3239', paw = '#2b2d33';
+    const bob = Math.sin(t * 3.1) * 0.8, swish = Math.sin(t * 2.3) * 0.13, wave = Math.sin(t * 6.5) * 0.3;
+    const open = (t % 4.3) < 0.14 ? 0.12 : 1;                                   // a blink now and then
+    const twitch = Math.pow(Math.max(0, Math.sin(t * 1.7)), 12) * 0.35;        // and an ear, now and then
+    c.save();
+    try {
+      c.translate(x, y); c.scale(k, k);
+      // the tail, behind him: bushy, with dark rings, swishing
+      c.save();
+      c.translate(13, -17); c.rotate(swish);
+      const P1 = [34, -2], P2 = [22, -50];
+      const at = u => [2 * (1 - u) * u * P1[0] + u * u * P2[0], 2 * (1 - u) * u * P1[1] + u * u * P2[1]];
+      const along = u => { const dx = 2 * (1 - u) * P1[0] + 2 * u * (P2[0] - P1[0]), dy = 2 * (1 - u) * P1[1] + 2 * u * (P2[1] - P1[1]), n = Math.hypot(dx, dy) || 1; return [dx / n, dy / n]; };
+      c.beginPath();
+      for (let i = 0; i <= 10; i++) { const u = i / 10, [px, py] = at(u), r = 8 + Math.sin(u * Math.PI) * 3.5; c.moveTo(px + r, py); c.arc(px, py, r, 0, Math.PI * 2); }
+      c.fillStyle = fur; c.fill();
+      c.save();
+      c.clip();
+      c.strokeStyle = deep; c.lineWidth = 5.5; c.lineCap = 'butt';
+      [0.3, 0.5, 0.69, 0.86].forEach(u => { const [px, py] = at(u), [dx, dy] = along(u); c.beginPath(); c.moveTo(px + dy * 16, py - dx * 16); c.lineTo(px - dy * 16, py + dx * 16); c.stroke(); });
+      const [tx, ty] = at(1);
+      dot(c, tx, ty, 8.5, deep);
+      c.restore();
+      c.restore();
+      // his back feet, then the rest of him, bobbing
+      [-1, 1].forEach(side => oval(c, side * 9, -3.5, 7.5, 3.6, paw));
+      c.translate(0, bob);
+      oval(c, 0, -30, 18.5, 25, fur);
+      oval(c, 0, -26, 11.5, 16.5, belly);
+      oval(c, 0, -57, 11, 6, fur);
+      // the shiny coin, and the hand that holds it
+      dot(c, 7, -25, 4.8, '#c99a1d'); dot(c, 7, -25, 3.7, '#f6d04d');
+      sparkle(c, 11, -30, 3 * (0.45 + 0.55 * Math.abs(Math.sin(t * 2.4))), '#fffbe0');
+      c.strokeStyle = fur; c.lineWidth = 6.5; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(12, -45); c.quadraticCurveTo(16, -35, 8.5, -30); c.stroke();
+      oval(c, 7.5, -29.5, 4.2, 3.4, paw);
+      // the other hand up, waving hello
+      c.save();
+      c.translate(-12, -45); c.rotate(-0.35 + wave);
+      c.strokeStyle = fur; c.lineWidth = 6.5;
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(-9, -13); c.stroke();
+      oval(c, -10.5, -16.5, 4.2, 4.6, paw);
+      [[-13.6, -20], [-11.7, -21.4], [-9.4, -21.2], [-7.5, -19.6]].forEach(([fx, fy]) => dot(c, fx, fy, 1.4, paw));
+      c.restore();
+      // round ears with pale rims (one twitches now and then)
+      [-1, 1].forEach(side => {
+        c.save();
+        c.translate(side * 11.5, -87); c.rotate(side * 0.22 + (side < 0 ? -twitch : 0));
+        oval(c, 0, 0, 6.6, 8.2, pale);
+        oval(c, 0, 1.2, 5.2, 6.6, fur);
+        oval(c, 0, 1.8, 2.8, 4.2, deep);
+        c.restore();
+      });
+      // fluffy cheeks with tufts, and the round head
+      [-1, 1].forEach(side => {
+        c.beginPath(); c.moveTo(side * 14, -76); c.lineTo(side * 26, -69); c.lineTo(side * 19, -67); c.lineTo(side * 24, -63); c.lineTo(side * 13, -62); c.closePath();
+        c.fillStyle = fur; c.fill();
+      });
+      oval(c, 0, -73, 18, 14.5, fur);
+      // white brows, the black mask (with a stripe down between the eyes), and the eyes, which blink
+      [-1, 1].forEach(side => oval(c, side * 7.5, -81, 6, 2.8, pale, side * -0.15));
+      oval(c, 0, -81.5, 1.8, 5, deep);
+      [-1, 1].forEach(side => oval(c, side * 8, -74.5, 8.6, 5.6, mask, side * 0.12));
+      oval(c, 0, -74, 4, 2.8, mask);
+      [-1, 1].forEach(side => {
+        const ex = side * 8, ey = -74.5;
+        oval(c, ex, ey, 3.5, 3.8 * open, '#fbfaf6');
+        if (open > 0.5) { oval(c, ex - side * 0.4, ey + 0.3, 2.3, 2.7, '#16171a'); dot(c, ex - side * 0.4 - 0.8, ey - 0.8, 0.9, '#ffffff'); }
+      });
+      // a pale muzzle, a shiny black nose, whiskers and a cheeky grin
+      oval(c, 0, -66.5, 9.5, 6.8, pale);
+      c.strokeStyle = 'rgba(255, 255, 255, 0.75)'; c.lineWidth = 0.7;
+      [-1, 1].forEach(side => [-1, 1].forEach(d => { c.beginPath(); c.moveTo(side * 7, -66 + d); c.lineTo(side * 16, -67 + d * 2.5); c.stroke(); }));
+      oval(c, 0, -69.6, 3, 2.1, '#1b1c20');
+      dot(c, -0.9, -70.3, 0.8, '#80838c');
+      c.strokeStyle = '#3b2b2b'; c.lineWidth = 1.3; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(0, -67.5); c.lineTo(0, -65.6); c.stroke();
+      c.beginPath(); c.moveTo(-5, -65.2); c.quadraticCurveTo(0, -60.4, 5, -65.2); c.stroke();
+      oval(c, 1.3, -63.4, 1.9, 1.2, '#e8909f');
+    } finally { c.restore(); }
+    return { x: x - 36 * k, y: y - 100 * k, w: 86 * k, h: 100 * k };
+  }
+  // The Nordics, for a card where the friends have no picture of them: tall and calm, long golden hair, blue eyes,
+  // a shiny one-piece silver suit with a little gold star on it, waving hello. 100 units tall.
+  function drawNordic(c, x, y, h, t) {
+    if (!c || !(h > 0)) return null;
+    t = Number(t) || 0;
+    const k = h / 100, suit = '#d3dae3', shade = '#9aa6b4', skin = '#f2d3bb', hair = '#f2c94c', hairDeep = '#d8a634';
+    const sway = Math.sin(t * 1.8) * 1.2, wave = Math.sin(t * 5) * 0.3, open = (t % 4.7) < 0.14 ? 0.12 : 1;
+    c.save();
+    try {
+      c.translate(x, y); c.scale(k, k);
+      // long golden hair, down behind the shoulders
+      c.beginPath(); c.moveTo(-10, -88); c.quadraticCurveTo(-16 + sway, -68, -12.5 + sway, -56); c.lineTo(12.5 + sway, -56); c.quadraticCurveTo(16 + sway, -68, 10, -88); c.closePath();
+      c.fillStyle = hairDeep; c.fill();
+      // legs and boots, the suit, its belt and its little star
+      rounded(c, -9, -42, 7.5, 38, 3.5, suit); rounded(c, 1.5, -42, 7.5, 38, 3.5, suit);
+      rounded(c, -10.5, -6.5, 10, 6.5, 3, shade); rounded(c, 0.5, -6.5, 10, 6.5, 3, shade);
+      rounded(c, -12, -71, 24, 33, 7, suit);
+      c.fillStyle = shade; c.fillRect(-12, -46, 24, 3);
+      sparkle(c, -5, -62, 3.4, '#e7b31c');
+      // one arm down, the other waving hello
+      c.strokeStyle = suit; c.lineWidth = 6; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(11, -66); c.lineTo(15, -52); c.lineTo(15.5, -42); c.stroke();
+      dot(c, 15.5, -40, 3, skin);
+      c.save();
+      c.translate(-11, -66); c.rotate(wave);
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(-8, -9); c.lineTo(-10, -17); c.stroke();
+      dot(c, -10.5, -19.5, 3.1, skin);
+      c.restore();
+      // neck, face, hair on top and down each side
+      rounded(c, -3, -77, 6, 8, 2, skin);
+      oval(c, 0, -83, 8.5, 9.8, skin);
+      c.beginPath(); c.ellipse(0, -86, 9.6, 8.2, 0, Math.PI, Math.PI * 2); c.quadraticCurveTo(3, -84, -1, -86.5); c.quadraticCurveTo(-5, -84, -9.6, -86); c.closePath();
+      c.fillStyle = hair; c.fill();
+      [-1, 1].forEach(side => { c.beginPath(); c.moveTo(side * 9.6, -86); c.quadraticCurveTo(side * 11.5 + sway * 0.5, -74, side * 10 + sway, -64); c.lineTo(side * 7.4 + sway * 0.6, -66); c.quadraticCurveTo(side * 8.4, -76, side * 7.8, -85); c.closePath(); c.fillStyle = hair; c.fill(); });
+      // blue eyes that blink, rosy cheeks, a calm kind smile
+      [-1, 1].forEach(side => {
+        oval(c, side * 3.4, -82.5, 1.6, 1.9 * open, '#2f6fd6');
+        if (open > 0.5) dot(c, side * 3.4 - 0.5, -83.1, 0.55, '#ffffff');
+        oval(c, side * 5.4, -78.8, 1.7, 1.1, 'rgba(240, 128, 128, 0.45)');
+      });
+      c.strokeStyle = '#a0522d'; c.lineWidth = 1; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-2.6, -77.4); c.quadraticCurveTo(0, -75.6, 2.6, -77.4); c.stroke();
+    } finally { c.restore(); }
+    return { x: x - 25 * k, y: y - 100 * k, w: 50 * k, h: 100 * k };
+  }
   /** A suspect's card: its own background, and the suspect in colour in the middle. */
   function portrait(canvas, id, t) {
     if (!canvas || !canvas.getContext) return;
-    if (id !== 'robodad') {
+    if (id !== 'robodad' && id !== 'raccoon') {
       const F = typeof window !== 'undefined' ? window.CryptidFriends : null;
       if (F && F.portrait && F.byId && F.byId(id)) { F.portrait(canvas, id, t); return; }
     }
@@ -585,15 +963,19 @@ const Whodunit = (function () {
     try {
       c.clearRect(0, 0, W, H);
       const g = c.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, id === 'robodad' ? '#d7e0ea' : '#e8e0d0'); g.addColorStop(1, id === 'robodad' ? '#5b6b80' : '#7a6a55');
+      const own = { robodad: ['#d7e0ea', '#5b6b80'], raccoon: ['#dcefd8', '#4f7a55'], nordics: ['#e7e2ff', '#5a4c96'] }[id] || ['#e8e0d0', '#7a6a55'];
+      g.addColorStop(0, own[0]); g.addColorStop(1, own[1]);
       c.fillStyle = g; c.fillRect(0, 0, W, H);
       c.beginPath(); c.ellipse(W / 2, H * 0.93, W * 0.3, H * 0.03, 0, 0, Math.PI * 2); c.fillStyle = 'rgba(0,0,0,0.18)'; c.fill();
       if (id === 'robodad') drawRobo(c, W / 2, H * 0.93, Math.min(H * 0.84, (W * 0.9) / 0.76), t);
+      else if (id === 'raccoon') { const size = Math.min(H * 0.88, (W * 0.92) / 0.86); drawRaccoon(c, W / 2 - size * 0.06, H * 0.93, size, t); }
+      else if (id === 'nordics') drawNordic(c, W / 2, H * 0.93, Math.min(H * 0.86, (W * 0.9) / 0.5), t);
       else { c.fillStyle = '#2b2116'; c.font = `bold ${Math.round(H * 0.5)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', W / 2, H * 0.5); }
     } finally { c.restore(); }
   }
 
-  return { make, solve, fits, ruledOut, valid, nameOf, plainName, titleOf, drawRobo, portrait, tierOf, TRAITS, TAGS, ALIBI, CONFESS, CHAPTER_ONE, CONFESS_SAID, _clueFits: clueFits, _options: options, _whyOut: whyOut };
+  return { make, solve, fits, ruledOut, valid, nameOf, plainName, titleOf, drawRobo, drawRaccoon, portrait, tierOf, crimeOf, TRAITS, TAGS, ALIBI, CONFESS, CHAPTER_ONE,
+    CHAPTER_TWO, CONFESS_SAID, CRIMES, _clueFits: clueFits, _options: options, _whyOut: whyOut, _drawNordic: drawNordic };
 })();
 if (typeof window !== 'undefined') window.Whodunit = Whodunit;
 
@@ -605,7 +987,6 @@ if (typeof window !== 'undefined') window.Whodunit = Whodunit;
   if (typeof window === 'undefined') return;
   window.QuestMinis = window.QuestMinis || {};
   const W = Whodunit;
-  const CONFESS_SAID = W.CONFESS_SAID;                  // (the case's maker keeps these: here they are only borrowed)
   const esc = text => String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const wait = ms => new Promise(done => setTimeout(done, ms));
   const SAYS = {
@@ -629,13 +1010,18 @@ if (typeof window !== 'undefined') window.Whodunit = Whodunit;
     const pop = typeof o.pop === 'function' ? o.pop : () => {};
     const rng = typeof o.rng === 'function' ? o.rng : Math.random;
     const level = Math.max(3, Math.min(14, Math.round(Number(o.level) || 7)));
-    const given = W.valid((o.data || {}).case);
-    const aCase = given || W.make({ level, rng });         // a case that is not whole: a fresh one, so the board never sticks
+    const data = o.data || {};
+    const given = W.valid(data.case);
+    const asked = data.crime || (data.case && data.case.crime);
+    const aCase = given || W.make(asked ? { level, rng, crime: asked } : { level, rng });   // not whole: a fresh one of its crime, so the board never sticks
+    const crime = W.crimeOf(aCase.crime);
+    const says = Object.assign({}, SAYS, crime.says), owns = crime.said || {};
+    const tagOf = tag => crime.tags[tag];
     const tier = W.tierOf(level);
-    const title = (o.data && o.data.title) || 'Who ate the muffins?';
+    const title = data.title || crime.title;
     const suspects = aCase.suspects, clues = aCase.clues;
     const used = [...new Set(clues.filter(k => k.kind !== 'alibi').map(k => k.tag))];
-    const chips = id => (tier >= 3 ? '' : used.filter(tag => (aCase.traits[id] || []).includes(tag)).map(tag => `<i title="${esc(W.TAGS[tag].file)}">${W.TAGS[tag].icon}</i>`).join(''));
+    const chips = id => (tier >= 3 ? '' : used.filter(tag => tagOf(tag) && (aCase.traits[id] || []).includes(tag)).map(tag => `<i title="${esc(tagOf(tag).file)}">${tagOf(tag).icon}</i>`).join(''));
     const sentence = (line, id) => line.replace('{N}', W.plainName(id));
 
     return new Promise(resolve => {
@@ -708,8 +1094,8 @@ if (typeof window !== 'undefined') window.Whodunit = Whodunit;
 
       // every line the board can say, made ready
       try {
-        o.ahead && o.ahead([SAYS.hello, SAYS.helloRead, SAYS.tapClue, SAYS.wrong, SAYS.last, SAYS.hint, SAYS.hintAsk, SAYS.right, SAYS.share, (CONFESS_SAID[aCase.culprit] && typeof o.voice === 'function' ? CONFESS_SAID[aCase.culprit][0] : aCase.confess)]
-          .concat(clues.map(k => k.text), Object.values(aCase.why || {}), suspects.map(id => sentence(SAYS.sure, id))));
+        o.ahead && o.ahead([says.hello, says.helloRead, says.tapClue, says.wrong, says.last, says.hint, says.hintAsk, says.right, says.share, (owns[aCase.culprit] && typeof o.voice === 'function' ? owns[aCase.culprit][0] : aCase.confess)]
+          .concat(clues.map(k => k.text), Object.values(aCase.why || {}), suspects.map(id => sentence(says.sure, id))));
       } catch (e) { /* said when it is needed */ }
 
       // ---- reading the clues out ----
@@ -746,17 +1132,17 @@ if (typeof window !== 'undefined') window.Whodunit = Whodunit;
         const i = clues.indexOf(k);
         readTurn += 1;
         clueCards.forEach((el, j) => el.classList.toggle('hinted', j === i));
-        await tell(SAYS.hint, 900);
+        await tell(says.hint, 900);
         if (gone()) return;
         lit(i);
         await tell(k.text, reading(k.text));
         if (gone()) return;
-        await tell(SAYS.hintAsk);
+        await tell(says.hintAsk);
       });
 
       // ---- an accusation ----
       const close = () => { panel.hidden = true; panel.innerHTML = ''; };
-      const file = id => (W.TRAITS[id] ? (aCase.traits[id] || []).map(tag => W.TAGS[tag]).filter(Boolean) : []);
+      const file = id => (aCase.traits[id] || []).map(tagOf).filter(Boolean);
       const ask = id => {
         if (over || busy || cleared.has(id)) return;
         act += 1;                                     // (whatever was being explained gives way)
@@ -777,7 +1163,7 @@ if (typeof window !== 'undefined') window.Whodunit = Whodunit;
         panel.hidden = false;
         panel.querySelector('[data-do="back"]').addEventListener('click', () => { pop(); close(); });
         panel.querySelector('[data-do="accuse"]').addEventListener('click', () => accuse(id));
-        tell(sentence(SAYS.sure, id));
+        tell(sentence(says.sure, id));
       };
       cards.forEach(card => card.addEventListener('click', () => ask(card.dataset.id)));
 
@@ -803,14 +1189,14 @@ if (typeof window !== 'undefined') window.Whodunit = Whodunit;
           sound(true);
           cards.forEach(c => { if (c !== card) { c.classList.add('out'); c.querySelector('.qm-who-stamp').textContent = 'Not it'; } });
           card.classList.add('caught');
-          card.querySelector('.qm-who-stamp').textContent = '🧁 Found!';
+          card.querySelector('.qm-who-stamp').textContent = `${crime.stamp} Found!`;
           root.classList.add('solved');
           hintBtn.hidden = true;
           root.querySelector('[data-do="read"]').hidden = true;
           try { strings(); } catch (e) { /* the string is a picture only */ }
-          await tell(SAYS.right, 1200);
+          await tell(says.right, 1200);
           if (gone()) return leave();
-          const owned = CONFESS_SAID[aCase.culprit];
+          const owned = owns[aCase.culprit];
           if (owned && typeof o.voice === 'function') {             // the culprit owns up in their own voice
             line.textContent = aCase.confess;
             const began = Date.now();
@@ -821,7 +1207,7 @@ if (typeof window !== 'undefined') window.Whodunit = Whodunit;
             if (left > 0 && !gone()) await wait(left);
           } else await tell(aCase.confess, reading(aCase.confess));
           if (gone()) return leave();
-          await tell(SAYS.share, reading(SAYS.share));
+          await tell(says.share, reading(says.share));
           if (gone()) return leave();
           const foot = root.querySelector('.qm-who-foot');
           foot.insertAdjacentHTML('beforeend', '<button type="button" class="qm-who-btn go" data-do="done">📁 Case closed ›</button>');
@@ -842,24 +1228,24 @@ if (typeof window !== 'undefined') window.Whodunit = Whodunit;
         busy = false;                                 // the next tap may come while it is explained
         const out = W.ruledOut(aCase, id);
         if (out) lit(clues.indexOf(out));
-        const because = (aCase.why && aCase.why[id]) || (out ? 'It cannot be ' + W.plainName(id) + '. ' + out.text : SAYS.wrong);
+        const because = (aCase.why && aCase.why[id]) || (out ? 'It cannot be ' + W.plainName(id) + '. ' + out.text : says.wrong);
         await tell(because, reading(because));
         if (gone()) return leave();
         card.classList.remove('wrong');
         if (mine !== act || !panel.hidden) return;    // the player has moved on
         lit(-1);
-        await tell(standing.length === 1 ? SAYS.last : SAYS.wrong);
+        await tell(standing.length === 1 ? says.last : says.wrong);
       };
 
       // ---- off we go ----
       (async () => {
         if (tier === 1) {
-          await tell(SAYS.helloRead);
+          await tell(says.helloRead);
           if (!gone() && !busy) await readAll();
-          if (!gone() && !busy && panel.hidden) line.textContent = SAYS.hello;
+          if (!gone() && !busy && panel.hidden) line.textContent = says.hello;
         } else {
-          await tell(SAYS.hello);
-          if (!gone() && !busy && panel.hidden) await tell(SAYS.tapClue);
+          await tell(says.hello);
+          if (!gone() && !busy && panel.hidden) await tell(says.tapClue);
         }
       })();
     });
