@@ -561,3 +561,32 @@ def test_every_shared_line_is_said_many_ways_and_never_too_long(book):
     for where, text in book["lines"]:
         if where.startswith(SHARED):
             assert len(text) <= 160 and A_LINE.match(text) and "{" not in text and "  " not in text, (where, text)
+
+
+def test_every_chapter_and_the_practice_one_are_written_soundly(book):
+    assert book["checks"]["practice"] == []
+    for ch, problems in book["checks"]["chapters"]:
+        assert problems == [], (ch, problems)
+    assert book["practiceShape"]["order"] == ["meadow", "pond", "cave"] and book["practiceShape"]["finaleNeeds"] == ["meadow.s2", "pond.s1"]
+
+
+def test_a_broken_chapter_is_told_what_is_wrong(book):
+    said = " | ".join(book["checks"]["broken"])
+    for wanted in ("a choice has two to four options", "an encounter needs a way open to everybody", "a way leads to an outcome there is not: nowhere",
+                   "two steps with the same id", "needs a flag nothing sets: missing", "needs a stage there is not: a.s9",
+                   "every site needs a place on the map (stops)"):
+        assert wanted in said, wanted
+
+
+def test_an_encounter_offers_its_ways_in_order_and_greys_what_cannot_be_taken(book):
+    w = book["ways2"]
+    assert [k for k, _, _ in w["none"]] == ["trait", "friend", "item", "learn", "kind"]          # a friend's trait first, a kind way last
+    assert [ok for _, ok, _ in w["none"]] == [False, False, False, True, True]                  # (nobody along, nothing in the backpack)
+    assert [ok for _, ok, _ in w["some"]] == [False, True, True, True, True] and w["some"][1][2] == "nessie"
+    assert w["paws"] == [["trait", True, "raccoon"], ["trait", False, ""], ["kind", True, ""]]   # the raccoon's clever paws; nobody flies
+
+
+def test_dewdrop_the_calm_fairy_has_a_soft_voice_of_her_own(book):
+    d, nessie, story = book["voices"]["dewdrop"], book["voices"]["nessie"], book["voices"]["storyteller"]
+    assert d["who"] == "she" and d["rate"] < 0.9 and (d["pitch"], d["rate"]) != (nessie["pitch"], nessie["rate"]) != (story["pitch"], story["rate"])
+

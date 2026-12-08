@@ -61,6 +61,12 @@ const QuestBook = (function () {
     lostFound: "{The cheeky raccoon is here with your things.|Look, the raccoon has your things.|The raccoon is minding your lost things.} Answer his riddle, and he will give one back.",
     lostNone: "{The Lost and Found is empty.|Nothing in the Lost and Found!|The Lost and Found has nothing of yours.} Everything is safe in your backpack.",
     sample: "{This is how I sound.|Hear how I sound.|This is my voice.} Rather distinguished, I think.",
+    choose: "{What shall we do, Agent?|What do you think, Agent?|Your choice, Agent!|Hmm. What now?} {You decide.|Pick one.|Tap one.}",
+    encounter: "{Look!|Goodness!|Well, I never!|Oh, my!} {It is {who}.|Here comes {who}.|{who} is here.} {What shall we do?|How can we help?|Now what, Agent?}",
+    castAgain: "{It is|Here is|Look, it is} {who}{| again}, from {where}.",
+    notYet: "{Not yet.|Not this time.|Maybe later.}",
+    wantFriend: "{friend} {could help.|would know what to do.|could sort this out.}",
+    wantItem: "{It needs: {item}.|You need: {item}.|What would help: {item}.}",
     herSample: "{Hello!|Hello there!|Hi!} I am the storyteller. I tell you what happens on your adventure.",
   };
 
@@ -477,6 +483,15 @@ const QuestBook = (function () {
   // which), each a little higher or lower. The storyteller (a she) tells what happens. ----
   /** Friends who are a group, and are spoken of as one ('the Greys have joined'). */
   const PLURAL = ['littlemen', 'martians', 'greys', 'nordics', 'melonheads', 'nightcrawlers'];
+  // a way out of an encounter that needs a friend along who can do something: why it is greyed
+  const WANT = {
+    fly: 'If only someone could fly', swim: 'If only someone could swim', strong: 'If only someone were very strong', dark: 'If only someone could see in the dark',
+    glow: 'If only someone could glow', tiny: 'If only someone were tiny', tall: 'If only someone were very tall', hide: 'If only someone could sneak',
+    track: 'If only someone could follow tracks', cold: 'If only someone liked the cold', dig: 'If only someone could dig', zap: 'If only someone could make a spark',
+    calm: 'If only someone had a soothing voice', talk: 'If only someone could talk to animals', beam: 'If only someone had a tractor beam',
+    sing: 'If only someone could sing', paws: 'If only someone had clever paws', fix: 'If only someone could fix things', loud: 'If only someone were very loud',
+    smell: 'If only someone had a good nose', change: 'If only someone could change shape',
+  };
   // what the two who are not in the cast can do (the cast's own are in cryptidfriends.js)
   const TRAITS = { raccoon: ['paws', 'tiny', 'hide'], robodad: ['fix', 'strong', 'glow', 'zap'] };
   const VOICES = {
@@ -489,6 +504,7 @@ const QuestBook = (function () {
     greys: { who: 'squeak', pitch: 1.3, rate: 0.82 },
     nordics: { who: 'she', pitch: 0.96, rate: 0.88 },
     raccoon: { who: 'squeak', pitch: 1.4, rate: 1.1 },
+    dewdrop: { who: 'she', pitch: 1.18, rate: 0.86 },          // Dewdrop the Calm Fairy (Wellness, and the Dream World): soft, higher and slower than Nessie
   };
 
   // ---- the chapters: each one in a file of its own (questch1.js, questch2.js, ...) that adds itself ----
@@ -543,7 +559,7 @@ const QuestBook = (function () {
   return {
     PLURAL, SAYS, HATS, STARTER_HATS, LEVEL_HATS, drawHat, ITEMS, STARTER_ITEMS, NAMES, nameIdeas, levelAt, xpFor, xpFromFirst, XP, DEEDS, VOICES,
     RACCOON, LOSE, RIDDLES, riddleFor, SIDE, USED, ducklings, BANDS, BAND_HEAD, bandFor, HAPPEN, happening, LOST_WHERE, LOST_NONE,
-    CHAPTERS, addChapter, shape: whole, get LAST() { return lastChapter(); }, challengesOf, TRAITS,
+    CHAPTERS, addChapter, shape: whole, get LAST() { return lastChapter(); }, challengesOf, TRAITS, WANT,
   };
 })();
 if (typeof window !== 'undefined') window.QuestBook = QuestBook;

@@ -190,6 +190,78 @@ const Quest = (function () {
     for (const site of ch.order || []) if (siteState(S, ch, site).state === 'open') return site;
     return finaleReady(S, ch) ? ch.home : null;
   }
+  // ---- encounters: the ways out, in their order, and which the agent can take ------------------------
+  const WAY_ORDER = { trait: 0, friend: 1, item: 2, learn: 3, kind: 4 };
+  const wayKind = w => (w.trait ? 'trait' : (w.friend ? 'friend' : (w.item ? 'item' : (w.mini ? 'learn' : 'kind'))));
+  /** An encounter's ways, in the order they are offered, each with whether it can be taken and by whom. */
+  function waysOf(enc, S, ch) {
+    return (enc && Array.isArray(enc.ways) ? enc.ways : []).map((w, i) => {
+      const kind = wayKind(w);
+      let ok = true, helper = '';
+      if (kind === 'trait') { helper = partyWith(S, ch, w.trait)[0] || ''; ok = !!helper; }
+      else if (kind === 'friend') { helper = w.friend; ok = S.friends.includes(w.friend); }
+      else if (kind === 'item') ok = S.items.includes(w.item);
+      if (ok && w.needs !== undefined) ok = holds(w.needs, S, ch);
+      return { way: w, i, kind, ok, helper };
+    }).sort((a, b) => WAY_ORDER[a.kind] - WAY_ORDER[b.kind] || a.i - b.i);
+  }
+  /** What is wrong with a chapter, as a writer would want to hear it (nothing: []). */
+  function checkChapter(ch) {
+    const bad = [];
+    const say = (where, what) => bad.push(`${ch.id}: ${where}: ${what}`);
+    const sites = Object.keys(ch.sites || {});
+    if (!sites.length) say('sites', 'a chapter needs at least one site');
+    const flags = new Set(), wanted = [];
+    const want = (where, cond) => {
+      (Array.isArray(cond) ? cond : [cond]).forEach(c => {
+        if (c && typeof c === 'object') { ['any', 'all'].forEach(k => (c[k] || []).forEach(x => want(where, x))); if (c.not !== undefined) want(where, c.not); return; }
+        if (typeof c !== 'string' || !c) return;
+        const x = c.replace(/^!/, '');
+        if (x.includes(':')) return;
+        if (x.includes('.')) { const [site, id] = x.split('.'); if (!stagesOf(ch, site).some(st => st.id === id)) say(where, `needs a stage there is not: ${x}`); return; }
+        wanted.push([where, x.split('=')[0]]);
+      });
+    };
+    const sets = v => { if (!v) return; if (typeof v === 'string') flags.add(v); else if (Array.isArray(v)) v.forEach(sets); else Object.keys(v).forEach(k => flags.add(k)); };
+    sites.forEach(site => {
+      if (!ch.stops || !ch.stops[site]) say(site, 'every site needs a place on the map (stops)');
+      const ids = new Set();
+      stagesOf(ch, site).forEach(st => {
+        if (ids.has(st.id)) say(site, `two stages called ${st.id}`);
+        ids.add(st.id);
+        want(`${site}.${st.id} needs`, st.needs);
+        const steps = new Set();
+        st.steps.forEach(step => {
+          const where = `${site}.${st.id}.${step.id}`;
+          if (!step.id) say(where, 'every step needs an id');
+          if (steps.has(step.id)) say(where, 'two steps with the same id');
+          steps.add(step.id);
+          sets(step.sets);
+          if (step.if !== undefined) want(where, step.if);
+          if (step.choice) {
+            flags.add(step.id);
+            const opts = Array.isArray(step.choice.options) ? step.choice.options : [];
+            if (opts.length < 2 || opts.length > 4) say(where, 'a choice has two to four options');
+            if (!opts.some(o => o.needs === undefined)) say(where, 'a choice needs one option open to everybody');
+            if (new Set(opts.map(o => o.id)).size !== opts.length || opts.some(o => !o.id || !o.label)) say(where, 'every option needs its own id and a label');
+            opts.forEach(o => { sets(o.sets); if (o.needs !== undefined) want(where, o.needs); });
+          }
+          if (step.encounter) {
+            flags.add(step.id);
+            const e = step.encounter, outs = e.outcomes || {};
+            if (!e.who) say(where, 'an encounter needs who');
+            const ways = Array.isArray(e.ways) ? e.ways : [];
+            if (!ways.some(w => (wayKind(w) === 'learn' || wayKind(w) === 'kind') && w.needs === undefined)) say(where, 'an encounter needs a way open to everybody (a challenge or a kind way)');
+            ways.forEach(w => { if (!outs[w.then]) say(where, `a way leads to an outcome there is not: ${w.then}`); if (!w.label) say(where, 'every way needs a label'); });
+            Object.keys(outs).forEach(k => sets(outs[k].sets));
+          }
+        });
+      });
+    });
+    want('finaleNeeds', ch.finaleNeeds);
+    wanted.forEach(([where, f]) => { if (!flags.has(f)) say(where, `needs a flag nothing sets: ${f}`); });
+    return bad;
+  }
   /** Names in a sentence: 'the forest', 'the forest and the lake', 'the forest, the lake and the fair'. */
   const listOf = names => (names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
   /** Flags a step sets: 'name' (true), ['a', 'b'], or { name: value } (true, or an id). */
@@ -1296,7 +1368,11 @@ const Quest = (function () {
       /** The agent walks the path on the map; on a path walked for the first time, the dice are rolled halfway. */
       async function walk(token, from, to, mine) {
         const svg = ctx.stage.querySelector('.qx-map svg');
-        const route = routeOf(from, to, ch.routes);
+        let route = routeOf(from, to, ch.routes);
+        if (!route && ch.stops[from] && ch.stops[to] && from !== to) {     // a leg the chapter drew no path for: a gentle curve
+          const a = ch.stops[from], b = ch.stops[to], mx = (a.x + b.x) / 2 + (b.y - a.y) * 0.18, my = (a.y + b.y) / 2 - (b.x - a.x) * 0.18;
+          route = { d: `M${a.x} ${a.y} Q ${Math.round(mx)} ${Math.round(my)} ${b.x} ${b.y}`, back: false };
+        }
         const legKey = `${ch.id}-leg-${to}`;
         const firstTime = !S.done[legKey] && to !== from;
         let path = null;
@@ -1704,6 +1780,170 @@ const Quest = (function () {
         await tapped(ctx.stage, mine);
         return live(mine) ? mine : null;
       }
+      // ---- the cast: a card the first time each is met, a line afterwards ----
+      const castEntry = id => { try { const F = Friends(); return F && F.byId ? F.byId(id) : null; } catch (e) { return null; } };
+      const lowerThe = t => String(t || '').replace(/^The /, 'the ');
+      /** Who it is, where it is said to be found, when it was first reported, and a fact: in a few short lines. */
+      function cardLines(f) {
+        if (Array.isArray(f.explain) && f.explain.length) return f.explain.slice(0, 4);
+        const out = [];
+        const name = f.name || f.short || f.id;
+        if (f.where) out.push(`${name} ${/^the /i.test(f.short || '') && /s$/.test(f.short || '') ? 'are' : 'is'} said to live in ${lowerThe(f.where).replace(/^the /, 'the ')}.`);
+        if (Array.isArray(f.history) && f.history[0]) out.push(f.history[0]);
+        if (f.fact) out.push(f.fact);
+        return out.filter(Boolean).slice(0, 3);
+      }
+      /** The first time one of the cast is met: its card, shown and said. Later: a line to remind. Resolves once read. */
+      async function meetCast(id, mine) {
+        const f = castEntry(id);
+        if (!f || !live(mine)) return;
+        if (S.met.includes(id)) {
+          await narrate(fill(line('castAgain'), { who: f.name || f.short, where: lowerThe(f.where || 'far away') }));
+          return;
+        }
+        S.met.push(id); keep();
+        const lines = cardLines(f);
+        const first = f.first ? `first reported ${/^[A-Z][a-z]/.test(f.first) ? f.first.charAt(0).toLowerCase() + f.first.slice(1) : f.first}` : '';
+        const box = overlay(`<div class="qg-cc-visit-card qx-cast-card"><div class="qg-cc-visit-head"><canvas class="qg-cc-visit-pic" width="280" height="280" aria-hidden="true"></canvas>
+            <div><small>${esc(f.temper && f.temper !== 'kind' ? 'Who is this?' : 'A friend of the professor\'s')}</small><b>${esc(f.name || f.short)}</b><span>${esc([f.where, first].filter(Boolean).join(' · '))}</span></div></div>
+            <div class="qg-cc-visit-text">${lines.map((l, k) => `<span data-line="${k}">${esc(l)}</span>`).join(' ')}</div>
+            <div class="qx-row"><button type="button" class="quiz-big" data-go="ok">Onward ›</button></div></div>`, 'qx-dim');
+        const pic = box.querySelector('canvas'), began = Date.now();
+        const loop = () => { if (!pic.isConnected) return; try { Friends().portrait(pic, id, (Date.now() - began) / 1000); } catch (e) { return; } requestAnimationFrame(loop); };
+        loop();
+        let k = 0;
+        await readThenTap(box, mine, lines, async text => {
+          box.querySelectorAll('[data-line]').forEach(el => el.classList.toggle('now', Number(el.dataset.line) === k));
+          k += 1;
+          return talk(text, { patient: true });
+        });
+        box.remove();
+      }
+
+      /** Big picture buttons in the page's foot; a child who does not read yet hears each one, lit as it is said.
+       *  Resolves with the index tapped. `off` (a word of why) for one that cannot be taken. */
+      function pickOne(items, mine, read) {
+        const foot = ctx.stage.querySelector('.qx-foot');
+        foot.innerHTML = `<div class="qx-picks n${items.length}">${items.map((x, i) => (x.off
+          ? `<span class="qx-pick off" data-off="${i}"><i aria-hidden="true">${esc(x.icon || '🔒')}</i><b>${esc(x.label)}</b><small>${esc(x.off)}</small></span>`
+          : `<button type="button" class="qx-pick" data-pick="${i}"><i aria-hidden="true">${esc(x.icon || '⭐')}</i><b>${esc(x.label)}</b></button>`)).join('')}</div>`;
+        let picked = false;
+        const chosen = new Promise(resolve => {
+          foot.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
+            if (picked || !live(mine)) return;
+            picked = true; ctx.pop(); b.classList.add('right');
+            if (window.Speak) Speak.stop();
+            resolve(Number(b.dataset.pick));
+          }));
+        });
+        if (read) (async () => {                          // each one read out, lit as it is said
+          for (const el of foot.querySelectorAll('.qx-pick')) {
+            if (picked || !live(mine)) return;
+            el.classList.add('qg-saying');
+            const said = await narrate(items[Number(el.dataset.pick || el.dataset.off)].say || items[Number(el.dataset.pick || el.dataset.off)].label);
+            el.classList.remove('qg-saying');
+            if (!said) return;
+          }
+        })();
+        return chosen;
+      }
+      const reads = () => levelFor('letters') >= 7;      // (a reader reads the buttons; the others hear them)
+
+      /** A choice: what was chosen is kept, and the story turns on it. */
+      async function choose(step, key, siteId, look, mine) {
+        const C = step.choice || {};
+        const ask = vary(text(C.ask) || line('choose'));
+        mine = scenePage({ stop: siteId, place: true, text: ask, scene: Object.assign({}, look, step.scene || {}) });
+        const opts = (C.options || []).map(o => {
+          const open = o.needs === undefined || holds(o.needs, S, ch);
+          return { o, icon: o.icon, label: o.label, say: o.label, off: open ? '' : (text(o.hint) || line('notYet')) };
+        });
+        const asking = C.who && C.who !== 'professor' ? (C.who === 'storyteller' ? narrate(ask) : castSay(C.who, ask)) : talk(ask);
+        await asking;
+        if (!live(mine)) return null;
+        const at = await pickOne(opts, mine, !reads());
+        if (!live(mine)) return null;
+        const o = opts[at].o;
+        S.flags[KEYS.flag(ch, step.id)] = o.id;
+        setFlags(S, ch, o.sets);
+        setFlags(S, ch, step.sets);
+        if (o.give && B.ITEMS[o.give]) give(o.give);
+        if (o.take) useUp(o.take);
+        gain(o.gain || B.XP.choice);
+        S.done[key] = true;
+        keep();
+        const reply = text(o.say);
+        if (reply) {
+          ctx.stage.querySelector('.qx-foot').innerHTML = onward();
+          await narrate(reply);
+          if (!live(mine)) return null;
+          await tapped(ctx.stage, mine);
+        }
+        return live(mine) ? mine : null;
+      }
+
+      /** An encounter: one of the cast in the way, in trouble or up to mischief, and its ways out. */
+      async function encounter(step, key, siteId, look, mine) {
+        const E = step.encounter || {}, who = E.who;
+        const f = castEntry(who), whoName = who === 'raccoon' ? 'the raccoon' : (who === 'robodad' ? 'RoboDad' : friendName(who, true));
+        const intro = vary(text(E.intro) || fill(line('encounter'), { who: whoName }));
+        mine = scenePage({ stop: siteId, place: true, text: intro, scene: Object.assign({}, look, { friend: who, look: 'portrait', peek: 1 }, step.scene || {}) });
+        if (f) await meetCast(who, mine);
+        if (!live(mine)) return null;
+        await narrate(intro);
+        if (!live(mine)) return null;
+        if (E.says) { await friendTalk(who, text(E.says)); if (!live(mine)) return null; }
+        const ways = waysOf(E, S, ch);
+        const items = ways.map(x => {
+          const w = x.way, it = w.item ? B.ITEMS[w.item] || {} : null;
+          const helper = x.helper ? friendName(x.helper, true) : '';
+          const label = fill(text(w.label), { friend: helper, item: it ? (it.name || '').toLowerCase() : '' });
+          const off = x.ok ? '' : (text(w.hint) || (x.kind === 'trait' ? (B.WANT[w.trait] || line('notYet'))
+            : (x.kind === 'friend' ? fill(line('wantFriend'), { friend: friendName(w.friend, true) }) : (x.kind === 'item' ? fill(line('wantItem'), { item: (it.name || w.item).toLowerCase() }) : line('notYet')))));
+          return { x, icon: w.icon || (it ? it.icon : { trait: '⭐', friend: '⭐', learn: '🧠', kind: '💗' }[x.kind]), label, say: label, off };
+        });
+        let outcome = null, way = null;
+        while (!outcome) {
+          const at = await pickOne(items, mine, !reads());
+          if (!live(mine)) return null;
+          way = items[at].x;
+          const w = way.way, helper = way.helper ? friendName(way.helper, true) : '';
+          if (way.kind === 'item' && !(B.ITEMS[w.item] || {}).keep) useUp(w.item);
+          if (w.mini) {                                   // a learning challenge
+            if (w.before) { await talk(text(w.before)); if (!live(mine)) return null; }
+            const result = await challenge({ mini: w.mini, subject: w.subject || 'numbers', data: w.data || {}, scene: step.scene }, siteId);
+            if (!result || !result.done) return null;
+            gain(result.first ? B.XP.first : B.XP.helped);
+            pay(`${key}-${w.mini}`, result);
+            mine = scenePage({ stop: siteId, place: true, text: '', scene: Object.assign({}, look, { friend: who, look: 'portrait', peek: 1 }, step.scene || {}) });
+          }
+          const said = fill(text(w.say), { friend: helper });
+          if (said) { await narrate(said); if (!live(mine)) return null; }
+          outcome = (E.outcomes || {})[w.then] || {};
+        }
+        S.flags[KEYS.flag(ch, step.id)] = way.way.then || 'done';
+        setFlags(S, ch, outcome.sets);
+        setFlags(S, ch, step.sets);
+        if (outcome.give && B.ITEMS[outcome.give]) give(outcome.give);
+        if (outcome.joins && who && !S.friends.includes(who) && !(f && f.temper === 'wild')) S.friends.push(who);
+        gain(outcome.gain || B.XP.encounter);
+        S.done[key] = true;
+        keep();
+        const after = text(outcome.say);
+        if (after) {
+          if (scene && outcome.dance) scene.set({ dance: true });
+          await narrate(after);
+          if (!live(mine)) return null;
+        }
+        if (outcome.clue) { await showClue(clueFrom(outcome.clue), mine); if (!live(mine)) return null; }
+        ctx.sound(true);
+        await celebrate(mine);
+        if (!live(mine)) return null;
+        ctx.stage.querySelector('.qx-foot').innerHTML = onward();
+        await tapped(ctx.stage, mine);
+        return live(mine) ? mine : null;
+      }
+
       /** A stage without a friend to meet is done: its last words, and back to the map. */
       async function stageEnd(siteId, st, mine) {
         S.done[KEYS.stage(ch, siteId, st)] = true;
@@ -1760,6 +2000,7 @@ const Quest = (function () {
         const friend = st.friend || where.friend, token = st.token !== undefined ? st.token : (st.id === 's1' ? where.token : '');
         const F = Friends(), fname = friendName(friend, true), joined = vary(joinsLine(friend));
         const mine = scenePage({ stop, place: true, text: M.peek, scene: { friend, look: 'silhouette', peek: 0.35 } });
+        if (castEntry(friend) && !S.met.includes(friend)) { await meetCast(friend, mine); if (!live(mine)) return; }
         const deeds = shuffle(Object.keys(B.DEEDS)).filter(d => d !== M.favourite).slice(0, 3).concat([M.favourite]);
         const shown = shuffle(deeds);
         const mic = !!Hearing && !deaf;
@@ -2033,6 +2274,6 @@ const Quest = (function () {
   });
 
   return { newSave, fresh, nextStop, starsFor, heroArt, deckOf, routeOf, ROUTES, dayOf, castVoices,
-    KEYS, stageDone, holds, pickText, siteState, finaleReady, setFlags, traitsOf, partyOf, partyWith };
+    KEYS, stageDone, holds, pickText, siteState, finaleReady, setFlags, traitsOf, partyOf, partyWith, waysOf, checkChapter };
 })();
 if (typeof window !== 'undefined') window.Quest = Quest;

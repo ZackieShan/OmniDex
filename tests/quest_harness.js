@@ -16,6 +16,7 @@ load('vary.js');
 load('questbook.js');
 load('questch1.js');
 load('questch2.js');
+vm.runInThisContext(fs.readFileSync(path.join(__dirname, 'quest_practice.js'), 'utf8'), { filename: 'quest_practice.js' });   // (the tests' own chapter)
 load('quest.js');
 const B = globalThis.QuestBook, Q = globalThis.Quest;
 const out = { errors: [] };
@@ -113,6 +114,28 @@ out.holds = {
     Q.pickText([{ if: 'nope', say: 'No.' }, { say: 'Else.' }], H, T), Q.pickText({ if: 'nope', say: 'No.' }, H, T), Q.pickText(null, H, T)],
 };
 
+// ---- the practice chapter, every chapter, and a broken one: what is wrong, as a writer would hear it ----
+const PR = B.shape(Object.assign({}, globalThis.QuestPractice));
+out.checks = { practice: Q.checkChapter(PR), chapters: Object.values(B.CHAPTERS).map(ch => [ch.id, Q.checkChapter(ch)]) };
+out.checks.broken = Q.checkChapter(B.shape({ id: 'c8', n: 8, home: 'treehouse', stops: { treehouse: {}, a: {} }, sites: {
+  a: { stages: [{ steps: [
+    { id: 'one', choice: { ask: 'Hm?', options: [{ id: 'x', label: 'X' }] } },
+    { id: 'two', encounter: { who: 'skunkape', ways: [{ item: 'apple', label: 'Apple', then: 'nowhere' }], outcomes: {} } },
+    { id: 'two', say: 'Again.' },
+  ] }, { needs: ['missing', 'b.s1', 'a.s9'], steps: [] }] },
+  b: { stages: [{ steps: [] }] },
+} }));
+// an encounter's ways: in their order, which can be taken, and by whom
+const E = PR.sites.pond.stages[0].steps[0].encounter;
+const W0 = Object.assign(Q.newSave(), { hero: { name: 'Agent Pip' } });
+const wayList = (S, ch, enc) => Q.waysOf(enc || E, S, ch || PR).map(x => [x.kind, x.ok, x.helper]);
+out.ways2 = {
+  none: wayList(W0),
+  some: wayList(Object.assign(Q.newSave(), { hero: { name: 'Agent Pip' }, friends: ['nessie'], items: ['apple'] })),
+  paws: wayList(W0, Object.assign({}, PR, { party: ['raccoon'] }), { ways: [{ kind: true, label: 'K', then: 'a' }, { trait: 'paws', label: 'P', then: 'a' }, { trait: 'fly', label: 'F', then: 'a' }] }),
+};
+out.practiceShape = { order: PR.order, sites: Object.fromEntries(PR.order.map(id => [id, PR.sites[id].stages.map(st => st.id)])), finaleNeeds: PR.finaleNeeds };
+
 // ---- stars ----
 const paidToday = Object.assign(Q.newSave(), { paid: { 'c1-forest-read': '2026-12-07' } });
 out.stars = {
@@ -139,7 +162,7 @@ out.happening = (() => { const seen = []; for (let i = 0; i < 8; i++) seen.push(
 
 // ---- every line the professor says, with its blanks filled ----
 const facts = { name: 'Agent Pip Wobbleton', friend: 'Bigfoot', n: 12, hat: "Detective's cap", player: 'Kid 1', places: 'The Misty Lake and The Night Fair',
-  thing: 'shiny acorn', suspect: 'Mothman' };
+  thing: 'shiny acorn', suspect: 'Mothman', who: 'the Skunk Ape', where: 'the swamps of Florida', item: 'apple' };
 const fillIn = text => String(text).replace(/\{(\w+)\}/g, (m, k) => (k in facts ? String(facts[k]) : m));
 out.lines = [];
 // every way each line can be said (vary.js), and how many ways there are
