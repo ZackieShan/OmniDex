@@ -266,7 +266,7 @@ const QuestRescue = (function () {
   function linesOf(problemKey, level, plan) {
     const p = PROBLEMS[problemKey] || PROBLEMS.hat, s = p.says, banned = p.banned(level), rule = s.rule[banned.join(' ')];
     const names = level <= 5 ? p.young : p.offer, way = n => p.things[n][1];
-    const all = [].concat(plan.ask, rule ? [rule] : [], rule && s.goal ? [s.goal + ' ' + rule] : [], plan.draw, plan.pick, plan.look,
+    const all = [].concat(plan.ask, rule ? [rule] : [], rule ? [(s.goal || 'Fetch the hat!') + ' ' + rule] : [], plan.draw, plan.pick, plan.look,
       [SAYS.empty, s.other || SAYS.other, SAYS.notIt], s.again || SAYS.again, plan.yay,
       names.filter(n => !way(n)).map(n => s.silly[n]), [s.scribble, s.cheer], banned.map(b => s[p.refused[b]]),
       [fill(SAYS.hint, p.hint(level), p.things), fill(SAYS.lend, p.hint(level), p.things)],
