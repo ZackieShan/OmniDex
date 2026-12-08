@@ -48,6 +48,10 @@ const QuestBook = (function () {
     roll: ["Roll the dice of destiny! Tap it!", "Every explorer needs a little luck. Tap the dice!", "Feeling lucky? Tap the dice!"],
     clue: ["Into the notebook it goes!", "A clue! Write that down, Agent.", "Interesting. Very interesting."],
     joins: "{friend} has joined your expedition!",
+    joinsMany: "{friend} have joined your expedition!",
+    visitMany: "{friend} wave at you. You are old friends now.",
+    nextUp: "Agent {name}! A brand new case has just come in. Chapter {n} is ready when you are!",
+    chapters: "Which chapter shall we play again, Agent? It starts from the very beginning.",
     levelUp: ["Agent level {n}! The Society is terribly proud of you.", "Level {n}! Your hat is practically glowing with pride."],
     newHat: "And you have earned a new hat: {hat}!",
     backpack: "Your backpack. Tap anything to hear what it is.",
@@ -82,6 +86,7 @@ const QuestBook = (function () {
     chef: { name: "Chef's hat", say: "A chef's hat, for baking muffins." },
     party: { name: 'Party hat', say: 'A party hat. Every day is a party!' },
     deerstalker: { name: "Detective's cap", say: "A detective's cap, for an agent who has solved a case." },
+    astro: { name: 'Space helmet', say: 'A space helmet, for an agent who has been to the Moon and back.' },
   };
   const STARTER_HATS = ['pith', 'beanie', 'tophat'];
   const LEVEL_HATS = ['propeller', 'wizard', 'pirate', 'crown', 'cowboy', 'viking', 'chef', 'party'];      // one at each level from 2
@@ -162,6 +167,18 @@ const QuestBook = (function () {
         c.strokeStyle = '#ffe066'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-7, -9); c.lineTo(6, -13); c.moveTo(-4, -19); c.lineTo(4, -21); c.stroke();
         ell(0, -31, 3.4, 3.4, '#ffd43b');
         break;
+      case 'astro': {
+        c.save();
+        c.beginPath(); c.arc(0, -12, 17, Math.PI * 0.95, Math.PI * 2.05); c.closePath();
+        c.fillStyle = 'rgba(190,230,255,0.45)'; c.fill();
+        c.strokeStyle = '#e9ecef'; c.lineWidth = 2.2; c.stroke();
+        c.fillStyle = '#ced4da'; c.fillRect(-18, -3, 36, 5);
+        c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1.6; c.beginPath(); c.arc(-6, -18, 7, Math.PI * 1.1, Math.PI * 1.5); c.stroke();
+        c.strokeStyle = '#adb5bd'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(8, -27); c.lineTo(12, -36); c.stroke();
+        ell(12, -37, 2.4, 2.4, Math.sin(T * 5) > 0 ? '#ff6b6b' : '#ffd43b');
+        c.restore();
+        break;
+      }
       case 'deerstalker':
         dome(15, 25, '#a17a4d');
         c.strokeStyle = '#6e4f2c'; c.lineWidth = 1.1;
@@ -196,6 +213,10 @@ const QuestBook = (function () {
     shell: { icon: '🐚', name: "Nessie's shell", say: 'A shell from the bottom of the lake, from Nessie herself.' },
     glowbadge: { icon: '🌟', name: "Mothman's badge", say: 'A glow in the dark badge from Mothman. It shines at night.' },
     muffin: { icon: '🧁', name: 'Blueberry muffin', say: "One of the professor's blueberry muffins, for closing the case." },
+    saucer: { icon: '🛸', name: 'Toy flying saucer', say: 'A toy flying saucer from the Little Green Men. It really floats, and you keep it.', use: 'Float over a river', keep: true },
+    flag: { icon: '🚩', name: 'Martian flag', say: 'A very small flag from Mars. Wave it, and the Martians will help you.', use: 'Wave it for help', keep: true },
+    mooncake: { icon: '🥮', name: 'Moon cake', say: 'A moon cake from the Moon Rabbit. A hungry animal would love it.', use: 'Feed a hungry animal' },
+    glowbattery: { icon: '🔋', name: 'Glow battery', say: 'A spare glow battery from the Little Green Men. It lights up dark places, and you keep it.', use: 'Lights dark places', keep: true },
   };
   const STARTER_ITEMS = ['glass', 'notebook', 'torch'];
 
@@ -218,11 +239,13 @@ const QuestBook = (function () {
       { id: 'bison', icon: '🐃', say: "A sleepy bison is snoozing right across the path. It is far too big to climb over!",
         ways: [{ item: 'biscuit', say: "You wave a biscuit under its nose. The bison sniffs, smiles, and plods off after it." },
           { item: 'honey', say: "The bison licks the honey, sighs happily, and rolls out of the way." },
+          { item: 'mooncake', say: "The bison nibbles the moon cake, does a happy little hop, and wanders off the path." },
           { friend: 'bigfoot', say: "Bigfoot gives the bison a gentle push. It rolls right off the path, still snoring." }],
         other: { riddle: true, say: "The bison opens one eye. It will move, if you can answer its riddle." } },
       { id: 'hippo', icon: '🦛', say: "A hungry hippo is wallowing in the river, right where you need to cross.",
         ways: [{ item: 'apple', say: "Chomp! The hippo loves your apple so much that it gives you a ride across on its back!", xp: 12 },
           { item: 'biscuit', say: "Gulp! One biscuit, and the hippo lets you hop across on its back." },
+          { item: 'saucer', say: "You hop on your toy flying saucer, and float right over the hippo. It waves!" },
           { friend: 'nessie', say: "Nessie swims up and carries you across. The hippo waves goodbye." }],
         other: { count: 'stepping stones', show: '⚪', say: "Count the stepping stones, and hop across!" } },
       { id: 'duck', icon: '🦆', say: "A very grumpy duck is guarding the little bridge. Quack!",
@@ -232,15 +255,18 @@ const QuestBook = (function () {
         other: { riddle: true, say: "The duck will let you pass, if you answer its riddle. Quack." } },
       { id: 'tree', icon: '🌲', say: "A big old tree has fallen right across the path!",
         ways: [{ friend: 'bigfoot', say: "Bigfoot lifts the whole tree like a twig, and puts it neatly to one side." },
-          { item: 'balloon', say: "You hold on to your balloon and float right over the tree!" }],
+          { item: 'balloon', say: "You hold on to your balloon and float right over the tree!" },
+          { item: 'flag', say: "You wave your Martian flag. Three Martians march up, and carry the tree away in their helmets." }],
         other: { count: 'branches', show: '🌿', say: "Count the branches, and climb over them one by one!" } },
       { id: 'tunnel', icon: '🕳️', say: "The path goes into a very dark tunnel. You cannot see a thing!",
         ways: [{ item: 'torch', say: "Click! Your torch lights the way through the tunnel." },
+          { item: 'glowbattery', say: "Your glow battery shines green, and lights up the whole tunnel." },
           { friend: 'mothman', say: "Mothman's glowing eyes light the tunnel up like two lanterns." }],
         other: { count: 'glow worms', show: '✨', say: "Count the glow worms on the ceiling, and follow their light!" } },
       { id: 'gate', icon: '🚪', say: "A tall gate with a big rusty padlock blocks the road.",
         ways: [{ item: 'key', say: "Your old key fits! Click. The gate swings open." },
-          { friend: 'bigfoot', say: "Bigfoot lifts the gate off its hinges, and puts it back afterwards. Very polite." }],
+          { friend: 'bigfoot', say: "Bigfoot lifts the gate off its hinges, and puts it back afterwards. Very polite." },
+          { item: 'flag', say: "You wave your Martian flag. The Martians hop over the gate and open it from the other side." }],
         other: { riddle: true, say: "The padlock is a riddle lock! Answer it, and it opens." } },
       { id: 'bees', icon: '🐝', say: "A buzzing cloud of busy bees is crossing the path.",
         ways: [{ item: 'honey', say: "You leave the honey for the bees. They buzz off with it, very happily." },
@@ -253,6 +279,7 @@ const QuestBook = (function () {
         other: { riddle: true, say: "A wise old owl hoots from the fog. Answer her riddle, and she will guide you." } },
       { id: 'river', icon: '🌊', say: "The bridge has washed away, and the river is far too deep to wade!",
         ways: [{ item: 'balloon', say: "You float over the river on your balloon. Wheee!" },
+          { item: 'saucer', say: "You hop on your toy flying saucer, and float across the river. Bleep bloop!" },
           { friend: 'nessie', say: "Nessie gives you a ride across. Hold on tight!" }],
         other: { count: 'stepping stones', show: '⚪', say: "Count the stepping stones, and hop across!" } },
       { id: 'mud', icon: '🥾', say: "Squelch! Your boots are stuck fast in sticky mud!",
@@ -328,6 +355,7 @@ const QuestBook = (function () {
     fast: "Where to? Tap a place on the map, and whoosh!",
     ticket: "Whoosh! You hop through the secret tunnel and skip right past it.",
     biscuit: "{friend} gobbles up your biscuit. That is the way to a friend's heart!",
+    biscuitMany: "{friend} gobble up your biscuit. That is the way to a friend's heart!",
     again: "You have one of those already, so you get some experience instead.",
     blown: "It blew all the way to the Lost and Found.",
   };
@@ -452,17 +480,23 @@ const QuestBook = (function () {
   // ---- the cast's voices. The professor speaks in the house's recorded voice; everybody else in this
   // screen's own: a woman's voice for a she, a man's for a he (where the screen's voices say which is
   // which), each a little higher or lower. The storyteller (a she) tells what happens. ----
+  /** Friends who are a group, and are spoken of as one ('the Martians have joined'). */
+  const PLURAL = ['littlemen', 'martians', 'greys', 'melonheads', 'nightcrawlers'];
   const VOICES = {
     storyteller: { who: 'she', pitch: 1.0, rate: 0.95 },
     nessie: { who: 'she', pitch: 1.12, rate: 0.97 },
     bigfoot: { who: 'he', pitch: 0.62, rate: 0.84 },
     mothman: { who: 'he', pitch: 0.95, rate: 0.9 },
     robodad: { who: 'robot', pitch: 0.2, rate: 1.05 },
+    littlemen: { who: 'squeak', pitch: 1.75, rate: 1.15 },
+    martians: { who: 'he', pitch: 0.85, rate: 0.9 },
+    moonrabbit: { who: 'she', pitch: 1.2, rate: 0.95 },
+    raccoon: { who: 'squeak', pitch: 1.4, rate: 1.1 },
   };
 
   // ---- Chapter 1 ----
   const C1 = {
-    id: 'c1', n: 1, title: 'The Case of the Missing Muffins',
+    id: 'c1', n: 1, title: 'The Case of the Missing Muffins', icon: '🧁',
     suspects: ['bigfoot', 'nessie', 'mothman', 'robodad'],
     home: 'treehouse',
     order: ['forest', 'lake', 'fair'],          // the adventures, one after the other; then everybody back at the clubhouse
@@ -591,24 +625,172 @@ const QuestBook = (function () {
       solved: "Agent {name}, the whole Society is terribly proud of you.",
       reward: "For solving the case, the Society gives you a proper detective's cap!",
       party: "And look! I baked a fresh batch. Muffins for everybody! Even RoboDad, who cannot eat them.",
-      tease: "But what is that strange glow over the mountains? A mystery for another day. Chapter two is coming soon!",
+      tease: "But what is that strange glow over the mountains? Chapter two is ready when you are!",
     },
     end: { hat: 'deerstalker', item: 'muffin' },
+  };
+
+  // ---- Chapter 2: the Little Green Men's saucer has crashed in the desert, and its Glow Battery is gone ----
+  const C2 = {
+    id: 'c2', n: 2, title: 'The Lights Over the Mountains', icon: '🛸',
+    tune: 'mothership', tuneButton: '🎵 The alien song ›',
+    mapFirst: "This is the Society's star map. Tap the crash site to set off.",
+    mapNext: { desert: "Tap the crash site to set off.", mountain: "The Glowing Mountain is next. Tap it!", moon: "To the launch pad! Tap the rocket.", treehouse: "Back to the clubhouse! Everybody is waiting." },
+    suspects: ['martians', 'moonrabbit', 'raccoon', 'robodad'],
+    sources: ['scene', 'littlemen', 'martians', 'moonrabbit', 'robodad'],
+    crime: 'battery',
+    party: ['littlemen', 'martians', 'moonrabbit', 'raccoon', 'robodad'],
+    home: 'treehouse',
+    order: ['desert', 'mountain', 'moon'],
+    map: 'c2',
+    routes: {
+      'treehouse>desert': 'M300 548 C 230 540 150 470 128 366',
+      'desert>mountain': 'M128 366 C 120 280 200 190 300 160',
+      'mountain>moon': 'M300 160 C 400 190 470 270 472 366',
+      'moon>treehouse': 'M472 366 C 460 460 380 540 300 548',
+    },
+    stops: {
+      treehouse: { name: 'The Clubhouse', icon: '🏡', place: 'treehouse', when: 'bedtime', x: 300, y: 548 },
+      desert: { name: 'The Crash Site', icon: '🛸', place: 'desert', when: 'sunset', x: 128, y: 366, friend: 'littlemen', token: 'saucer' },
+      mountain: { name: 'The Glowing Mountain', icon: '⛰️', place: 'mountain', when: 'starry', x: 300, y: 160, friend: 'martians', token: 'flag' },
+      moon: { name: 'To the Moon!', icon: '🚀', place: 'moon', when: 'midnight', x: 472, y: 366, friend: 'moonrabbit', token: 'mooncake' },
+    },
+    prologue: {
+      first: "Agent {name}! Thank goodness you are here. Do you remember that strange glow over the mountains?",
+      again: "Oh no! The Little Green Men have lost their Glow Battery AGAIN!",
+      brief: [
+        "It was a flying saucer! The Little Green Men have crash-landed in the desert, and now they cannot get home.",
+        "Somebody has taken the Glow Battery out of their saucer. Without it, the saucer will not fly.",
+        "Four suspects were about last night: the Martians, the Moon Rabbit, a cheeky raccoon who loves shiny things, and RoboDad. Of course.",
+      ],
+      look: "They radioed this photograph of the battery box. Out with your magnifying glass, and look closely.",
+      off: "Find the Little Green Men first, at the crash site. I shall be on the walkie-talkie. Over!",
+    },
+    quests: {
+      desert: {
+        arrive: "The crash site! A flying saucer is stuck nose first in the sand, and it is still fizzing. Over.",
+        steps: [
+          { id: 'read', mini: 'read', subject: 'letters', data: { sign: 'desert' },
+            before: "The desert all looks the same. Read the signposts to find the saucer!",
+            after: "There it is! What a crash. Over." },
+          { id: 'rescue', mini: 'rescue', subject: 'world', data: { problem: 'ledge' },
+            before: "Listen! A tiny voice is calling from up on that big rock.",
+            after: "Saved! The little alien is safe and sound, and very grateful." },
+        ],
+        meet: {
+          peek: "Lots of little silver faces peek out of the saucer, with big pointy ears and glowing eyes. How will you say hello?",
+          favourite: 'dance',
+          deeds: {
+            wave: ["You wave hello. The Little Green Men wave back with all of their hands at once.", "Bleep bloop! That means hello!"],
+            bow: ["You bow politely. The Little Green Men bow so low that they float upside down.", "Bleep! We do not know which way is up."],
+            sing: ["You sing a song. The Little Green Men hum along through their noses. It sounds like a kazoo band.", "Bloop bloop! Again! Again!"],
+            snack: ["You share a biscuit. The Little Green Men have never seen a biscuit, so they try wearing it as a hat.", "Bleep! Delicious hat!"],
+            dance: ["You do a dance. The Little Green Men float up and dance in the air, glowing every colour of the rainbow!", "Bleep bloop! A disco! We love a disco!"],
+            joke: ["You tell a joke. The Little Green Men laugh so hard that their big ears flap.", "Why did the alien go to the doctor? It was feeling a little spaced out! Bloop!"],
+            other: ["The Little Green Men tilt their heads, and their ears wobble. Then they all clap anyway.", "Bleep? Bloop!"],
+          },
+          again: "You have met the Little Green Men before, in one of your photographs! They remember you.",
+          tell: "The Little Green Men say they saw something last night, when the battery went.",
+          token: "They give you a toy flying saucer. It really floats!",
+          bye: "Next, the Glowing Mountain, where the Martians live. Back to the map, Agent!",
+        },
+      },
+      mountain: {
+        arrive: "The Glowing Mountain. Up at the very top, something is blinking on and off. Over.",
+        steps: [
+          { id: 'count', mini: 'count', subject: 'numbers', data: { things: 'stars' },
+            before: "The Martians find their way by the stars. Count them, and follow the path up!",
+            after: "Nearly at the top! Over." },
+          { id: 'circuit', mini: 'circuit', subject: 'science', data: { lights: 'beacon' },
+            before: "The Martians' signal beacon has gone dark. They cannot call home!",
+            after: "The beacon is shining again! Something is coming down the mountain." },
+        ],
+        meet: {
+          peek: "Three Martians in round glass helmets come marching down the mountain, carrying a very small flag. How will you say hello?",
+          favourite: 'bow',
+          deeds: {
+            wave: ["You wave hello. The Martians wave their very small flag back at you.", "Greetings, Earthling! Have you seen our canals?"],
+            bow: ["You bow politely. The Martians are delighted, and bow back so deeply that their helmets clonk together.", "At last! An Earthling with manners!"],
+            sing: ["You sing a song. The Martians join in with a song about their canals. It has seventy two verses.", "Verse two! Everybody!"],
+            snack: ["You share a biscuit. The Martians study it very carefully, then post it home to Mars.", "Fascinating! We shall name a canal after it."],
+            dance: ["You do a dance. The Martians try to copy you, but their helmets are rather heavy.", "Wobble, wobble! Is this right, Earthling?"],
+            joke: ["You tell a joke. The Martians laugh in a polite, Martian sort of way.", "How do you throw a party on Mars? You planet! Ha ha ha."],
+            other: ["The Martians look at one another inside their helmets. Then they salute.", "Most unusual! We approve."],
+          },
+          again: "You have met the Martians before, in one of your photographs! They salute you.",
+          tell: "The Martians say they saw something last night, from up on the mountain.",
+          token: "The Martians give you a very small flag, from Mars itself.",
+          bye: "Now, the Moon! You will need a rocket for that. Back to the map, Agent!",
+        },
+      },
+      moon: {
+        arrive: "The launch pad! Stars everywhere, and the Moon is big and bright tonight. Over.",
+        arriveLater: "Back on the Moon! Mind the craters. Over.",
+        arriveScene: { place: 'desert', when: 'starry', friend: '' },
+        steps: [
+          { id: 'rocket', mini: 'rocket', subject: 'science', data: { to: 'moon' }, scene: { place: 'desert', when: 'starry', friend: '' },
+            before: "To reach the Moon, you need a rocket. Time to build one!",
+            after: "Touchdown on the Moon! One small step for an agent. Over." },
+          { id: 'science', mini: 'science', subject: 'science', data: { topic: 'space' },
+            before: "While you are up here, let us learn a little about space.",
+            after: "Out of this world, Agent!" },
+        ],
+        meet: {
+          peek: "A white rabbit with a little wooden mallet hops out from behind a crater. It is the Moon Rabbit! How will you say hello?",
+          favourite: 'snack',
+          deeds: {
+            wave: ["You wave hello. The Moon Rabbit waves her mallet, and a little puff of moon dust floats up.", "Hello! Welcome to the Moon!"],
+            bow: ["You bow politely. The Moon Rabbit bows back, ever so gracefully.", "How kind. Visitors are rare up here."],
+            sing: ["You sing a song. The Moon Rabbit taps along with her mallet.", "Tap, tap, tap. What a lovely song!"],
+            snack: ["You share a biscuit. The Moon Rabbit shares a warm rice cake with you in return.", "Sharing is the best part of any snack!"],
+            dance: ["You do a dance. On the Moon, every hop is a giant hop! You both bounce sky high.", "Wheee! Low gravity is the best!"],
+            joke: ["You tell a joke. The Moon Rabbit giggles until her ears droop.", "What do you call a rabbit in space? An astro bun!"],
+            other: ["The Moon Rabbit twitches her nose, and smiles anyway.", "How curious! Earth must be a funny place."],
+          },
+          again: "You have met the Moon Rabbit before, in one of your photographs! She remembers you.",
+          tell: "The Moon Rabbit says she saw something last night, from up on the Moon.",
+          token: "She gives you a moon cake, wrapped in a leaf.",
+          bye: "Back to Earth! Everybody is meeting at the clubhouse. Back to the map, Agent!",
+        },
+      },
+    },
+    riddles: { legs: ['moon', 'treehouse'], who: "A wise old tortoise is sitting in the middle of the path. He has a riddle for you!", gift: 'biscuit' },
+    robodad: {
+      leg: 'mountain',
+      lines: [
+        "Beep boop! It is I, RoboDad, the greatest space explorer in the galaxy!",
+        "I have built the fastest rocket ever. It runs on batteries. Very shiny batteries. Beep.",
+      ],
+      prof: "RoboDad, where exactly did you get those shiny batteries?",
+      slip: "From the shop! But I shall tell you what my space sensors saw. Only because I am generous.",
+      bye: "Farewell! I must go and be magnificent in outer space. Beep!",
+    },
+    finale: {
+      arrive: "Splendid work, Agent {name}! Three new friends from outer space, and a notebook full of clues.",
+      whistle: "Now play the alien song, to call the mothership down to the clubhouse!",
+      whistleDone: "Here comes the mothership! And everybody is here. Even the raccoon. Even RoboDad.",
+      think: "Now, Agent. Look at your clues. Who took the Glow Battery?",
+      solved: "Agent {name}, the whole galaxy is proud of you.",
+      reward: "For solving the case, the Society gives you a proper space helmet!",
+      party: "The battery is back! The saucer glows, the Little Green Men wave, and off they zoom into the stars.",
+      tease: "But what is that, splashing about in the deep, dark sea? A mystery for another day. Chapter three is coming soon!",
+    },
+    end: { hat: 'astro', item: 'glowbattery' },
   };
 
   /** The challenges of a chapter, in order: each with its stop and its key in the save ('c1-forest-read'). */
   function challengesOf(ch) {
     const out = [];
     ch.order.forEach(stop => (ch.quests[stop].steps || []).forEach(step => out.push(Object.assign({ stop, key: `${ch.id}-${stop}-${step.id}` }, step))));
-    out.push({ stop: ch.home, key: `${ch.id}-finale-whistle`, id: 'whistle', mini: 'tune', subject: 'world', data: { tune: 'whistle' } });
+    out.push({ stop: ch.home, key: `${ch.id}-finale-whistle`, id: 'whistle', mini: 'tune', subject: 'world', data: { tune: ch.tune || 'whistle' } });
     out.push({ stop: ch.home, key: `${ch.id}-finale-accuse`, id: 'accuse', mini: 'whodunit', subject: 'letters' });
     return out;
   }
 
   return {
-    SAYS, HATS, STARTER_HATS, LEVEL_HATS, drawHat, ITEMS, STARTER_ITEMS, NAMES, nameIdeas, levelAt, xpFor, xpFromFirst, XP, DEEDS, VOICES,
+    PLURAL, SAYS, HATS, STARTER_HATS, LEVEL_HATS, drawHat, ITEMS, STARTER_ITEMS, NAMES, nameIdeas, levelAt, xpFor, xpFromFirst, XP, DEEDS, VOICES,
     RACCOON, LOSE, RIDDLES, riddleFor, SIDE, USED, ducklings, BANDS, BAND_HEAD, bandFor, HAPPEN, happening, LOST_WHERE, LOST_NONE,
-    CHAPTERS: { 1: C1 }, LAST: 1, challengesOf,
+    CHAPTERS: { 1: C1, 2: C2 }, LAST: 2, challengesOf,
   };
 })();
 if (typeof window !== 'undefined') window.QuestBook = QuestBook;

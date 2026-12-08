@@ -423,3 +423,42 @@ def test_a_culprit_owns_up_in_their_own_words():
     for who, (does, words) in said.items():
         assert A_LINE.match(does) and A_LINE.match(words) and len(does) <= 220 and len(words) <= 220, (who, does, words)
 
+
+def test_chapter_two_follows_the_glow_to_the_desert_the_mountain_and_the_moon(book):
+    two = next(c for c in book["chapters"] if c["n"] == 2)
+    assert two["order"] == ["desert", "mountain", "moon"] and two["home"] == "treehouse"
+    assert two["friends"] == ["littlemen", "martians", "moonrabbit"] and all(two["known"])
+    assert two["suspects"] == ["martians", "moonrabbit", "raccoon", "robodad"] and set(two["suspects"]) <= set(two["party"])
+    assert two["sources"] == ["scene", "littlemen", "martians", "moonrabbit", "robodad"] and two["crime"] == "battery"
+    minis = [(c["mini"], c["data"]) for c in two["challenges"]]
+    for wanted in [("rocket", {"to": "moon"}), ("rescue", {"problem": "ledge"}), ("circuit", {"lights": "beacon"}),
+                   ("tune", {"tune": "mothership"}), ("science", {"topic": "space"}), ("read", {"sign": "desert"})]:
+        assert wanted in minis, wanted
+    assert two["challenges"][-1]["mini"] == "whodunit" and two["tune"] == "mothership"
+    keys = [c["key"] for c in two["challenges"]]
+    assert len(keys) == len(set(keys)) and all(k.startswith("c2-") for k in keys)
+
+
+def test_every_chapter_is_whole_and_everything_it_gives_exists(book):
+    items, hats, deeds = set(book["hatLists"]["items"]), {h["hat"] for h in book["hats"]}, set(book["deeds"])
+    numbers = [c["n"] for c in book["chapters"]]
+    assert numbers == list(range(1, len(numbers) + 1)) and len(numbers) >= 2
+    assert len({c["id"] for c in book["chapters"]}) == len(numbers)
+    for c in book["chapters"]:
+        places = c["order"] + [c["home"]]
+        assert c["title"] and c["icon"] and set(c["stops"]) == set(places), c["id"]
+        assert all(r[2] or r[3] for r in c["routes"]), c["routes"]                                  # a path for every leg
+        assert set(c["tokens"]) <= items and c["endItem"] in items and c["endHat"] in hats, c["id"]
+        assert c["endHat"] not in book["hatLists"]["starter"] + book["hatLists"]["level"]
+        assert c["robodadLeg"] in places and set(c["riddleLegs"]) <= set(places)
+        assert all(set(d) == deeds | {"other"} for d in c["deeds"]) and set(c["favourites"]) <= deeds
+    ends = [c["endHat"] for c in book["chapters"]]
+    assert len(set(ends)) == len(ends)                                                               # a new hat for each case closed
+    assert {"littlemen", "martians"} <= set(book["plural"]) and "moonrabbit" not in book["plural"]
+
+
+def test_the_new_cast_has_voices_and_the_moon_rabbit_a_woman_s(book):
+    for who in ("littlemen", "martians", "moonrabbit", "raccoon"):
+        assert who in book["voices"], who
+    assert book["voices"]["moonrabbit"]["who"] == "she"
+

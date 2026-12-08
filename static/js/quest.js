@@ -130,7 +130,7 @@ const Quest = (function () {
   }
   /** RoboDad: the board games' own player, as the clue board draws him; a plain robot until it can. */
   function drawRobo(c, x, y, h, t) {
-    if (window.Whodunit && typeof Whodunit.drawRobo === 'function') { try { return Whodunit.drawRobo(c, x, y, h, t); } catch (e) { /* drawn plainly */ } }
+    if (window.Whodunit && typeof window.Whodunit.drawRobo === 'function') { try { return window.Whodunit.drawRobo(c, x, y, h, t); } catch (e) { /* drawn plainly */ } }
     const k = h / 100, bob = Math.sin((t || 0) * 3) * 2;
     c.save(); c.translate(x, y + bob * k); c.scale(k, k);
     c.fillStyle = '#9aa5b1'; c.fillRect(-22, -62, 44, 40); c.fillRect(-16, -96, 32, 30);
@@ -176,6 +176,7 @@ const Quest = (function () {
         state.party.forEach((id, i) => {
           const x = W * (0.5 + 0.44 * (i + 0.5) / Math.max(1, n)), bob = state.dance ? Math.abs(Math.sin(t * 4 + i)) * 14 : 0;
           if (id === 'robodad') drawRobo(c, x, H * 0.92 - bob, H * 0.3, t);
+          else if (id === 'raccoon') { const Wd = typeof window !== 'undefined' ? window.Whodunit : null; if (Wd && Wd.drawRaccoon) Wd.drawRaccoon(c, x, H * 0.92 - bob, H * 0.22, t); }
           else F.draw(c, id, x, Math.min(H * 0.92, feetOf(id) + H * 0.02) - bob - (F.byId(id) && F.byId(id).moves === 'fly' ? Math.sin(t * 2 + i) * 8 : 0), H * 0.34 * tallOf(id), t, 'portrait');
         });
       }
@@ -199,12 +200,53 @@ const Quest = (function () {
     'lake>fair': 'M300 160 C 400 190 470 270 472 366',
     'fair>treehouse': 'M472 366 C 460 460 380 540 300 548',
   };
-  function routeOf(from, to) {
-    if (ROUTES[`${from}>${to}`]) return { d: ROUTES[`${from}>${to}`], back: false };
-    if (ROUTES[`${to}>${from}`]) return { d: ROUTES[`${to}>${from}`], back: true };
+  function routeOf(from, to, routes) {
+    const R = routes || ROUTES;
+    if (R[`${from}>${to}`]) return { d: R[`${from}>${to}`], back: false };
+    if (R[`${to}>${from}`]) return { d: R[`${to}>${from}`], back: true };
     return null;
   }
-  function mapArt() {
+  /** A chapter's map: Chapter 1's forest, lake and fair, or Chapter 2's desert, Glowing Mountain and launch pad. */
+  function mapArt(kind, routes) { return kind === 'c2' ? mapArtStars(routes || ROUTES) : mapArtWoods(); }
+  /** Chapter 2's: the desert, the Glowing Mountain under the night sky, the Moon, the launch pad, the clubhouse. */
+  function mapArtStars(routes) {
+    const cactus = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-5" y="-36" width="10" height="40" rx="5" fill="#4f9a5a" stroke="#2f6b3a" stroke-width="1.5"/>`
+      + '<path d="M-5 -16 h-9 v-13" stroke="#4f9a5a" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M5 -22 h9 v-11" stroke="#4f9a5a" stroke-width="7" fill="none" stroke-linecap="round"/></g>';
+    const cacti = [[46, 318, 1], [226, 326, 0.8], [56, 474, 1.1], [214, 472, 0.9], [34, 404, 0.75], [244, 410, 0.7]].map(t => cactus(...t)).join('');
+    const stars = [[44, 44, 2.4], [96, 72, 1.6], [146, 38, 2], [212, 62, 1.4], [250, 104, 2.2], [372, 40, 1.6], [404, 92, 2], [452, 34, 1.4],
+      [574, 150, 2], [34, 148, 1.8], [118, 122, 2.4], [178, 176, 1.4], [430, 168, 1.6], [560, 210, 1.4], [70, 210, 1.6], [500, 186, 2.2]]
+      .map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff3bf"/>`).join('');
+    return `
+      <defs>
+        <radialGradient id="qx-paper" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#f6e7c4"/><stop offset="0.75" stop-color="#ead39f"/><stop offset="1" stop-color="#d6b779"/></radialGradient>
+        <radialGradient id="qx-glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#b8ffcf" stop-opacity="0.95"/><stop offset="1" stop-color="#b8ffcf" stop-opacity="0"/></radialGradient>
+        <radialGradient id="qx-moonglow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff9db" stop-opacity="0.85"/><stop offset="1" stop-color="#fff9db" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect x="6" y="6" width="588" height="628" rx="22" fill="url(#qx-paper)" stroke="#8b6b3e" stroke-width="5"/>
+      <path d="M18 32 Q18 18 32 18 H568 Q582 18 582 32 V246 Q450 226 300 238 Q150 250 18 232 Z" fill="#1d2b5e"/>
+      ${stars}
+      <circle cx="520" cy="84" r="64" fill="url(#qx-moonglow)"/>
+      <circle cx="520" cy="84" r="36" fill="#f1f3f5" stroke="#ced4da" stroke-width="2"/>
+      <circle cx="508" cy="74" r="8" fill="#dee2e6"/><circle cx="530" cy="98" r="6" fill="#dee2e6"/><circle cx="534" cy="70" r="4" fill="#dee2e6"/>
+      <rect x="18" y="18" width="564" height="604" rx="14" fill="none" stroke="#a8875a" stroke-width="1.5" stroke-dasharray="6 5"/>
+      <path d="M150 268 L 262 120 L 300 92 L 338 120 L 450 268 Z" fill="#6c5a8e" stroke="#463a63" stroke-width="3"/>
+      <path d="M262 120 L 300 92 L 338 120 L 318 132 L 300 118 L 282 134 Z" fill="#c3fae8"/>
+      <g class="qx-map-glow"><circle cx="300" cy="90" r="40" fill="url(#qx-glow)"/></g>
+      <path d="M18 300 Q 70 282 120 296 T 230 292 Q 300 296 306 352 Q 312 420 262 470 Q 228 512 150 520 Q 80 524 18 508 Z" fill="#f2c27b" opacity="0.7"/>
+      <path d="M40 330 q 30 -10 60 0 M150 312 q 30 -10 60 0 M60 520 q 30 -10 60 0" stroke="#c98b3a" stroke-width="3" fill="none" stroke-linecap="round"/>
+      ${cacti}
+      <g transform="translate(196 448) rotate(-18)"><ellipse rx="34" ry="11" fill="#adb5bd" stroke="#495057" stroke-width="2.5"/><path d="M-15 -6 Q0 -28 15 -6 Z" fill="#a5d8ff" stroke="#495057" stroke-width="2"/>
+        <circle cx="-20" cy="2" r="3" fill="#ffe066"/><circle cx="0" cy="5" r="3" fill="#ffe066"/><circle cx="20" cy="2" r="3" fill="#ffe066"/></g>
+      <path d="M214 410 q 6 -12 0 -24 q -6 -12 2 -22" stroke="#868e96" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.7"/>
+      <g transform="translate(300 520)"><rect x="-7" y="10" width="14" height="44" fill="#7a5230"/><circle cx="0" cy="0" r="40" fill="#4f9a5a"/><rect x="-22" y="-14" width="44" height="28" fill="#c08552" stroke="#7a5230" stroke-width="3"/><path d="M-28 -14 L 0 -34 L 28 -14 Z" fill="#b23a48"/></g>
+      <g transform="translate(540 524)"><rect x="-22" y="0" width="44" height="8" rx="3" fill="#868e96"/><path d="M-9 0 L -9 -46 Q 0 -66 9 -46 L 9 0 Z" fill="#f8f9fa" stroke="#495057" stroke-width="2.5"/>
+        <path d="M-9 -12 L -18 0 L -9 0 Z M9 -12 L 18 0 L 9 0 Z" fill="#e8505b" stroke="#8b3a3a" stroke-width="1.5"/><circle cx="0" cy="-34" r="4" fill="#74c0fc" stroke="#495057" stroke-width="1.5"/></g>
+      <path d="M548 468 C 586 380 590 230 548 132" stroke="#fff3bf" stroke-width="3" fill="none" stroke-dasharray="2 10" stroke-linecap="round"/>
+      ${Object.values(routes).map(d => `<path d="${d}" stroke="#7a5230" stroke-width="5" fill="none" stroke-dasharray="2 12" stroke-linecap="round"/>`).join('')}
+      <g transform="translate(64 576)" opacity="0.75"><circle r="26" fill="none" stroke="#8b6b3e" stroke-width="2"/><path d="M0 -24 L 6 0 L 0 24 L -6 0 Z" fill="#8b6b3e"/><text y="-30" text-anchor="middle" font-size="16" font-weight="800" fill="#6b4f2a">N</text></g>
+      <text x="300" y="52" text-anchor="middle" font-family="Georgia, serif" font-size="30" font-weight="800" fill="#ffe8a3">The Society's Star Map</text>`;
+  }
+  function mapArtWoods() {
     const tree = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-3" y="0" width="6" height="12" fill="#7a5230"/><path d="M0 -30 L 16 2 L -16 2 Z" fill="#3f7d4a"/><path d="M0 -42 L 12 -14 L -12 -14 Z" fill="#4f9a5a"/></g>`;
     const trees = [[60, 300, 1.1], [92, 330, 0.9], [170, 318, 1.0], [70, 420, 1.2], [190, 410, 0.85], [50, 360, 0.8], [200, 360, 0.7], [104, 440, 0.9]].map(t => tree(...t)).join('');
     const hill = (x, y, w, h, snow) => `<path d="M${x - w} ${y} L ${x} ${y - h} L ${x + w} ${y} Z" fill="#b59a6a" stroke="#8b6b3e" stroke-width="2"/>${snow ? `<path d="M${x - w * 0.28} ${y - h * 0.72} L ${x} ${y - h} L ${x + w * 0.28} ${y - h * 0.72} L ${x + w * 0.1} ${y - h * 0.66} L ${x - w * 0.08} ${y - h * 0.74} Z" fill="#fffdf6"/>` : ''}`;
@@ -274,7 +316,9 @@ const Quest = (function () {
     id: 'quest', title: 'Cryptid Quest', icon: '🧭', subject: 'letters', min: 4, max: 14, steps: [4, 6, 8, 10], tasks: true,
     blurb: "Become a field agent of Professor Sasquatch's society. Draw your hero, explore the map, make friends and solve the case.",
     start(ctx) {
-      const B = Book(), ch = B.CHAPTERS[1];
+      const B = Book();
+      let ch = B.CHAPTERS[1];                              // the chapter the agent is in (from the save, once it is here)
+      const syncCh = () => { ch = B.CHAPTERS[S.chapter] || B.CHAPTERS[1]; };
       const player = ctx.player || '', who = player && player.toLowerCase() !== 'guest' ? player : '';
       const line = deckOf(B.SAYS);
       let S = newSave(), art = null, gone = false, page = 0, scene = null, timers = [], talkN = 0, deaf = false, sheetTool = null;
@@ -293,6 +337,23 @@ const Quest = (function () {
       };
       this.stop = () => { gone = true; clear(); flush(); };
       const name = () => (S.hero ? S.hero.name : '');
+      /** A friend's name in a sentence ('the Little Green Men'), or starting one ('The Little Green Men'). */
+      const friendName = (id, start) => {
+        if (id === 'robodad') return 'RoboDad';
+        const F = Friends(), one = F ? F.byId(id) : null;
+        const n = id === 'raccoon' ? 'the raccoon' : (one ? (one.short || one.name.split(',')[0]) : id);
+        return start ? n.charAt(0).toUpperCase() + n.slice(1) : n;
+      };
+      const many = id => (B.PLURAL || []).includes(id);
+      const whose = n => (/s$/.test(n) ? `${n}'` : `${n}'s`);
+      const favLine = id => `That is ${whose(friendName(id))} favourite thing!`;
+      const joinsLine = id => fill(many(id) ? B.SAYS.joinsMany : B.SAYS.joins, { friend: friendName(id, true) });
+      // ---- chapters: the one after a closed case, and every one opened so far, to play again ----
+      const nextCh = () => (S.part === 'done' ? B.CHAPTERS[ch.n + 1] || null : null);
+      const openChapters = () => Object.keys(B.CHAPTERS).map(Number).filter(n => n === 1 || n === S.chapter || S.done[`open-${B.CHAPTERS[n].id}`]).sort((a, b) => a - b);
+      const solvedHere = () => !!S.done[`solved-${ch.id}`] || (ch.n === 1 && S.solved > 0);
+      const mapFirst = () => ch.mapFirst || B.SAYS.mapFirst;
+      const mapNext = () => ch.mapNext || B.SAYS.mapNext;
       const voiceMode = () => { try { return localStorage.getItem(VOICE) === 'british' ? 'british' : 'deep'; } catch (e) { return 'deep'; } };
       const setVoice = mode => { try { localStorage.setItem(VOICE, mode === 'british' ? 'british' : 'deep'); } catch (e) { /* this time only */ } };
       const voiceOf = extra => {
@@ -404,13 +465,14 @@ const Quest = (function () {
           finale: Object.values(Fz).map(t => fill(t, facts)).concat([ch.robodad.prof]),
         };
         ch.order.forEach(stop => {
-          const q = ch.quests[stop], M = q.meet, one = F ? F.byId(ch.stops[stop].friend) : null, fname = one ? one.name.split(',')[0] : '';
-          parts[stop] = [q.arrive].concat(q.steps.flatMap(st => [st.before, st.after]), [M.peek, M.peek + ' ' + B.SAYS.deed, M.again, M.tell, M.bye, `That is ${fname}'s favourite thing!`]);
+          const q = ch.quests[stop], M = q.meet;
+          parts[stop] = [q.arrive, q.arriveLater].concat(q.steps.flatMap(st => [st.before, st.after]), [M.peek, M.peek + ' ' + B.SAYS.deed, M.again, M.tell, M.bye, favLine(ch.stops[stop].friend)]);
         });
         const from = Math.max(0, ['prologue'].concat(ch.order, ['finale']).indexOf(S.part));
         ['prologue'].concat(ch.order, ['finale']).slice(from).concat(['prologue'].concat(ch.order).slice(0, from)).forEach(k => said.push(...(parts[k] || [])));
         ['map', 'roll', 'clue', 'hatOn'].forEach(k => said.push(...B.SAYS[k]));
-        said.push(B.SAYS.mapFirst, B.SAYS.mapDone, B.SAYS.locked, ...Object.values(B.SAYS.mapNext), B.SAYS.saved, B.SAYS.lostFound, B.SAYS.lostNone);
+        said.push(mapFirst(), B.SAYS.mapDone, B.SAYS.locked, ...Object.values(mapNext()), B.SAYS.saved, B.SAYS.lostFound, B.SAYS.lostNone);
+        if (B.CHAPTERS[ch.n + 1]) said.push(fill(B.SAYS.nextUp, { name: name(), n: ch.n + 1 }));
         [S.level + 1, S.level + 2].forEach(n => {
           const hat = B.LEVEL_HATS[n - 2] && !S.hats.includes(B.LEVEL_HATS[n - 2]) ? B.LEVEL_HATS[n - 2] : '';
           B.SAYS.levelUp.forEach(v => said.push(fill(v, { n }) + (hat ? ' ' + fill(B.SAYS.newHat, { hat: B.HATS[hat].name }) : '')));
@@ -633,7 +695,8 @@ const Quest = (function () {
       // ---- the first page: hello, the agent, the professor's voice ----
       async function home(note) {
         const mine = clear();
-        const said = note || (!S.hero ? line('hello') : (S.part === 'done' ? line('done', { name: name() }) : line('back', { name: name() })));
+        const up = S.hero ? nextCh() : null, more = !!S.hero && S.part === 'done' && openChapters().length > 1;
+        const said = note || (!S.hero ? line('hello') : (S.part === 'done' ? (up ? fill(B.SAYS.nextUp, { name: name(), n: up.n }) : line('done', { name: name() })) : line('back', { name: name() })));
         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-home">
             <div class="qg-cc-title"><span aria-hidden="true">🧭</span> Cryptid Quest</div>
             <div class="qg-cc-hero">${Cry() ? Cry().professor('big') : ''}<div class="qg-cc-bubble big"><span>${esc(said)}</span></div></div>
@@ -648,7 +711,8 @@ const Quest = (function () {
               <button type="button" data-her="0" class="on">🔊 <b></b></button>
               <button type="button" data-her="1" aria-label="Another voice">›</button></div>
             <div class="qg-foot">
-              ${S.hero ? `<button type="button" class="quiz-big" data-go="on">▶ ${S.part === 'done' ? 'Solve it again' : 'Carry on'}</button>
+              ${S.hero ? `${up ? `<button type="button" class="quiz-big" data-go="next">🚀 Chapter ${up.n}</button><button type="button" class="qg-again" data-go="on">🔁 Solve it again</button>`
+                  : `<button type="button" class="quiz-big" data-go="on">▶ ${S.part === 'done' ? 'Solve it again' : 'Carry on'}</button>`}${more ? '<button type="button" class="qg-again" data-go="chapters">📖 Chapters</button>' : ''}
                 <button type="button" class="qg-again" data-go="pack">🎒 Backpack</button>${who ? '' : '<button type="button" class="qg-again" data-go="file">💾 Save to a player</button>'}` : '<button type="button" class="quiz-big" data-go="new">🧭 Become a field agent</button>'}
               <button type="button" class="qg-again" data-go="club">🏡 Clubhouse</button>
             </div>
@@ -690,8 +754,37 @@ const Quest = (function () {
         if (go === 'club') return clubhouse(home);
         if (go === 'pack') return backpack(home);
         if (go === 'file') return fileTo();
+        if (go === 'next' && up) return startChapter(up.n);
+        if (go === 'chapters') return chapters();
         if (S.part === 'done') { againCase(); return prologue(); }
         return carryOn();
+      }
+      /** A chapter begun (or begun again): its own marks cleared; the agent keeps level, friends, hats and things. */
+      function startChapter(n) {
+        if (!B.CHAPTERS[n]) return home();
+        S.chapter = n; syncCh();
+        S.done[`open-${ch.id}`] = true;
+        againCase();
+        aheadChapter();
+        return prologue();
+      }
+      /** Every chapter opened so far, to play again (offered once a case is closed, so nothing half done is lost). */
+      async function chapters() {
+        const mine = clear();
+        const list = openChapters();
+        ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-file">${headHtml(false)}
+            <div class="qg-cc-title"><span aria-hidden="true">📖</span> Chapters</div>
+            <div class="qx-file-who">${list.map(n => { const c = B.CHAPTERS[n], solved = !!S.done[`solved-${c.id}`] || (n === 1 && S.solved > 0);
+              return `<button type="button" class="qx-deed" data-go="${n}"><i aria-hidden="true">${c.icon || '📖'}</i><b>Chapter ${n}: ${esc(c.title)}${solved ? ' ✓' : ''}</b></button>`; }).join('')}</div>
+            ${talkHtml(B.SAYS.chapters, true)}
+            <div class="qg-foot qx-foot"><button type="button" class="qg-again" data-go="back">‹ Back</button></div></div>`;
+        head();
+        talk(B.SAYS.chapters);
+        const go = await tapped(ctx.stage, mine);
+        if (!live(mine)) return;
+        const n = Number(go);
+        if (n && B.CHAPTERS[n]) return startChapter(n);
+        home();
       }
       /** A visitor's agent filed under one of the household's players: it is theirs from then on. */
       async function fileTo() {
@@ -721,7 +814,7 @@ const Quest = (function () {
           if (told && told.taken) { asked = to; talk(fill(B.SAYS.taken, { player: to })); return; }
           if (told && told.ok) {
             try { localStorage.removeItem(localKey); } catch (e) { /* the box has it */ }
-            S = newSave(); art = null;
+            S = newSave(); art = null; syncCh();
             home(fill(B.SAYS.savedFor, { player: to }));
             return;
           }
@@ -885,6 +978,7 @@ const Quest = (function () {
         const n = await chosen;
         if (!live(mine)) return;
         S = Object.assign(newSave(), { hero: { name: n, drawing, hat: '', made: Date.now() / 1000 }, part: 'hat', t: Date.now() / 1000 });
+        syncCh();
         const said = line('named', { name: n });
         bubble(said);
         ctx.sound(true);
@@ -936,7 +1030,10 @@ const Quest = (function () {
       // ---- the case: the professor's muffins ----
       function newCase() {
         let made = null;
-        try { if (window.Whodunit && Whodunit.make) made = Whodunit.make({ suspects: ch.suspects.slice(), level: levelFor('letters'), rng: Math.random }); } catch (e) { made = null; }
+        const how = { suspects: ch.suspects.slice(), level: levelFor('letters'), rng: Math.random };
+        if (ch.sources) how.sources = ch.sources.slice();               // (Chapter 1's muffins: the suspects' own clues, as always)
+        if (ch.crime) how.crime = ch.crime;
+        try { if (window.Whodunit && window.Whodunit.make) made = window.Whodunit.make(how); } catch (e) { made = null; }
         S.case = made && Array.isArray(made.clues) ? made : null;
         S.clues = [];
         S.hints = [];
@@ -945,7 +1042,7 @@ const Quest = (function () {
       /** The case kept is a sound one (exactly one culprit fits every clue), or a new one is made. */
       const soundCase = () => {
         let sound = !!S.case;
-        try { if (sound && window.Whodunit && Whodunit.valid) sound = !!Whodunit.valid(S.case); } catch (e) { sound = false; }
+        try { if (sound && window.Whodunit && window.Whodunit.valid) sound = !!window.Whodunit.valid(S.case); } catch (e) { sound = false; }
         if (!sound) newCase();
       };
       /** A clue found: shown on its card, read out, and written in the notebook. */
@@ -965,7 +1062,7 @@ const Quest = (function () {
         keep();
       }
       async function prologue() {
-        const first = !S.solved && !S.done[`${ch.id}-briefed`];
+        const first = !solvedHere() && !S.done[`${ch.id}-briefed`];
         const mine = scenePage({ stop: ch.home, text: '', place: true, scene: { heroMove: 'float' } });
         soundCase();
         S.part = 'prologue'; S.here = ch.home; keep();
@@ -1004,11 +1101,12 @@ const Quest = (function () {
           if (S.done[`${ch.id}-${id}-meet`]) return 'done';
           return id === next ? 'next' : 'locked';
         };
-        const said = first ? B.SAYS.mapFirst : (next ? (B.SAYS.mapNext[next] || line('map')) : B.SAYS.mapDone);
+        const said = first ? mapFirst() : (next ? (mapNext()[next] || line('map')) : B.SAYS.mapDone);
+        const up = nextCh();
         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-map-page">
             ${headHtml(false)}
             <div class="qx-map"><svg viewBox="0 0 600 640" preserveAspectRatio="xMidYMid meet" role="img" aria-label="The Society's map">
-              ${mapArt()}
+              ${mapArt(ch.map, ch.routes)}
               ${stops.map(id => { const s = ch.stops[id], st = state(id); return `<g class="qx-stop ${st}" data-stop="${id}" transform="translate(${s.x} ${s.y})" role="button" aria-label="${esc(s.name)}">
                   ${st === 'next' ? '<circle class="qx-ring" r="44"/>' : ''}<circle r="36" class="qx-dot"/><text y="13" text-anchor="middle" font-size="36">${st === 'locked' ? '🔒' : s.icon}</text>
                   ${st === 'done' ? '<circle cx="27" cy="-27" r="13" fill="#2f9e44" stroke="#fff" stroke-width="3"/><text x="27" y="-21" text-anchor="middle" font-size="16" font-weight="900" fill="#fff">✓</text>' : ''}
@@ -1016,7 +1114,7 @@ const Quest = (function () {
               <image class="qx-token" width="96" height="96" x="${ch.stops[at].x - 48}" y="${ch.stops[at].y - 112}"/>
             </svg></div>
             ${talkHtml(said, true)}
-            <div class="qg-foot qx-foot">${S.part === 'done' ? '<button type="button" class="quiz-big" data-go="again">🔁 Solve it again</button>' : ''}
+            <div class="qg-foot qx-foot">${up ? `<button type="button" class="quiz-big" data-go="next">🚀 Chapter ${up.n}</button>` : ''}${S.part === 'done' ? `<button type="button" class="${up ? 'qg-again' : 'quiz-big'}" data-go="again">🔁 Solve it again</button>` : ''}
               ${S.lost.length ? `<button type="button" class="qg-again" data-go="lost">🧺 Lost and Found <small>${S.lost.length}</small></button>` : ''}
               ${has('star') ? '<button type="button" class="qg-again qx-fast" data-fast>⭐ Fast travel</button>' : ''}
               <button type="button" class="qg-again" data-go="pack">🎒 Backpack</button><button type="button" class="qg-again" data-go="home">💾 Save and stop</button></div>
@@ -1058,11 +1156,12 @@ const Quest = (function () {
         if (act === 'lost') return lostAndFound(map);
         if (act === 'home') { keep(); return home(B.SAYS.saved); }
         if (act === 'again') { againCase(); return prologue(); }
+        if (act === 'next' && up) return startChapter(up.n);
       }
       /** The agent walks the path on the map; on a path walked for the first time, the dice are rolled halfway. */
       async function walk(token, from, to, mine) {
         const svg = ctx.stage.querySelector('.qx-map svg');
-        const route = routeOf(from, to);
+        const route = routeOf(from, to, ch.routes);
         const legKey = `${ch.id}-leg-${to}`;
         const firstTime = !S.done[legKey] && to !== from;
         let path = null;
@@ -1342,7 +1441,7 @@ const Quest = (function () {
           if (live(mine)) await reward(false, 'biscuit', Q.fair);
         }
       }
-      const friendNameOf = id => { const F = Friends(), one = F ? F.byId(id) : null; return one ? one.name.split(',')[0] : id; };
+      const friendNameOf = id => friendName(id);
       /** RoboDad, boasting. He lets his clue slip all the same. */
       async function robodad(mine) {
         const R = ch.robodad;
@@ -1375,14 +1474,17 @@ const Quest = (function () {
       async function adventure(stop) {
         const q = ch.quests[stop], where = ch.stops[stop];
         S.part = stop; keep();
-        let mine = scenePage({ stop, place: true, text: q.arrive, scene: { friend: where.friend, look: 'silhouette', peek: 0 } });
-        ctx.ahead([q.arrive].concat(q.steps.flatMap(s => [s.before, s.after]), [q.meet.peek]));
-        await talk(q.arrive);
+        const open = q.steps.find(s => !S.done[`${ch.id}-${stop}-${s.id}`]);
+        const elsewhere = q.arriveScene && open && open.scene ? q.arriveScene : null;
+        const arrive = elsewhere || !q.arriveLater ? q.arrive : q.arriveLater;
+        let mine = scenePage({ stop, place: true, text: arrive, scene: Object.assign({ friend: where.friend, look: 'silhouette', peek: 0 }, elsewhere || {}) });
+        ctx.ahead([arrive].concat(q.steps.flatMap(s => [s.before, s.after]), [q.meet.peek]));
+        await talk(arrive);
         if (!live(mine)) return;
         for (const step of q.steps) {
           const key = `${ch.id}-${stop}-${step.id}`;
           if (S.done[key]) continue;
-          if (!ctx.stage.querySelector('.qx-scene-page')) mine = scenePage({ stop, place: true, text: step.before, scene: { friend: where.friend, look: 'silhouette', peek: 0 } });
+          if (!ctx.stage.querySelector('.qx-scene-page')) mine = scenePage({ stop, place: true, text: step.before, scene: Object.assign({ friend: where.friend, look: 'silhouette', peek: 0 }, step.scene || {}) });
           ctx.stage.querySelector('.qx-foot').innerHTML = onward("Let's go! ›") + (has('ticket') ? '<button type="button" class="qg-again" data-go="skip">🎟️ Skip it with your ticket</button>' : '');
           talk(step.before);
           const how = await tapped(ctx.stage, mine);
@@ -1430,7 +1532,7 @@ const Quest = (function () {
           say: text => talk(text), ahead: texts => ctx.ahead(texts), sound: right => ctx.sound(right), pop: () => ctx.pop(),
           narrate: text => narrate(text), voice: (id, text) => castSay(id, text),
           alive: () => live(mine), rng: Math.random, friend: where.friend || '', hero: { name: name(), drawing: S.hero ? S.hero.drawing : null, hat: S.hero ? S.hero.hat : '' },
-          place: where.place, when: where.when, data,
+          place: (step.scene && step.scene.place) || where.place, when: (step.scene && step.scene.when) || where.when, data,
         };
         if (typeof fn !== 'function' || (step.mini === 'whodunit' && !S.case)) return stuck(host, mine);
         try {
@@ -1454,7 +1556,7 @@ const Quest = (function () {
       // ---- meeting a friend ----
       async function meet(stop) {
         const q = ch.quests[stop], M = q.meet, where = ch.stops[stop], friend = where.friend;
-        const F = Friends(), one = F ? F.byId(friend) : null, fname = one ? one.name.split(',')[0] : friend;
+        const F = Friends(), fname = friendName(friend, true), joined = joinsLine(friend);
         const mine = scenePage({ stop, place: true, text: M.peek, scene: { friend, look: 'silhouette', peek: 0.35 } });
         const deeds = shuffle(Object.keys(B.DEEDS)).filter(d => d !== M.favourite).slice(0, 3).concat([M.favourite]);
         const shown = shuffle(deeds);
@@ -1462,7 +1564,7 @@ const Quest = (function () {
         ctx.stage.querySelector('.qx-foot').innerHTML = `<div class="qx-deeds">${shown.map(d => `<button type="button" class="qx-deed" data-deed="${d}"><i aria-hidden="true">${B.DEEDS[d].icon}</i><b>${esc(B.DEEDS[d].label)}</b></button>`).join('')}
             ${mic ? '<button type="button" class="qx-deed mic" data-deed="mic"><i aria-hidden="true">🎤</i><b>Say what you do</b></button>' : ''}</div>`;
         if (mic) { try { fetch('/api/cryptid/warm', { method: 'POST' }).catch(() => null); } catch (e) { /* it answers by keywords */ } }
-        ctx.ahead([M.peek, M.again, M.tell, M.token, M.bye, fill(B.SAYS.joins, { friend: fname })]);
+        ctx.ahead([M.peek, M.again, M.tell, M.token, M.bye, joined]);
         talk(M.peek + (mic ? ' ' + B.SAYS.deed : ''));
         const deed = await new Promise(resolve => {
           let listening = false;
@@ -1502,8 +1604,8 @@ const Quest = (function () {
         if (!live(mine)) return;
         if (scene) scene.set({ dance: false });
         const bubble = ctx.stage.querySelector('.qx-says'); if (bubble) bubble.hidden = true;
-        if (deed === M.favourite) { gain(B.XP.favourite); ctx.sound(true); await talk(`That is ${fname}'s favourite thing!`); }
-        if (deed === 'snack' && has('biscuit')) { useUp('biscuit'); gain(B.XP.favourite); ctx.sound(true); await narrate(fill(B.USED.biscuit, { friend: fname })); }
+        if (deed === M.favourite) { gain(B.XP.favourite); ctx.sound(true); await talk(favLine(friend)); }
+        if (deed === 'snack' && has('biscuit')) { useUp('biscuit'); gain(B.XP.favourite); ctx.sound(true); await narrate(fill(many(friend) ? B.USED.biscuitMany : B.USED.biscuit, { friend: fname })); }
         if (metBefore.includes(friend)) { await talk(M.again); }
         if (!live(mine)) return;
         await talk(M.tell);
@@ -1519,12 +1621,12 @@ const Quest = (function () {
         keep();
         const item = B.ITEMS[where.token];
         const box = overlay(`<div class="qx-card qx-joins"><canvas width="220" height="220" aria-hidden="true"></canvas>
-            <div class="qx-joins-name">${esc(fill(B.SAYS.joins, { friend: fname }))}</div>
+            <div class="qx-joins-name">${esc(joined)}</div>
             ${item ? `<div class="qx-joins-gift"><span aria-hidden="true">${item.icon}</span>${esc(item.name)}</div>` : ''}
             <div class="qx-row"><button type="button" class="quiz-big" data-go="ok">Hooray! ›</button></div></div>`, 'qx-cheer');
         try { if (F) F.portrait(box.querySelector('canvas'), friend, 0.6); } catch (e) { /* no picture */ }
         if (window.QuizDex && QuizDex.sound) ctx.sound(true);
-        await readThenTap(box, mine, [fill(B.SAYS.joins, { friend: fname }), M.token]);
+        await readThenTap(box, mine, [joined, M.token]);
         box.remove();
         if (!live(mine)) return;
         await celebrate(mine);
@@ -1536,16 +1638,19 @@ const Quest = (function () {
       }
       /** A stop already done: its friend says hello again. */
       async function visit(stop) {
-        const where = ch.stops[stop], F = Friends(), one = F ? F.byId(where.friend) : null;
-        const fname = one ? one.name.split(',')[0] : where.friend;
-        const mine = scenePage({ stop, place: true, text: fill(B.SAYS.visit, { friend: fname }), scene: { friend: where.friend, look: 'portrait', peek: 1, dance: true } });
+        const where = ch.stops[stop];
+        const hi = fill(many(where.friend) ? B.SAYS.visitMany : B.SAYS.visit, { friend: friendName(where.friend, true) });
+        const mine = scenePage({ stop, place: true, text: hi, scene: { friend: where.friend, look: 'portrait', peek: 1, dance: true } });
         ctx.stage.querySelector('.qx-foot').innerHTML = onward('🗺️ To the map ›');
-        narrate(fill(B.SAYS.visit, { friend: fname }));
+        narrate(hi);
         await tapped(ctx.stage, mine);
         if (live(mine)) map();
       }
 
       // ---- everybody back at the clubhouse: who did it? ----
+      /** Everybody at the clubhouse: the chapter's party (friends won over, and the raccoon and RoboDad, who turn up anyway). */
+      const partyOf = () => (ch.party ? ch.party.filter(f => f === 'robodad' || f === 'raccoon' || S.friends.includes(f))
+        : S.friends.filter(f => ch.suspects.includes(f)).concat(['robodad']));
       async function finale() {
         const Fz = ch.finale;
         S.part = 'finale'; keep();
@@ -1555,13 +1660,13 @@ const Quest = (function () {
         if (!live(mine)) return;
         const whistleKey = `${ch.id}-finale-whistle`, accuseKey = `${ch.id}-finale-accuse`;
         if (!S.done[whistleKey]) {
-          ctx.stage.querySelector('.qx-foot').innerHTML = onward('🎵 The secret whistle ›') + (has('ticket') ? '<button type="button" class="qg-again" data-go="skip">🎟️ Skip it with your ticket</button>' : '');
+          ctx.stage.querySelector('.qx-foot').innerHTML = onward(ch.tuneButton || '🎵 The secret whistle ›') + (has('ticket') ? '<button type="button" class="qg-again" data-go="skip">🎟️ Skip it with your ticket</button>' : '');
           talk(Fz.whistle);
           const how = await tapped(ctx.stage, mine);
           if (!live(mine)) return;
           let result = null;
           if (how === 'skip' && has('ticket')) { useUp('ticket'); result = { done: true, first: false, tries: 0, score: 60, skipped: true }; ctx.sound(true); await narrate(B.USED.ticket); }
-          else result = await challenge({ mini: 'tune', subject: 'world', data: { tune: 'whistle' } }, ch.home);
+          else result = await challenge({ mini: 'tune', subject: 'world', data: { tune: ch.tune || 'whistle' } }, ch.home);
           if (!result || !result.done) return;
           S.done[whistleKey] = true;
           gain(result.first ? B.XP.first : B.XP.helped);
@@ -1569,7 +1674,7 @@ const Quest = (function () {
           keep();
           if ((Number(result.score) || 0) < MISSED) { mine = scenePage({ stop: ch.home, place: true, text: '' }); await raccoon(mine); if (!live(mine)) return; }
         }
-        mine = scenePage({ stop: ch.home, place: true, text: Fz.whistleDone, scene: { party: S.friends.filter(f => ch.suspects.includes(f)).concat(['robodad']) } });
+        mine = scenePage({ stop: ch.home, place: true, text: Fz.whistleDone, scene: { party: partyOf() } });
         await talk(Fz.whistleDone);
         if (!live(mine)) return;
         await celebrate(mine);
@@ -1585,6 +1690,7 @@ const Quest = (function () {
         gain(result.first ? B.XP.solved : B.XP.solvedLater);
         pay(accuseKey, result);
         S.solved += 1;
+        S.done[`solved-${ch.id}`] = true;
         S.part = 'done';
         const newHat = giveHat(ch.end.hat);
         give(ch.end.item);
@@ -1593,7 +1699,7 @@ const Quest = (function () {
       }
       async function theEnd(newHat) {
         const Fz = ch.finale;
-        const mine = scenePage({ stop: ch.home, place: true, text: fill(Fz.solved, { name: name() }), scene: { party: S.friends.filter(f => ch.suspects.includes(f)).concat(['robodad']), dance: true, heroMove: 'hop' } });
+        const mine = scenePage({ stop: ch.home, place: true, text: fill(Fz.solved, { name: name() }), scene: { party: partyOf(), dance: true, heroMove: 'hop' } });
         overlay('<div class="qx-stamp" aria-hidden="true">CASE CLOSED</div>', 'qx-stamp-box');
         ctx.sound(true);
         if (window.QuizDex) { try { QuizDex.sound(true); } catch (e) { /* the stamp is enough */ } }
@@ -1614,12 +1720,15 @@ const Quest = (function () {
         await talk(Fz.party);
         if (!live(mine)) return;
         const stamp = ctx.stage.querySelector('.qx-stamp-box'); if (stamp) stamp.remove();
+        const up = nextCh();
         ctx.stage.querySelector('.qx-foot').innerHTML = `<div class="qx-end">
             <div class="qx-end-title">Chapter ${ch.n} complete</div><div class="qx-end-name">${esc(ch.title)}</div>
-            <div class="qx-row"><button type="button" class="quiz-big" data-go="home">🏡 The start</button><button type="button" class="qg-again" data-go="again">🔁 Solve it again</button></div></div>`;
+            <div class="qx-row">${up ? `<button type="button" class="quiz-big" data-go="next">🚀 Chapter ${up.n} ›</button><button type="button" class="qg-again" data-go="home">🏡 The start</button>`
+              : '<button type="button" class="quiz-big" data-go="home">🏡 The start</button>'}<button type="button" class="qg-again" data-go="again">🔁 Solve it again</button></div></div>`;
         talk(Fz.tease);
         const go = await tapped(ctx.stage, mine);
         if (!live(mine)) return;
+        if (go === 'next' && up) return startChapter(up.n);
         if (go === 'again') { againCase(); return prologue(); }
         home();
       }
@@ -1711,6 +1820,7 @@ const Quest = (function () {
         ]);
         if (gone || mine !== page || !ctx.alive()) return;
         S = kept; metBefore = met;
+        syncCh();
         art = S.hero ? heroArt(S.hero.drawing) : null;
         aheadChapter();
         home();

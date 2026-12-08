@@ -92,16 +92,22 @@ Object.keys(B.SIDE).forEach(k => Object.keys(B.SIDE[k]).filter(f => typeof B.SID
 Object.keys(B.USED).forEach(k => said('USED.' + k, B.USED[k]));
 Object.keys(B.LOSE).forEach(k => ['took', 'where', 'nothing'].forEach(f => said('LOSE.' + k + '.' + f, B.LOSE[k][f].replace('{thing}', 'shiny acorn'))));
 const P = C1.prologue;
-[P.first, P.again, P.look, P.off].concat(P.brief).forEach(t => said('prologue', t));
-Object.keys(C1.quests).forEach(stop => {
-  const q = C1.quests[stop];
-  said(stop + '.arrive', q.arrive);
-  q.steps.forEach(s => { said(stop + '.' + s.id, s.before); said(stop + '.' + s.id, s.after); });
-  ['peek', 'again', 'tell', 'token', 'bye'].forEach(k => said(stop + '.meet.' + k, q.meet[k]));
-  Object.keys(q.meet.deeds).forEach(d => said(stop + '.deed.' + d, q.meet.deeds[d][0]));       // (the friend's own reply is said in the screen's voice)
+Object.values(B.CHAPTERS).forEach(CH => {                     // every chapter's lines (Chapter 1's under their old names)
+  const pre = CH.n === 1 ? '' : CH.id + '.', PR = CH.prologue;
+  [PR.first, PR.again, PR.look, PR.off].concat(PR.brief).forEach(t => said(pre + 'prologue', t));
+  Object.keys(CH.quests).forEach(stop => {
+    const q = CH.quests[stop];
+    said(pre + stop + '.arrive', q.arrive);
+    said(pre + stop + '.arriveLater', q.arriveLater);
+    q.steps.forEach(s => { said(pre + stop + '.' + s.id, s.before); said(pre + stop + '.' + s.id, s.after); });
+    ['peek', 'again', 'tell', 'token', 'bye'].forEach(k => said(pre + stop + '.meet.' + k, q.meet[k]));
+    Object.keys(q.meet.deeds).forEach(d => said(pre + stop + '.deed.' + d, q.meet.deeds[d][0]));       // (the friend's own reply is said in the screen's voice)
+  });
+  said(pre + 'robodad', CH.robodad.prof);
+  Object.keys(CH.finale).forEach(k => said(pre + 'finale.' + k, CH.finale[k]));
+  said(pre + 'mapFirst', CH.mapFirst);
+  Object.keys(CH.mapNext || {}).forEach(k => said(pre + 'mapNext.' + k, CH.mapNext[k]));
 });
-said('robodad', C1.robodad.prof);
-Object.keys(C1.finale).forEach(k => said('finale.' + k, C1.finale[k]));
 
 // ---- meeting the friends ----
 out.meet = Object.keys(C1.quests).map(stop => {
@@ -177,5 +183,23 @@ out.raccoon = B.RACCOON;
 out.chapterRiddles = C1.riddles;
 out.side = B.SIDE; out.used = B.USED; out.lose = B.LOSE;
 out.ducklings = [3, 5, 6, 8, 9, 14].map(level => { const all = []; for (let i = 0; i < 300; i++) all.push(B.ducklings(level, rng)); return [level, all]; });
+
+// ---- every chapter: its stops, paths, friends, gifts, hat and challenges ----
+let FR = null;
+try { load('cryptidfriends.js'); FR = globalThis.CryptidFriends; } catch (e) { bad('the friends file', String(e)); }
+out.chapters = Object.values(B.CHAPTERS).map(CH => {
+  const legs2 = [[CH.home, CH.order[0]]].concat(CH.order.slice(1).map((s, i) => [CH.order[i], s]), [[CH.order[CH.order.length - 1], CH.home]]);
+  return {
+    id: CH.id, n: CH.n, title: CH.title, icon: CH.icon || '', order: CH.order, home: CH.home, stops: Object.keys(CH.stops),
+    routes: legs2.map(([a, b]) => [a, b, !!Q.routeOf(a, b, CH.routes), !!Q.routeOf(b, a, CH.routes)]),
+    friends: CH.order.map(s => CH.stops[s].friend), known: CH.order.map(s => !!(FR && FR.byId(CH.stops[s].friend))),
+    tokens: CH.order.map(s => CH.stops[s].token), endHat: CH.end.hat, endItem: CH.end.item,
+    suspects: CH.suspects, sources: CH.sources || null, crime: CH.crime || null, party: CH.party || null,
+    challenges: B.challengesOf(CH).map(c => ({ key: c.key, mini: c.mini, subject: c.subject, stop: c.stop, data: c.data || null })),
+    robodadLeg: CH.robodad.leg, riddleLegs: CH.riddles.legs, favourites: CH.order.map(s => CH.quests[s].meet.favourite),
+    deeds: CH.order.map(s => Object.keys(CH.quests[s].meet.deeds)), tune: CH.tune || 'whistle',
+  };
+});
+out.plural = B.PLURAL;
 
 process.stdout.write(JSON.stringify(out));
