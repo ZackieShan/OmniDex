@@ -514,7 +514,10 @@ const QuestBook = (function () {
 
   // ---- what a chapter may bring of its own (from its own file; see docs/QUEST.md, "Writing a chapter") ----
   const PLACES = {};                                  // places for its scenes, as Cryptid Corner's are
-  const FIGURES = {};                                 // figures who are not of the cast: a guide, a lab critter
+  const FIGURES = {                                   // figures who are not of the cast: a guide, a lab critter
+    // Dewdrop the Calm Fairy (Wellness), drawn by its own art where calm.js is on the page; she speaks as the book's 'dewdrop'
+    dewdrop: { name: 'Dewdrop', short: 'Dewdrop', svg: size => (typeof window !== 'undefined' && window.CalmArt && window.CalmArt.fairy ? window.CalmArt.fairy(size) : ''), moves: 'fly', size: 0.45 },
+  };
   const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
   const named = (what, id) => { if (typeof id !== 'string' || !ID.test(id)) throw new Error(`${what} needs an id of small letters, digits and dashes.`); };
   /** A place for a chapter's scenes (a dream meadow, a lab room). def: { back(ctx, w, h, when): its still picture,

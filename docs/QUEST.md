@@ -355,6 +355,50 @@ kind of way, an optional stage and a finale that needs only what it names. Its m
           arrive: [{ if: 'goats=help', say: 'The goats wave hello.' }, { say: 'Back at the meadow.' }],
           steps: [{ id: 'look', clue: 'scene' }], bye: 'Back to the map, Agent.' } ] }
 
+### What a chapter brings of its own
+
+All from the chapter's own file; nobody edits `quest.js`, `questbook.js` or `questbuild.js` for a chapter.
+
+| Hook | Shape |
+|---|---|
+| its map | `mapArt(routes, kit)` in the chapter: returns the SVG inside the map (600 wide, 640 high; the stops are drawn over it). `kit` (also `Quest.MAP_KIT`) has the Society's pieces: `paper(title, ink)`, `band(fill, y)` (a sky across the top), `paths(routes)`, `compass(x, y)`, `tree(x, y, size)`, `hill(x, y, w, h, snow)`, `lake(cx, cy, rx, ry)`, `stars([[x, y, r]...])`, `moon(x, y, r)`, `clubhouse(x, y)`, `glow(x, y, r, color)`, `title(text, ink)`, `esc(text)`. Without it: the woods (Chapter 1's, with the chapter's own `routes`) or `map: 'c2'` (the star map). |
+| a place for its scenes | `QuestBook.addPlace(id, { back(ctx, w, h, when), live?(ctx, w, h, t, when), front?(ctx, w, h, t, when), water? })`, or `places: { id: {...} }` in the chapter. `back` paints it still, sky and all, once a page (800 by 600); `live` draws what moves, every frame, behind the cast; `front` what stands before them; `water` where a swimmer floats (a share of the height). It is painted wherever a scene is: the stage's pages and every challenge's backdrop. |
+| someone not of the cast | `QuestBook.addFigure(id, { name, short, draw?(ctx, x, feetY, h, t, look) or svg (a string, or a function giving one), size, moves, plural })`, or `figures` in the chapter: drawn in scenes where a friend would be (`scene: { friend: 'dewdrop' }`), named in lines. Dewdrop the Calm Fairy is one already, in the book (`dewdrop`, drawn from Wellness's `CalmArt.fairy`, with her own voice). Only the cast can be met (cards, friends); a figure can speak and be seen. |
+| a hat | `QuestBook.addHat(id, { name, say, draw(ctx, t) })`, or `hats` in the chapter: drawn about 32 units wide, its brim at 0 and its middle at 0 (up is minus), in a drawing's own units (a drawing is 100 high). The chapter's `end.hat` is one of its own (never a starter or level hat). |
+| a thing | `QuestBook.addItem(id, { icon, name, say, use, keep })`, or `items` in the chapter. A thing is used by name: a way out of an encounter (`item:`), a way past a road block (`happen.block[...].ways`), a lose that it protects from (`protect`), a choice (`take`, `needs: 'item:x'`), a gift (`give`, a stage's `token`, `end.item`). (The clover, the gold star, the tunnel ticket and the biscuit do their own special things; a new thing does what the chapter says.) |
+| a tune | `QuestBuild.addTune(id, { intro, done: [...], miss?: [...], ladder? or phrase?(level, rng), voice?, when?, place?, strip? })`: then `{ mini: 'tune', data: { tune: id } }` in a step, or `tune: id` for the finale. `ladder` is like the mothership's (`QuestBuild.ALIEN`): for each length (3 to 8) the pipes (`rows`, lowest 0) and the steps; without it Copy Cat's own phrase. `voice`: `flute`, `box`, `piano` and the rest of Tune Builder's; `strip`: `'treehouse'`, `'mothership'`, or a painter `(pen, size, back, state)`. |
+| riddles | `riddles: { legs, who, gift, bank: [{ id, level, q, a: [icon, answer], no: [[icon, wrong], [icon, wrong]] }] }`: asked on its legs as well as the book's. |
+| voices, groups | `voices: { id: { who: 'she'|'he'|'squeak'|'robot'|'', pitch, rate } }` for the speakers it brings (the cast's are in their entries); `plural: ['id']` for a group that is not of the cast. |
+| the professor's lines | `says: { key: line }`: its own way of saying any of the book's (`map`, `roll`, `clue`, `arrive`, `stageDone`, `locked`, `mapChoose`, `mapDone`, `choose`, `encounter`, `castAgain`, `levelUp`, `visitQuiet`, `clubhouse` ...), for this chapter only. |
+| a challenge | its own `window.QuestMinis.<kind>`, in its own file, in the challenge contract (above). |
+
+Cryptid Corner's places, ready for any stop or scene: forest, swamp, mountain, beach, lake, backyard, school,
+store, library, bathtub, moon, zoo, desert, jungle, farm, fair, castle, sea, northpole, treehouse, kitchen,
+spaceship, ship, airport. Its skies (`when`): sunrise, breakfast, lunch, afternoon, sunset, bedtime, midnight,
+rainy, snowy, windy, foggy, starry, autumn, spring, summer, rainbow, teatime, eclipse, aurora. A place of the
+chapter's own is handed whatever `when` the chapter gives it.
+
+In the page, `Quest.checkChapter(QuestBook.CHAPTERS[3])` says everything wrong with a chapter, its places, things,
+hats, tunes and the names of whoever it meets included (the tests can only check its shape).
+
+### The games' challenges
+
+Each is `{ mini: kind, subject, data, before, after }` in a step, or a way out of an encounter (`{ mini, subject,
+data, label, then }`). Every one is short (one to three rounds), never lost by a small player, written in the Vary
+grammar, and takes `data.theme`: `sign` (the woods' faded signposts), `dream`, `lab` or `hike`.
+
+| Kind | Game | `data` |
+|---|---|---|
+| `color` | Color Lab | `task`: `mix` with `target` (a color name: red, orange, yellow, green, blue, purple, pink, brown, light blue...), `shade` with `base` and `want: 'lighter'|'darker'` (or a tint or shade as `target`), `wheel` (`ask: 'gap'|'opposite'`), `light` with `target` (yellow, cyan, magenta, white, red, green, blue; orange, gold, lime green, sky blue, pink, purple by the dials), `rainbow` (the Dream World's bridge), `auto`. Resolves with `made` (the color as hex). |
+| `genes` | Mutant Maker | the lab critter: `want` `{ ears: 'big' }`, `{ claws: 'claws' }`, `{ feet: 'webbed' }`, `{ glow: true }` or `{ neck: 'long' }` (big ears, webbed feet and the glow are recessive), `why` (the chapter's own reason), `task`: `breed`, `carrier`, `chance`, `auto`. Resolves with `made: { genes, svg, name, looks }`: the critter to show at work. |
+| `field` | Field Guide | `task`: `tracks` (`animal`, `dir`, `gait`, `ground`: soil, mud, snow or sand; a cryptid's own: bigfoot, yeti, yowie, skunkape, yeren, mawas), `eats`, `chain` with `place` (woods, pond, sea, arctic, desert...), `rock`, `layers`, `scratch`, `pan` (`find: 'key'`: an old key in the pan too), `geode`, `auto` with `half` (`living` or `rocks`). |
+| `calm` | Wellness | `tool`: balloon, starfish, lemons, jar, count, box, senses or auto, `who` (a cast id: the one to calm), `mood`; or `task: 'feelings'`. Dewdrop speaks (`o.voice('dewdrop', ...)`), and the one calmed in its own voice. Resolves with `calmed`, `mood`, and `tool` or `feeling` and `idea`. |
+| `quiz` | (the countdown's questions) | `kind`: math, spelling, read, science or auto; `n` (1 to 3), `topic` (science), `place` (reading's signposts), `theme: 'space'` for the countdown's space stories. |
+
+The rest: `read` (`sign`: a place), `count` (`things`), `science` (`topic`), `bridge` (`walker`), `rescue`
+(`problem`), `circuit` (`lights`: `fair`, `beacon`), `tune` (`tune`), `rocket` (`to`), `countdown` (`kind`,
+`theme`), `whodunit` (the finale's).
+
 ### What is kept
 
 In the save: `done` (stages `c3-meadow-s1`, steps `c3-meadow-s2-look`, or `c3-meadow-read` in a stage s1;
