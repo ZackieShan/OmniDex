@@ -605,6 +605,7 @@ if (typeof window !== 'undefined') window.Whodunit = Whodunit;
   if (typeof window === 'undefined') return;
   window.QuestMinis = window.QuestMinis || {};
   const W = Whodunit;
+  const CONFESS_SAID = W.CONFESS_SAID;                  // (the case's maker keeps these: here they are only borrowed)
   const esc = text => String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const wait = ms => new Promise(done => setTimeout(done, ms));
   const SAYS = {

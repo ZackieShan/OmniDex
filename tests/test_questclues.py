@@ -142,6 +142,17 @@ def test_every_suspect_has_a_name_and_every_friend_has_traits(made):
     assert names["robodad"][1] == "RoboDad" and names["bigfoot"][1] == "Bigfoot"
 
 
+def test_the_board_only_uses_names_it_can_reach():
+    # the board is a closure of its own: a name kept inside the case maker's (its confessions, its clues) is out of
+    # reach there unless the board takes it from Whodunit; used bare, it stops the board at the moment a case is solved
+    text = (ROOT / "static" / "js" / "whodunit.js").read_text()
+    maker, board = text.split("// The clue board:", 1)
+    kept = set(re.findall(r"^  const ([A-Z][A-Z0-9_]*) = ", maker, re.M))
+    own = set(re.findall(r"\bconst ([A-Z][A-Z0-9_]*) = ", board))
+    used = set(re.findall(r"(?<![.\w$'\"])([A-Z][A-Z0-9_]{2,})\b(?!\s*:)", board))
+    assert kept and not (used & kept) - own, sorted((used & kept) - own)
+
+
 def test_every_picture_is_one_the_tablet_has():
     text = (ROOT / "static" / "js" / "whodunit.js").read_text() + (ROOT / "static" / "js" / "questlessons.js").read_text()
     pictures = {ch for ch in text if ord(ch) >= 0x2190 and ch not in "←→↑↓…–—’‘“”·×÷−²√" and not ch.isalnum() and ch not in "️‍"}
