@@ -541,7 +541,14 @@ def test_cryptid_corner_deals_word_cards_of_the_right_kind_at_every_level(games)
 
 def test_cryptid_corner_says_everything_as_a_sentence_and_draws_every_place(games):
     told = games["cryptid"]
-    assert told["lines"]["count"] > 40 and told["lines"]["long"] == [] and told["lines"]["unended"] == [] and told["lines"]["short"] == []
+    assert told["lines"]["count"] > 300 and told["lines"]["long"] == [] and told["lines"]["unended"] == [] and told["lines"]["short"] == []
+    assert told["lines"]["braces"] == []                                        # every way of every line is said whole
+    # never quite the same twice: how many ways he has of saying each thing (a page says one he has not said lately)
+    often = ("hello", "draw", "drawn", "empty", "eyes", "where", "when", "doing", "heard", "praise", "oops", "name", "moreNames", "named",
+             "develop", "notes", "notesAgain", "begin", "end", "cabinet")
+    assert all(told["ways"][k] >= 6 for k in often), {k: told["ways"][k] for k in often if told["ways"][k] < 6}
+    assert all(n >= 2 for n in told["ways"].values()), told["ways"]
+    assert told["ways"]["hello"] >= 12 and told["ways"]["draw"] >= 12
     assert told["evidence"] is True                                             # a word of his on every kind of photograph
     assert told["an"] == ["an", "a", "an", "a", "an", "a", "an", "a", "a", "an"]
     # four names, two from the child's own words (the last word of a thing that is two words), two from his lists
@@ -556,7 +563,8 @@ def test_cryptid_corner_says_everything_as_a_sentence_and_draws_every_place(game
     assert told["heard"] == ["the Fluffy Monster", "Sparkle Pants", "Bob", "", "", "Sir Wobbles Of The Swamp", "", ""]
     deck, size = told["deck"]["got"], told["deck"]["size"]
     assert size >= 12 and all(deck.count(x) == 3 for x in set(deck)) and len(set(deck)) == size        # every way once before any twice
-    assert all(a != b for a, b in zip(deck, deck[1:])) and told["deck"]["single"] == "Now then. Where did you discover it?"
+    assert all(a != b for a, b in zip(deck, deck[1:])) and told["deck"]["single"] == told["deck"]["where"]
+    assert "Now then. Where did you discover it?" in told["deck"]["whereWays"] and len(told["deck"]["whereWays"]) == 9
     assert told["plain"] == {"name": "the A", "sentences": ["One."], "at": 5, "child": ""}             # what a case is made of, nothing the page added
     v = told["visits"]
     assert v["odds"] == 0.2 and v["most"] == 6 and 320 <= v["came"] <= 480, v["came"]      # about one discovery in five

@@ -205,8 +205,9 @@ magic tricks): a fresh hand every round, in a new order. Then words for his repo
 word** and a **thing word** (one of each below level 7, two of each from 7). Among the cards
 there are words of the wrong kind; a wrong one is not taken, and he says why ("Balloon is a
 thing word, a noun. I need a describing word. What is it like?"). That is the lesson, and the
-score: the words of the right kind at the first try. From level 8 a child may also type a word of
-their own, and from level 10 the words are harder. The cards are drawn from about ninety
+score: the words of the right kind at the first try. From level 8 a child may also say a word of
+their own out loud (**🎤 Say my own word**; nothing is ever typed: a phone keyboard's autocorrect would spell
+it for them), and from level 10 the words are harder. The cards are drawn from about ninety
 describing words, sixty-odd doing words and eighty thing words, each with a picture of its own:
 no picture means two words, nor do two that look alike (one star, one musical note), and none
 is newer than the emoji an older tablet can draw. A doing word that changes in the past ("swam")
@@ -215,8 +216,8 @@ time, two made of the child's words and two from his lists of posh names, titles
 surnames, with **🎲 Other names** for four more as often as wanted (there are many thousands);
 **🎤 Say a name**, where the screen can hear (the tablet's own speech recognition, the same as
 its keyboard's microphone, so what is said goes to that service; the first time, the tablet asks
-to allow the microphone); or, from level 8, one typed. A name said or typed is looked at by the
-box first, and he asks whether he heard it right.
+to allow the microphone). Nothing is typed. A name said is looked at by the box first, and he asks
+whether he heard it right.
 
 He develops the photographs in his darkroom and shows them one by one, his evidence, with a
 word of his on each, the child's drawing alive in every one and doing what it was doing: a trail
@@ -252,27 +253,54 @@ food is always said whole). So does a box without a model, or one that does not 
 40 seconds. The running joke is in lines made in code around the story, so it never depends on
 the model. The model is woken while the child draws (it can take half a minute to start).
 
-He speaks deeper than the other games: the house's recorded voice played slower, so that it goes
-down as it slows, or this screen's own British voice, made low. His first page has the switch
-(🎩 Deep, 🇬🇧 British), kept on that screen. He has many ways of saying each thing (posh ones:
-capital, top hole, spiffing, by Jove, fiddlesticks) and a game takes them in a new order, never
-the same one twice running.
+He speaks deeper than the other games: always the house's recorded voice, played slower, so that it
+goes down as it slows (there is nothing to choose; a British choice left on a screen from before
+changes nothing). He is never quite the same twice: each thing he says is a list of ways of saying
+it (posh ones: capital, top hole, spiffing, by Jove, fiddlesticks), taken in a new order, and each
+way has its own choices written into it (`{Good day|Hello there}!`, `static/js/vary.js`), so a
+line has from two to sixteen ways and the often-said ones at least six. Each player is said a way
+they have not heard lately: the screen keeps a short memory of what each player heard
+(`quiz_cryptids_heard`, the newest three hundred). A page settles its lines when it opens, so the
+recorded voice makes ready exactly what will be said.
 
 **His friends.** Every so often (about one discovery in five, and never more than six in a row
-without one) a real cryptid walks into one of his photographs, in the background, getting about
-its own way: Bigfoot strolling past, Nessie at the waterline, Mothman flying, a hoop snake
-rolling, a drop bear hanging from its branch. He gasps, knows it personally (Bigfoot is a friend
-of his cousin's, no relation; Nessie was head girl at his school; the Melon Heads beat him at
-chess) and reads its card: how he knows it, its true legend told kindly for small children
-(where and when it was first reported, and who saw it), and one more fact; a friend this player
-has met before gets a shorter hello. It waves in the story too, and the case file says who else
-was spotted. Twenty-five friends are in `static/js/cryptidfriends.js`, each drawn twice (the
-famous blurry-photo shape, and in colour), each at home in some of the places. Left out on
-purpose: beings sacred to the people whose stories they are, legends that are mainly
-frightening, aliens tied to ugly conspiracy theories, and names with a word on the list of what
-is not for this game. The cabinet has a drawer of his friends once the first one has been met:
-those met in colour, with who met them first; the rest a secret. Friends won over in Cryptid Quest
-count here too (and in the badges' count of friends met), once each.
+without one) a member of the cast walks into one of his photographs, in the background, getting
+about its own way: Bigfoot strolling past, Nessie at the waterline, Mothman flying, the
+Chupacabra hopping, the Mongolian Death Worm wriggling out of the sand. He gasps, knows it
+personally (Bigfoot is a friend of his cousin's, no relation; Nessie was head girl at his school;
+the Jersey Devil cheats at draughts) and reads its card. The first time, the card explains who it
+is in three short lines a small child can follow (what people describe; where it is said to be
+found; when it was first reported, or how old its story is), then, for a reader (level 7 and up),
+its story (who saw it, and when), and one more real fact; a friend this player has met before
+gets a shorter hello. It waves in the story too, and the case file says who else was spotted.
+
+The cast is the household's own list: cryptids, and visitors of UFO stories (the Greys, the
+Nordics, the Reptilians, the Mantis Beings, the Pleiadians, the Arcturians, the Sirians, the
+Andromedans, the Anunnaki, the Little Green Men). 38 are in `static/js/cryptidfriends.js`, each
+drawn twice (the famous blurry-photo shape, and in colour), each at home in some of the places;
+more come from a second file, `static/js/cryptidfriends2.js`, which sets `window.CryptidFriendsMore
+= { list, art }` and is folded in when the first file loads (a newcomer is added with its drawing;
+one already here is left alone; one without a drawing is never dealt). Nothing from films,
+television or video games, and nobody invented in their place. Beings from the stories of First
+Nations, Aboriginal Australian, Amazonian and other peoples (the Thunderbird, the Bunyip, the
+spirit of Okanagan Lake behind Ogopogo, the Mapinguari) are told as those peoples' stories, with
+respect, never as jokes or villains. The Anunnaki are the gods of ancient Mesopotamia, and the
+modern idea of them as visitors from a far planet is said to be only a story; the Reptilians are a
+shapeshifting trickster of UFO stories and nothing more. Three of the cast are called by real
+names with a word the story check keeps out (the Jersey Devil, the Dover Demon, the Mongolian Death
+Worm): those three names pass it, the words on their own still do not. Twelve friends from before
+the list (the Melon Heads, the Martians, the Moon Rabbit, the jackalope, the Hodag, the kappa, the
+sidehill gouger, the hoop snake, the fur-bearing trout, the teakettler, the drop bear, Batsquatch)
+are no longer dealt; they stay so that an old casebook or cabinet still shows them.
+
+Every member of the cast also carries what Cryptid Quest needs: `traits` (what it can do to calm a
+situation or solve a problem: fly, swim, strong, glow, tiny, track, zap, calm, talk and so on),
+`temper` (kind, shy, grumpy, mischief, wild: a wild one is an animal to respect and get past
+safely, never a helper), `voice` (who speaks it, and how high and fast) and `plural` (a group,
+spoken of as they). The cabinet has a drawer of his friends once the first one has been met: those
+met in colour, with who met them first; the rest a secret (a friend from before the list only where
+it was met). Friends won over in Cryptid Quest count here too (and in the badges' count of friends
+met), once each.
 
 The word cards hold red herrings: two cards of the wrong kind for a small player, three from level 7,
 the sneaky ones first: a word that looks like the kind asked for ("muddy", with a thing inside it, when a

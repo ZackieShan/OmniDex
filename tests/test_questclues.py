@@ -236,7 +236,9 @@ def test_robodad_the_raccoon_and_the_nordics_are_drawn_whole_at_every_moment(mad
 
 def test_every_suspect_has_a_name_and_every_friend_has_traits(made):
     names = {row[0]: row for row in made["names"]}
-    assert set(made["friendIds"]) | {"robodad"} <= set(names)
+    # (the cast of the household's list is in cryptidfriends.js; the board learns a newcomer's traits when the Quest makes
+    # it a suspect, so here: every friend the board knew before, and RoboDad, has its name)
+    assert {"bigfoot", "nessie", "mothman", "greys", "littlemen", "nordics", "flatwoods", "skunkape", "robodad"} <= set(names)
     assert set(names) - set(made["friendIds"]) <= {"robodad", "raccoon", "nordics"}   # (the Nordics, until they are friends too)
     for sid, plain, title in names.values():
         assert plain[0].isupper() and title[0].isupper(), (sid, plain, title)
