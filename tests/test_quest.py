@@ -603,3 +603,20 @@ def test_each_time_a_chapter_is_played_a_crime_not_dealt_yet_comes_first(book):
 def test_a_line_with_choices_is_told_from_one_only_to_be_filled_in(book):
     assert book["hasChoices"] == [True, True, False, False, True, False]     # (a blank before the first bar, a hidden word's bar)
 
+
+def test_a_chapter_brings_its_own_places_figures_hats_things_voices_groups_and_riddles(book):
+    h = book["hooks"]
+    assert h["refused"] == ["refused"] * 5                                    # (a bad id, a place with nothing to paint, ...)
+    assert h["place"] and h["figure"] and h["plural"] and h["hat"] and h["item"]
+    assert h["carried"] == {"voice": 1.4, "storyteller": "she", "plural": True, "place": True, "figure": True, "hat": True, "item": True, "same": "c7"}
+    assert h["riddles"] == {"theirs": True, "ours": True}                     # its own riddles, asked as well as the book's
+
+
+def test_a_chapter_can_draw_its_own_map_from_the_society_s_pieces(book):
+    k = book["hooks"]["kit"]
+    assert "qx-paper" in k["paper"] and "The Dream Map" in k["paper"] and "#5f3dc4" in k["paper"]
+    assert k["paths"].count("<path") == 2 and "stroke-dasharray" in k["paths"]
+    assert ">N</text>" in k["compass"] and "<g transform=\"translate(10 20)" in k["tree"] and k["hill"].count("<path") == 2
+    assert k["stars"] == '<circle cx="1" cy="2" r="3" fill="#fff3bf"/>' and k["esc"] == "&lt;b&gt;&quot;x&quot;&lt;/b&gt;"
+    assert "M300 548 L 60 560" in book["hooks"]["woods"]                    # Chapter 1's woods draw the paths it is given
+

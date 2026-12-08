@@ -260,6 +260,32 @@ const Quest = (function () {
     });
     want('finaleNeeds', ch.finaleNeeds);
     wanted.forEach(([where, f]) => { if (!flags.has(f)) say(where, `needs a flag nothing sets: ${f}`); });
+    // what it names must be there: its places, things, hat, tune, and whoever it meets (where those are known on this page)
+    const B = Book(), F = Friends(), win = typeof window !== 'undefined' ? window : {};
+    const Cy = win.Cryptid && Array.isArray(win.Cryptid.PLACES) ? win.Cryptid : null, QB = win.QuestBuild && win.QuestBuild.TUNES ? win.QuestBuild : null;
+    const place = (where, id) => { if (id && Cy && !ownPlace(id) && !Cy.PLACES.includes(id)) say(where, `a place there is not: ${id}`); };
+    const thing = (where, id) => { if (id && B && B.ITEMS && !B.ITEMS[id]) say(where, `a thing there is not: ${id}`); };
+    const someone = (where, id) => { if (id && F && !F.byId(id) && !figureOf(id) && id !== 'raccoon' && id !== 'robodad') say(where, `nobody of that name: ${id}`); };
+    const tune = (where, id) => { if (id && QB && !QB.TUNES[id]) say(where, `a tune there is not: ${id}`); };
+    Object.keys(ch.stops || {}).forEach(id => { const x = ch.stops[id] || {}; place(`stops.${id}`, x.place); thing(`stops.${id}`, x.token); someone(`stops.${id}`, x.friend); });
+    if (ch.end) { if (B && B.HATS && ch.end.hat && !B.HATS[ch.end.hat]) say('end', `a hat there is not: ${ch.end.hat}`); thing('end', ch.end.item); }
+    tune('tune', ch.tune);
+    Object.keys(ch.happen || {}).forEach(band => (ch.happen[band] || []).forEach(e => { thing(`happen.${e.id}`, e.item); thing(`happen.${e.id}`, e.protect); (e.ways || []).forEach(w => { thing(`happen.${e.id}`, w.item); someone(`happen.${e.id}`, w.friend); }); }));
+    sites.forEach(site => stagesOf(ch, site).forEach(st => {
+      someone(`${site}.${st.id}`, st.friend); thing(`${site}.${st.id}`, st.token);
+      st.steps.forEach(step => {
+        const where = `${site}.${st.id}.${step.id}`;
+        if (step.scene) place(where, step.scene.place);
+        thing(where, step.give);
+        if (step.mini === 'tune' && step.data) tune(where, step.data.tune);
+        ((step.choice && step.choice.options) || []).forEach(o => { thing(where, o.give); thing(where, o.take); });
+        if (step.encounter) {
+          someone(where, step.encounter.who);
+          (step.encounter.ways || []).forEach(w => { thing(where, w.item); someone(where, w.friend); });
+          Object.values(step.encounter.outcomes || {}).forEach(o => thing(where, o && o.give));
+        }
+      });
+    }));
     // every key the save will keep is one it can keep: small letters, digits and dashes, at most 32 characters
     const KEY = /^[a-z0-9][a-z0-9_-]{0,31}$/, keyOk = (where, k) => { if (!KEY.test(k)) say(where, `a name the save cannot keep (small letters, digits, dashes, 32 at most): ${k}`); };
     flags.forEach(f => keyOk('flags', KEYS.flag(ch, f)));
@@ -364,24 +390,79 @@ const Quest = (function () {
 
   // ---- a scene: a place, the agent, and whoever else is there, alive --------------------------
   const WATER = { lake: 0.68, beach: 0.62, bathtub: 0.64, ship: 0.6 };
+  /** A chapter's own place for its scenes (QuestBook.addPlace), or null for one of Cryptid Corner's. */
+  const ownPlace = id => { const B = Book(); return B && B.PLACES && Object.prototype.hasOwnProperty.call(B.PLACES, id) ? B.PLACES[id] : null; };
+  // Wherever a scene is painted (the expedition's, and every challenge's), a chapter's own place paints itself; Cryptid
+  // Corner's painter is asked only for the places it has. Installed once, when this file is read.
+  (function placesEverywhere() {
+    const C = typeof window !== 'undefined' ? window.Cryptid : null;
+    if (!C || !C.scene || C.scene.chapters) return;
+    const back = C.scene.back, front = C.scene.front;
+    const size = () => [C.scene.W || W, C.scene.H || H];
+    C.scene.back = function (c, place, when, seed) {
+      const own = ownPlace(place);
+      if (!own) return back.apply(this, arguments);
+      try { own.back(c, ...size(), when); } catch (e) { /* a plain background */ }
+      return undefined;
+    };
+    C.scene.front = function (c, place, when, t) {
+      const own = ownPlace(place);
+      if (!own) return front.apply(this, arguments);
+      if (typeof own.front === 'function') { try { own.front(c, ...size(), Number(t) || 0, when); } catch (e) { /* nothing in front */ } }
+      return undefined;
+    };
+    /** What moves in a chapter's own place, every frame, behind whoever is there (nothing for Cryptid Corner's). */
+    C.scene.live = function (c, place, when, t) {
+      const own = ownPlace(place);
+      if (own && typeof own.live === 'function') { try { own.live(c, ...size(), Number(t) || 0, when); } catch (e) { /* still */ } }
+    };
+    C.scene.chapters = true;
+  })();
+  /** A figure who is not of the cast (QuestBook.addFigure), or null. */
+  const figureOf = id => { const B = Book(); return B && B.FIGURES && Object.prototype.hasOwnProperty.call(B.FIGURES, id) ? B.FIGURES[id] : null; };
+  const figureArt = {};                                // a figure's SVG, made into a picture once
+  /** Draw a figure with the middle of its feet at x, feetY, h tall: true when it is one (drawn now or as soon as its picture is ready). */
+  function drawFigure(c, id, x, feetY, h, t, look) {
+    const f = figureOf(id);
+    if (!f) return false;
+    if (typeof f.draw === 'function') { c.save(); try { f.draw(c, x, feetY, h, t, look); } catch (e) { /* not drawn */ } finally { c.restore(); } return true; }
+    let art = figureArt[id];
+    if (!art) {
+      let svg = '';
+      try { svg = typeof f.svg === 'function' ? f.svg(256) : f.svg; } catch (e) { svg = ''; }
+      if (typeof svg !== 'string' || !svg || typeof Image === 'undefined') return true;
+      art = figureArt[id] = new Image();
+      art.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+    if (!art.complete || !art.naturalWidth) return true;                     // (still on its way: the next frame)
+    const w = h * (art.naturalWidth / Math.max(1, art.naturalHeight));
+    c.save();
+    try { if (look === 'silhouette') c.filter = 'brightness(0.12)'; c.drawImage(art, x - w / 2, feetY - h, w, h); } finally { c.restore(); }
+    return true;
+  }
   /** opts: { place, when, art, hat, heroMove, friend, look ('silhouette'|'portrait'), peek (0 hidden at the edge .. 1 in full view),
    *  party: [friend ids] (everybody at once), robo (RoboDad too), dance } -> { set(opts), stop() } */
   function sceneView(canvas, opts) {
     const C = Cry(), F = Friends();
     const back = document.createElement('canvas'); back.width = W; back.height = H;
+    const own = ownPlace(opts.place);
     try { if (C && C.scene) C.scene.back(back.getContext('2d'), opts.place, opts.when); } catch (e) { /* a plain background */ }
     const c = canvas.getContext('2d');
     const state = Object.assign({ heroMove: 'float', look: 'silhouette', peek: 1 }, opts);
     let frame = 0, stopped = false, lastDraw = 0, peekNow = state.peek;
     const began = performance.now();
     const feetOf = (id, x) => {
-      const one = F ? F.byId(id) : null, how = (one && one.moves) || 'walk';
-      if (how === 'swim' && WATER[state.place]) return H * WATER[state.place];
+      const one = F ? F.byId(id) : null, fig = one ? null : figureOf(id), how = (one && one.moves) || (fig && fig.moves) || 'walk';
+      const water = own && own.water != null ? own.water : WATER[state.place];
+      if (how === 'swim' && water) return H * water;
       if (how === 'fly') return H * 0.62;
       if (how === 'hover') return H * 0.84;
       return H * 0.9;
     };
-    const tallOf = id => { const one = F ? F.byId(id) : null; return clamp(0.5, 1.5, Number(one && one.size) || 1); };
+    const tallOf = id => { const one = F ? F.byId(id) : null, fig = one ? null : figureOf(id); return clamp(0.5, 1.5, Number((one || fig || {}).size) || 1); };
+    const moves = id => { const one = F ? F.byId(id) : null, fig = one ? null : figureOf(id); return (one || fig || {}).moves || 'walk'; };
+    /** One of the cast, or a figure of the chapter's own, with the middle of its feet at x, y. */
+    const drawOne = (id, x, y, h, t, look) => { if (F && F.byId(id)) F.draw(c, id, x, y, h, t, look); else drawFigure(c, id, x, y, h, t, look); };
     function frameAt(now) {
       if (stopped || !canvas.isConnected) { stopped = true; return; }
       frame = requestAnimationFrame(frameAt);
@@ -391,19 +472,20 @@ const Quest = (function () {
       peekNow += (state.peek - peekNow) * 0.08;
       c.clearRect(0, 0, W, H);
       c.drawImage(back, 0, 0);
-      if (F && Array.isArray(state.party)) {
+      if (C && C.scene && C.scene.live) C.scene.live(c, state.place, state.when, t);      // (a chapter's own place: what moves in it)
+      if (Array.isArray(state.party)) {
         const n = state.party.length;
         state.party.forEach((id, i) => {
           const x = W * (0.5 + 0.44 * (i + 0.5) / Math.max(1, n)), bob = state.dance ? Math.abs(Math.sin(t * 4 + i)) * 14 : 0;
           if (id === 'robodad') drawRobo(c, x, H * 0.92 - bob, H * 0.3, t);
           else if (id === 'raccoon') { const Wd = typeof window !== 'undefined' ? window.Whodunit : null; if (Wd && Wd.drawRaccoon) Wd.drawRaccoon(c, x, H * 0.92 - bob, H * 0.22, t); }
-          else F.draw(c, id, x, Math.min(H * 0.92, feetOf(id) + H * 0.02) - bob - (F.byId(id) && F.byId(id).moves === 'fly' ? Math.sin(t * 2 + i) * 8 : 0), H * 0.34 * tallOf(id), t, 'portrait');
+          else drawOne(id, x, Math.min(H * 0.92, feetOf(id) + H * 0.02) - bob - (moves(id) === 'fly' ? Math.sin(t * 2 + i) * 8 : 0), H * 0.34 * tallOf(id), t, 'portrait');
         });
       }
-      if (F && state.friend) {
-        const x = W * (0.95 - 0.27 * peekNow), fly = F.byId(state.friend) && F.byId(state.friend).moves === 'fly';
+      if (state.friend && ((F && F.byId(state.friend)) || figureOf(state.friend))) {
+        const x = W * (0.95 - 0.27 * peekNow), fly = moves(state.friend) === 'fly';
         const y = feetOf(state.friend) - (fly ? 10 * Math.sin(t * 1.6) : 0) - (state.dance ? Math.abs(Math.sin(t * 4)) * 16 : 0);
-        F.draw(c, state.friend, x, y, H * 0.5 * tallOf(state.friend), t, state.look);
+        drawOne(state.friend, x, y, H * 0.5 * tallOf(state.friend), t, state.look);
       }
       if (state.robo) drawRobo(c, W * 0.74, H * 0.92, H * 0.46, t);
       if (state.art) paintHero(c, state.art, state.hat, W * 0.26, H * 0.93, H * 0.56, t, state.dance ? 'bounce' : state.heroMove);
@@ -426,8 +508,30 @@ const Quest = (function () {
     if (R[`${to}>${from}`]) return { d: R[`${to}>${from}`], back: true };
     return null;
   }
-  /** A chapter's map: Chapter 1's forest, lake and fair, or Chapter 2's desert, Glowing Mountain and launch pad. */
-  function mapArt(kind, routes) { return kind === 'c2' ? mapArtStars(routes || ROUTES) : mapArtWoods(); }
+  /** A chapter's map: its own (ch.mapArt), or Chapter 1's forest, lake and fair, or Chapter 2's desert, Glowing Mountain and launch pad. */
+  function mapArt(kind, routes) { return kind === 'c2' ? mapArtStars(routes || ROUTES) : mapArtWoods(routes || ROUTES); }
+  /** The pieces of the Society's maps, for a chapter that draws its own (ch.mapArt(routes, kit) -> SVG, 600 x 640):
+   *  paper(title, ink) the old paper and its title; band(fill, y) a band of sky across the top; paths(routes) the dotted
+   *  paths; compass(x, y); tree(x, y, size); hill(x, y, w, h, snow); lake(cx, cy, rx, ry); stars(list of [x, y, r]);
+   *  moon(x, y, r); clubhouse(x, y); glow(x, y, r, color); title(text, ink); esc(text). */
+  const MAP_KIT = {
+    W: 600, H: 640,
+    esc: text => String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])),
+    title: (text, ink) => `<text x="300" y="50" text-anchor="middle" font-family="Georgia, serif" font-size="30" font-weight="800" fill="${ink || '#6b4f2a'}">${MAP_KIT.esc(text)}</text>`,
+    paper: (title, ink) => `<defs><radialGradient id="qx-paper" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#f6e7c4"/><stop offset="0.75" stop-color="#ead39f"/><stop offset="1" stop-color="#d6b779"/></radialGradient></defs>
+      <rect x="6" y="6" width="588" height="628" rx="22" fill="url(#qx-paper)" stroke="#8b6b3e" stroke-width="5"/>
+      <rect x="18" y="18" width="564" height="604" rx="14" fill="none" stroke="#a8875a" stroke-width="1.5" stroke-dasharray="6 5"/>${title ? MAP_KIT.title(title, ink) : ''}`,
+    band: (fill, y) => `<path d="M18 32 Q18 18 32 18 H568 Q582 18 582 32 V${y || 246} Q450 ${(y || 246) - 20} 300 ${(y || 246) - 8} Q150 ${(y || 246) + 4} 18 ${(y || 246) - 14} Z" fill="${fill || '#1d2b5e'}"/>`,
+    paths: routes => Object.values(routes || {}).map(d => `<path d="${d}" stroke="#7a5230" stroke-width="5" fill="none" stroke-dasharray="2 12" stroke-linecap="round"/>`).join(''),
+    compass: (x, y) => `<g transform="translate(${x || 64} ${y || 576})" opacity="0.75"><circle r="26" fill="none" stroke="#8b6b3e" stroke-width="2"/><path d="M0 -24 L 6 0 L 0 24 L -6 0 Z" fill="#8b6b3e"/><text y="-30" text-anchor="middle" font-size="16" font-weight="800" fill="#8b6b3e">N</text></g>`,
+    tree: (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k || 1})"><rect x="-3" y="0" width="6" height="12" fill="#7a5230"/><path d="M0 -30 L 16 2 L -16 2 Z" fill="#3f7d4a"/><path d="M0 -42 L 12 -14 L -12 -14 Z" fill="#4f9a5a"/></g>`,
+    hill: (x, y, w, h, snow) => `<path d="M${x - w} ${y} L ${x} ${y - h} L ${x + w} ${y} Z" fill="#b59a6a" stroke="#8b6b3e" stroke-width="2"/>${snow ? `<path d="M${x - w * 0.28} ${y - h * 0.72} L ${x} ${y - h} L ${x + w * 0.28} ${y - h * 0.72} Z" fill="#fff"/>` : ''}`,
+    lake: (cx, cy, rx, ry) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#7cc0e8" stroke="#3f88b8" stroke-width="3"/>`,
+    stars: list => (list || []).map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r || 2}" fill="#fff3bf"/>`).join(''),
+    moon: (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r || 36}" fill="#f1f3f5" stroke="#ced4da" stroke-width="2"/>`,
+    clubhouse: (x, y) => `<g transform="translate(${x || 300} ${y || 520})"><rect x="-7" y="10" width="14" height="44" fill="#7a5230"/><circle cx="0" cy="0" r="40" fill="#4f9a5a"/><rect x="-22" y="-14" width="44" height="28" fill="#c08552" stroke="#7a5230" stroke-width="3"/><path d="M-28 -14 L 0 -36 L 28 -14 Z" fill="#a0522d"/></g>`,
+    glow: (x, y, r, color) => `<circle cx="${x}" cy="${y}" r="${r || 40}" fill="${color || '#b8f2ff'}" opacity="0.35"/>`,
+  };
   /** Chapter 2's: the desert, the Glowing Mountain under the night sky, the Moon, the launch pad, the clubhouse. */
   function mapArtStars(routes) {
     const cactus = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-5" y="-36" width="10" height="40" rx="5" fill="#4f9a5a" stroke="#2f6b3a" stroke-width="1.5"/>`
@@ -466,7 +570,7 @@ const Quest = (function () {
       <g transform="translate(64 576)" opacity="0.75"><circle r="26" fill="none" stroke="#8b6b3e" stroke-width="2"/><path d="M0 -24 L 6 0 L 0 24 L -6 0 Z" fill="#8b6b3e"/><text y="-30" text-anchor="middle" font-size="16" font-weight="800" fill="#6b4f2a">N</text></g>
       <text x="300" y="52" text-anchor="middle" font-family="Georgia, serif" font-size="30" font-weight="800" fill="#ffe8a3">The Society's Star Map</text>`;
   }
-  function mapArtWoods() {
+  function mapArtWoods(routes) {
     const tree = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-3" y="0" width="6" height="12" fill="#7a5230"/><path d="M0 -30 L 16 2 L -16 2 Z" fill="#3f7d4a"/><path d="M0 -42 L 12 -14 L -12 -14 Z" fill="#4f9a5a"/></g>`;
     const trees = [[60, 300, 1.1], [92, 330, 0.9], [170, 318, 1.0], [70, 420, 1.2], [190, 410, 0.85], [50, 360, 0.8], [200, 360, 0.7], [104, 440, 0.9]].map(t => tree(...t)).join('');
     const hill = (x, y, w, h, snow) => `<path d="M${x - w} ${y} L ${x} ${y - h} L ${x + w} ${y} Z" fill="#b59a6a" stroke="#8b6b3e" stroke-width="2"/>${snow ? `<path d="M${x - w * 0.28} ${y - h * 0.72} L ${x} ${y - h} L ${x + w * 0.28} ${y - h * 0.72} L ${x + w * 0.1} ${y - h * 0.66} L ${x - w * 0.08} ${y - h * 0.74} Z" fill="#fffdf6"/>` : ''}`;
@@ -486,7 +590,7 @@ const Quest = (function () {
       <g transform="translate(470 312)"><circle r="40" fill="none" stroke="#8b5e34" stroke-width="4"/>${[0, 1, 2, 3, 4, 5].map(i => `<line x1="0" y1="0" x2="${(40 * Math.cos(i * Math.PI / 3)).toFixed(1)}" y2="${(40 * Math.sin(i * Math.PI / 3)).toFixed(1)}" stroke="#8b5e34" stroke-width="2"/>`).join('')}<path d="M-12 48 L 0 0 L 12 48" stroke="#8b5e34" stroke-width="4" fill="none"/></g>
       <path d="M520 420 l 22 -34 l 22 34 z" fill="#e8505b" stroke="#8b3a3a" stroke-width="2"/><path d="M414 424 l 18 -28 l 18 28 z" fill="#f7c948" stroke="#a27b1a" stroke-width="2"/>
       <g transform="translate(300 520)"><rect x="-7" y="10" width="14" height="44" fill="#7a5230"/><circle cx="0" cy="0" r="40" fill="#4f9a5a"/><rect x="-22" y="-14" width="44" height="28" fill="#c08552" stroke="#7a5230" stroke-width="3"/><path d="M-28 -14 L 0 -34 L 28 -14 Z" fill="#b23a48"/></g>
-      ${Object.values(ROUTES).map(d => `<path d="${d}" stroke="#7a5230" stroke-width="5" fill="none" stroke-dasharray="2 12" stroke-linecap="round"/>`).join('')}
+      ${Object.values(routes || ROUTES).map(d => `<path d="${d}" stroke="#7a5230" stroke-width="5" fill="none" stroke-dasharray="2 12" stroke-linecap="round"/>`).join('')}
       <g transform="translate(64 576)" opacity="0.75"><circle r="26" fill="none" stroke="#8b6b3e" stroke-width="2"/><path d="M0 -24 L 6 0 L 0 24 L -6 0 Z" fill="#8b6b3e"/><text y="-30" text-anchor="middle" font-size="16" font-weight="800" fill="#6b4f2a">N</text></g>
       <text x="300" y="50" text-anchor="middle" font-family="Georgia, serif" font-size="30" font-weight="800" fill="#6b4f2a">The Society's Map</text>`;
   }
@@ -573,7 +677,7 @@ const Quest = (function () {
         return said;
       };
       /** One of the professor's own lines, as said now. */
-      const line = (key, facts) => vary(pickText(B.SAYS[key], S, ch), facts);
+      const line = (key, facts) => vary(pickText(ch.says && ch.says[key] !== undefined ? ch.says[key] : B.SAYS[key], S, ch), facts);      // (a chapter may say any of them its own way)
       let S = newSave(), art = null, gone = false, page = 0, scene = null, timers = [], talkN = 0, deaf = false, sheetTool = null;
       let metBefore = [], saving = null, saveAgain = false, levelUps = [];
       const boost = ctx.level - clamp(4, 14, QuizDex.level ? QuizDex.level('letters') : ctx.level);
@@ -594,6 +698,8 @@ const Quest = (function () {
       /** A friend's name in a sentence ('the Little Green Men'), or starting one ('The Little Green Men'). */
       const friendName = (id, start) => {
         if (id === 'robodad') return 'RoboDad';
+        const fig = figureOf(id);
+        if (fig) { const n = fig.short || fig.name; return start ? n.charAt(0).toUpperCase() + n.slice(1) : n; }
         const F = Friends(), one = F ? F.byId(id) : null;
         const n = id === 'raccoon' ? 'the raccoon' : (one ? (one.short || one.name.split(',')[0]) : id);
         return start ? n.charAt(0).toUpperCase() + n.slice(1) : n;
@@ -607,6 +713,13 @@ const Quest = (function () {
       const openChapters = () => Object.keys(B.CHAPTERS).map(Number).filter(n => n === 1 || n === S.chapter || S.done[`open-${B.CHAPTERS[n].id}`]).sort((a, b) => a - b);
       const solvedHere = () => !!S.done[`solved-${ch.id}`] || (ch.n === 1 && S.solved > 0);
       const mapFirst = () => ch.mapFirst || B.SAYS.mapFirst;
+      /** The chapter's map: its own art where it draws one (ch.mapArt(routes, kit)), else the Society's. */
+      const chapterMap = () => {
+        if (typeof ch.mapArt === 'function') {
+          try { const own = ch.mapArt(ch.routes || ROUTES, MAP_KIT); if (typeof own === 'string' && own) return own; } catch (e) { if (window.console) console.error('Cryptid Quest: a chapter map', e); }
+        }
+        return mapArt(ch.map, ch.routes);
+      };
       const mapNext = () => ch.mapNext || B.SAYS.mapNext;
       const voiceOf = extra => {
         let prof = '';
@@ -834,7 +947,7 @@ const Quest = (function () {
       // ---- a riddle (the tortoise's on the road; the raccoon's in the Lost and Found) ----
       /** Resolves true when it was answered right at the first try. Two misses: the answer shines. */
       async function riddle(mine, who, opener, given, title) {
-        const R = given || B.riddleFor(levelFor('letters'), S.riddles);
+        const R = given || B.riddleFor(levelFor('letters'), S.riddles, Math.random, ch.riddles && ch.riddles.bank);
         if (!given) S.riddles = S.riddles.filter(x => x !== R.id).concat([R.id]).slice(-40);
         const choices = shuffle([{ right: true, icon: R.a[0], word: R.a[1] }].concat(R.no.map(n => ({ right: false, icon: n[0], word: n[1] }))));
         const box = overlay(`<div class="qx-card qx-riddle"><div class="qx-riddle-who"><span aria-hidden="true">${who}</span><b>${esc(title || 'A riddle!')}</b></div>
@@ -1345,7 +1458,7 @@ const Quest = (function () {
         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-map-page">
             ${headHtml(false)}
             <div class="qx-map"><svg viewBox="0 0 600 640" preserveAspectRatio="xMidYMid meet" role="img" aria-label="The Society's map">
-              ${mapArt(ch.map, ch.routes)}
+              ${chapterMap()}
               ${stops.map(id => { const s = ch.stops[id], st = state(id); return `<g class="qx-stop ${st}" data-stop="${id}" transform="translate(${s.x} ${s.y})" role="button" aria-label="${esc(s.name)}">
                   ${st === 'next' ? '<circle class="qx-ring" r="44"/>' : ''}<circle r="36" class="qx-dot"/><text y="13" text-anchor="middle" font-size="36">${st === 'locked' ? '🔒' : s.icon}</text>
                   ${st === 'done' ? '<circle cx="27" cy="-27" r="13" fill="#2f9e44" stroke="#fff" stroke-width="3"/><text x="27" y="-21" text-anchor="middle" font-size="16" font-weight="900" fill="#fff">✓</text>' : ''}
@@ -2313,6 +2426,7 @@ const Quest = (function () {
   });
 
   return { newSave, fresh, nextStop, starsFor, heroArt, deckOf, routeOf, ROUTES, dayOf, castVoices,
-    KEYS, stageDone, holds, pickText, siteState, finaleReady, setFlags, traitsOf, partyOf, partyWith, waysOf, checkChapter, dealCrime, hasChoices };
+    KEYS, stageDone, holds, pickText, siteState, finaleReady, setFlags, traitsOf, partyOf, partyWith, waysOf, checkChapter, dealCrime, hasChoices,
+    MAP_KIT, mapArt, ownPlace, figureOf };
 })();
 if (typeof window !== 'undefined') window.Quest = Quest;

@@ -115,4 +115,18 @@ out.chapterOneSame = LEVELS.every(L => JSON.stringify(Q.linesFor('circuit', L)) 
   const d = Q.deck(['a', 'b', 'c'], seeded(5)), said = Array.from({ length: 30 }, () => d());
   out.deck = { all: ['a', 'b', 'c'].every(x => said.includes(x)), repeats: said.some((x, i) => i && said[i - 1] === x) };
 }
+// ---- the tunes it knows by name, and one a chapter adds from its own file ----
+{
+  const refuse = fn => { try { fn(); return 'taken'; } catch (e) { return 'refused'; } };
+  out.tunes = { known: Object.keys(Q.TUNES).sort(), refused: [refuse(() => Q.addTune('Bad Id', { intro: 'x', done: ['y'] })), refuse(() => Q.addTune('nodone', { intro: 'x' }))] };
+  Q.addTune('testlullaby', { intro: 'Listen to the dream songbird.', done: ['The gate opens.', 'What a song!', 'Sweet dreams.'], voice: 'flute', when: 'starry',
+    ladder: { 3: { rows: [4, 2, 0], steps: [0, 2, 4] }, 4: { rows: [4, 3, 2, 0], steps: [0, 2, 3, 4] }, 5: { rows: [5, 4, 2, 3, 0], steps: [0, 2, 3, 4, 6] } } });
+  out.tunes.added = [];
+  for (let L = 3; L <= 14; L++) {
+    const ph = Q.tunePhrase(Q.TUNES.testlullaby, L, Math.random), how = T.copying(L);
+    out.tunes.added.push({ L, count: ph.notes.length, inRows: ph.notes.every(n => ph.rows.includes(n[1])), steps: ph.notes.map(n => n[0]), voice: ph.voice, fits: ph.notes.length <= Math.max(3, how.count) });
+  }
+  out.tunes.lines = Q.linesFor ? Q.linesFor('tune', 7, { tune: 'testlullaby' }) : null;
+  out.tunes.whistle = Q.linesFor ? Q.linesFor('tune', 7, {}).slice(0, 1) : null;
+}
 process.stdout.write(JSON.stringify(out));

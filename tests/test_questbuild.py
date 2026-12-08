@@ -189,3 +189,13 @@ def test_the_mothership_song_is_its_own(made):
         assert not any(steps[i:i + 4] == famous for i in range(len(steps))), t
     assert len({tuple(t["semis"]) for t in made["ship"]}) >= 5                              # a longer song for older players
 
+
+def test_the_tune_challenge_knows_its_tunes_by_name_and_a_chapter_adds_its_own(made):
+    t = made["tunes"]
+    assert t["known"] == ["mothership", "whistle"] and t["refused"] == ["refused", "refused"]
+    assert all(a["count"] >= 3 and a["inRows"] and a["voice"] == "flute" and a["steps"] == sorted(a["steps"]) for a in t["added"]), t["added"]
+    assert {a["count"] for a in t["added"]} >= {3, 4, 5}                         # its own ladder, as long as Copy Cat's at the level
+    if t["lines"] is not None:
+        assert t["lines"][0] == "Listen to the dream songbird." and "Sweet dreams." in t["lines"]
+        assert t["whistle"] == ["Every field agent must know the Society's secret whistle. Listen carefully!"]
+

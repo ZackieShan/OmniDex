@@ -895,6 +895,33 @@ const QuestBuild = (function () {
     return { notes, rows, length: how.length, show: how.show, given: how.given ? notes[0].slice() : null, tempo: how.tempo, voice: 'box', small: how.small, count: how.count, alien: true };
   }
 
+  // The tunes the tune challenge knows, by the name a chapter gives in data.tune (or ch.tune for its finale):
+  //   { intro, miss: [...], done: [...], phrase(level, rng) | ladder (as ALIEN: for each length the pipes and steps),
+  //     voice ('flute', 'box', 'piano'...), when, place, strip: 'treehouse' | 'mothership' | paint(pen, size, back, state) }
+  // Lines are written in the Vary grammar where the chapter likes; the whistle is Chapter 1's, the mothership Chapter 2's.
+  const TUNES = {
+    whistle: { intro: TUNE.intro, miss: TUNE.miss, done: TUNE.done, voice: 'flute', when: 'afternoon', strip: 'treehouse' },
+    mothership: { intro: SHIP.intro, miss: SHIP.miss, done: SHIP.done, voice: 'box', when: 'starry', strip: 'mothership', ladder: ALIEN, alien: true },
+  };
+  /** A chapter adds a tune of its own (from its own file). */
+  function addTune(id, def) {
+    if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(id)) throw new Error('A tune needs an id of small letters, digits and dashes.');
+    if (!def || !def.intro || !Array.isArray(def.done) || !def.done.length) throw new Error(`The tune ${id} needs an intro and its done lines.`);
+    TUNES[id] = Object.assign({ miss: TUNE.miss, voice: 'flute', when: 'afternoon', strip: 'treehouse' }, def);
+    return TUNES[id];
+  }
+  /** A tune's phrase at a level: its own maker, its own ladder of notes (laid on Copy Cat's pipes), or Copy Cat's own. */
+  function tunePhrase(tn, level, rng) {
+    if (typeof tn.phrase === 'function') return tn.phrase(level, rng);
+    if (tn.ladder) {
+      const T = window.Tunes, how = T.copying(level), rows = T.shape(how.level).rows.slice(0, 10);
+      const pick = tn.ladder[how.count === 4 && how.reach > 1 && tn.ladder['4w'] ? '4w' : how.count] || tn.ladder[Object.keys(tn.ladder).filter(k => /^\d+$/.test(k)).sort((a, b) => a - b).pop()];
+      const notes = pick.rows.map((r, i) => [pick.steps[i], rows[Math.min(r, rows.length - 1)]]);
+      return { notes, rows, length: how.length, show: how.show, given: how.given ? notes[0].slice() : null, tempo: how.tempo, voice: tn.voice || 'box', small: how.small, count: notes.length, alien: !!tn.alien };
+    }
+    return window.Tunes.phrase(level, rng);
+  }
+
   /** Playing a phrase back, note by note: { state, expect(), press(note) -> { right, done, hint } }.
    *  A wrong note is a miss and the same note is still wanted; two misses on one note light the pipe it wants. */
   function copier(ph) {
@@ -1001,12 +1028,12 @@ const QuestBuild = (function () {
     o = o || {};
     const s = session(host, o, 'tune');
     const T = window.Tunes, L = levelOf(o.level);
-    const ship = !!(o.data && o.data.tune === 'mothership');                                  // (Chapter 2: the mothership's song)
-    const ph = ship ? alienPhrase(L) : T.phrase(L, s.rng), track = copier(ph), pipes = ph.rows.slice(), tall = pipeHeights(pipes);
+    const tn = TUNES[o.data && o.data.tune] || TUNES.whistle, ship = tn.strip === 'mothership';      // (the tune asked for, the whistle when none)
+    const ph = tn === TUNES.mothership ? alienPhrase(L) : tunePhrase(tn, L, s.rng), track = copier(ph), pipes = ph.rows.slice(), tall = pipeHeights(pipes);
     const sound = window.TuneBuilder && window.TuneBuilder.sounds ? window.TuneBuilder.sounds() : null;
-    const long = T.stepSeconds(ph.tempo), letters = L >= 8, voice = ship ? 'box' : 'flute';
-    const miss = deck(ship ? SHIP.miss : TUNE.miss, s.rng), cheerLine = deck(ship ? SHIP.done : TUNE.done, s.rng);
-    const back = ship ? backdrop(o.place || 'treehouse', o.when || 'starry') : backdrop(o.place || 'treehouse', o.when || 'afternoon');
+    const long = T.stepSeconds(ph.tempo), letters = L >= 8, voice = tn.voice || 'flute';
+    const miss = deck(tn.miss || TUNE.miss, s.rng), cheerLine = deck(tn.done, s.rng);
+    const back = backdrop(o.place || tn.place || 'treehouse', o.when || tn.when || 'afternoon');
     if (ship) s.root.classList.add('ship');
     let busy = false, finished = false, playingUntil = 0, cheerFrom = 0, missesSaid = 0;
     s.onStop(() => { try { if (sound) sound.hush(); } catch (e) { /* silent already */ } });
@@ -1101,12 +1128,14 @@ const QuestBuild = (function () {
 
     const inks = pipes.map(m => T.colorOf(m));
     animate(s, (t, now) => {
-      if (ship) paintMothership(stripPen, stripSize, back, { t, hero: o.hero, friend: o.friend || '', playing: now < playingUntil, cheer: !!cheerFrom, got: track.state.at / track.state.want.length, inks });
-      else paintTreehouse(stripPen, stripSize, back, { t, hero: o.hero, playing: now < playingUntil, cheer: !!cheerFrom && now - cheerFrom < 6000, inks });
+      const state = { t, hero: o.hero, friend: o.friend || '', playing: now < playingUntil, cheer: !!cheerFrom && (ship || now - cheerFrom < 6000), got: track.state.at / track.state.want.length, inks };
+      if (typeof tn.strip === 'function') { try { tn.strip(stripPen, stripSize, back, state); } catch (e) { paintTreehouse(stripPen, stripSize, back, state); } }
+      else if (ship) paintMothership(stripPen, stripSize, back, state);
+      else paintTreehouse(stripPen, stripSize, back, state);
     });
     refresh();
     (async () => {
-      await s.tell(ship ? SHIP.intro : TUNE.intro, 7000);
+      await s.tell(tn.intro, 7000);
       if (!s.live()) return;
       const loud = await play(false);
       if (!s.live()) return;
@@ -1127,14 +1156,14 @@ const QuestBuild = (function () {
       return [(beacon ? BEACON : FAIR)[how.id].tell, CIRCUIT.clue, CIRCUIT.offer, CIRCUIT.showing, CIRCUIT.fixed, CIRCUIT.battery].concat(beacon ? BEACON.lit : CIRCUIT.lit, m ? [m.why] : []);
     }
     if (kind === 'tune') {
-      const ship = !!(data && data.tune === 'mothership');
-      return [ship ? SHIP.intro : TUNE.intro, TUNE.stay, TUNE.while, TUNE.ear, TUNE.hint, TUNE.quiet].concat(ship ? SHIP.miss : TUNE.miss, ship ? SHIP.done : TUNE.done);
+      const tn = TUNES[data && data.tune] || TUNES.whistle;
+      return [tn.intro, TUNE.stay, TUNE.while, TUNE.ear, TUNE.hint, TUNE.quiet].concat(tn.miss || TUNE.miss, tn.done);
     }
     return [];
   }
 
   return { bridge, circuit, tune, bridgeFor, circuitFor, shownBridge, bridgeScore, circuitScore, copier, tuneScore, pipeHeights, linesFor, deck, setPace,
-    alienPhrase, BRIDGE, CIRCUIT, FAIR, TUNE, BEACON, SHIP, ALIEN };
+    alienPhrase, BRIDGE, CIRCUIT, FAIR, TUNE, BEACON, SHIP, ALIEN, TUNES, addTune, tunePhrase };
 })();
 
 window.QuestBuild = QuestBuild;

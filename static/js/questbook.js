@@ -93,6 +93,8 @@ const QuestBook = (function () {
 
   function drawHat(c, id, t) {
     const T = Number(t) || 0;
+    const own = HATS[id] && typeof HATS[id].draw === 'function' ? HATS[id].draw : null;      // a chapter's own hat draws itself
+    if (own) { c.save(); try { own(c, T); } catch (e) { /* a hat that cannot be drawn is not drawn */ } finally { c.restore(); } return; }
     const ell = (x, y, rx, ry, fill) => { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fillStyle = fill; c.fill(); };
     const shape = (pts, fill, stroke) => {
       c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
@@ -417,10 +419,12 @@ const QuestBook = (function () {
     { id: 'silence', level: 12, q: 'What breaks as soon as you say its name?', a: ['🤫', 'Silence'], no: [['🥚', 'An egg'], ['🍽️', 'A plate']] },
   ];
   /** A riddle for a player's level that has not been asked lately ('seen': the ids asked before, newest last). */
-  function riddleFor(level, seen, rng) {
+  /** A riddle for the level, not one asked lately; `extra`: a chapter's own riddles, asked as well as the book's. */
+  function riddleFor(level, seen, rng, extra) {
     const R = typeof rng === 'function' ? rng : Math.random;
-    const fits = RIDDLES.filter(r => r.level <= Math.max(3, level) && r.level >= Math.min(Math.max(3, level) - 4, 8));
-    const pool = fits.length ? fits : RIDDLES.filter(r => r.level <= Math.max(3, level));
+    const all = RIDDLES.concat(Array.isArray(extra) ? extra.filter(r => r && r.id && r.q && Array.isArray(r.a) && Array.isArray(r.no)) : []);
+    const fits = all.filter(r => r.level <= Math.max(3, level) && r.level >= Math.min(Math.max(3, level) - 4, 8));
+    const pool = fits.length ? fits : all.filter(r => r.level <= Math.max(3, level));
     const recent = new Set((seen || []).slice(-Math.max(0, pool.length - 2)));
     const fresh = pool.filter(r => !recent.has(r.id));
     const from = fresh.length ? fresh : pool;
@@ -508,6 +512,46 @@ const QuestBook = (function () {
     dewdrop: { who: 'she', pitch: 1.18, rate: 0.86 },          // Dewdrop the Calm Fairy (Wellness, and the Dream World): soft, higher and slower than Nessie
   };
 
+  // ---- what a chapter may bring of its own (from its own file; see docs/QUEST.md, "Writing a chapter") ----
+  const PLACES = {};                                  // places for its scenes, as Cryptid Corner's are
+  const FIGURES = {};                                 // figures who are not of the cast: a guide, a lab critter
+  const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+  const named = (what, id) => { if (typeof id !== 'string' || !ID.test(id)) throw new Error(`${what} needs an id of small letters, digits and dashes.`); };
+  /** A place for a chapter's scenes (a dream meadow, a lab room). def: { back(ctx, w, h, when): its still picture,
+   *  sky and all, drawn once a page; live?(ctx, w, h, t, when): what moves, every frame, behind the cast;
+   *  front?(ctx, w, h, t, when): what stands in front of them; water?: where a swimmer floats (a share of the height) }. */
+  function addPlace(id, def) {
+    named('A place', id);
+    if (!def || typeof def.back !== 'function') throw new Error(`The place ${id} needs back(ctx, w, h, when).`);
+    PLACES[id] = def;
+    return def;
+  }
+  /** A figure who is not of the cast, for scenes and lines (Dewdrop the Calm Fairy, a lab critter). def: { name (as a
+   *  sentence begins with it), short? (in the middle of one), draw?(ctx, x, feetY, h, t, look) or svg? (an SVG string, or
+   *  a function giving one), size? (1 is a grown-up's height), moves? ('walk', 'fly', 'hover', 'swim'), plural? }. */
+  function addFigure(id, def) {
+    named('A figure', id);
+    if (!def || !def.name || (typeof def.draw !== 'function' && !def.svg)) throw new Error(`The figure ${id} needs a name, and draw() or svg.`);
+    FIGURES[id] = def;
+    if (def.plural && !PLURAL.includes(id)) PLURAL.push(id);
+    return def;
+  }
+  /** A hat of a chapter's own (a reward at its end): { name, say, draw(ctx, t) } drawn as the book's are (about 32 units
+   *  wide, its brim at 0 and its middle at 0, up is minus, in a drawing's own units: a drawing is 100 high). */
+  function addHat(id, def) {
+    named('A hat', id);
+    if (!def || !def.name || typeof def.draw !== 'function') throw new Error(`The hat ${id} needs a name and draw(ctx, t).`);
+    HATS[id] = Object.assign({ say: `A ${def.name.toLowerCase()}.` }, def);
+    return HATS[id];
+  }
+  /** A thing for the backpack: { icon, name, say, use? (a few words, shown in the backpack), keep? (true: never used up) }. */
+  function addItem(id, def) {
+    named('A thing', id);
+    if (!def || !def.name || !def.icon) throw new Error(`The thing ${id} needs an icon and a name.`);
+    ITEMS[id] = Object.assign({ say: `A ${def.name.toLowerCase()}.` }, def);
+    return ITEMS[id];
+  }
+
   // ---- the chapters: each one in a file of its own (questch1.js, questch2.js, ...) that adds itself ----
   const CHAPTERS = {};
   /** A chapter adds itself: its number is its place (a chapter added again under the same number replaces it). */
@@ -541,6 +585,13 @@ const QuestBook = (function () {
       });
     });
     ch.crimes = Array.isArray(ch.crimes) && ch.crimes.length ? ch.crimes.slice() : [ch.crime || 'muffins'];
+    // what it brings of its own, given in the chapter itself (as well as with addPlace and the rest)
+    Object.keys(ch.voices || {}).forEach(id => { if (!VOICES[id]) VOICES[id] = ch.voices[id]; });
+    (Array.isArray(ch.plural) ? ch.plural : []).forEach(id => { if (!PLURAL.includes(id)) PLURAL.push(id); });
+    Object.keys(ch.places || {}).forEach(id => addPlace(id, ch.places[id]));
+    Object.keys(ch.figures || {}).forEach(id => addFigure(id, ch.figures[id]));
+    Object.keys(ch.hats || {}).forEach(id => addHat(id, ch.hats[id]));
+    Object.keys(ch.items || {}).forEach(id => addItem(id, ch.items[id]));
     return ch;
   }
   /** The last chapter there is. */
@@ -561,6 +612,7 @@ const QuestBook = (function () {
     PLURAL, SAYS, HATS, STARTER_HATS, LEVEL_HATS, drawHat, ITEMS, STARTER_ITEMS, NAMES, nameIdeas, levelAt, xpFor, xpFromFirst, XP, DEEDS, VOICES,
     RACCOON, LOSE, RIDDLES, riddleFor, SIDE, USED, ducklings, BANDS, BAND_HEAD, bandFor, HAPPEN, happening, LOST_WHERE, LOST_NONE,
     CHAPTERS, addChapter, shape: whole, get LAST() { return lastChapter(); }, challengesOf, TRAITS, WANT,
+    PLACES, FIGURES, addPlace, addFigure, addHat, addItem,
   };
 })();
 if (typeof window !== 'undefined') window.QuestBook = QuestBook;

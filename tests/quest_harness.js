@@ -325,4 +325,36 @@ out.plural = B.PLURAL;
 out.chapterHappen = Object.values(B.CHAPTERS).map(CH => [CH.id, CH.happen || {}]);
 out.chapterPicks = (() => { const seen = new Set(); for (let i = 0; i < 400; i++) seen.add(B.happening('block', [], rng, (B.CHAPTERS[2].happen || {}).block).id); return [...seen]; })();
 
+// (last: what a chapter brings is added to the book, so nothing above sees it)
+// ---- what a chapter may bring of its own ----
+const hatCanvas = () => { const calls = []; const c = new Proxy({}, { get: (t, k) => (k === 'calls' ? calls : (typeof k === 'string' ? (...a) => { calls.push(k); return { addColorStop() {} }; } : undefined)), set: () => true }); return c; };
+const hooks = {};
+const refuse = fn => { try { fn(); return 'taken'; } catch (e) { return 'refused'; } };
+hooks.refused = [refuse(() => B.addPlace('Bad Id', { back() {} })), refuse(() => B.addPlace('dreamtest', {})), refuse(() => B.addFigure('x1', { name: 'X' })),
+  refuse(() => B.addHat('hat1', { name: 'Odd hat' })), refuse(() => B.addItem('item1', { name: 'No icon' }))];
+B.addPlace('testglade', { back(c, w, h, when) { c.fillRect(0, 0, w, h); }, water: 0.7 });
+B.addFigure('testsprite', { name: 'The Test Sprite', short: 'the Test Sprite', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>', moves: 'fly', size: 0.4, plural: false });
+B.addFigure('testflock', { name: 'The Test Flock', draw(c, x, y, h) { c.fillRect(x, y - h, 4, h); }, plural: true });
+B.addHat('testcap', { name: 'Dream cap', draw(c, t) { c.fillRect(-16, -20, 32, 20); } });
+B.addItem('testjar', { icon: '🍯', name: 'Jar of colors', use: 'Paints a gray thing', keep: true });
+const hatPen = hatCanvas(); B.drawHat(hatPen, 'testcap', 0);
+const shaped = B.shape({ id: 'c7', n: 7, home: 'treehouse', stops: { treehouse: {} }, sites: {},
+  voices: { testbird: { who: 'she', pitch: 1.4, rate: 1 }, storyteller: { who: 'he', pitch: 0.1, rate: 2 } }, plural: ['testbirds'],
+  places: { testcloud: { back() {} } }, figures: { testowl: { name: 'The Test Owl', draw() {} } }, hats: { testcrown: { name: 'Cloud crown', draw() {} } }, items: { testbell: { icon: '🔔', name: 'Dream bell' } } });
+const bank = [{ id: 'dreamriddle', level: 5, q: 'I am a test riddle. What am I?', a: ['🧪', 'A test'], no: [['🍎', 'An apple'], ['🐶', 'A dog']] }];
+const asked = new Set(); for (let i = 0; i < 200; i++) asked.add(B.riddleFor(6, [], rng, bank).id);
+Object.assign(hooks, {
+  place: !!B.PLACES.testglade && Q.ownPlace('testglade') === B.PLACES.testglade && Q.ownPlace('forest') === null,
+  figure: !!Q.figureOf('testsprite') && Q.figureOf('bigfoot') === null, plural: B.PLURAL.includes('testflock') && !B.PLURAL.includes('testsprite'),
+  hat: B.HATS.testcap.say === 'A dream cap.' && hatPen.calls.includes('fillRect'), item: B.ITEMS.testjar.keep === true && B.ITEMS.testjar.say === 'A jar of colors.',
+  carried: { voice: B.VOICES.testbird && B.VOICES.testbird.pitch, storyteller: B.VOICES.storyteller.who, plural: B.PLURAL.includes('testbirds'),
+    place: !!B.PLACES.testcloud, figure: !!B.FIGURES.testowl, hat: !!B.HATS.testcrown, item: !!B.ITEMS.testbell, same: shaped.id },
+  riddles: { theirs: asked.has('dreamriddle'), ours: [...asked].some(id => id !== 'dreamriddle') },
+});
+const K = Q.MAP_KIT;
+hooks.kit = { paper: K.paper("The Dream Map", '#5f3dc4'), paths: K.paths({ 'a>b': 'M0 0 L 10 10', 'b>c': 'M10 10 L 20 20' }), compass: K.compass(), tree: K.tree(10, 20, 1),
+  hill: K.hill(84, 128, 62, 74, true), stars: K.stars([[1, 2, 3]]), esc: K.esc('<b>"x"</b>'), band: K.band('#000', 200) };
+hooks.woods = Q.mapArt('c1', Object.assign({ 'treehouse>swamp': 'M300 548 L 60 560' }, Q.ROUTES));
+out.hooks = hooks;
+
 process.stdout.write(JSON.stringify(out));
