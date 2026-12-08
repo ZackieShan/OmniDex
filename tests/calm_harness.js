@@ -69,7 +69,7 @@ LEVELS.forEach(L => {
   const most = B.pick(L, { heard: all }, seeded(L + 200)).map(s => s.id);
   out.visits[L] = { first, some, most, least: B.STORIES.filter(s => all[s.id] === 1).map(s => s.id) };
 });
-// what is kept, from anything a screen may hold
+// what is kept, from anything a screen can hold
 out.kept = [
   B.keptOf(null, 'Kid 1'), B.keptOf([], 'Kid 1'), B.keptOf({ 'Kid 1': 'oops' }, 'Kid 1'),
   B.keptOf({ 'Kid 1': { met: 'yes', kit: ['balloon', 'nope', 'balloon', 7, 'jar'], heard: { gametime: '3', nothing: 2, leftout: -1, share: 2.7 }, visits: '4' } }, 'Kid 1'),

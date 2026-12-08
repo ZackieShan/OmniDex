@@ -33,7 +33,7 @@
   const perVisit = level => (level <= 5 ? 3 : 4);                    // stories in a visit
   const helpfulCount = level => (level <= 5 ? 2 : 3);                // helpful ideas offered (and one that is not)
   const faceCount = level => (level <= 5 ? 4 : (level <= 8 ? 6 : 8));
-  /** A value that may differ by level: { 3: ..., 9: ... } gives the one for the highest level not above this one. */
+  /** A value that can differ by level: { 3: ..., 9: ... } gives the one for the highest level not above this one. */
   function forLevel(v, level) {
     if (!v || Array.isArray(v) || typeof v !== 'object') return v;
     const keys = Object.keys(v).map(Number).filter(k => k <= level).sort((a, b) => b - a);

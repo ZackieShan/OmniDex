@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 NODE = shutil.which("node")
 LEVELS = range(3, 15)
 TOOLS = {"balloon", "starfish", "lemons", "jar", "count", "name", "words", "break", "help", "hug", "place", "size", "box", "senses", "traps"}
-# the only names a line may have: the cast, and the few words that are always written with a capital
+# the only names a line can have: the cast, and the few words that are always written with a capital
 CAST = {"Dr", "Sasquatch", "Dewdrop", "Calm", "Fairy", "Bigfoot", "Nessie", "Nessie's", "Mothman", "Little", "Green", "Men", "Men's", "Greys",
         "Yeti", "RoboDad", "Cryptid", "Camp", "I", "I'm", "I'd", "I'll", "I've", "OK"}
 UNKIND = ("stupid", "dumb", "idiot", "ugly", "hate", "shut up", "loser", "crybaby", "you're mean", "go away", "nobody likes", "your fault", "weird")
