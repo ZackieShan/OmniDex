@@ -45,6 +45,73 @@ out.next = {
   closed: Q.nextStop(Object.assign(agent({}), { part: 'done' }), C1),
 };
 
+// ---- sites and stages: where an agent can go, for saves of every part ----
+const C2 = B.CHAPTERS[2];
+const saveAt = (ch, done, part, extra) => Object.assign(Q.newSave(), { hero: { name: 'Agent Pip' }, chapter: ch.n, part: part || 'map',
+  done: Object.assign({ [ch.id + '-prologue']: true }, done || {}) }, extra || {});
+const where = (S, ch) => Object.assign(Object.fromEntries(ch.order.map(id => [id, Q.siteState(S, ch, id).state])),
+  { finale: Q.finaleReady(S, ch), next: Q.nextStop(S, ch), stage: Object.fromEntries(ch.order.map(id => [id, (Q.siteState(S, ch, id).stage || {}).id || null])) });
+out.legacy = {
+  shape: [C1, C2].map(ch => ({ order: ch.order, sites: Object.fromEntries(ch.order.map(id => [id, ch.sites[id].stages.map(st => ({ id: st.id, needs: st.needs, steps: st.steps.map(x => x.id), meet: !!st.meet }))])), crimes: ch.crimes })),
+  c1: {
+    start: where(saveAt(C1, {}, 'prologue'), C1),
+    forestHalf: where(saveAt(C1, { 'c1-forest-read': true }, 'forest'), C1),
+    forestMet: where(saveAt(C1, { 'c1-forest-read': true, 'c1-forest-bridge': true, 'c1-forest-meet': true }, 'lake'), C1),
+    lakeHalf: where(saveAt(C1, { 'c1-forest-meet': true, 'c1-lake-count': true }, 'lake'), C1),
+    allMet: where(saveAt(C1, { 'c1-forest-meet': true, 'c1-lake-meet': true, 'c1-fair-meet': true }, 'treehouse'), C1),
+    finale: where(saveAt(C1, { 'c1-forest-meet': true, 'c1-lake-meet': true, 'c1-fair-meet': true, 'c1-finale-whistle': true }, 'finale'), C1),
+    closed: where(saveAt(C1, { 'c1-forest-meet': true, 'c1-lake-meet': true, 'c1-fair-meet': true }, 'done'), C1),
+    newKeys: where(saveAt(C1, { 'c1-forest-s1': true, 'c1-lake-s1': true }, 'map'), C1),
+  },
+  c2: {
+    start: where(saveAt(C2, {}, 'prologue'), C2),
+    mountain: where(saveAt(C2, { 'c2-desert-meet': true, 'c2-mountain-stars': true }, 'mountain'), C2),
+    moonHalf: where(saveAt(C2, { 'c2-desert-meet': true, 'c2-mountain-meet': true, 'c2-moon-countdown': true }, 'moon'), C2),
+    allMet: where(saveAt(C2, { 'c2-desert-meet': true, 'c2-mountain-meet': true, 'c2-moon-meet': true }, 'treehouse'), C2),
+  },
+  // the first step not yet done in a half-played stage: where the agent picks up
+  resume: (() => {
+    const S = saveAt(C1, { 'c1-forest-meet': true, 'c1-lake-count': true }, 'lake');
+    const st = Q.siteState(S, C1, 'lake').stage;
+    return st.steps.find(x => !S.done[Q.KEYS.step(C1, 'lake', st, x.id)]).id;
+  })(),
+};
+// a chapter of the new kind: two sites open at once, a stage waiting for one elsewhere, one waiting for a choice
+const T = B.shape({
+  id: 'c9', n: 9, title: 'Practice', home: 'treehouse', party: ['raccoon'],
+  stops: { treehouse: { name: 'The Clubhouse', x: 300, y: 548 }, meadow: { name: 'The Meadow', x: 128, y: 366 }, pond: { name: 'The Pond', x: 300, y: 160 }, cave: { name: 'The Cave', x: 472, y: 366 } },
+  sites: {
+    meadow: { stages: [{ steps: [{ id: 'hello', say: 'Hello.' }] }, { needs: ['pond.s1'], steps: [{ id: 'more', say: 'More.' }] }] },
+    pond: { stages: [{ steps: [{ id: 'wave', say: 'A wave.' }] }] },
+    cave: { stages: [{ needs: ['goats=help'], optional: true, locked: 'Not until you help the goats.', steps: [{ id: 'in', say: 'In we go.' }] }] },
+  },
+});
+const T0 = () => Object.assign(Q.newSave(), { hero: { name: 'Agent Pip' }, chapter: 9, part: 'map', done: { 'c9-prologue': true } });
+const doneT = (S, ...stages) => { stages.forEach(ref => { const [site, id] = ref.split('.'); S.done[`c9-${site}-${id}`] = true; }); return S; };
+out.practice = {
+  shape: { order: T.order, ids: Object.fromEntries(T.order.map(id => [id, T.sites[id].stages.map(st => st.id)])), crimes: T.crimes },
+  fresh: where(T0(), T),
+  meadowFirst: where(doneT(T0(), 'meadow.s1'), T),
+  pondFirst: where(doneT(T0(), 'pond.s1'), T),
+  both: where(doneT(T0(), 'meadow.s1', 'pond.s1'), T),
+  allButCave: where(doneT(T0(), 'meadow.s1', 'pond.s1', 'meadow.s2'), T),
+  goats: (() => { const S = T0(); Q.setFlags(S, T, { goats: 'help' }); return Object.assign(where(S, T), { flags: S.flags }); })(),
+  keys: { stage: Q.KEYS.stage(T, 'meadow', T.sites.meadow.stages[1]), step: Q.KEYS.step(T, 'meadow', T.sites.meadow.stages[1], 'more'),
+    first: Q.KEYS.step(T, 'meadow', T.sites.meadow.stages[0], 'hello'), meet: Q.KEYS.meet(T, 'meadow', T.sites.meadow.stages[1]) },
+};
+// every condition, for an agent with a few things to its name
+const H = Object.assign(T0(), { friends: ['bigfoot'], items: ['apple'], met: ['skunkape'], done: { 'c9-prologue': true, 'c9-pond-s1': true },
+  flags: { 'c9-goats': 'help', 'c9-brave': true, 'c1-other': true }, case: { crime: 'map', clues: [{ id: 'k1', from: 'scene' }, { id: 'k2', from: 'bigfoot' }] }, clues: ['k1'] });
+const when = c => Q.holds(c, H, T);
+out.holds = {
+  yes: ['', null, true, [], 'pond.s1', 'goats', 'goats=help', 'brave', 'friend:bigfoot', 'item:apple', 'met:skunkape', 'trait:paws', 'clue:scene', 'crime:map',
+    '!meadow.s1', '!goats=no', ['goats', 'brave'], { any: ['nope', 'brave'] }, { all: ['goats', 'brave'] }, { not: 'nope' }].map(when),
+  no: [false, 'meadow.s1', 'nope', 'goats=no', 'other', 'friend:nessie', 'item:pear', 'met:yeti', 'trait:fly', 'clue:bigfoot', 'crime:muffins', '!brave',
+    ['goats', 'nope'], { any: ['nope', 'nada'] }, { weird: 1 }, 'meadow.s9', 'odd:thing'].map(when),
+  text: [Q.pickText('Plain.', H, T), Q.pickText(['A.', 'B.'], H, T), Q.pickText([{ if: 'nope', say: 'No.' }, { if: 'brave', say: 'Brave!' }, { say: 'Else.' }], H, T),
+    Q.pickText([{ if: 'nope', say: 'No.' }, { say: 'Else.' }], H, T), Q.pickText({ if: 'nope', say: 'No.' }, H, T), Q.pickText(null, H, T)],
+};
+
 // ---- stars ----
 const paidToday = Object.assign(Q.newSave(), { paid: { 'c1-forest-read': '2026-12-07' } });
 out.stars = {
@@ -70,7 +137,7 @@ out.happen = B.HAPPEN;
 out.happening = (() => { const seen = []; for (let i = 0; i < 8; i++) seen.push(B.happening('block', seen, rng).id); return seen; })();
 
 // ---- every line the professor says, with its blanks filled ----
-const facts = { name: 'Agent Pip Wobbleton', friend: 'Bigfoot', n: 12, hat: "Detective's cap", player: 'Kid 1' };
+const facts = { name: 'Agent Pip Wobbleton', friend: 'Bigfoot', n: 12, hat: "Detective's cap", player: 'Kid 1', places: 'The Misty Lake and The Night Fair' };
 const fillIn = text => String(text).replace(/\{(\w+)\}/g, (m, k) => (k in facts ? String(facts[k]) : m));
 out.lines = [];
 const said = (where, text) => { if (typeof text === 'string') out.lines.push([where, fillIn(text)]); };

@@ -43,6 +43,10 @@ const QuestBook = (function () {
     mapFirst: "This is the Society's map. Tap the forest to set off.",
     mapNext: { forest: "Tap the forest to set off.", lake: "The lake is next. Tap it!", fair: "On to the fair. Tap it!", treehouse: "Back to the clubhouse! Everybody is waiting." },
     mapDone: "Every place on the map, visited. What an explorer!",
+    mapChoose: "Where to next, Agent? {places} are waiting for you. You choose!",
+    arrive: "Here we are, Agent. Eyes and ears open!",
+    stageDone: "Well done, Agent! Back to the map.",
+    visitQuiet: "All is calm here now, thanks to you.",
     locked: "Not yet, Agent. One adventure at a time.",
     visit: "{friend} waves at you. You are old friends now.",
     roll: ["Roll the dice of destiny! Tap it!", "Every explorer needs a little luck. Tap the dice!", "Feeling lucky? Tap the dice!"],
@@ -467,7 +471,7 @@ const QuestBook = (function () {
     return Math.round(xpFor(n) + along * (xpFor(n + 1) - xpFor(n)));
   }
   // what is worth experience
-  const XP = { first: 20, helped: 10, meet: 25, favourite: 10, clue: 5, solved: 50, solvedLater: 25 };
+  const XP = { first: 20, helped: 10, meet: 25, stage: 15, choice: 5, encounter: 15, favourite: 10, clue: 5, solved: 50, solvedLater: 25 };
 
   // ---- meeting a friend: what an agent can do, and how each friend takes it (kindness always works) ----
   const DEEDS = {
@@ -484,6 +488,8 @@ const QuestBook = (function () {
   // which), each a little higher or lower. The storyteller (a she) tells what happens. ----
   /** Friends who are a group, and are spoken of as one ('the Greys have joined'). */
   const PLURAL = ['littlemen', 'martians', 'greys', 'nordics', 'melonheads', 'nightcrawlers'];
+  // what the two who are not in the cast can do (the cast's own are in cryptidfriends.js)
+  const TRAITS = { raccoon: ['paws', 'tiny', 'hide'], robodad: ['fix', 'strong', 'glow', 'zap'] };
   const VOICES = {
     storyteller: { who: 'she', pitch: 1.0, rate: 0.95 },
     nessie: { who: 'she', pitch: 1.12, rate: 0.97 },
@@ -501,7 +507,34 @@ const QuestBook = (function () {
   /** A chapter adds itself: its number is its place (a chapter added again under the same number replaces it). */
   function addChapter(ch) {
     if (!ch || typeof ch !== 'object' || !ch.id || !(Number(ch.n) >= 1)) throw new Error('A chapter needs an id and a number.');
-    CHAPTERS[Number(ch.n)] = ch;
+    CHAPTERS[Number(ch.n)] = whole(ch);
+    return ch;
+  }
+  /** A chapter as the expedition plays it. Its places are `sites`, each with `stages` played one after another
+   *  (see docs/QUEST.md, "Writing a chapter"). A chapter written the first way (`order` and `quests`: one stop
+   *  after another, each with its steps and its friend to meet) becomes one stage at each stop, each opening once
+   *  the stop before it is done, as it always did. */
+  function whole(ch) {
+    ch.home = ch.home || 'treehouse';
+    if (!ch.sites) {
+      ch.sites = {};
+      (ch.order || []).forEach((stop, i) => {
+        const q = (ch.quests || {})[stop] || {};
+        ch.sites[stop] = { stages: [Object.assign({ id: 's1', needs: i ? [`${ch.order[i - 1]}.s1`] : [] }, q)] };
+      });
+    }
+    ch.order = Array.isArray(ch.order) && ch.order.length ? ch.order.filter(id => ch.sites[id]) : Object.keys(ch.sites);
+    Object.keys(ch.sites).forEach(id => {
+      const site = ch.sites[id];
+      site.id = id;
+      site.stages = Array.isArray(site.stages) ? site.stages : [];
+      site.stages.forEach((st, i) => {
+        st.id = st.id || 's' + (i + 1);
+        st.steps = Array.isArray(st.steps) ? st.steps : [];
+        if (st.needs === undefined) st.needs = [];               // (a site's stages come one after another anyway)
+      });
+    });
+    ch.crimes = Array.isArray(ch.crimes) && ch.crimes.length ? ch.crimes.slice() : [ch.crime || 'muffins'];
     return ch;
   }
   /** The last chapter there is. */
@@ -510,7 +543,9 @@ const QuestBook = (function () {
   /** The challenges of a chapter, in order: each with its stop and its key in the save ('c1-forest-read'). */
   function challengesOf(ch) {
     const out = [];
-    ch.order.forEach(stop => (ch.quests[stop].steps || []).forEach(step => out.push(Object.assign({ stop, key: `${ch.id}-${stop}-${step.id}` }, step))));
+    (ch.order || []).forEach(stop => (((ch.sites || {})[stop] || {}).stages || []).forEach(st => (st.steps || []).forEach(step => {
+      if (step.mini) out.push(Object.assign({ stop, stage: st.id, key: st.id === 's1' ? `${ch.id}-${stop}-${step.id}` : `${ch.id}-${stop}-${st.id}-${step.id}` }, step));
+    })));
     out.push({ stop: ch.home, key: `${ch.id}-finale-whistle`, id: 'whistle', mini: 'tune', subject: 'world', data: { tune: ch.tune || 'whistle' } });
     out.push({ stop: ch.home, key: `${ch.id}-finale-accuse`, id: 'accuse', mini: 'whodunit', subject: 'letters' });
     return out;
@@ -519,7 +554,7 @@ const QuestBook = (function () {
   return {
     PLURAL, SAYS, HATS, STARTER_HATS, LEVEL_HATS, drawHat, ITEMS, STARTER_ITEMS, NAMES, nameIdeas, levelAt, xpFor, xpFromFirst, XP, DEEDS, VOICES,
     RACCOON, LOSE, RIDDLES, riddleFor, SIDE, USED, ducklings, BANDS, BAND_HEAD, bandFor, HAPPEN, happening, LOST_WHERE, LOST_NONE,
-    CHAPTERS, addChapter, get LAST() { return lastChapter(); }, challengesOf,
+    CHAPTERS, addChapter, shape: whole, get LAST() { return lastChapter(); }, challengesOf, TRAITS,
   };
 })();
 if (typeof window !== 'undefined') window.QuestBook = QuestBook;

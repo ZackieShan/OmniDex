@@ -83,13 +83,121 @@ const Quest = (function () {
     return s;
   }
 
-  /** Where an agent is in a chapter: the next stop whose friend is not yet won over, then the clubhouse
-   *  (the finale), then nothing (the case is closed). */
+  // ---- a chapter's sites, their stages, and what opens them ---------------------------------------
+  // A site has stages, played one after another; a stage opens when its `needs` hold. In the save: a stage
+  // done 'c1-forest-s1'; its steps 'c1-forest-read' (stage s1, as the first chapters always kept them) or
+  // 'c1-forest-s2-gate'; its meeting 'c1-forest-meet' (s1) or 'c1-forest-s2-meet'; a flag 'c1-goats'.
+  const KEYS = {
+    stage: (ch, site, st) => `${ch.id}-${site}-${st.id}`,
+    step: (ch, site, st, id) => (st.id === 's1' ? `${ch.id}-${site}-${id}` : `${ch.id}-${site}-${st.id}-${id}`),
+    meet: (ch, site, st) => (st.id === 's1' ? `${ch.id}-${site}-meet` : `${ch.id}-${site}-${st.id}-meet`),
+    flag: (ch, name) => `${ch.id}-${name}`,
+  };
+  const stagesOf = (ch, site) => (ch && ch.sites && ch.sites[site] ? ch.sites[site].stages : []);
+  /** A stage is done (a stage that ends with a meeting is done once its friend has joined: the first saves kept only that). */
+  function stageDone(S, ch, site, st) {
+    return !!(S.done[KEYS.stage(ch, site, st)] || (st.meet && S.done[KEYS.meet(ch, site, st)]));
+  }
+  /** What a friend can do (fly, swim, paws...): its own list in the cast, or the book's (the raccoon, RoboDad). */
+  function traitsOf(id) {
+    const B = Book();
+    if (B && B.TRAITS && Array.isArray(B.TRAITS[id])) return B.TRAITS[id].slice();
+    const F = Friends(), f = F && F.byId ? F.byId(id) : null;
+    return f && Array.isArray(f.traits) ? f.traits.slice() : [];
+  }
+  /** Who is with the agent: every friend won over, and the raccoon and RoboDad where the chapter has them. */
+  function partyOf(S, ch) {
+    const extra = (ch && Array.isArray(ch.party) ? ch.party : []).filter(id => id === 'raccoon' || id === 'robodad');
+    return S.friends.concat(extra.filter(id => !S.friends.includes(id)));
+  }
+  /** The friends with the agent who can do it (a trait), best first: the chapter's own friends, then old ones. */
+  function partyWith(S, ch, trait) {
+    const own = new Set(Object.values((ch && ch.stops) || {}).map(x => x.friend).filter(Boolean));
+    return partyOf(S, ch).filter(id => traitsOf(id).includes(trait)).sort((a, b) => (own.has(b) ? 1 : 0) - (own.has(a) ? 1 : 0));
+  }
+  /** Does a condition hold, for this agent in this chapter? '' or nothing: yes. 'forest.s2': that stage is done.
+   *  'goats': that flag is set; 'goats=help': set to that. 'friend:bigfoot', 'item:apple', 'met:skunkape',
+   *  'trait:fly' (a friend along can), 'clue:nessie' (that witness's clue is in the notebook), 'crime:map'
+   *  (the case is that one). '!x': not x. A list: all of them. { any: [...] }, { all: [...] }, { not: x }. */
+  function holds(cond, S, ch) {
+    if (cond == null || cond === '' || cond === true) return true;
+    if (cond === false) return false;
+    if (Array.isArray(cond)) return cond.every(c => holds(c, S, ch));
+    if (typeof cond === 'object') {
+      if (Array.isArray(cond.any)) return cond.any.some(c => holds(c, S, ch));
+      if (Array.isArray(cond.all)) return cond.all.every(c => holds(c, S, ch));
+      if (cond.not !== undefined) return !holds(cond.not, S, ch);
+      return false;
+    }
+    const c = String(cond).trim();
+    if (!c) return true;
+    if (c.charAt(0) === '!') return !holds(c.slice(1), S, ch);
+    const colon = c.indexOf(':');
+    if (colon > 0) {
+      const kind = c.slice(0, colon), what = c.slice(colon + 1);
+      if (kind === 'friend') return S.friends.includes(what);
+      if (kind === 'item') return S.items.includes(what);
+      if (kind === 'met') return S.met.includes(what);
+      if (kind === 'trait') return partyWith(S, ch, what).length > 0;
+      if (kind === 'clue') return !!(S.case && Array.isArray(S.case.clues) && S.case.clues.some(k => k.from === what && S.clues.includes(k.id)));
+      if (kind === 'crime') return !!(S.case && S.case.crime === what);
+      return false;
+    }
+    const dot = c.indexOf('.');
+    if (dot > 0) {
+      const site = c.slice(0, dot), id = c.slice(dot + 1);
+      const st = stagesOf(ch, site).find(x => x.id === id);
+      return !!st && stageDone(S, ch, site, st);
+    }
+    const eq = c.indexOf('=');
+    if (eq > 0) return S.flags[KEYS.flag(ch, c.slice(0, eq))] === c.slice(eq + 1);
+    return !!S.flags[KEYS.flag(ch, c)];
+  }
+  /** A line as written: a string (in the Vary grammar), a list of strings (any one of them), or a list of
+   *  { if, say } (the first whose condition holds; one without `if` is the default). '' for none. */
+  function pickText(value, S, ch) {
+    if (value == null) return '';
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) {
+      if (value.every(v => typeof v === 'string')) return value.length > 1 ? `{${value.join('|')}}` : (value[0] || '');
+      for (const v of value) {
+        if (typeof v === 'string') return v;
+        if (v && typeof v === 'object' && holds(v.if, S, ch)) return pickText(v.say !== undefined ? v.say : v.text, S, ch);
+      }
+      return '';
+    }
+    if (typeof value === 'object') return holds(value.if, S, ch) ? pickText(value.say !== undefined ? value.say : value.text, S, ch) : '';
+    return '';
+  }
+  /** A site, as the map shows it: 'open' (its next stage can be played), 'locked', or 'done'; its next stage;
+   *  how many of its stages are done, of how many. */
+  function siteState(S, ch, site) {
+    const stages = stagesOf(ch, site);
+    const done = stages.filter(st => stageDone(S, ch, site, st)).length;
+    const next = stages.find(st => !stageDone(S, ch, site, st)) || null;
+    return { state: !next ? 'done' : (holds(next.needs, S, ch) ? 'open' : 'locked'), stage: next, done, of: stages.length };
+  }
+  /** Everybody can meet at the clubhouse for the finale: what the chapter says it needs, or every stage that is
+   *  not optional, done. */
+  function finaleReady(S, ch) {
+    if (ch.finaleNeeds !== undefined) return holds(ch.finaleNeeds, S, ch);
+    return Object.keys(ch.sites || {}).every(site => stagesOf(ch, site).every(st => st.optional || stageDone(S, ch, site, st)));
+  }
+  /** Where an agent can go next in a chapter: the first open site (in the map's order), the clubhouse once the
+   *  finale is ready, nothing once the case is closed. */
   function nextStop(S, ch) {
-    if (!S.hero) return null;
-    if (S.part === 'done') return null;
-    for (const stop of ch.order) if (!S.done[`${ch.id}-${stop}-meet`]) return stop;
-    return ch.home;
+    if (!S.hero || S.part === 'done') return null;
+    for (const site of ch.order || []) if (siteState(S, ch, site).state === 'open') return site;
+    return finaleReady(S, ch) ? ch.home : null;
+  }
+  /** Names in a sentence: 'the forest', 'the forest and the lake', 'the forest, the lake and the fair'. */
+  const listOf = names => (names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
+  /** Flags a step sets: 'name' (true), ['a', 'b'], or { name: value } (true, or an id). */
+  function setFlags(S, ch, sets) {
+    if (!sets) return;
+    if (typeof sets === 'string') { S.flags[KEYS.flag(ch, sets)] = true; return; }
+    if (Array.isArray(sets)) { sets.forEach(name => setFlags(S, ch, name)); return; }
+    if (typeof sets === 'object') Object.keys(sets).forEach(name => { const v = sets[name]; if (v === false || v == null) delete S.flags[KEYS.flag(ch, name)]; else S.flags[KEYS.flag(ch, name)] = v === true ? true : String(v); });
   }
   /** Stars for a challenge (once a day each, as Circuit Builder pays its missions): 2 for one done well, 1 for one done with help. */
   function starsFor(S, key, result, day) {
@@ -476,10 +584,11 @@ const Quest = (function () {
           prologue: [fill(P.first, facts), P.again].concat(P.brief, [P.look, P.off]),
           finale: Object.values(Fz).map(t => fill(t, facts)).concat([ch.robodad.prof]),
         };
-        ch.order.forEach(stop => {
-          const q = ch.quests[stop], M = q.meet;
-          parts[stop] = [q.arrive, q.arriveLater].concat(q.steps.flatMap(st => [st.before, st.after]), [M.peek, M.peek + ' ' + B.SAYS.deed, M.again, M.tell, M.bye, favLine(ch.stops[stop].friend)]);
-        });
+        ch.order.forEach(site => stagesOf(ch, site).forEach(st => {
+          const M = st.meet, friend = st.friend || (ch.stops[site] || {}).friend;
+          const own = [st.arrive, st.arriveLater, st.bye].concat(st.steps.flatMap(x => [x.before, x.after, x.say, x.narrate])).map(t => pickText(t, S, ch));
+          parts[site] = (parts[site] || []).concat(own, M ? [M.peek, M.peek + ' ' + B.SAYS.deed, M.again, M.tell, M.bye].concat(friend ? [favLine(friend)] : []) : []);
+        }));
         const from = Math.max(0, ['prologue'].concat(ch.order, ['finale']).indexOf(S.part));
         ['prologue'].concat(ch.order, ['finale']).slice(from).concat(['prologue'].concat(ch.order).slice(0, from)).forEach(k => said.push(...(parts[k] || [])));
         ['map', 'roll', 'clue', 'hatOn'].forEach(k => said.push(...B.SAYS[k]));
@@ -1047,7 +1156,7 @@ const Quest = (function () {
           if (!live(mine)) return;
         }
         S.done[`${ch.id}-prologue`] = true;
-        S.part = ch.order[0];
+        S.part = 'map';
         keep();
         ctx.stage.querySelector('.qx-foot').innerHTML = onward('🗺️ To the map ›');
         talk(P.off);
@@ -1058,15 +1167,24 @@ const Quest = (function () {
       // ---- the map ----
       async function map(first) {
         const mine = clear();
-        const next = nextStop(S, ch);
         const at = ch.stops[S.here] ? S.here : ch.home;
-        const stops = Object.keys(ch.stops);
+        const stops = Object.keys(ch.stops).filter(id => id === ch.home || (ch.sites && ch.sites[id]));
+        const ready = S.part !== 'done' && finaleReady(S, ch);
+        const info = id => (id === ch.home ? null : siteState(S, ch, id));
         const state = id => {
-          if (id === ch.home) return next === ch.home ? 'next' : 'home';
-          if (S.done[`${ch.id}-${id}-meet`]) return 'done';
-          return id === next ? 'next' : 'locked';
+          if (id === ch.home) return ready ? 'next' : 'home';
+          const st = info(id).state;
+          return st === 'open' ? 'next' : st;
         };
-        const said = first ? mapFirst() : (next ? (mapNext()[next] || line('map')) : B.SAYS.mapDone);
+        const opens = (ch.order || []).filter(id => state(id) === 'next');
+        const said = first ? mapFirst() : (opens.length === 1 ? (mapNext()[opens[0]] || line('map'))
+          : (opens.length > 1 ? fill(line('mapChoose'), { places: listOf(opens.map(id => ch.stops[id].name)) })
+            : (ready ? (mapNext()[ch.home] || line('map')) : B.SAYS.mapDone)));
+        const pips = id => {                              // how far along a site of several stages is
+          const n = info(id);
+          if (!n || n.of < 2) return '';
+          return n.of && Array.from({ length: n.of }, (_, k) => `<circle class="qx-pip ${k < n.done ? 'on' : ''}" cx="${(k - (n.of - 1) / 2) * 15}" cy="44" r="5.5"/>`).join('');
+        };
         const up = nextCh();
         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-map-page">
             ${headHtml(false)}
@@ -1075,7 +1193,7 @@ const Quest = (function () {
               ${stops.map(id => { const s = ch.stops[id], st = state(id); return `<g class="qx-stop ${st}" data-stop="${id}" transform="translate(${s.x} ${s.y})" role="button" aria-label="${esc(s.name)}">
                   ${st === 'next' ? '<circle class="qx-ring" r="44"/>' : ''}<circle r="36" class="qx-dot"/><text y="13" text-anchor="middle" font-size="36">${st === 'locked' ? '🔒' : s.icon}</text>
                   ${st === 'done' ? '<circle cx="27" cy="-27" r="13" fill="#2f9e44" stroke="#fff" stroke-width="3"/><text x="27" y="-21" text-anchor="middle" font-size="16" font-weight="900" fill="#fff">✓</text>' : ''}
-                  <text class="qx-stop-name" y="62" text-anchor="middle">${esc(s.name)}</text></g>`; }).join('')}
+                  ${pips(id)}<text class="qx-stop-name" y="${info(id) && info(id).of > 1 ? 70 : 62}" text-anchor="middle">${esc(s.name)}</text></g>`; }).join('')}
               <image class="qx-token" width="96" height="96" x="${ch.stops[at].x - 48}" y="${ch.stops[at].y - 112}"/>
             </svg></div>
             ${talkHtml(said, true)}
@@ -1103,7 +1221,7 @@ const Quest = (function () {
           if (!live(mine) || busy) return;
           const id = g.dataset.stop, st = state(id);
           ctx.pop();
-          if (st === 'locked') { talk(B.SAYS.locked); return; }
+          if (st === 'locked') { const why = info(id) && info(id).stage ? pickText(info(id).stage.locked, S, ch) : ''; talk(why || B.SAYS.locked); return; }
           if (st === 'home' && id === at) { talk(line('map')); return; }
           busy = true;
           if (fast && has('star') && id !== at) await jump(token, at, id, mine);
@@ -1209,7 +1327,7 @@ const Quest = (function () {
       /** The dice of destiny: a roll (plus one for each friend along) picks what happens on the road. A lucky clover
        *  may roll again, before anything happens. */
       async function luck(mine) {
-        const friendsWith = ch.order.filter(x => S.done[`${ch.id}-${x}-meet`]).length;
+        const friendsWith = (ch.order || []).reduce((n, site) => n + stagesOf(ch, site).filter(st => st.meet && S.done[KEYS.meet(ch, site, st)]).length, 0);
         const box = overlay(`<div class="qx-card qx-dice">
             <div class="qx-dice-title">🎲 The dice of destiny</div>
             <button type="button" class="qx-die" data-go="roll" aria-label="Roll the dice">${dieFace(20)}</button>
@@ -1435,54 +1553,117 @@ const Quest = (function () {
         box.remove();
       }
 
-      // ---- an adventure at one of the stops ----
-      async function adventure(stop) {
-        const q = ch.quests[stop], where = ch.stops[stop];
-        S.part = stop; keep();
-        const open = q.steps.find(s => !S.done[`${ch.id}-${stop}-${s.id}`]);
-        const elsewhere = q.arriveScene && open && open.scene ? q.arriveScene : null;
-        const arrive = elsewhere || !q.arriveLater ? q.arrive : q.arriveLater;
-        let mine = scenePage({ stop, place: true, text: arrive, scene: Object.assign({ friend: where.friend, look: 'silhouette', peek: 0 }, elsewhere || {}) });
-        aheadSaid([arrive].concat(q.steps.flatMap(s => [s.before, s.after]), [q.meet.peek]));
+      // ---- a stage at one of the sites: a little story of its own ----
+      /** The text of a line in this chapter, as it stands for this agent now. */
+      const text = value => pickText(value, S, ch);
+      async function adventure(siteId) {
+        const info = siteState(S, ch, siteId);
+        if (info.state !== 'open' || !info.stage) return map();
+        const st = info.stage, where = ch.stops[siteId] || ch.stops[ch.home];
+        const friend = st.friend !== undefined ? st.friend : (where.friend || '');
+        S.part = siteId; keep();
+        const keyOf = step => KEYS.step(ch, siteId, st, step.id);
+        const open = st.steps.find(x => !S.done[keyOf(x)]);
+        const begun = st.steps.some(x => S.done[keyOf(x)]);
+        const elsewhere = st.arriveScene && open && open.scene ? st.arriveScene : null;
+        const arrive = text(elsewhere || !begun || !st.arriveLater ? st.arrive : st.arriveLater) || line('arrive');
+        const look = { friend, look: 'silhouette', peek: 0 };
+        let mine = scenePage({ stop: siteId, place: true, text: arrive, scene: Object.assign({}, look, elsewhere || {}) });
+        aheadSaid([arrive].concat(st.steps.flatMap(x => [text(x.before), text(x.after), text(x.say), text(x.narrate)]), st.meet ? [text(st.meet.peek)] : []));
         await talk(arrive);
         if (!live(mine)) return;
-        const nextScene = step => { const nx = q.steps.slice(q.steps.indexOf(step) + 1).find(x => !S.done[`${ch.id}-${stop}-${x.id}`]); return nx && nx.scene ? nx.scene : {}; };
-        for (const step of q.steps) {
-          const key = `${ch.id}-${stop}-${step.id}`;
+        const nextScene = step => { const nx = st.steps.slice(st.steps.indexOf(step) + 1).find(x => !S.done[keyOf(x)]); return nx && nx.scene ? nx.scene : {}; };
+        for (const step of st.steps) {
+          const key = keyOf(step);
           if (S.done[key]) continue;
-          if (!ctx.stage.querySelector('.qx-scene-page')) mine = scenePage({ stop, place: true, text: step.before, scene: Object.assign({ friend: where.friend, look: 'silhouette', peek: 0 }, step.scene || {}) });
-          ctx.stage.querySelector('.qx-foot').innerHTML = onward("Let's go! ›") + (has('ticket') ? '<button type="button" class="qg-again" data-go="skip">🎟️ Skip it with your ticket</button>' : '');
-          talk(step.before);
-          const how = await tapped(ctx.stage, mine);
-          if (!live(mine)) return;
-          if (how === 'skip' && has('ticket')) {                       // the fast track: no stars, a little experience
-            useUp('ticket');
-            S.done[key] = true;
-            gain(B.XP.helped);
-            keep();
-            mine = scenePage({ stop, place: true, text: B.USED.ticket, scene: Object.assign({ friend: where.friend, look: 'silhouette', peek: 0, heroMove: 'hop' }, nextScene(step)) });
-            ctx.sound(true);
-            await narrate(B.USED.ticket);
-            if (!live(mine)) return;
-            continue;
-          }
-          const result = await challenge(step, stop);
-          if (!result || !result.done) return;
-          S.done[key] = true;
-          gain(result.first ? B.XP.first : B.XP.helped);
-          pay(key, result);
-          keep();
-          mine = scenePage({ stop, place: true, text: step.after, scene: Object.assign({ friend: where.friend, look: 'silhouette', peek: 0, heroMove: 'hop' }, nextScene(step)) });
-          if ((Number(result.score) || 0) < MISSED) { await raccoon(mine); if (!live(mine)) return; }   // too many misses: the raccoon, on the page that is up
-          ctx.stage.querySelector('.qx-foot').innerHTML = onward();
-          await talk(`${step.after}`);
-          if (!live(mine)) return;
-          await celebrate(mine);
-          if (!live(mine)) return;
-          await tapped(ctx.stage, mine);
-          if (!live(mine)) return;
+          if (step.if !== undefined && !holds(step.if, S, ch)) { S.done[key] = true; keep(); continue; }      // (a step on another path)
+          mine = await playStep(step, key, siteId, look, mine, nextScene);
+          if (!mine) return;
         }
-        await meet(stop);
+        if (st.meet) return meet(siteId, st);
+        return stageEnd(siteId, st, mine);
+      }
+      /** One step of a stage. Resolves with the page it ends on, or null once the player has gone. */
+      async function playStep(step, key, siteId, look, mine, nextScene) {
+        const done = () => { S.done[key] = true; setFlags(S, ch, step.sets); keep(); };
+        if (step.mini) return challengeStep(step, key, siteId, look, mine, nextScene);
+        if (step.clue) {                                  // a clue of the case, from where the chapter says
+          await showClue(clueFrom(step.clue), mine);
+          if (!live(mine)) return null;
+          done();
+          return mine;
+        }
+        const said = text(step.say) || text(step.narrate);
+        if (said || step.give || step.sets) {             // a line, a thing given, or a flag set
+          mine = scenePage({ stop: siteId, place: true, text: said, scene: Object.assign({}, look, step.scene || {}) });
+          if (step.give && B.ITEMS[step.give]) give(step.give);
+          if (said) {
+            ctx.stage.querySelector('.qx-foot').innerHTML = onward();
+            if (step.narrate && !step.say) await narrate(said); else await talk(said);
+            if (!live(mine)) return null;
+            done();
+            await tapped(ctx.stage, mine);
+            return live(mine) ? mine : null;
+          }
+          done();
+          return mine;
+        }
+        const kind = step.choice ? 'choice' : (step.encounter ? 'encounter' : '');
+        if (kind === 'choice' && typeof choose === 'function') return choose(step, key, siteId, look, mine);
+        if (kind === 'encounter' && typeof encounter === 'function') return encounter(step, key, siteId, look, mine);
+        done();                                           // a step this expedition does not know: never a dead end
+        return mine;
+      }
+      /** A challenge step: its words before, the challenge, its words after. */
+      async function challengeStep(step, key, siteId, look, mine, nextScene) {
+        if (!ctx.stage.querySelector('.qx-scene-page')) mine = scenePage({ stop: siteId, place: true, text: text(step.before), scene: Object.assign({}, look, step.scene || {}) });
+        ctx.stage.querySelector('.qx-foot').innerHTML = onward("Let's go! ›") + (has('ticket') ? '<button type="button" class="qg-again" data-go="skip">🎟️ Skip it with your ticket</button>' : '');
+        talk(text(step.before));
+        const how = await tapped(ctx.stage, mine);
+        if (!live(mine)) return null;
+        if (how === 'skip' && has('ticket')) {                       // the fast track: no stars, a little experience
+          useUp('ticket');
+          S.done[key] = true;
+          setFlags(S, ch, step.sets);
+          gain(B.XP.helped);
+          keep();
+          mine = scenePage({ stop: siteId, place: true, text: B.USED.ticket, scene: Object.assign({}, look, { heroMove: 'hop' }, nextScene(step)) });
+          ctx.sound(true);
+          await narrate(B.USED.ticket);
+          return live(mine) ? mine : null;
+        }
+        const result = await challenge(step, siteId);
+        if (!result || !result.done) return null;
+        S.done[key] = true;
+        setFlags(S, ch, step.sets);
+        gain(result.first ? B.XP.first : B.XP.helped);
+        pay(key, result);
+        keep();
+        const after = text(step.after);
+        mine = scenePage({ stop: siteId, place: true, text: after, scene: Object.assign({}, look, { heroMove: 'hop' }, nextScene(step)) });
+        if ((Number(result.score) || 0) < MISSED) { await raccoon(mine); if (!live(mine)) return null; }   // too many misses: the raccoon, on the page that is up
+        ctx.stage.querySelector('.qx-foot').innerHTML = onward();
+        await talk(after);
+        if (!live(mine)) return null;
+        await celebrate(mine);
+        if (!live(mine)) return null;
+        await tapped(ctx.stage, mine);
+        return live(mine) ? mine : null;
+      }
+      /** A stage without a friend to meet is done: its last words, and back to the map. */
+      async function stageEnd(siteId, st, mine) {
+        S.done[KEYS.stage(ch, siteId, st)] = true;
+        S.part = 'map';
+        gain(B.XP.stage || B.XP.meet);
+        keep();
+        const bye = text(st.bye) || line('stageDone');
+        if (!ctx.stage.querySelector('.qx-scene-page')) mine = scenePage({ stop: siteId, place: true, text: bye, scene: { heroMove: 'hop' } });
+        await celebrate(mine);
+        if (!live(mine)) return;
+        ctx.stage.querySelector('.qx-foot').innerHTML = onward('🗺️ To the map ›');
+        talk(bye);
+        await tapped(ctx.stage, mine);
+        if (live(mine)) map();
       }
       /** A challenge: another game in miniature, in the box under the agent's head. */
       async function challenge(step, stop) {
@@ -1520,8 +1701,9 @@ const Quest = (function () {
       }
 
       // ---- meeting a friend ----
-      async function meet(stop) {
-        const q = ch.quests[stop], M = q.meet, where = ch.stops[stop], friend = where.friend;
+      async function meet(stop, st) {
+        const M = st.meet, where = ch.stops[stop] || ch.stops[ch.home];
+        const friend = st.friend || where.friend, token = st.token !== undefined ? st.token : (st.id === 's1' ? where.token : '');
         const F = Friends(), fname = friendName(friend, true), joined = joinsLine(friend);
         const mine = scenePage({ stop, place: true, text: M.peek, scene: { friend, look: 'silhouette', peek: 0.35 } });
         const deeds = shuffle(Object.keys(B.DEEDS)).filter(d => d !== M.favourite).slice(0, 3).concat([M.favourite]);
@@ -1580,12 +1762,13 @@ const Quest = (function () {
         if (!live(mine)) return;
         // the friend joins
         if (!S.friends.includes(friend)) S.friends.push(friend);
-        give(where.token);
-        S.done[`${ch.id}-${stop}-meet`] = true;
-        S.part = nextStop(S, ch) || ch.home;
+        give(token);
+        S.done[KEYS.meet(ch, stop, st)] = true;
+        S.done[KEYS.stage(ch, stop, st)] = true;
+        S.part = 'map';
         gain(B.XP.meet);
         keep();
-        const item = B.ITEMS[where.token];
+        const item = B.ITEMS[token];
         const box = overlay(`<div class="qx-card qx-joins"><canvas width="220" height="220" aria-hidden="true"></canvas>
             <div class="qx-joins-name">${esc(joined)}</div>
             ${item ? `<div class="qx-joins-gift"><span aria-hidden="true">${item.icon}</span>${esc(item.name)}</div>` : ''}
@@ -1598,15 +1781,16 @@ const Quest = (function () {
         await celebrate(mine);
         if (!live(mine)) return;
         ctx.stage.querySelector('.qx-foot').innerHTML = onward('🗺️ To the map ›');
-        talk(M.bye);
+        talk(text(st.bye) || M.bye);
         await tapped(ctx.stage, mine);
         if (live(mine)) map();
       }
-      /** A stop already done: its friend says hello again. */
+      /** A site whose stages are all done: it remembers what happened there (its own words, by what was chosen),
+       *  or its friend says hello again. */
       async function visit(stop) {
-        const where = ch.stops[stop];
-        const hi = fill(many(where.friend) ? B.SAYS.visitMany : B.SAYS.visit, { friend: friendName(where.friend, true) });
-        const mine = scenePage({ stop, place: true, text: hi, scene: { friend: where.friend, look: 'portrait', peek: 1, dance: true } });
+        const where = ch.stops[stop] || {}, site = (ch.sites || {})[stop] || {};
+        const hi = text(site.visit) || (where.friend ? fill(many(where.friend) ? B.SAYS.visitMany : B.SAYS.visit, { friend: friendName(where.friend, true) }) : line('visitQuiet'));
+        const mine = scenePage({ stop, place: true, text: hi, scene: where.friend ? { friend: where.friend, look: 'portrait', peek: 1, dance: true } : {} });
         ctx.stage.querySelector('.qx-foot').innerHTML = onward('🗺️ To the map ›');
         narrate(hi);
         await tapped(ctx.stage, mine);
@@ -1794,6 +1978,7 @@ const Quest = (function () {
     },
   });
 
-  return { newSave, fresh, nextStop, starsFor, heroArt, deckOf, routeOf, ROUTES, dayOf, castVoices };
+  return { newSave, fresh, nextStop, starsFor, heroArt, deckOf, routeOf, ROUTES, dayOf, castVoices,
+    KEYS, stageDone, holds, pickText, siteState, finaleReady, setFlags, traitsOf, partyOf, partyWith };
 })();
 if (typeof window !== 'undefined') window.Quest = Quest;

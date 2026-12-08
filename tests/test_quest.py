@@ -495,3 +495,45 @@ def test_chapter_two_s_road_has_desert_and_space_happenings_of_its_own(book):
     picks = set(book["chapterPicks"])
     assert {"camel", "crater", "bison", "hippo"} <= picks                                          # mixed in with the usual ones
 
+
+def test_the_first_chapters_are_one_stage_at_each_stop_opening_one_after_another(book):
+    c1, c2 = book["legacy"]["shape"]
+    assert c1["order"] == ["forest", "lake", "fair"] and c2["order"] == ["desert", "mountain", "moon"]
+    assert c1["sites"]["forest"] == [{"id": "s1", "needs": [], "steps": ["read", "bridge"], "meet": True}]
+    assert c1["sites"]["lake"][0]["needs"] == ["forest.s1"] and c1["sites"]["fair"][0]["needs"] == ["lake.s1"]
+    assert c2["sites"]["moon"][0]["steps"] == ["countdown", "rocket", "planets"] and c2["sites"]["moon"][0]["needs"] == ["mountain.s1"]
+    assert c1["crimes"] == ["muffins"] and c2["crimes"] == ["battery"]
+
+
+def test_every_save_of_the_first_chapters_finds_its_place(book):
+    c1 = book["legacy"]["c1"]
+    assert c1["start"] == {"forest": "open", "lake": "locked", "fair": "locked", "finale": False, "next": "forest", "stage": {"forest": "s1", "lake": "s1", "fair": "s1"}}
+    assert c1["forestHalf"]["forest"] == "open" and c1["forestHalf"]["next"] == "forest"
+    assert (c1["forestMet"]["forest"], c1["forestMet"]["lake"], c1["forestMet"]["fair"], c1["forestMet"]["next"]) == ("done", "open", "locked", "lake")
+    assert c1["lakeHalf"]["lake"] == "open" and book["legacy"]["resume"] == "rescue"      # the step after the one done
+    assert c1["allMet"]["finale"] is True and c1["allMet"]["next"] == "treehouse" and c1["finale"]["next"] == "treehouse"
+    assert c1["closed"]["next"] is None
+    assert (c1["newKeys"]["forest"], c1["newKeys"]["lake"], c1["newKeys"]["fair"]) == ("done", "done", "open")   # kept the new way too
+    c2 = book["legacy"]["c2"]
+    assert (c2["start"]["desert"], c2["start"]["mountain"], c2["start"]["moon"]) == ("open", "locked", "locked")
+    assert c2["mountain"]["mountain"] == "open" and c2["moonHalf"]["moon"] == "open" and c2["allMet"]["next"] == "treehouse"
+
+
+def test_a_chapter_of_the_new_kind_opens_several_sites_and_waits_where_it_says(book):
+    p = book["practice"]
+    assert p["shape"] == {"order": ["meadow", "pond", "cave"], "ids": {"meadow": ["s1", "s2"], "pond": ["s1"], "cave": ["s1"]}, "crimes": ["muffins"]}
+    assert (p["fresh"]["meadow"], p["fresh"]["pond"], p["fresh"]["cave"], p["fresh"]["finale"]) == ("open", "open", "locked", False)
+    assert (p["meadowFirst"]["meadow"], p["meadowFirst"]["pond"], p["meadowFirst"]["next"]) == ("locked", "open", "pond")   # its second stage waits for the pond
+    assert (p["pondFirst"]["meadow"], p["pondFirst"]["pond"]) == ("open", "done")
+    assert p["both"]["meadow"] == "open" and p["both"]["stage"]["meadow"] == "s2"
+    assert p["allButCave"]["finale"] is True and p["allButCave"]["cave"] == "locked" and p["allButCave"]["next"] == "treehouse"   # an optional stage
+    assert p["goats"]["cave"] == "open" and p["goats"]["flags"] == {"c9-goats": "help"}
+    assert p["keys"] == {"stage": "c9-meadow-s2", "step": "c9-meadow-s2-more", "first": "c9-meadow-hello", "meet": "c9-meadow-s2-meet"}
+
+
+def test_every_kind_of_condition_holds_when_it_should(book):
+    h = book["holds"]
+    assert all(h["yes"]), h["yes"]
+    assert not any(h["no"]), h["no"]
+    assert h["text"][0] == "Plain." and h["text"][1] == "{A.|B.}" and h["text"][2:] == ["Brave!", "Else.", "", ""]
+
