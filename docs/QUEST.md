@@ -115,6 +115,8 @@ not, so hers is any voice but his British one, and a grown-up can choose hers by
 | `static/js/questrescue.js` | challenge: Draw to the Rescue (a drawing judged as Doodle Bug's are) |
 | `static/js/whodunit.js` | the case (made in code, exactly one culprit) and its clue board |
 | `static/js/questlessons.js` | challenges: signposts to read, things to count, science |
+| `static/js/questrocket.js` | challenge: a rocket to build and fly to the Moon (Chapter 2), teaching the physics |
+| `static/js/questcountdown.js` | challenge: Mission Control's launch countdown, three quick questions against the clock |
 | `static/css/quest*.css` | their looks |
 | `quest.py` | an agent looked at before it is kept; what a child said, understood |
 
@@ -154,6 +156,25 @@ on an error is waved on by the professor ("this one is still being built"), neve
   problem's list, the code deciding whether it helps); without it, or when it is slow, the child taps a
   picture of what they drew. Older players get rules (no boats; no swimming either). After a few misses
   a hint, then the professor lends his own boat or rod. The problems are a table, ready for more.
+
+- **Rocket** (Chapter 2's launch pad): parts with a weight and a job (nose cone, tanks, engines, fins) and
+  the crew's supplies (air, water, food for a three-day trip, each adding weight). Each idea is taught once,
+  at its part or moment, with a picture and a sentence for the level: action and reaction, fuel and the
+  oxygen rockets carry, push against weight, keeping on going in space (inertia), height turning into
+  speed, the heat shield, drag and fins. A flight report after every flight names the idea that made it
+  work or that was missing. The youngest pick big parts and nearly anything sensible flies; older players
+  build to a coin budget with gauges; from level 11 the numbers too, and the landing is theirs (a burn
+  held at the right moment). "Show me" after a few goes.
+- **Countdown** (before the rocket): three quick questions against a countdown, maths for pre-readers
+  (counting from pictures) and maths or spelling for readers, each at that subject's own level (sums, times
+  tables, fuel stories; first letters, right spellings, words built from tiles). The clock is kind: at zero
+  it holds and waits, and a late answer only scores less.
+- **Draw to the Rescue, the ledge** (the crash site): one of the Little Green Men is stuck on a tall rock;
+  what the child draws (a ladder, a slide, a trampoline, a helicopter, a parachute...) gets him down.
+- **The Greys' beacon and the alien song**: Circuit Builder's tasks under a glowing mountain, and a
+  Copy Cat phrase of the game's own that calls the mothership.
+- **Lessons**: science of the stars, the planets and the solar system, and rocketry, by level; signposts in
+  the desert and on the Moon.
 
 ### What is kept, and where
 
