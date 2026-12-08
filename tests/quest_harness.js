@@ -13,6 +13,8 @@ globalThis.QuizDex = { register: game => { registered = game; }, level: () => 8 
 globalThis.Cryptid = { fitDrawing: d => d };               // (the game fits a drawing as Cryptid Corner does; here it is taken as it is)
 const load = file => vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'static', 'js', file), 'utf8'), { filename: file });
 load('questbook.js');
+load('questch1.js');
+load('questch2.js');
 load('quest.js');
 const B = globalThis.QuestBook, Q = globalThis.Quest;
 const out = { errors: [] };
