@@ -74,6 +74,7 @@ function lookSpelling(q, L) {
   }
 }
 
+out.spellCaptions = 0;
 for (let L = 3; L <= 14; L++) {
   for (const kind of ['math', 'spelling']) {
     for (let s = 0; s < 300; s++) {
@@ -81,14 +82,21 @@ for (let L = 3; L <= 14; L++) {
       const list = kind === 'math' ? C.math(L, rng) : C.spelling(L, rng);
       out.sets += 1;
       if (list.length !== 3) bad('not three questions', { L, kind, n: list.length });
-      if (new Set(list.map(q => q.ask)).size !== list.length) bad('the same question twice', list.map(q => q.ask));
+      const key = q => (kind === 'spelling' ? q.word : q.ask);
+      if (new Set(list.map(key)).size !== list.length) bad('the same question twice', list.map(key));
       if (kind === 'spelling' && new Set(list.map(q => q.word)).size !== list.length) bad('the same word twice', list.map(q => q.word));
       list.forEach((q, i) => {
         out.questions += 1;
         if (q.kind !== kind || q.level !== L) bad('a question not of its kind or level', q);
         if (!q.ask || !q.say || !q.help) bad('a question without its words', q);
         out.forms[`${kind}:${L}:${q.form}`] = (out.forms[`${kind}:${L}:${q.form}`] || 0) + 1;
-        say(q.say); say(q.help);
+        say(C.spoken(q.say)); say(q.help);
+        if (kind === 'spelling') {                    // what the screen shows never gives the word away: it is heard
+          const word = q.word.toLowerCase(), whole = new RegExp(`\\b${word}\\b`, 'i');      // (a whole word: "star" is not in "start")
+          if (whole.test(q.ask) || whole.test(C.shown(q.say))) bad('a caption that shows the word', { ask: q.ask, shown: C.shown(q.say) });
+          if (!C.spoken(q.say).toLowerCase().includes(word)) bad('the word is not said', q.say);
+          out.spellCaptions += 1;
+        }
         if (q.pic) pictures.add(q.pic);
         if (kind === 'math') lookMath(q, L, i); else lookSpelling(q, L);
       });
@@ -99,6 +107,7 @@ for (let L = 3; L <= 14; L++) {
 Object.values(C.SAYS).forEach(v => (Array.isArray(v) ? v : [v]).forEach(say));
 C.SAYS.praise.forEach(p => [0, 1, 2, 3, 9, 19].forEach(left => { const t = C.inTime(p, left); say(t); out.inTime.push(t); }));
 out.lines = [...lines];
+out.spellCaption = out.spellCaptions;
 out.pictures = [...pictures];
 
 // the clock

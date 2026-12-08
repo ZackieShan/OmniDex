@@ -13,7 +13,10 @@ const Quest = (function () {
   const Cry = () => window.Cryptid || null;
   const Friends = () => { try { const F = window.CryptidFriends; return F && Array.isArray(F.LIST) && F.LIST.length ? F : null; } catch (e) { return null; } };
   const KEEP = 'quest_save:';                        // a copy of each agent on this screen too, in case the box cannot be reached
-  const VOICE = 'quiz_professor';                    // the professor's voice, the same choice as in Cryptid Corner
+  // A line may hide the answer to the question it asks: ⟦word⟧ is said but shown as 🔊, and ⟦word|it⟧ is
+  // said as "word" and shown as "it". So a child who reads the caption still has to listen, or to read the signs.
+  const spoken = text => String(text == null ? '' : text).replace(/⟦([^|⟧]*)(?:\|[^⟧]*)?⟧/g, '$1');
+  const shown = text => String(text == null ? '' : text).replace(/⟦[^|⟧]*\|([^⟧]*)⟧/g, '$1').replace(/⟦[^⟧]*⟧/g, '🔊');
   const W = 800, H = 600;                            // a scene, as it is drawn
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const clamp = (lo, hi, v) => Math.max(lo, Math.min(hi, v));
@@ -354,24 +357,24 @@ const Quest = (function () {
       const solvedHere = () => !!S.done[`solved-${ch.id}`] || (ch.n === 1 && S.solved > 0);
       const mapFirst = () => ch.mapFirst || B.SAYS.mapFirst;
       const mapNext = () => ch.mapNext || B.SAYS.mapNext;
-      const voiceMode = () => { try { return localStorage.getItem(VOICE) === 'british' ? 'british' : 'deep'; } catch (e) { return 'deep'; } };
-      const setVoice = mode => { try { localStorage.setItem(VOICE, mode === 'british' ? 'british' : 'deep'); } catch (e) { /* this time only */ } };
       const voiceOf = extra => {
         let prof = '';
         try { prof = castVoices(window.Speak && Speak.screenVoices ? Speak.screenVoices() : [], (() => { try { return localStorage.getItem('quest_her_voice') || ''; } catch (e) { return ''; } })()).prof; } catch (e) { prof = ''; }
-        return Object.assign({ lang: 'en-GB', deep: 0.84, pitch: 0.62, rate: 0.86, own: voiceMode() === 'british', wait: 4, asks: 2 }, prof ? { voiceName: prof } : {}, extra || {});
+        return Object.assign({ lang: 'en-GB', deep: 0.84, pitch: 0.62, rate: 0.86, own: false, wait: 4, asks: 2 }, prof ? { voiceName: prof } : {}, extra || {});      // (always the house's voice, lowered)
       };
       const readTime = text => 700 + String(text || '').length * 38;
+      /** Lines the voice will say soon, as they will be said. */
+      const aheadSaid = texts => ctx.ahead((Array.isArray(texts) ? texts : []).filter(t => typeof t === 'string' && t).map(spoken));
 
       /** He says it, his mouth going while he does (and with the voice off, there is time to read it). */
       const talk = async (text, extra) => {
         const mine = ++talkN;
         const bubble = ctx.stage.querySelector('.qx-talk .qg-cc-bubble span');
-        if (bubble && text) { bubble.textContent = text; bubble.parentElement.classList.remove('told'); }
+        if (bubble && text) { bubble.textContent = shown(text); bubble.parentElement.classList.remove('told'); }
         const prof = ctx.stage.querySelector('.qx-talk .qg-cc-prof');
         if (prof) prof.classList.add('talking');
         const began = Date.now();
-        const ok = await Promise.resolve(ctx.say(text, voiceOf(extra)));
+        const ok = await Promise.resolve(ctx.say(spoken(text), voiceOf(extra)));
         if (window.Speak && !Speak.on()) await wait(Math.max(0, readTime(text) - (Date.now() - began)));
         if (mine === talkN) { const p = ctx.stage.querySelector('.qx-talk .qg-cc-prof'); if (p) p.classList.remove('talking'); }
         return ok;
@@ -387,12 +390,12 @@ const Quest = (function () {
         let pitch = v.pitch;
         if (v.who === 'she' && !cast.knownShe) pitch += 0.08;          // a voice not known to be a woman's: a little higher
         if (v.who === 'he' && !cast.knownHe) pitch *= 0.85;            // and one not known to be a man's, a little lower
-        return Promise.resolve(ctx.say(text, Object.assign({ own: true, lang: 'en-US', pitch, rate: v.rate }, name ? { voiceName: name } : {})));
+        return Promise.resolve(ctx.say(spoken(text), Object.assign({ own: true, lang: 'en-US', pitch, rate: v.rate }, name ? { voiceName: name } : {})));
       };
       /** A friend says it, in their own voice, in a bubble by the friend. */
       const friendTalk = async (id, text) => {
         const bubble = ctx.stage.querySelector('.qx-says');
-        if (bubble) { bubble.hidden = false; bubble.querySelector('span').textContent = text; }
+        if (bubble) { bubble.hidden = false; bubble.querySelector('span').textContent = shown(text); }
         const began = Date.now();
         await castSay(id, text);
         if (window.Speak && !Speak.on()) await wait(Math.max(0, readTime(text) - (Date.now() - began)));
@@ -401,7 +404,7 @@ const Quest = (function () {
       const narrate = async text => {
         ++talkN;
         const bubble = ctx.stage.querySelector('.qx-talk .qg-cc-bubble');
-        if (bubble && text) { bubble.classList.add('told'); bubble.querySelector('span').textContent = text; }
+        if (bubble && text) { bubble.classList.add('told'); bubble.querySelector('span').textContent = shown(text); }
         const prof = ctx.stage.querySelector('.qx-talk .qg-cc-prof');
         if (prof) prof.classList.remove('talking');
         const began = Date.now();
@@ -477,7 +480,7 @@ const Quest = (function () {
           const hat = B.LEVEL_HATS[n - 2] && !S.hats.includes(B.LEVEL_HATS[n - 2]) ? B.LEVEL_HATS[n - 2] : '';
           B.SAYS.levelUp.forEach(v => said.push(fill(v, { n }) + (hat ? ' ' + fill(B.SAYS.newHat, { hat: B.HATS[hat].name }) : '')));
         });
-        ctx.ahead(said.filter(Boolean));
+        aheadSaid(said.filter(Boolean));
       }
 
       // ---- experience, levels and stars ----
@@ -571,7 +574,7 @@ const Quest = (function () {
             <div class="qx-row"><button type="button" class="qg-again" data-again>🔊 Hear it again</button></div></div>`, 'qx-dim');
         let misses = 0;
         box.querySelector('[data-again]').addEventListener('click', () => { if (live(mine)) narrate(R.q); });
-        ctx.ahead([R.q]);
+        aheadSaid([R.q]);
         if (opener) await narrate(opener);
         if (!live(mine)) return false;
         narrate(R.q);
@@ -703,13 +706,6 @@ const Quest = (function () {
             ${S.hero ? `<div class="qx-agent"><canvas width="220" height="220" aria-hidden="true"></canvas><div><b>${esc(name())}</b>
                 <span>Agent level ${S.level} · ${S.friends.length} ${S.friends.length === 1 ? 'friend' : 'friends'}${S.solved ? ` · ${S.solved} ${S.solved === 1 ? 'case' : 'cases'} solved` : ''}</span>
                 <i class="qx-xp big"><s style="width:${clamp(3, 100, 100 * (S.xp - B.xpFor(S.level)) / Math.max(1, B.xpFor(S.level + 1) - B.xpFor(S.level)))}%"></s></i></div></div>` : ''}
-            <div class="qg-cc-voice" role="group" aria-label="The professor's voice"><span>His voice:</span>
-              <button type="button" data-voice="deep" class="${voiceMode() === 'deep' ? 'on' : ''}">🎩 Deep</button>
-              <button type="button" data-voice="british" class="${voiceMode() === 'british' ? 'on' : ''}">🇬🇧 British</button></div>
-            <div class="qg-cc-voice qx-her" role="group" aria-label="The storyteller's and Nessie's voice" hidden><span>Her voice:</span>
-              <button type="button" data-her="-1" aria-label="Another voice">‹</button>
-              <button type="button" data-her="0" class="on">🔊 <b></b></button>
-              <button type="button" data-her="1" aria-label="Another voice">›</button></div>
             <div class="qg-foot">
               ${S.hero ? `${up ? `<button type="button" class="quiz-big" data-go="next">🚀 Chapter ${up.n}</button><button type="button" class="qg-again" data-go="on">🔁 Solve it again</button>`
                   : `<button type="button" class="quiz-big" data-go="on">▶ ${S.part === 'done' ? 'Solve it again' : 'Carry on'}</button>`}${more ? '<button type="button" class="qg-again" data-go="chapters">📖 Chapters</button>' : ''}
@@ -718,35 +714,8 @@ const Quest = (function () {
             </div>
           </div>`;
         const prof = ctx.stage.querySelector('.qg-cc-prof');
-        ctx.stage.querySelectorAll('[data-voice]').forEach(b => b.addEventListener('click', () => {
-          setVoice(b.dataset.voice);
-          ctx.stage.querySelectorAll('[data-voice]').forEach(o => o.classList.toggle('on', o === b));
-          speakHome(B.SAYS.sample);
-        }));
         const speakHome = async text => { if (prof) prof.classList.add('talking'); await talk(text); if (prof) prof.classList.remove('talking'); };
         if (S.hero) heroOn(ctx.stage.querySelector('.qx-agent canvas'), undefined, 'float');
-        // her voice: the screen's English voices, a woman's first; a tap hears it, the arrows try another
-        const herRow = ctx.stage.querySelector('.qx-her');
-        const showHer = () => {
-          const cast = castVoices(screenVoices(), herChoice());
-          if (!herRow || cast.order.length < 2) return;
-          herRow.hidden = false;
-          herRow.querySelector('b').textContent = `Voice ${cast.order.indexOf(cast.she) + 1} of ${cast.order.length}`;
-        };
-        if (herRow) {
-          herRow.querySelectorAll('[data-her]').forEach(b => b.addEventListener('click', () => {
-            if (!live(mine)) return;
-            const cast = castVoices(screenVoices(), herChoice()), by = Number(b.dataset.her);
-            if (by && cast.order.length) {
-              const at = (cast.order.indexOf(cast.she) + by + cast.order.length) % cast.order.length;
-              try { localStorage.setItem(HER, cast.order[at]); } catch (e) { /* this time only */ }
-            }
-            showHer();
-            castSay('storyteller', B.SAYS.herSample);
-          }));
-          showHer();
-          later(showHer, 1500);                            // (a screen's voices can arrive a moment after the page)
-        }
         speakHome(said);
         const go = await tapped(ctx.stage, mine);
         if (!live(mine)) return;
@@ -905,7 +874,7 @@ const Quest = (function () {
       };
       async function nameHero(drawing) {
         const mine = clear();
-        const own = levelFor('letters') >= 8, ear = !!Hearing && !deaf;
+        const ear = !!Hearing && !deaf;
         const ICONS = ['🧭', '🔭', '🎒', '🗺️'];
         ctx.stage.innerHTML = `<div class="qg-round qg-cc qg-cc-pick qg-cc-names qx qx-naming">
             <div class="qg-cc-talk">${Cry() ? Cry().professor('small') : ''}<div class="qg-cc-bubble"><span>${esc(line('name'))}</span></div></div>
@@ -914,9 +883,7 @@ const Quest = (function () {
             <div class="qg-cc-name-more">
               <button type="button" class="qg-cc-card more" data-do="more"><i aria-hidden="true">🎲</i><b>Other names</b></button>
               ${ear ? '<button type="button" class="qg-cc-card more mic" data-do="mic"><i aria-hidden="true">🎤</i><b>Say a name</b></button>' : ''}
-              ${own ? '<button type="button" class="qg-cc-card more own" data-do="own"><i aria-hidden="true">✏️</i><b>My own</b></button>' : ''}
             </div>
-            <form class="qg-cc-own" hidden><input type="text" maxlength="30" autocomplete="off" spellcheck="false" aria-label="Your agent's name"><button type="submit" class="quiz-big">OK</button></form>
           </div>`;
         art = heroArt(drawing);
         heroOn(ctx.stage.querySelector('.qx-naming-me canvas'), '', 'float');
@@ -962,17 +929,6 @@ const Quest = (function () {
           list.querySelector('[data-do="yes"]').addEventListener('click', () => named(n));
           list.querySelector('[data-do="again"]').addEventListener('click', () => { if (!taken) { deal(); mic.click(); } });
           const ask = fill(B.SAYS.heardName, { name: n }); bubble(ask); talk(ask);
-        });
-        const form = ctx.stage.querySelector('.qg-cc-own'), ownCard = ctx.stage.querySelector('[data-do="own"]');
-        if (ownCard) ownCard.addEventListener('click', () => { if (!taken) { form.hidden = false; form.querySelector('input').focus(); } });
-        form.addEventListener('submit', async event => {
-          event.preventDefault();
-          if (taken) return;
-          const n = await checkName(form.querySelector('input').value.trim());
-          if (taken || !live(mine)) return;
-          if (!n) { form.querySelector('input').value = ''; bubble(B.SAYS.ownNo); talk(B.SAYS.ownNo); return; }
-          form.hidden = true;
-          named(n);
         });
         talk(ctx.stage.querySelector('.qg-cc-bubble span').textContent).then(() => { if (young && !taken && !listening && live(mine)) talk(readOut(ideas)); });
         const n = await chosen;
@@ -1068,7 +1024,7 @@ const Quest = (function () {
         S.part = 'prologue'; S.here = ch.home; keep();
         const P = ch.prologue;
         const intro = first ? [fill(P.first, { name: name() })].concat(P.brief) : [P.again].concat(P.brief.slice(1, 3));
-        ctx.ahead(intro.concat([P.look, P.off]));
+        aheadSaid(intro.concat([P.look, P.off]));
         if (!(await lines(intro, mine))) return;
         S.done[`${ch.id}-briefed`] = true;
         const sceneClue = clueFrom('scene');
@@ -1455,7 +1411,7 @@ const Quest = (function () {
           box.querySelector('.qx-robo-said span').textContent = text;
           if (robot) await friendTalk('robodad', text); else await talk(text);
         };
-        ctx.ahead([R.prof, R.slip]);
+        aheadSaid([R.prof, R.slip]);
         for (const text of R.lines) { if (!live(mine)) return; await say(text, true); }
         if (!live(mine)) return;
         await say(R.prof, false);
@@ -1478,7 +1434,7 @@ const Quest = (function () {
         const elsewhere = q.arriveScene && open && open.scene ? q.arriveScene : null;
         const arrive = elsewhere || !q.arriveLater ? q.arrive : q.arriveLater;
         let mine = scenePage({ stop, place: true, text: arrive, scene: Object.assign({ friend: where.friend, look: 'silhouette', peek: 0 }, elsewhere || {}) });
-        ctx.ahead([arrive].concat(q.steps.flatMap(s => [s.before, s.after]), [q.meet.peek]));
+        aheadSaid([arrive].concat(q.steps.flatMap(s => [s.before, s.after]), [q.meet.peek]));
         await talk(arrive);
         if (!live(mine)) return;
         const nextScene = step => { const nx = q.steps.slice(q.steps.indexOf(step) + 1).find(x => !S.done[`${ch.id}-${stop}-${x.id}`]); return nx && nx.scene ? nx.scene : {}; };
@@ -1530,7 +1486,7 @@ const Quest = (function () {
         const data = step.mini === 'whodunit' ? { case: S.case, hints: S.hints.slice() } : Object.assign({}, step.data || {});
         const o = {
           level: levelFor(step.subject || 'letters'), subject: step.subject || 'letters', player: who,
-          say: text => talk(text), ahead: texts => ctx.ahead(texts), sound: right => ctx.sound(right), pop: () => ctx.pop(),
+          say: text => talk(text), ahead: texts => aheadSaid(texts), sound: right => ctx.sound(right), pop: () => ctx.pop(),
           narrate: text => narrate(text), voice: (id, text) => castSay(id, text),
           alive: () => live(mine), rng: Math.random, levelOf: subject => levelFor(subject), friend: where.friend || '', hero: { name: name(), drawing: S.hero ? S.hero.drawing : null, hat: S.hero ? S.hero.hat : '' },
           place: (step.scene && step.scene.place) || where.place, when: (step.scene && step.scene.when) || where.when, data,
@@ -1565,7 +1521,7 @@ const Quest = (function () {
         ctx.stage.querySelector('.qx-foot').innerHTML = `<div class="qx-deeds">${shown.map(d => `<button type="button" class="qx-deed" data-deed="${d}"><i aria-hidden="true">${B.DEEDS[d].icon}</i><b>${esc(B.DEEDS[d].label)}</b></button>`).join('')}
             ${mic ? '<button type="button" class="qx-deed mic" data-deed="mic"><i aria-hidden="true">🎤</i><b>Say what you do</b></button>' : ''}</div>`;
         if (mic) { try { fetch('/api/cryptid/warm', { method: 'POST' }).catch(() => null); } catch (e) { /* it answers by keywords */ } }
-        ctx.ahead([M.peek, M.again, M.tell, M.token, M.bye, joined]);
+        aheadSaid([M.peek, M.again, M.tell, M.token, M.bye, joined]);
         talk(M.peek + (mic ? ' ' + B.SAYS.deed : ''));
         const deed = await new Promise(resolve => {
           let listening = false;
@@ -1656,7 +1612,7 @@ const Quest = (function () {
         const Fz = ch.finale;
         S.part = 'finale'; keep();
         let mine = scenePage({ stop: ch.home, place: true, text: fill(Fz.arrive, { name: name() }) });
-        ctx.ahead([fill(Fz.arrive, { name: name() }), Fz.whistle, Fz.whistleDone, Fz.think, fill(Fz.solved, { name: name() }), Fz.reward, Fz.party, Fz.tease]);
+        aheadSaid([fill(Fz.arrive, { name: name() }), Fz.whistle, Fz.whistleDone, Fz.think, fill(Fz.solved, { name: name() }), Fz.reward, Fz.party, Fz.tease]);
         await talk(fill(Fz.arrive, { name: name() }));
         if (!live(mine)) return;
         const whistleKey = `${ch.id}-finale-whistle`, accuseKey = `${ch.id}-finale-accuse`;

@@ -571,7 +571,7 @@ def test_cryptid_corner_says_everything_as_a_sentence_and_draws_every_place(game
     assert told["empty"] == {"start": [], "lines": [], "eyes": [], "parts": []}
     assert told["places"] == [] and told["skies"] == [] and told["moves"] == [] and told["extras"] == []   # every place drawn, every time a sky, every doing a way of moving
     assert told["voice"] == {"lang": "en-GB", "deep": 0.84, "pitch": 0.62, "rate": 0.86, "own": False}
-    assert told["voiceBritish"]["own"] is True and told["voiceBritish"]["patient"] is True
+    assert told["voiceBritish"]["own"] is False and told["voiceBritish"]["deep"] == 0.84    # an old "British" choice left on a screen changes nothing
     assert told["kept"] == {"first": [1, 2], "count": 24, "newest": "x29", "numbers": 32, "spoiled": 0}
 
 

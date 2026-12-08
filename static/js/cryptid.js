@@ -30,7 +30,7 @@
 const Cryptid = (function () {
   'use strict';
 
-  const KEEP = 'quiz_cryptids', KEEP_MOST = 24, VOICE = 'quiz_professor', REFUSED = 'quiz_cryptids_refused', PER = 8;
+  const KEEP = 'quiz_cryptids', KEEP_MOST = 24, REFUSED = 'quiz_cryptids_refused', PER = 8;
   const W = 800, H = 600;                                  // a photograph, as it is drawn
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const pick = (list, rng) => list[Math.floor((rng || Math.random)() * list.length)];
@@ -241,12 +241,14 @@ const Cryptid = (function () {
     drawer: 'Ah, this drawer. Pick a case file, and we shall read it again.',
     friends: 'My dear old friends. Every one of them perfectly real. Tap one, and I shall tell you all about them.',
     sample: 'Good day. Professor Sasquatch. No relation.',
-    own: 'Type your own word, and tap OK.',
+    own: 'Say your own word, nice and clear.',
     ownNo: 'Hmm. I do not know that word. Try another one, please.',
     listening: 'I am all ears. Tell me its name!',
     heardName: '{x}! Did I hear that right?',
     heardNone: 'I did not quite catch that. Tap the microphone and say its name again.',
     micOff: 'My ear trumpet does not work on this screen. Pick a name instead, please.',
+    heardNoWord: 'I did not quite catch that. Tap the microphone and say your word again.',
+    micOffWord: 'My ear trumpet does not work on this screen. Pick a card instead, please.',
     nameNo: 'Hmm. That name is not quite right for my cabinet. Try another one, please.',
   };
   /** His lines for one game: each kind in a new order, none again until all have been said, and never the same one twice running. */
@@ -277,10 +279,8 @@ const Cryptid = (function () {
   const fill = (line, x) => line.replace('{x}', x);
 
   // ---- the voice: deeper than the other games, or this screen's British voice -----------------------
-  const voiceMode = () => { try { return localStorage.getItem(VOICE) === 'british' ? 'british' : 'deep'; } catch (e) { return 'deep'; } };
-  const setVoice = mode => { try { localStorage.setItem(VOICE, mode === 'british' ? 'british' : 'deep'); } catch (e) { /* this time only */ } };
   /** How he is to be said: the recorded voice slowed (and so lowered); the screen's own voice British and low. */
-  const voiceOf = extra => Object.assign({ lang: 'en-GB', deep: 0.84, pitch: 0.62, rate: 0.86, own: voiceMode() === 'british' }, extra || {});
+  const voiceOf = extra => Object.assign({ lang: 'en-GB', deep: 0.84, pitch: 0.62, rate: 0.86, own: false }, extra || {});      // (always the house's voice, lowered)
 
   // ---- his friends: every so often a real one walks into the photographs ------------------------
   const VISIT = 'quiz_cryptid_visit', VISIT_ODDS = 0.2, VISIT_MOST = 6;
@@ -1330,19 +1330,11 @@ const Cryptid = (function () {
           <div class="qg-round qg-cc qg-cc-hello">
             <div class="qg-cc-title"><span aria-hidden="true">👣</span> Cryptid Corner</div>
             <div class="qg-cc-hero">${professor('big')}<div class="qg-cc-bubble big"><span>${esc(plan.hello)}</span></div></div>
-            <div class="qg-cc-voice" role="group" aria-label="The professor's voice"><span>His voice:</span>
-              <button type="button" data-voice="deep" class="${voiceMode() === 'deep' ? 'on' : ''}">🎩 Deep</button>
-              <button type="button" data-voice="british" class="${voiceMode() === 'british' ? 'on' : ''}">🇬🇧 British</button></div>
             <div class="qg-foot">
               <button type="button" class="quiz-big" data-do="go">🔍 I found a new one!</button>
               <button type="button" class="qg-again" data-do="book">🗄️ The cabinet<span class="qg-cc-count"></span></button>
             </div>
           </div>`;
-        ctx.stage.querySelectorAll('[data-voice]').forEach(b => b.addEventListener('click', () => {
-          setVoice(b.dataset.voice);
-          ctx.stage.querySelectorAll('[data-voice]').forEach(o => o.classList.toggle('on', o === b));
-          talk(SAYS.sample, { always: true });
-        }));
         ctx.stage.querySelector('[data-do="go"]').addEventListener('click', () => { ctx.pop(); draw(); });
         ctx.stage.querySelector('[data-do="book"]').addEventListener('click', () => { ctx.pop(); cabinet(); });
         talk(plan.hello);
@@ -1459,14 +1451,13 @@ const Cryptid = (function () {
         const used = new Set(Object.values(answers.words).flat());
         const deck = cardsFor(kind, level, menu.words, used);
         const ask = askFor(kind, again);
-        const own = level >= 8;
+        const own = level >= 8 && !!Hearing && !deaf;       // a reader may say a word of their own (there is no typing)
         const how = line('praise');                     // how he will praise the right one, and begin about a wrong one
         ctx.stage.innerHTML = head(4 + i) + `
           <div class="qg-round qg-cc qg-cc-pick qg-cc-words">
             <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(ask)}</span></div></div>
             <div class="qg-cc-cards" style="--cols:${deck.length + (own ? 1 : 0) > 4 ? 3 : 2}">${deck.map((c, n) => `<button type="button" class="qg-cc-card word" data-card="${n}"><i aria-hidden="true">${c.emoji}</i><b>${esc(c.word)}</b></button>`).join('')}
-              ${own ? '<button type="button" class="qg-cc-card word own" data-do="own"><i aria-hidden="true">✏️</i><b>My own word</b></button>' : ''}</div>
-            <form class="qg-cc-own" hidden><input type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your own word"><button type="submit" class="quiz-big">OK</button></form>
+              ${own ? '<button type="button" class="qg-cc-card word own mic" data-do="own"><i aria-hidden="true">🎤</i><b>Say my own word</b></button>' : ''}</div>
           </div>`;
         let missed = false, taken = false;
         const take = async (text, counted) => {
@@ -1490,24 +1481,25 @@ const Cryptid = (function () {
           bubble(said);
           talk(said);
         }));
-        const form = ctx.stage.querySelector('.qg-cc-own');
         const ownCard = ctx.stage.querySelector('[data-do="own"]');
-        if (ownCard) ownCard.addEventListener('click', () => {
-          if (taken) return;
-          form.hidden = false;
-          form.querySelector('input').focus();
-          bubble(SAYS.own);
-        });
-        form.addEventListener('submit', async event => {
-          event.preventDefault();
-          if (taken) return;
-          const typed = form.querySelector('input').value.trim();
-          let said = null;
-          try { said = await (await fetch('/api/cryptid/word', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ word: typed }) })).json(); } catch (e) { said = null; }
+        let hearing = false;
+        if (ownCard) ownCard.addEventListener('click', async () => {
+          if (taken || hearing || gone) return;
+          hearing = true;
+          if (window.Speak) Speak.stop();
+          ownCard.classList.add('listening');
+          bubble('🎤 ' + SAYS.own);
+          const heard = await listen(text => bubble('🎤 ' + text + '…'));
+          ownCard.classList.remove('listening');
+          hearing = false;
           if (gone || taken) return;
-          if (!said || !said.ok || !said.word) { form.querySelector('input').value = ''; bubble(SAYS.ownNo); talk(SAYS.ownNo); return; }
-          if (ownCard) ownCard.classList.add('right');
-          form.hidden = true;
+          if (heard === null) { deaf = true; ownCard.remove(); bubble(SAYS.micOffWord); talk(SAYS.micOffWord); return; }
+          const one = String(heard || '').replace(/[^\p{L}\s'’-]/gu, ' ').split(/\s+/).filter(Boolean)[0] || '';
+          let said = null;
+          if (one) { try { said = await (await fetch('/api/cryptid/word', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ word: one }) })).json(); } catch (e) { said = null; } }
+          if (gone || taken) return;
+          if (!said || !said.ok || !said.word) { const why = one ? SAYS.ownNo : SAYS.heardNoWord; bubble(why); talk(why); return; }
+          ownCard.classList.add('right');
           take(said.word, false);
         });
         talk(ask);
@@ -1517,7 +1509,7 @@ const Cryptid = (function () {
       let deaf = false;                                   // this screen's ear was not allowed (it is not offered again this game)
       const naming = () => {
         clear();
-        const own = level >= 8, ear = !!Hearing && !deaf;
+        const ear = !!Hearing && !deaf;
         const ICONS = ['🦕', '🐾', '🔭', '🎩'];
         ctx.stage.innerHTML = head(steps - 1) + `
           <div class="qg-round qg-cc qg-cc-pick qg-cc-names">
@@ -1526,9 +1518,7 @@ const Cryptid = (function () {
             <div class="qg-cc-name-more">
               <button type="button" class="qg-cc-card more" data-do="more"><i aria-hidden="true">🎲</i><b>Other names</b></button>
               ${ear ? '<button type="button" class="qg-cc-card more mic" data-do="mic"><i aria-hidden="true">🎤</i><b>Say a name</b></button>' : ''}
-              ${own ? '<button type="button" class="qg-cc-card more own" data-do="own"><i aria-hidden="true">✏️</i><b>My own</b></button>' : ''}
             </div>
-            <form class="qg-cc-own" hidden><input type="text" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Its name"><button type="submit" class="quiz-big">OK</button></form>
           </div>`;
         let taken = false, listening = false;
         const list = ctx.stage.querySelector('.qg-cc-names .qg-cc-cards');
@@ -1592,18 +1582,6 @@ const Cryptid = (function () {
           const ask = fill(SAYS.heardName, cap(name));
           bubble(ask);
           talk(ask);
-        });
-        const form = ctx.stage.querySelector('.qg-cc-own'), ownCard = ctx.stage.querySelector('[data-do="own"]');
-        if (ownCard) ownCard.addEventListener('click', () => { if (taken) return; form.hidden = false; form.querySelector('input').focus(); });
-        form.addEventListener('submit', async event => {
-          event.preventDefault();
-          if (taken) return;
-          const name = await theirs(form.querySelector('input').value.trim());
-          if (gone || taken) return;
-          if (!name) { form.querySelector('input').value = ''; bubble(SAYS.ownNo); talk(SAYS.ownNo); return; }
-          if (ownCard) ownCard.classList.add('right');
-          form.hidden = true;
-          named(name);
         });
         talk(plan.name);
       };

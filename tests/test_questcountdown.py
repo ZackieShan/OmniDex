@@ -66,6 +66,10 @@ def test_the_oldest_build_long_space_words_with_a_spare_letter_or_two(made):
     assert tiles["astronaut"] == len("astronaut") + 2 and tiles["gravity"] == len("gravity") + 1 and tiles["rocket"] == len("rocket")
 
 
+def test_a_spelling_question_is_heard_not_read_off_the_screen(made):
+    assert made["spellCaption"] > 3000                                  # every spelling question made, at every level, was looked at
+
+
 def test_everything_mission_control_says_suits_the_recorded_voice_and_is_kind(made):
     assert len(made["lines"]) > 150
     for line in made["lines"]:

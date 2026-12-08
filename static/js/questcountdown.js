@@ -177,23 +177,29 @@ const QuestCountdown = (function () {
     satellite: 'A satellite goes round and round a planet. The Moon is the Earth\'s own satellite.',
     universe: 'The universe is everything there is, all the stars and all the galaxies.',
   };
+  // (as in quest.js) A line may hide the answer to the question it asks: ⟦word⟧ is said but shown as 🔊, and ⟦word|it⟧ is
+  // said as "word" and shown as "it". So a child who reads the caption still has to listen, or to read the signs.
+  const spoken = text => String(text == null ? '' : text).replace(/⟦([^|⟧]*)(?:\|[^⟧]*)?⟧/g, '$1');
+  const shown = text => String(text == null ? '' : text).replace(/⟦[^|⟧]*\|([^⟧]*)⟧/g, '$1').replace(/⟦[^⟧]*⟧/g, '🔊');
+  /** The word as it is said, hidden wherever the caption would show it. */
+  const hide = (text, word) => String(text).replace(new RegExp(`\\b(${word})\\b`, 'gi'), '⟦$1⟧');
   function spellOne(L, rng, word, pic) {
     if (L <= 5) {
       const first = word.charAt(0), shown = k => (L <= 4 ? k.toUpperCase() : k);
       const others = shuffled(LETTERS.filter(k => k !== first), rng).slice(0, 2);
-      return { kind: 'spelling', form: 'first', level: L, word, pic, ask: `Which letter does ${word} start with?`, say: `${cap(word)}. Which letter does ${word} start with?`,
+      return { kind: 'spelling', form: 'first', level: L, word, pic, ask: 'Which letter does it start with?', say: `⟦${cap(word)}⟧. Which letter does ⟦${word}|it⟧ start with?`,
         answer: shown(first), choices: shuffled([first].concat(others), rng).map(shown), help: `${cap(word)} starts with ${first.toUpperCase()}. It is glowing now.` };
     }
     if (L <= 8) {
       const set = [].concat(...Object.values(PICKS)).find(p => p[0] === word);
-      return { kind: 'spelling', form: 'pick', level: L, word, pic, ask: `Which one spells ${word}?`, say: `Which one spells ${word}?`,
+      return { kind: 'spelling', form: 'pick', level: L, word, pic, ask: 'Which one spells it?', say: `Which one spells ⟦${word}⟧?`,
         answer: word, choices: shuffled([word].concat(set[2]), rng), help: `${cap(word)} is spelt ${word.split('').join(', ')}. It is glowing now.` };
     }
     const extra = L <= 10 ? 0 : (L <= 12 ? 1 : 2);
     const decoys = shuffled(LETTERS.filter(k => !word.includes(k)), rng).slice(0, extra);
     let tiles = shuffled(word.split('').concat(decoys), rng);
     for (let guard = 0; tiles.join('').startsWith(word) && guard < 10; guard++) tiles = shuffled(tiles, rng);
-    return { kind: 'spelling', form: 'tiles', level: L, word, pic, ask: `Spell ${word}!`, say: `Spell ${word}. ${MEANS[word]}`,
+    return { kind: 'spelling', form: 'tiles', level: L, word, pic, ask: 'Spell it!', say: `Spell ⟦${word}⟧. ${hide(MEANS[word], word)}`,
       answer: word, tiles, help: 'The next letter is glowing. Tap it!' };
   }
   /** Three spelling questions at this letters level, three different words. */
@@ -233,7 +239,7 @@ const QuestCountdown = (function () {
   /** What is said when a right answer comes in time: how much time was left. */
   const inTime = (praise, left) => (left <= 2 ? `${praise} Just in time!` : `${praise} With ${left} seconds to spare!`);
 
-  return { level, kindFor, secondsFor, choicesFor, math, spelling, scoreOf, inTime, commas, SAYS, THINGS, PICKS, TILES, MEANS, FIRSTS, ONE, TWO };
+  return { spoken, shown, hide, level, kindFor, secondsFor, choicesFor, math, spelling, scoreOf, inTime, commas, SAYS, THINGS, PICKS, TILES, MEANS, FIRSTS, ONE, TWO };
 })();
 if (typeof window !== 'undefined') window.QuestCountdown = QuestCountdown;
 
@@ -422,7 +428,7 @@ if (typeof window !== 'undefined') window.QuestCountdown = QuestCountdown;
     // what is said is left written too; a voice that is slow or off never holds the countdown for long
     const tell = async (text, least) => {
       if (gone()) return false;
-      $('.qm-cd-say').textContent = text;
+      $('.qm-cd-say').textContent = C.shown(text);
       const began = Date.now();
       const said = await Promise.race([Promise.resolve(say(text)).catch(() => false), wait(Math.min(14000, 1500 + text.length * 75)).then(() => false)]);
       const left = (least || 0) - (Date.now() - began);

@@ -45,6 +45,11 @@ def no_picture(text):
     return re.sub(r"^[^\w\s]+\s", "", text)
 
 
+def aloud(line):
+    """A line as the voice says it: a hidden word (⟦word⟧ or ⟦word|it⟧) is said."""
+    return re.sub(r"⟦([^|⟧]*)(?:\|[^⟧]*)?⟧", r"\1", line)
+
+
 def spoken(ask):
     """A science question as the page says it: a question left hanging ("is called a…") is asked out."""
     if not ask.endswith("…"):
@@ -121,6 +126,19 @@ def test_a_glow_battery_case_is_plain_json_with_everything_the_board_needs(made)
         check_case(case, level, culprit, CH2, CH2_FROM)              # the Little Green Men tell one too; the raccoon tells none
 
 
+def test_a_signpost_caption_never_shows_the_word_or_letter_asked_for(made):
+    """A child who can read the caption must still listen (or read the signs): the word is said, and shown as 🔊."""
+    caps = made["captions"]
+    assert len(caps) > 500 and {c["tier"] for c in caps} == {1, 2, 3}
+    for c in caps:
+        word = c["word"].lower()
+        assert word in c["said"].lower(), c                           # the voice says it
+        assert word not in c["shown"].lower() and word not in c["ask"].lower(), c
+        assert "⟦" not in c["shown"] and "⟦" not in c["said"] and "🔊" in c["shown"], c
+        if c["tier"] == 1:
+            assert not re.search(rf"\b{re.escape(word[0])}\b", c["shown"], re.I), c   # nor the letter on its own
+
+
 def test_chapter_one_is_made_exactly_as_before(made):
     assert made["muffinDigest"] == CHAPTER_ONE_CASES
     assert made["lessonDigest"] == CHAPTER_ONE_LESSONS
@@ -174,7 +192,7 @@ def test_everything_said_is_for_small_children_and_fits_the_voice(made):
             said.add(spoken(ask)); said.add(why); said.add(f"It is {no_picture(right)}.")
             said.update(f"Not {no_picture(w)}. Try another one." for w in wrongs)
     assert len(said) > 600
-    for line in said:
+    for line in {aloud(x) for x in said}:                          # (as the voice says it)
         assert len(line) <= MOST, line
         assert not C._blocked(line), line
         assert A_LINE.match(line), line
@@ -240,7 +258,7 @@ def test_the_board_only_uses_names_it_can_reach():
 
 def test_every_picture_is_one_the_tablet_has():
     text = (ROOT / "static" / "js" / "whodunit.js").read_text() + (ROOT / "static" / "js" / "questlessons.js").read_text()
-    pictures = {ch for ch in text if ord(ch) >= 0x2190 and ch not in "←→↑↓…–—’‘“”·×÷−²√" and not ch.isalnum() and ch not in "️‍"}
+    pictures = {ch for ch in text if ord(ch) >= 0x2190 and ch not in "←→↑↓…–—’‘“”·×÷−²√⟦⟧" and not ch.isalnum() and ch not in "️‍"}   # (⟦⟧ mark a hidden word, never shown)
     assert pictures <= PICTURES, sorted(pictures - PICTURES)
 
 

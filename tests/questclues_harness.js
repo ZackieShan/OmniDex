@@ -153,12 +153,23 @@ out.lessonDigest = digestOf(add => {
   const keep = Math.random;
   try {
     for (let level = 3; level <= 14; level++) {
-      OLD_PLACES.forEach(place => add(Q.signs(level, seeded(level * 3 + place.length), place)));
+      // (as said: a caption hides the word, the voice says it as before)
+      OLD_PLACES.forEach(place => add(JSON.parse(Q.spoken(JSON.stringify(Q.signs(level, seeded(level * 3 + place.length), place))))));
       OLD_THINGS.forEach(things => ['Nessie', 'Bigfoot', 'the Moon Rabbit', ''].forEach(friend => { Math.random = seeded(level * 13 + things.length); add(Q.counts(level, seeded(level * 5 + things.length), things, friend)); }));
       for (let seed = 1; seed <= 12; seed++) add(Q.sciences(level, seeded(seed * 41 + level), 'light'));
     }
   } finally { Math.random = keep; }
 });
+
+// what a caption shows of every signpost question: never the word, nor the letter, asked for
+out.captions = [];
+for (let level = 3; level <= 14; level++) {
+  Object.keys(Q.ROUTES).forEach(place => {
+    for (let seed = 1; seed <= 4; seed++) Q.signs(level, seeded(seed * 97 + level * 11 + place.length), place).forEach(r => {
+      if (r.tier <= 3) out.captions.push({ tier: r.tier, word: r.word, said: Q.spoken(r.say), shown: Q.shown(r.say), ask: r.ask });
+    });
+  });
+}
 
 // every friend's name, and the drawings on a pretend canvas
 out.names = ALL.map(id => [id, W.nameOf(id), W.titleOf(id)]);

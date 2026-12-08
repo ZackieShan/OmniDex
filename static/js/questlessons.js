@@ -117,6 +117,11 @@ const QuestLessons = (function () {
   const readTier = L => (L <= 4 ? 1 : (L === 5 ? 2 : (L <= 7 ? 3 : (L <= 9 ? 4 : 5))));
 
   /** Three signposts on the way to a place: [{ tier, word, pic, ask, say, signs: [{ text, right }], wrong: { text: line }, help }]. */
+  // (as in quest.js) A line may hide the answer to the question it asks: ⟦word⟧ is said but shown as 🔊, and ⟦word|it⟧ is
+  // said as "word" and shown as "it". So a child who reads the caption still has to listen, or to read the signs.
+  const spoken = text => String(text == null ? '' : text).replace(/⟦([^|⟧]*)(?:\|[^⟧]*)?⟧/g, '$1');
+  const shown = text => String(text == null ? '' : text).replace(/⟦[^|⟧]*\|([^⟧]*)⟧/g, '$1').replace(/⟦[^⟧]*⟧/g, '🔊');
+
   function signs(level, rng, place) {
     rng = typeof rng === 'function' ? rng : Math.random;
     const L = levelOf(level), tier = readTier(L);
@@ -131,7 +136,7 @@ const QuestLessons = (function () {
         const others = shuffled((games() && games().FIRST_LETTERS) || FIRST, rng).filter(ch => !sameSound(ch, letter) && !alike(ch, letter)).slice(0, many - 1);
         signsOut = shuffled([letter].concat(others), rng).map(ch => ({ text: show(ch), right: ch === letter }));
         ask = 'Which sign has the letter you hear?';
-        say = `Find the letter ${letter.toUpperCase()}. ${letter.toUpperCase()} is for ${word}.`;
+        say = `Find the letter ⟦${letter.toUpperCase()}⟧. ⟦${letter.toUpperCase()}|It⟧ is for ⟦${word}⟧.`;
         others.forEach(ch => { wrong[show(ch)] = `That is the letter ${ch.toUpperCase()}. Find the letter ${letter.toUpperCase()}, for ${word}.`; });
         help = `Here it is. ${letter.toUpperCase()} is for ${word}.`;
       } else if (tier === 2) {                         // a word: its first letter tells
@@ -139,14 +144,14 @@ const QuestLessons = (function () {
         const others = shuffled(ELSEWHERE.filter(w => w !== word && !sameSound(w.charAt(0), letter) && !alike(w.charAt(0), letter)), rng).slice(0, many - 1);
         signsOut = shuffled([word].concat(others), rng).map(w => ({ text: w, right: w === word }));
         ask = 'Which sign says…';
-        say = `Which sign says ${word}? ${cap(word)} starts with the letter ${letter.toUpperCase()}.`;
+        say = `Which sign says ⟦${word}⟧? ⟦${cap(word)}|It⟧ starts with the letter ${letter.toUpperCase()}.`;
         others.forEach(w => { wrong[w] = `That sign says ${w}. Look for the word that starts with ${letter.toUpperCase()}.`; });
         help = `This sign says ${word}. This way!`;
       } else if (tier === 3) {                         // a word among words that start the same
         const others = shuffled(SIMILAR[word] || ELSEWHERE.filter(w => w !== word), rng).slice(0, many - 1);
         signsOut = shuffled([word].concat(others), rng).map(w => ({ text: w, right: w === word }));
         ask = 'Which sign says…';
-        say = `Which sign says ${word}?`;
+        say = `Which sign says ⟦${word}⟧?`;
         others.forEach(w => { wrong[w] = `That sign says ${w}. Try again.`; });
         help = `This sign says ${word}. This way!`;
       } else {                                          // a clue or a riddle to read, and places to choose from
@@ -446,7 +451,7 @@ const QuestLessons = (function () {
     });
   }
 
-  return { signs, counts, sciences, ROUTES, SIMILAR, CLUE, RIDDLE, THINGS, LIGHT, STARS, PLANETS, ROCKETS, TOPICS, readTier, countTier, _borrowed: borrowed };
+  return { spoken, shown, signs, counts, sciences, ROUTES, SIMILAR, CLUE, RIDDLE, THINGS, LIGHT, STARS, PLANETS, ROCKETS, TOPICS, readTier, countTier, _borrowed: borrowed };
 })();
 if (typeof window !== 'undefined') window.QuestLessons = QuestLessons;
 
@@ -497,7 +502,7 @@ if (typeof window !== 'undefined') window.QuestLessons = QuestLessons;
     /** Say it, and leave it written; with the voice off there is still time to read it. */
     me.tell = async (text, least) => {
       if (me.gone()) return false;
-      me.line.textContent = text;
+      me.line.textContent = Q.shown(text);
       const began = Date.now();
       const said = await say(text);
       const left = (least || 0) - (Date.now() - began);
