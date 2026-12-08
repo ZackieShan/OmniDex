@@ -312,9 +312,9 @@ def test_every_sum_pattern_picture_and_question_holds_together(games):
 
 def test_every_game_can_be_scored_and_every_mark_can_be_kept(games):
     ids = [g["id"] for g in games["games"]]
-    assert len(ids) == len(set(ids)) == 37
+    assert len(ids) == len(set(ids)) == 41
     assert [g["id"] for g in games["games"] if not g["classic"]] == ["sounds", "letters", "trace", "words", "count", "next", "math", "science", "race", "dots", "paint", "bug", "gallery", "cryptid", "bridge", "namethat",
-                                                                     "circuit", "tunes", "ttt", "four", "boxes", "checkers", "reversi"]
+                                                                     "circuit", "tunes", "colorlab", "mutants", "fieldguide", "calm", "ttt", "four", "boxes", "checkers", "reversi"]
     assert [g["id"] for g in games["games"] if g["two"]] == ["race", "dots", "paint", "ttt", "four", "boxes", "checkers", "reversi"]
     assert [g["id"] for g in games["games"] if g["solo"]] == ["dots", "ttt", "four", "boxes", "checkers", "reversi"]
     unscored = {"wx", "gallery"}                                   # the daily weather guess keeps its own score; the gallery is to look at
@@ -468,8 +468,9 @@ def test_which_games_are_learning_games(games):
     assert sorted(kinds["free"]) == ["gallery", "wx"]
     assert sorted(kinds["learn"]) == sorted([
         "sounds", "letters", "trace", "words", "count", "next", "math", "science", "namethat", "circuit", "race", "dots", "cryptid",
-        "what", "match", "flags", "lang", "mapm", "tune", "post", "morse", "clouds", "storm", "years", "plane", "quiz"])
-    assert len(kinds["play"]) + len(kinds["free"]) + len(kinds["learn"]) == len(games["games"]) == 37
+        "what", "match", "flags", "lang", "mapm", "tune", "post", "morse", "clouds", "storm", "years", "plane", "quiz",
+        "colorlab", "mutants", "fieldguide", "calm"])
+    assert len(kinds["play"]) + len(kinds["free"]) + len(kinds["learn"]) == len(games["games"]) == 41
     assert told["tasks"] == ["circuit"]                           # the one game that says itself what its tasks are worth
     import settings as settings_mod
     first, star = settings_mod.SPEC["learning_first"], settings_mod.SPEC["star_minutes"]
@@ -484,7 +485,7 @@ def test_the_all_games_shelf_has_every_game_once_a_subject_at_a_time(games):
     """All games: every game there is, each once, a subject after another in the subjects' order
     (the same order for every player, so that a game is always where it was)."""
     shelf, every = games["allShelf"], {g["id"]: g for g in games["games"]}
-    assert sorted(shelf) == sorted(every) and len(shelf) == len(set(shelf)) == 37
+    assert sorted(shelf) == sorted(every) and len(shelf) == len(set(shelf)) == 41
     subjects = [every[game]["subject"] for game in shelf]
     assert subjects == sorted(subjects, key=list(quizdex.SUBJECTS).index)
     script = (ROOT / "static" / "js" / "quizdex.js").read_text()

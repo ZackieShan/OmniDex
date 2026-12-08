@@ -28,6 +28,7 @@ SUBJECT_OF: Dict[str, str] = {
     "count": "numbers", "next": "numbers", "math": "numbers", "dots": "numbers",
     "ttt": "numbers", "four": "numbers", "boxes": "numbers", "checkers": "numbers", "reversi": "numbers",
     "science": "science", "bridge": "science", "circuit": "science", "namethat": "science",
+    "colorlab": "science", "mutants": "science", "fieldguide": "science", "calm": "world",
     "clouds": "science", "storm": "science", "years": "science",
     "what": "world", "match": "world", "flags": "world", "lang": "world", "mapm": "world", "tune": "world",
     "post": "world", "paint": "world", "bug": "world", "tunes": "world",
