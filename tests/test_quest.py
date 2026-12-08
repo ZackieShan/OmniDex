@@ -599,3 +599,7 @@ def test_each_time_a_chapter_is_played_a_crime_not_dealt_yet_comes_first(book):
     assert book["dealt"] == ["c7-" + c for c in second[1:] + [first[0]]]
     assert book["dealUnknown"] == "muffins" and book["dealOld"] == "muffins"     # a crime nobody wrote: the muffins
 
+
+def test_a_line_with_choices_is_told_from_one_only_to_be_filled_in(book):
+    assert book["hasChoices"] == [True, True, False, False, True, False]     # (a blank before the first bar, a hidden word's bar)
+

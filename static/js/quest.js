@@ -276,6 +276,8 @@ const Quest = (function () {
     }));
     return bad;
   }
+  /** A line written with choices in it (a bar outside a hidden word), as opposed to one only to be filled in. */
+  const hasChoices = t => String(t == null ? '' : t).replace(/⟦[^⟧]*⟧/g, '').indexOf('|') >= 0;
   /** Names in a sentence: 'the forest', 'the forest and the lake', 'the forest, the lake and the fair'. */
   const listOf = names => (names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
   /** The crime this time, in a chapter of several: one this agent has not been dealt yet, by chance; once all have
@@ -546,7 +548,7 @@ const Quest = (function () {
       const keyFor = (t, facts) => (facts ? t + '\u0001' + JSON.stringify(facts) : t);
       const realize = (t, facts) => {
         const V = window.Vary;
-        return V && /\{[^{}]*\|/.test(t) ? V.fresh(t, S.heard, Math.random, facts || {}) : fill(t, facts);
+        return V && hasChoices(t) ? V.fresh(t, S.heard, Math.random, facts || {}) : fill(t, facts);
       };
       /** A line as it is said now (one of its ways). */
       const vary = (template, facts) => {
@@ -1872,7 +1874,7 @@ const Quest = (function () {
           for (const el of foot.querySelectorAll('.qx-pick')) {
             if (picked || !live(mine)) return;
             el.classList.add('qg-saying');
-            const said = await narrate(items[Number(el.dataset.pick || el.dataset.off)].say || items[Number(el.dataset.pick || el.dataset.off)].label);
+            const said = await castSay('storyteller', items[Number(el.dataset.pick || el.dataset.off)].say || items[Number(el.dataset.pick || el.dataset.off)].label);      // (the question stays in the bubble)
             el.classList.remove('qg-saying');
             if (!said) return;
           }
@@ -2307,6 +2309,6 @@ const Quest = (function () {
   });
 
   return { newSave, fresh, nextStop, starsFor, heroArt, deckOf, routeOf, ROUTES, dayOf, castVoices,
-    KEYS, stageDone, holds, pickText, siteState, finaleReady, setFlags, traitsOf, partyOf, partyWith, waysOf, checkChapter, dealCrime };
+    KEYS, stageDone, holds, pickText, siteState, finaleReady, setFlags, traitsOf, partyOf, partyWith, waysOf, checkChapter, dealCrime, hasChoices };
 })();
 if (typeof window !== 'undefined') window.Quest = Quest;

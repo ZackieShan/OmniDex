@@ -146,6 +146,9 @@ out.dealt = dealS.dealt.slice();
 out.dealUnknown = Q.dealCrime(Q.newSave(), { id: 'c6', crimes: ['nothere'] }, { muffins: 1 }, rng);
 out.dealOld = Q.dealCrime(Q.newSave(), { id: 'c1' }, null, rng);
 
+// ---- a line with choices, told from one only to be filled in (a blank before the first bar included) ----
+out.hasChoices = ['{It needs: {item}.|You need: {item}.}', '{a|b}', 'Hello {name}.', 'Spell ⟦rocket|it⟧.', '{friend} {waves|smiles}.', 'Plain.'].map(Q.hasChoices);
+
 // ---- stars ----
 const paidToday = Object.assign(Q.newSave(), { paid: { 'c1-forest-read': '2026-12-07' } });
 out.stars = {
