@@ -110,7 +110,10 @@ not, so hers is any voice but his British one, and a grown-up can choose hers by
 | File | What |
 |---|---|
 | `static/js/quest.js` | the expedition: pages, the map, scenes, the dice, meetings, the backpack, the clubhouse wall, saves |
-| `static/js/questbook.js` | the chapters (`CHAPTERS`), what the professor says, hats, things, the dice's luck, names |
+| `static/js/vary.js` | lines that never sound the same twice: `{a\|b\|c}` choices, and a memory of what was heard |
+| `static/js/questbook.js` | what every chapter shares: the professor's lines, hats, things, the road's luck, voices, names; `addChapter` |
+| `static/js/questch1.js`, `questch2.js`, ... | one chapter each, adding itself (`QuestBook.addChapter`) with its own crimes (`Whodunit.addCrime`) |
+| `static/js/questquiz.js` | challenge: a quick quiz (math, spelling, reading, science), a way through an encounter |
 | `static/js/questbuild.js` | challenges: a bridge (Bridge Builder's physics), a circuit (Circuit Builder's), a tune (Copy Cat) |
 | `static/js/questrescue.js` | challenge: Draw to the Rescue (a drawing judged as Doodle Bug's are) |
 | `static/js/whodunit.js` | the case (made in code, exactly one culprit) and its clue board |
@@ -120,7 +123,7 @@ not, so hers is any voice but his British one, and a grown-up can choose hers by
 | `static/css/quest*.css` | their looks |
 | `quest.py` | an agent looked at before it is kept; what a child said, understood |
 
-A new chapter is mostly a new entry in `QuestBook.CHAPTERS` (Chapter 2's is the fuller example): its stops (place, time of day, friend,
+A new chapter is a new file (see "Writing a chapter" below; Chapter 2's file is the fuller example of the first kind): its stops (place, time of day, friend,
 keepsake, where on the map), the order of the adventures, what is said at each step, the challenges
 (`mini`, `subject`, `data`), each friend's meeting (their reaction to every kindness, their favourite),
 RoboDad's leg, and the finale. Optional: `routes` and `map` (its own map), `tune` and `tuneButton`
@@ -201,8 +204,167 @@ on an error is waved on by the professor ("this one is still being built"), neve
 - In a browser, against the stand-in: a whole chapter played through at the wall's sizes, an agent picked
   up again after a reload, and every page fitting without scrolling.
 
+## Writing a chapter
+
+A chapter is a file of its own, loaded after `questbook.js` and before `quest.js` (a script tag in
+`templates/index.html`, in order), that adds itself:
+
+    (function () {
+      const Book = window.QuestBook;
+      if (!Book || !Book.addChapter) return;
+      window.Whodunit.addCrime({ ... });        // its own crimes, if it has any (below)
+      Book.addChapter({ ... });                 // the chapter
+    })();
+
+`Quest.checkChapter(chapter)` says what is wrong with one, as a writer wants to hear it (the tests run it on
+every chapter): a choice of one, an encounter with no way open to everybody, a flag nothing sets, a stage that
+is not there, a site with no place on the map.
+
+### Lines
+
+Every line anyone says is written in the Vary grammar (`static/js/vary.js`), so that it is never heard the
+same way twice: `{a|b|c}` is one of them (choices may nest; `{|x}` is an x that may or may not be there),
+`{name}` is the agent's name (`{friend}`, `{item}` and the like where the engine fills them in), and
+`⟦word⟧` (or `⟦word|it⟧`) is said but hidden in the caption (an answer a child must hear, not copy). Every way
+of a line is a whole sentence of at most 160 characters that begins with a capital and ends with `.`, `!` or
+`?`, without quotes, brackets or semicolons. A line said often has at least twelve ways; any line at least
+three. Where a line depends on what happened, write a list of `{ if, say }` (the first whose condition holds;
+one without `if` is the default):
+
+    arrive: [{ if: 'goats=help', say: 'The goats wave hello.' }, { say: '{Back at|Here is} the meadow.' }]
+
+### Conditions
+
+Used by `needs`, `if`, and lines. A string, a list (all of them), or `{ any: [...] }`, `{ all: [...] }`,
+`{ not: x }`:
+
+| Condition | Holds when |
+|---|---|
+| `'forest.s2'` | that site's stage is done |
+| `'goats'`, `'goats=help'` | the flag is set, or set to that (a choice's step id holds the option chosen) |
+| `'friend:bigfoot'` | that friend has been won over (in any chapter) |
+| `'item:apple'` | it is in the backpack |
+| `'met:skunkape'` | that member of the cast has been met |
+| `'trait:fly'` | a friend along can fly (the cast's `traits`; the raccoon and RoboDad's are in the book) |
+| `'clue:nessie'` | that witness's clue is in the notebook |
+| `'crime:map'` | the case this time is that crime |
+| `'!x'` | x does not hold |
+
+### The chapter
+
+    {
+      id: 'c3', n: 3, title: 'The Dream World', icon: '🌈',
+      home: 'treehouse',                         // where it starts and ends (the clubhouse)
+      stops: { treehouse: {...}, meadow: { name, icon, place, when, x, y, friend?, token? }, ... },
+      routes: { 'treehouse>meadow': 'M300 548 C ...', ... },   // a path for each leg (a leg with none gets a curve)
+      map: 'c2',                                 // its own map art (optional; woods otherwise)
+      sites: { meadow: { stages: [ ... ], visit }, ... },
+      order: ['meadow', 'clouds', 'grove'],      // the map's order (optional: the sites' order)
+      finaleNeeds: ['meadow.s2', 'grove.s1'],    // optional: else every stage not marked optional
+      suspects: [...], sources: [...], crimes: ['colors', 'lullaby'],   // its case (below)
+      party: ['raccoon', 'robodad'],             // who is at the clubhouse at the end besides the friends
+      prologue: { first, again, brief: [...], look, off },
+      finale: { arrive, whistle, whistleDone, think, solved, reward, party, tease },
+      tune, tuneButton,                          // the finale's tune (optional)
+      robodad: { leg, lines, prof, slip, bye },  riddles: { legs, who, gift },
+      happen: { lose: [...], block: [...], find: [...] },   // its own road happenings (optional)
+      mapFirst, mapNext: { meadow: '...', treehouse: '...' },
+      end: { hat, item },                        // a new hat (not a starter or level hat) and a gift
+    }
+
+`finale.tease` is the next chapter's tease. `stops[site].friend` is the friend a stage's meeting wins over;
+`token` the keepsake given then (a stage may say its own `friend` and `token`).
+
+### Sites and stages
+
+A site's stages are played one after another. A stage opens when its `needs` hold, so the player chooses
+where to go next among the open sites; the map shows each site's progress. A site whose stages are all done
+says its `visit` line (it remembers what happened there).
+
+    { id: 's1',                     // optional: s1, s2... by order
+      needs: ['pond.s1', 'kind'],   // what opens it (optional)
+      optional: true,               // not needed for the finale (optional)
+      locked: 'The cave is dark.',  // said when it is tapped while shut (optional)
+      arrive, arriveLater,          // said on arriving; arriveLater once some of its steps are done
+      steps: [ ... ],
+      meet: { peek, again, tell, token, bye, favourite, deeds },   // its friend joins at the end (optional)
+      bye }                         // the stage's last words (with no meeting)
+
+### Steps
+
+Each has an `id` (its key in the save) and may have `if` (played only when it holds; otherwise passed by),
+`sets` (flags set when it is done: `'name'`, `['a', 'b']`, or `{ name: 'value' }`) and `scene`
+(`{ place, when, friend }` for its page).
+
+| Step | What it is |
+|---|---|
+| `{ mini, subject, data, before, after }` | a challenge (`read`, `count`, `science`, `bridge`, `rescue`, `circuit`, `tune`, `rocket`, `countdown`, `quiz`, `color`, `field`, `genes`, `calm`, ...); a kind not there is waved on |
+| `{ say }`, `{ narrate }` | the professor says it, or the storyteller tells it; a tap goes on |
+| `{ give: 'star', say }` | a thing for the backpack |
+| `{ clue: 'scene' }` | the case's clue from that witness (`scene` or a suspect) |
+| `{ choice: { ask, who, options } }` | two to four options, each `{ id, icon, label, say, sets, give, take, needs, hint }`; the step's flag holds the option chosen |
+| `{ encounter: { who, intro, says, ways, outcomes } }` | below |
+
+### Encounters
+
+One of the cast in the way, in trouble or up to mischief: `who` (an id of the cast), `intro` (told),
+`says` (its own words, in its own voice). The first time anyone of the cast is met its card is shown and said
+(who, where, when first reported, a fact); afterwards a line reminds. Its `ways` are offered in this order:
+
+| Way | Open when | Then |
+|---|---|---|
+| `{ trait: 'strong', label: '{friend} moves it', say }` | a friend along can (the strongest helper fills `{friend}`) | `then: 'shoo'` |
+| `{ friend: 'nessie', label, say }` | that friend is won over | an outcome |
+| `{ item: 'apple', label: 'Share your {item}', say }` | it is in the backpack (used up unless it is kept) | an outcome |
+| `{ mini: 'quiz', subject: 'numbers', data: { kind: 'math' }, label }` | always: a learning challenge | an outcome |
+| `{ kind: true, label, say }` | always: a kind way (or with `mini: 'calm'`) | an outcome |
+
+A way that cannot be taken shows greyed with its `hint` (or the book's word for it: "If only someone could
+fly"). Every encounter needs a way open to everybody. `outcomes: { befriend: { say, sets, give, clue, joins,
+gain }, shoo: {...}, outsmart: {...} }`: the step's flag holds the outcome's name. Grumpy, sneaky, stinky,
+noisy, lost or scared: never cruel, never hurt; a wild animal is got past safely, never fought.
+
+### Crimes
+
+A chapter of several crimes deals one this agent has not had yet each time it is played. A crime is added
+with `Whodunit.addCrime({ id, title, stamp, tags, traits, alibi, lacks, has, witness, confess, said, sorry,
+suspects, sources, says })`, written like the Glow Battery's in `whodunit.js`: `tags` are its clues' words
+(each with `icon`, `short`, `file`, `scene`, `seen`, `thief`, `lacks` and its `not`), `traits` what each suspect
+would leave behind (a suspect it leaves out has its traits read from the cast, as far as the crime's tags go),
+`sources` who has a clue to give (`scene` first). What it leaves out is the muffins' own, so a crime at the
+clubhouse may borrow their clues; one anywhere else writes its own.
+
+### A small complete chapter
+
+`tests/quest_practice.js` is one, for the tests and the browser checks: two sites open at once, a stage that
+waits for one elsewhere, a choice whose answer brings a thank-you, a line and a cave, an encounter with every
+kind of way, an optional stage and a finale that needs only what it names. Its meadow, in short:
+
+    meadow: {
+      visit: [{ if: 'goats=help', say: 'The goats wave their tails at you.' }, { say: 'The meadow is quiet now.' }],
+      stages: [
+        { arrive: '{The meadow!|Here is the meadow.} The grass is tall and green.',
+          steps: [
+            { id: 'goats', choice: { ask: 'The goats look hungry. {What shall we do?|What now, Agent?}', options: [
+              { id: 'help', icon: '🥕', label: 'Feed the goats', say: 'The goats munch happily.', sets: 'kind' },
+              { id: 'leave', icon: '👣', label: 'Walk on by', say: 'The goats bleat crossly as you go.' } ] } },
+            { id: 'thanks', if: 'goats=help', say: 'A goat gives you a lucky clover to say thank you.', give: 'clover' },
+            { id: 'read', mini: 'read', subject: 'letters', data: { sign: 'forest' }, before: 'Read the signposts.', after: 'Well read!' } ],
+          meet: { ... } },
+        { needs: ['pond.s1'], locked: 'The meadow is waiting for news from the pond.',
+          arrive: [{ if: 'goats=help', say: 'The goats wave hello.' }, { say: 'Back at the meadow.' }],
+          steps: [{ id: 'look', clue: 'scene' }], bye: 'Back to the map, Agent.' } ] }
+
+### What is kept
+
+In the save: `done` (stages `c3-meadow-s1`, steps `c3-meadow-s2-look`, or `c3-meadow-read` in a stage s1;
+meetings `c3-meadow-meet`), `flags` (`c3-goats: 'help'`), `met` (the cast met), `dealt` (the crimes dealt),
+`heard` (marks of the lines heard lately). Chapters 1 and 2 were written the first way (`order` and `quests`):
+each stop is stage s1 of its site, opening once the stop before it is done, and their saves keep the keys they
+always had.
+
 ## Later
 
-Chapter 3 is teased at the end of Chapter 2 (a spooky old hotel on the hill): an idea of the house's for a
-gentler, wind-down chapter (helping the guests of a haunted hotel, with the classic monsters), not built. A
-way for two children to play one adventure together is an idea for later.
+Chapter 3 (the Dream World: color, music and the Calm Fairy) and Chapter 4 (the abandoned lab in the woods:
+the Field Guide, then mutants bred to solve its problems) are written in the format above, each in its own
+file. A way for two children to play one adventure together is an idea for later.

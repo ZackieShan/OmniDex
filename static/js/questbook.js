@@ -65,6 +65,7 @@ const QuestBook = (function () {
     encounter: "{Look!|Goodness!|Well, I never!|Oh, my!} {It is {who}.|Here comes {who}.|{who} is here.} {What shall we do?|How can we help?|Now what, Agent?}",
     castAgain: "{It is|Here is|Look, it is} {who}{| again}, from {where}.",
     notYet: "{Not yet.|Not this time.|Maybe later.}",
+    workshop: "{Good heavens,|Oh, crumbs,|Well, well,} this one is still being built in the Society's workshop. {Shall we carry on?|Let us carry on, shall we?|On we go!}",
     wantFriend: "{friend} {could help.|would know what to do.|could sort this out.}",
     wantItem: "{It needs: {item}.|You need: {item}.|What would help: {item}.}",
     herSample: "{Hello!|Hello there!|Hi!} I am the storyteller. I tell you what happens on your adventure.",

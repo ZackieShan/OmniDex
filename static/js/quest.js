@@ -192,7 +192,7 @@ const Quest = (function () {
   }
   // ---- encounters: the ways out, in their order, and which the agent can take ------------------------
   const WAY_ORDER = { trait: 0, friend: 1, item: 2, learn: 3, kind: 4 };
-  const wayKind = w => (w.trait ? 'trait' : (w.friend ? 'friend' : (w.item ? 'item' : (w.mini ? 'learn' : 'kind'))));
+  const wayKind = w => (w.trait ? 'trait' : (w.friend ? 'friend' : (w.item ? 'item' : (w.kind ? 'kind' : (w.mini ? 'learn' : 'kind')))));     // (a kind way may have a challenge of its own, the calm tools)
   /** An encounter's ways, in the order they are offered, each with whether it can be taken and by whom. */
   function waysOf(enc, S, ch) {
     return (enc && Array.isArray(enc.ways) ? enc.ways : []).map((w, i) => {
@@ -2003,9 +2003,10 @@ const Quest = (function () {
       }
       /** A challenge that could not be played here: the professor waves the agent on (it is never a dead end). */
       async function stuck(host, mine) {
-        host.innerHTML = `<div class="qx-stuck"><div aria-hidden="true">🛠️</div><p>The Society's workshop is fixing this one. Shall we carry on?</p>
+        const said = line('workshop');
+        host.innerHTML = `<div class="qx-stuck"><div aria-hidden="true">🛠️</div><p>${esc(said)}</p>
           <button type="button" class="quiz-big" data-go="on">Carry on ›</button></div>`;
-        talk("Good heavens, this one is still being built. Shall we carry on?");
+        talk(said);
         await tapped(host, mine);
         return live(mine) ? { done: true, first: false, tries: 0, score: 50, skipped: true } : { done: false };
       }
