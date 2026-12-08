@@ -850,12 +850,12 @@ const Quest = (function () {
         ch.order.forEach(site => stagesOf(ch, site).forEach(st => {
           const M = st.meet, friend = st.friend || (ch.stops[site] || {}).friend;
           const own = [st.arrive, st.arriveLater, st.bye].concat(st.steps.flatMap(x => [x.before, x.after, x.say, x.narrate])).map(t => pickText(t, S, ch));
-          parts[site] = (parts[site] || []).concat(own, M ? [M.peek, M.peek + ' ' + B.SAYS.deed, M.again, M.tell, M.bye].concat(friend ? [favLine(friend)] : []) : []);
+          parts[site] = (parts[site] || []).concat(own, M ? [text(M.peek), text(M.again), text(M.tell), text(M.bye)].concat(friend ? [favLine(friend)] : []) : []);
         }));
         const from = Math.max(0, ['prologue'].concat(ch.order, ['finale']).indexOf(S.part));
         ['prologue'].concat(ch.order, ['finale']).slice(from).concat(['prologue'].concat(ch.order).slice(0, from)).forEach(k => said.push(...(parts[k] || [])));
         ['map', 'roll', 'clue', 'hatOn'].forEach(k => said.push(pickText(B.SAYS[k], S, ch)));
-        said.push(mapFirst(), B.SAYS.mapDone, B.SAYS.locked, ...Object.values(mapNext()), B.SAYS.saved, B.SAYS.lostFound, B.SAYS.lostNone);
+        said.push(text(mapFirst()), B.SAYS.mapDone, B.SAYS.locked, ...Object.values(mapNext()).map(t => text(t)), B.SAYS.saved, B.SAYS.lostFound, B.SAYS.lostNone);
         if (B.CHAPTERS[ch.n + 1]) said.push(fill(B.SAYS.nextUp, { name: name(), n: ch.n + 1 }));
         [S.level + 1, S.level + 2].forEach(n => {
           const hat = B.LEVEL_HATS[n - 2] && !S.hats.includes(B.LEVEL_HATS[n - 2]) ? B.LEVEL_HATS[n - 2] : '';
@@ -949,17 +949,18 @@ const Quest = (function () {
       async function riddle(mine, who, opener, given, title) {
         const R = given || B.riddleFor(levelFor('letters'), S.riddles, Math.random, ch.riddles && ch.riddles.bank);
         if (!given) S.riddles = S.riddles.filter(x => x !== R.id).concat([R.id]).slice(-40);
+        const Rq = vary(text(R.q));                       // (a chapter's riddle may be written with choices too)
         const choices = shuffle([{ right: true, icon: R.a[0], word: R.a[1] }].concat(R.no.map(n => ({ right: false, icon: n[0], word: n[1] }))));
         const box = overlay(`<div class="qx-card qx-riddle"><div class="qx-riddle-who"><span aria-hidden="true">${who}</span><b>${esc(title || 'A riddle!')}</b></div>
-            <div class="qx-riddle-q">${esc(R.q)}</div>${R.show ? `<div class="qx-riddle-show" aria-hidden="true">${esc(R.show)}</div>` : ''}
+            <div class="qx-riddle-q">${esc(shown(Rq))}</div>${R.show ? `<div class="qx-riddle-show" aria-hidden="true">${esc(R.show)}</div>` : ''}
             <div class="qx-riddle-choices">${choices.map((c, i) => `<button type="button" class="qx-riddle-choice" data-n="${i}"><span aria-hidden="true">${c.icon}</span><b>${esc(c.word)}</b></button>`).join('')}</div>
             <div class="qx-row"><button type="button" class="qg-again" data-again>🔊 Hear it again</button></div></div>`, 'qx-dim');
         let misses = 0;
-        box.querySelector('[data-again]').addEventListener('click', () => { if (live(mine)) narrate(R.q); });
-        aheadSaid([R.q]);
+        box.querySelector('[data-again]').addEventListener('click', () => { if (live(mine)) narrate(Rq); });
+        aheadSaid([Rq]);
         if (opener) await narrate(opener);
         if (!live(mine)) return false;
-        narrate(R.q);
+        narrate(Rq);
         const first = await new Promise(resolve => {
           box.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', async () => {
             if (!live(mine) || b.disabled) return;
@@ -984,7 +985,7 @@ const Quest = (function () {
       /** The tortoise on the road: a riddle; answered at once, a little present. */
       async function roadRiddle(mine) {
         const T = ch.riddles;
-        const first = await riddle(mine, '🐢', T.who);
+        const first = await riddle(mine, '🐢', text(T.who));
         if (!live(mine)) return;
         gain(first ? 10 : 5);
         if (first && T.gift) give(T.gift);
@@ -1377,6 +1378,7 @@ const Quest = (function () {
         if (sources) how.sources = sources.slice();                       // (Chapter 1's muffins: the suspects' own clues, as always)
         try { if (window.Whodunit && window.Whodunit.make) made = window.Whodunit.make(how); } catch (e) { made = null; }
         S.case = made && Array.isArray(made.clues) ? made : null;
+        if (S.case && !S.case.crime) S.case.crime = crime;            // (the crime dealt, whoever made the case: 'crime:' lines turn on it)
         S.clues = [];
         S.hints = [];
       }
@@ -1446,9 +1448,9 @@ const Quest = (function () {
           return st === 'open' ? 'next' : st;
         };
         const opens = (ch.order || []).filter(id => state(id) === 'next');
-        const said = first ? mapFirst() : (opens.length === 1 ? (mapNext()[opens[0]] || line('map'))
+        const said = first ? text(mapFirst()) : (opens.length === 1 ? (text(mapNext()[opens[0]]) || line('map'))
           : (opens.length > 1 ? fill(line('mapChoose'), { places: listOf(opens.map(id => ch.stops[id].name)) })
-            : (ready ? (mapNext()[ch.home] || line('map')) : B.SAYS.mapDone)));
+            : (ready ? (text(mapNext()[ch.home]) || line('map')) : line('mapDone'))));
         const pips = id => {                              // how far along a site of several stages is
           const n = info(id);
           if (!n || n.of < 2) return '';
@@ -1627,7 +1629,7 @@ const Quest = (function () {
           const head = B.BAND_HEAD[band] || ['', ''];
           const sum = friendsWith && roll !== 20 ? `${roll} + ${friendsWith} for your friends = ${total}` : `${roll}`;
           box.className = 'qx-over qx-dim ' + band;
-          const evSaid = vary(ev.say);
+          const evSaid = vary(text(ev.say));
           box.querySelector('.qx-dice-said').innerHTML = `<b>${esc(sum)}</b><em>${esc(head[1])} ${esc(head[0])}</em><span>${esc(ev.icon)} ${esc(evSaid)}</span>`
             + (band === 'find' && B.ITEMS[ev.item] ? `<small>${esc(B.ITEMS[ev.item].icon)} ${esc(B.ITEMS[ev.item].use || '')}</small>` : '');
           const canReroll = !rerolled && has('clover') && roll !== 20;
@@ -1653,8 +1655,8 @@ const Quest = (function () {
       /** What the dice brought, played out. */
       async function happen(mine, band, ev) {
         if (band === 'lose') {
-          if (ev.protect && has(ev.protect)) { await card(mine, B.ITEMS[ev.protect].icon, ev.saved, 'Phew! ›'); gain(5); keep(); return; }
-          await loseThing(mine, { icon: ev.icon, took: ev.took, where: B.LOST_WHERE, nothing: B.LOST_NONE });
+          if (ev.protect && has(ev.protect)) { await card(mine, B.ITEMS[ev.protect].icon, text(ev.saved), 'Phew! ›'); gain(5); keep(); return; }
+          await loseThing(mine, { icon: ev.icon, took: text(ev.took), where: B.LOST_WHERE, nothing: B.LOST_NONE });
           return;
         }
         if (band === 'block') { await blocker(mine, ev); return; }
@@ -1701,11 +1703,11 @@ const Quest = (function () {
           : { w, ok: S.friends.includes(w.friend), label: `⭐ Ask ${friendName(w.friend)}`, want: `⭐ ${friendName(w.friend)} could help` }));
         const other = ev.other.riddle ? '❓ Answer a riddle' : `🔢 Count the ${ev.other.count}`;
         const box = overlay(`<div class="qx-card qx-block"><div class="qx-clue-icon" aria-hidden="true">${esc(ev.icon)}</div>
-            <div class="qx-clue-text">${esc(vary(ev.say))}</div>
+            <div class="qx-clue-text">${esc(vary(text(ev.say)))}</div>
             <div class="qx-ways">${ways.map((x, i) => (x.ok ? `<button type="button" class="qx-way" data-go="w${i}">${esc(x.label)}</button>` : `<span class="qx-way off">${esc(x.want)}</span>`)).join('')}
               <button type="button" class="qx-way other" data-go="other">${esc(other)}</button></div></div>`, 'qx-dim');
         ctx.sound(false);
-        const go = await readThenTap(box, mine, [ev.say]);
+        const go = await readThenTap(box, mine, [text(ev.say)]);
         box.remove();
         if (!live(mine)) return;
         if (go && go.startsWith('w')) {
@@ -1714,13 +1716,13 @@ const Quest = (function () {
             if (x.w.item && !(B.ITEMS[x.w.item] || {}).keep) useUp(x.w.item);
             gain(x.w.xp || 8); keep();
             ctx.sound(true);
-            await card(mine, x.w.item ? (B.ITEMS[x.w.item] || {}).icon || ev.icon : '⭐', x.w.say, 'Onward ›');
+            await card(mine, x.w.item ? (B.ITEMS[x.w.item] || {}).icon || ev.icon : '⭐', text(x.w.say), 'Onward ›');
             return;
           }
         }
         // the other way: a riddle, or a count
-        if (ev.other.riddle) await riddle(mine, ev.icon, ev.other.say, null, 'Something in the way!');
-        else await riddle(mine, ev.icon, ev.other.say, countRiddle(ev.other.count, ev.other.show || '⚪'), 'Something in the way!');
+        if (ev.other.riddle) await riddle(mine, ev.icon, text(ev.other.say), null, 'Something in the way!');
+        else await riddle(mine, ev.icon, text(ev.other.say), countRiddle(ev.other.count, ev.other.show || '⚪'), 'Something in the way!');
         if (!live(mine)) return;
         gain(5); keep();
       }
@@ -1808,29 +1810,33 @@ const Quest = (function () {
         const pic = box.querySelector('canvas'), pen = pic.getContext('2d'), began = performance.now();
         const loop = now => { if (!pic.isConnected) return; pen.clearRect(0, 0, 240, 240); drawRobo(pen, 120, 232, 200, (now - began) / 1000); requestAnimationFrame(loop); };
         requestAnimationFrame(loop);
-        const say = async (text, robot) => {
+        const say = async (value, robot) => {                 // (a line as it stands now, shown on his card as it is said)
+          const said = vary(typeof value === 'string' ? value : text(value));
+          if (!said) return;
           box.querySelector('.qx-robo-said b').textContent = robot ? 'RoboDad' : 'Professor Sasquatch';
-          box.querySelector('.qx-robo-said span').textContent = text;
-          if (robot) await friendTalk('robodad', text); else await talk(text);
+          box.querySelector('.qx-robo-said span').textContent = shown(said);
+          if (robot) await friendTalk('robodad', said); else await talk(said);
         };
-        aheadSaid([R.prof, R.slip]);
-        for (const text of R.lines) { if (!live(mine)) return; await say(text, true); }
+        aheadSaid([text(R.prof)]);
+        for (const one of textsOf(R.lines)) { if (!live(mine)) return; await say(one, true); }
         if (!live(mine)) return;
-        await say(R.prof, false);
+        await say(text(R.prof), false);
         if (!live(mine)) return;
-        await say(R.slip, true);
+        await say(text(R.slip), true);
         if (!live(mine)) return;
         S.done[`${ch.id}-robodad`] = true; keep();
         const clue = clueFrom('robodad');
         if (clue) { box.hidden = true; await showClue(clue, mine); box.hidden = false; }
         if (!live(mine)) return;
-        await say(R.bye, true);
+        await say(text(R.bye), true);
         box.remove();
       }
 
       // ---- a stage at one of the sites: a little story of its own ----
       /** The text of a line in this chapter, as it stands for this agent now. */
       const text = value => pickText(value, S, ch);
+      /** Lines said one after another (a prologue's brief, RoboDad's lines): each its own line, as it stands now. */
+      const textsOf = list => (Array.isArray(list) ? list : (list == null ? [] : [list])).map(t => text(t)).filter(Boolean);
       async function adventure(siteId) {
         const info = siteState(S, ch, siteId);
         if (info.state !== 'open' || !info.stage) return map();
@@ -2007,7 +2013,8 @@ const Quest = (function () {
         mine = scenePage({ stop: siteId, place: true, text: ask, scene: Object.assign({}, look, step.scene || {}) });
         const opts = (C.options || []).map(o => {
           const open = o.needs === undefined || holds(o.needs, S, ch);
-          return { o, icon: o.icon, label: o.label, say: o.label, off: open ? '' : (text(o.hint) || line('notYet')) };
+          const label = vary(text(o.label));
+          return { o, icon: o.icon, label, say: label, off: open ? '' : vary(text(o.hint) || line('notYet')) };
         });
         const asking = C.who && C.who !== 'professor' ? (C.who === 'storyteller' ? narrate(ask) : castSay(C.who, ask)) : talk(ask);
         await asking;
@@ -2048,8 +2055,8 @@ const Quest = (function () {
         const items = ways.map(x => {
           const w = x.way, it = w.item ? B.ITEMS[w.item] || {} : null;
           const helper = x.helper ? friendName(x.helper, true) : (x.kind === 'trait' ? 'A friend' : '');      // (greyed: nobody along can)
-          const label = fill(text(w.label), { friend: helper, item: it ? (it.name || '').toLowerCase() : '' });
-          const off = x.ok ? '' : (text(w.hint) || (x.kind === 'trait' ? (B.WANT[w.trait] || line('notYet'))
+          const label = vary(fill(text(w.label), { friend: helper, item: it ? (it.name || '').toLowerCase() : '' }));
+          const off = x.ok ? '' : vary(text(w.hint) || (x.kind === 'trait' ? (B.WANT[w.trait] || line('notYet'))
             : (x.kind === 'friend' ? fill(line('wantFriend'), { friend: friendName(w.friend, true) }) : (x.kind === 'item' ? fill(line('wantItem'), { item: (it.name || w.item).toLowerCase() }) : line('notYet')))));
           return { x, icon: w.icon || (it ? it.icon : { trait: '⭐', friend: '⭐', learn: '🧠', kind: '💗' }[x.kind]), label, say: label, off };
         });
@@ -2151,15 +2158,16 @@ const Quest = (function () {
         const M = st.meet, where = ch.stops[stop] || ch.stops[ch.home];
         const friend = st.friend || where.friend, token = st.token !== undefined ? st.token : (st.id === 's1' ? where.token : '');
         const F = Friends(), fname = friendName(friend, true), joined = vary(joinsLine(friend));
-        const mine = scenePage({ stop, place: true, text: M.peek, scene: { friend, look: 'silhouette', peek: 0.35 } });
+        const peek = vary(text(M.peek));
+        const mine = scenePage({ stop, place: true, text: peek, scene: { friend, look: 'silhouette', peek: 0.35 } });
         const deeds = shuffle(Object.keys(B.DEEDS)).filter(d => d !== M.favourite).slice(0, 3).concat([M.favourite]);
         const shown = shuffle(deeds);
         const mic = !!Hearing && !deaf;
         ctx.stage.querySelector('.qx-foot').innerHTML = `<div class="qx-deeds">${shown.map(d => `<button type="button" class="qx-deed" data-deed="${d}"><i aria-hidden="true">${B.DEEDS[d].icon}</i><b>${esc(B.DEEDS[d].label)}</b></button>`).join('')}
             ${mic ? '<button type="button" class="qx-deed mic" data-deed="mic"><i aria-hidden="true">🎤</i><b>Say what you do</b></button>' : ''}</div>`;
         if (mic) { try { fetch('/api/cryptid/warm', { method: 'POST' }).catch(() => null); } catch (e) { /* it answers by keywords */ } }
-        aheadSaid([M.peek, M.again, M.tell, M.token, M.bye, joined]);
-        talk(M.peek + (mic ? ' ' + B.SAYS.deed : ''));
+        aheadSaid([text(M.again), text(M.tell), text(M.token), text(st.bye) || text(M.bye), joined]);
+        talk(peek + (mic ? ' ' + line('deed') : ''));
         const deed = await new Promise(resolve => {
           let listening = false;
           ctx.stage.querySelectorAll('[data-deed]').forEach(b => b.addEventListener('click', async () => {
@@ -2190,7 +2198,7 @@ const Quest = (function () {
         if (!live(mine)) return;
         ctx.stage.querySelector('.qx-foot').innerHTML = '';
         if (scene) scene.set({ look: 'portrait', peek: 1 });
-        const said = M.deeds[deed] || M.deeds.other;
+        const said = ((M.deeds && (M.deeds[deed] || M.deeds.other)) || []).map(t => text(t));      // [what you do, and what they say]
         await narrate(said[0]);
         if (!live(mine)) return;
         if (scene && (deed === 'dance' || deed === M.favourite)) scene.set({ dance: true });
@@ -2201,9 +2209,9 @@ const Quest = (function () {
         if (deed === M.favourite) { gain(B.XP.favourite); ctx.sound(true); await talk(favLine(friend)); }
         if (deed === 'snack' && has('biscuit')) { useUp('biscuit'); gain(B.XP.favourite); ctx.sound(true); await narrate(fill(many(friend) ? B.USED.biscuitMany : B.USED.biscuit, { friend: fname })); }
         if (castEntry(friend) && !S.met.includes(friend)) { await meetCast(friend, mine); if (!live(mine)) return; }      // (once it has shown itself: who it is)
-        if (metBefore.includes(friend)) { await talk(M.again); }
+        if (metBefore.includes(friend)) { await talk(text(M.again)); }
         if (!live(mine)) return;
-        await talk(M.tell);
+        await talk(text(M.tell));
         if (!live(mine)) return;
         await showClue(clueFrom(friend), mine);
         if (!live(mine)) return;
@@ -2222,13 +2230,13 @@ const Quest = (function () {
             <div class="qx-row"><button type="button" class="quiz-big" data-go="ok">Hooray! ›</button></div></div>`, 'qx-cheer');
         try { if (F) F.portrait(box.querySelector('canvas'), friend, 0.6); } catch (e) { /* no picture */ }
         if (window.QuizDex && QuizDex.sound) ctx.sound(true);
-        await readThenTap(box, mine, [joined, M.token]);
+        await readThenTap(box, mine, [joined, text(M.token)].filter(Boolean));
         box.remove();
         if (!live(mine)) return;
         await celebrate(mine);
         if (!live(mine)) return;
         ctx.stage.querySelector('.qx-foot').innerHTML = onward('🗺️ To the map ›');
-        talk(text(st.bye) || M.bye);
+        talk(text(st.bye) || text(M.bye));
         await tapped(ctx.stage, mine);
         if (live(mine)) map();
       }

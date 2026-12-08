@@ -47,7 +47,14 @@
               { id: 'thanks', if: 'goats=help', say: 'A goat gives you a lucky clover to say thank you.', give: 'clover' },
               { id: 'read', mini: 'read', subject: 'letters', data: { sign: 'forest' }, before: 'Read the signposts to find the way.', after: 'Well read!' },
             ],
-            meet: C1.quests.forest.meet,
+            // its own meeting lines, turning on the choice made and the crime, and said a different way each time
+            meet: Object.assign({}, C1.quests.forest.meet, {
+              peek: [{ if: 'goats=help', say: '{Something big|A big furry shape} is watching from the grass. It saw you feed the goats.' },
+                { say: '{Something big|A big furry shape} is hiding in the tall grass.' }],
+              tell: [{ if: 'crime:muffins', say: 'Bigfoot says he smelled {blueberries|warm muffins} in the night.' }, { say: 'Bigfoot says he saw something in the night.' }],
+              token: '{Bigfoot gives you|Here is, from Bigfoot,} a plaster footprint.',
+              bye: [{ if: 'kind', say: 'Bigfoot waves at the goats as you go.' }, { say: 'Back to the map, Agent.' }],
+            }),
           },
           {
             needs: ['pond.s1'],
@@ -94,7 +101,11 @@
     },
     finaleNeeds: ['meadow.s2', 'pond.s1'],
     riddles: { legs: [], who: C1.riddles.who, gift: 'biscuit' },
-    robodad: Object.assign({}, C1.robodad, { leg: 'pond' }),
+    robodad: Object.assign({}, C1.robodad, {
+      leg: 'pond',
+      lines: ['{Beep boop!|Bleep bloop!} It is I, RoboDad.', [{ if: 'goats=help', say: 'I saw you feed the goats. Very efficient. Beep.' }, { say: 'I saw you walk past the goats. Beep.' }]],
+      prof: '{RoboDad,|Now then, RoboDad,} what did you see last night?',
+    }),
     finale: C1.finale,
     end: C1.end,
   };

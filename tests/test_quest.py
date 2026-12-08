@@ -620,3 +620,14 @@ def test_a_chapter_can_draw_its_own_map_from_the_society_s_pieces(book):
     assert k["stars"] == '<circle cx="1" cy="2" r="3" fill="#fff3bf"/>' and k["esc"] == "&lt;b&gt;&quot;x&quot;&lt;/b&gt;"
     assert "M300 548 L 60 560" in book["hooks"]["woods"]                    # Chapter 1's woods draw the paths it is given
 
+
+def test_no_line_a_chapter_writes_is_shown_or_said_raw():
+    """Every line a chapter writes goes through its conditions (text) and its choices (vary) before it is shown or
+    said: RoboDad's card, the meeting, the road's happenings, riddles, the map's lines, the labels of choices and ways."""
+    src = (ROOT / "static" / "js" / "quest.js").read_text()
+    for raw in ("talk(M.", "talk(R.", "await say(R.", "narrate(R.q", "esc(R.q)", "text: M.peek", "[joined, M.token]", "riddle(mine, '🐢', T.who)",
+                "vary(ev.say)", "esc(ev.say)", "label: o.label", "ev.other.say, ", ", ev.saved, ", "took: ev.took", "of R.lines", "M.deeds[deed] || M.deeds.other;",
+                "x.w.say, 'Onward"):
+        assert raw not in src, raw
+    assert not re.search(r"(?<!text\()mapFirst\(\) :|(?<!text)\(mapNext\(\)\[", src)          # the map's lines too
+
