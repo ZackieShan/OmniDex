@@ -1267,7 +1267,7 @@ const Quest = (function () {
         for (;;) {
           total = roll === 20 ? 20 : Math.min(19, roll + friendsWith);
           band = B.bandFor(total);
-          ev = B.happening(band, S.events);
+          ev = B.happening(band, S.events, Math.random, ch.happen && ch.happen[band]);
           const head = B.BAND_HEAD[band] || ['', ''];
           const sum = friendsWith && roll !== 20 ? `${roll} + ${friendsWith} for your friends = ${total}` : `${roll}`;
           box.className = 'qx-over qx-dim ' + band;

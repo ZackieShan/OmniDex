@@ -462,3 +462,23 @@ def test_the_new_cast_has_voices_and_the_moon_rabbit_a_woman_s(book):
         assert who in book["voices"], who
     assert book["voices"]["moonrabbit"]["who"] == "she"
 
+
+def test_chapter_two_s_road_has_desert_and_space_happenings_of_its_own(book):
+    items, useful = set(book["hatLists"]["items"]), book["hatLists"]["useful"]
+    usual = {e["id"] for v in book["happen"].values() for e in v}
+    friends = {"bigfoot", "nessie", "mothman", "littlemen", "martians", "moonrabbit"}
+    own = dict(book["chapterHappen"])
+    assert own["c1"] == {} and sum(len(v) for v in own["c2"].values()) >= 10
+    ids = [e["id"] for v in own["c2"].values() for e in v]
+    assert len(ids) == len(set(ids)) and not set(ids) & usual
+    for e in own["c2"].get("find", []):
+        assert e["item"] in items and useful.get(e["item"]), e
+    for e in own["c2"].get("block", []):
+        assert e["ways"] and (e["other"].get("riddle") or e["other"].get("count")), e
+        for w in e["ways"]:
+            assert (w.get("item") in items and useful.get(w["item"])) or w.get("friend") in friends, (e["id"], w)
+    for e in own["c2"].get("lose", []):
+        assert "{thing}" in e["took"], e
+    picks = set(book["chapterPicks"])
+    assert {"camel", "crater", "bison", "hippo"} <= picks                                          # mixed in with the usual ones
+

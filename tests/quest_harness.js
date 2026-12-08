@@ -87,6 +87,12 @@ Object.keys(B.HAPPEN).forEach(band => B.HAPPEN[band].forEach(e => {
   (e.ways || []).forEach((w, i) => said('HAPPEN.' + e.id + '.way' + i, w.say));
   if (e.other) said('HAPPEN.' + e.id + '.other', e.other.say);
 }));
+Object.values(B.CHAPTERS).forEach(CH => Object.keys(CH.happen || {}).forEach(band => CH.happen[band].forEach(e => {     // a chapter's own road
+  said(CH.id + '.HAPPEN.' + e.id, e.say);
+  if (e.took) said(CH.id + '.HAPPEN.' + e.id + '.took', e.took.replace('{thing}', 'shiny acorn'));
+  (e.ways || []).forEach((w, i) => said(CH.id + '.HAPPEN.' + e.id + '.way' + i, w.say));
+  if (e.other) said(CH.id + '.HAPPEN.' + e.id + '.other', e.other.say);
+})));
 said('LOST_WHERE', B.LOST_WHERE); said('LOST_NONE', B.LOST_NONE);
 Object.keys(B.SIDE).forEach(k => Object.keys(B.SIDE[k]).filter(f => typeof B.SIDE[k][f] === 'string' && f !== 'reward').forEach(f => said('SIDE.' + k + '.' + f, B.SIDE[k][f].replace('{suspect}', 'Mothman').replace('{thing}', 'shiny acorn'))));
 Object.keys(B.USED).forEach(k => said('USED.' + k, B.USED[k]));
@@ -201,5 +207,7 @@ out.chapters = Object.values(B.CHAPTERS).map(CH => {
   };
 });
 out.plural = B.PLURAL;
+out.chapterHappen = Object.values(B.CHAPTERS).map(CH => [CH.id, CH.happen || {}]);
+out.chapterPicks = (() => { const seen = new Set(); for (let i = 0; i < 400; i++) seen.add(B.happening('block', [], rng, (B.CHAPTERS[2].happen || {}).block).id); return [...seen]; })();
 
 process.stdout.write(JSON.stringify(out));

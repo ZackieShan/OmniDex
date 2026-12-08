@@ -314,9 +314,9 @@ const QuestBook = (function () {
     hat: [{ id: 'hat', icon: '🎉', say: "A perfect roll! A brand new hat blows by on the wind. It is yours!" }],
   };
   /** One happening for a band, not one of those had lately ('seen', newest last). */
-  function happening(band, seen, rng) {
+  function happening(band, seen, rng, extra) {
     const R = typeof rng === 'function' ? rng : Math.random;
-    const all = HAPPEN[band] || HAPPEN.find;
+    const all = (HAPPEN[band] || HAPPEN.find).concat(Array.isArray(extra) ? extra : []);     // (a chapter's own, mixed in)
     const recent = new Set((seen || []).slice(-Math.max(0, all.length - 2)));
     const fresh = all.filter(e => !recent.has(e.id));
     const from = fresh.length ? fresh : all;
@@ -635,6 +635,42 @@ const QuestBook = (function () {
     id: 'c2', n: 2, title: 'The Lights Over the Mountains', icon: '🛸',
     tune: 'mothership', tuneButton: '🎵 The alien song ›',
     mapFirst: "This is the Society's star map. Tap the crash site to set off.",
+    happen: {                                          // the road in this chapter: these as well as the usual ones
+      lose: [
+        { id: 'dustdevil', icon: '🌪️', say: "A little dust devil comes twirling down the path, round and round!", took: "It whirls your {thing} up into the sky and away!" },
+        { id: 'jackrabbit', icon: '🐇', say: "A jackrabbit with enormous ears bounds over and peeks into your backpack.", took: "Boing! The jackrabbit bounces off with your {thing}!" },
+      ],
+      block: [
+        { id: 'camel', icon: '🐪', say: "A sleepy camel is lying right across the path, chewing very, very slowly.",
+          ways: [{ item: 'biscuit', say: "The camel sniffs your biscuit, gets up with a grumbly grunt, and wanders off after it." },
+            { item: 'apple', say: "Crunch! The camel loves your apple so much that it gives you a bumpy ride on its hump." },
+            { item: 'mooncake', say: "The camel nibbles your moon cake, smiles a big toothy smile, and steps aside." },
+            { friend: 'martians', say: "The Martians march up and salute. The camel is so surprised that it gets up and leaves." }],
+          other: { riddle: true, say: "The camel will move, if you can answer its riddle. It is a very clever camel." } },
+        { id: 'crater', icon: '☄️', say: "Thump! A huge crater is right in the middle of the path, and it is ever so deep!",
+          ways: [{ item: 'balloon', say: "You hold on to your balloon and float right over the crater!" },
+            { item: 'saucer', say: "You hop on your toy flying saucer, and float across the crater. Bleep bloop!" },
+            { friend: 'mothman', say: "Mothman flaps down, and carries you over the crater." }],
+          other: { count: 'stones', show: '⚪', say: "Count the stones round the edge, and tiptoe your way round!" } },
+        { id: 'sandstorm', icon: '🏜️', say: "A sandstorm! Sand is whirling everywhere, and you can hardly see a thing.",
+          ways: [{ item: 'compass', say: "Your compass points the way, straight through the sandstorm." },
+            { item: 'glowbattery', say: "Your glow battery shines through the sand like a little green lighthouse." },
+            { item: 'umbrella', say: "You hide under your umbrella and walk on, while the sand goes pitter patter." },
+            { friend: 'littlemen', say: "The Little Green Men float up and glow, and you follow their light through the sand." }],
+          other: { riddle: true, say: "A wise old lizard knows the way. He will show you, if you answer his riddle." } },
+        { id: 'cactus', icon: '🌵', say: "A great big prickly cactus is growing right across the path. Ouch!",
+          ways: [{ item: 'balloon', say: "You float over the cactus on your balloon, holding your toes up high." },
+            { item: 'flag', say: "You wave your Martian flag. The Martians hop over and show you a secret way round." },
+            { friend: 'bigfoot', say: "Bigfoot lifts you high over the cactus. He says ouch, ouch, ouch the whole way." }],
+          other: { count: 'cactus flowers', show: '🌸', say: "Count the cactus flowers, and squeeze carefully round!" } },
+      ],
+      find: [
+        { id: 'f-shootingstar', item: 'star', icon: '🌠', say: "A shooting star lands with a soft plink at your feet. It is a gold star!" },
+        { id: 'f-mooncake', item: 'mooncake', icon: '🥮', say: "A moon cake, wrapped in a leaf, left on a rock for a hungry traveller!" },
+        { id: 'f-desertclover', item: 'clover', icon: '🍀', say: "A lucky clover, growing in the desert? Now that is lucky!" },
+        { id: 'f-skyballoon', item: 'balloon', icon: '🎈', say: "A runaway party balloon drifts down out of the night sky. Grab it!" },
+      ],
+    },
     mapNext: { desert: "Tap the crash site to set off.", mountain: "The Glowing Mountain is next. Tap it!", moon: "To the launch pad! Tap the rocket.", treehouse: "Back to the clubhouse! Everybody is waiting." },
     suspects: ['martians', 'moonrabbit', 'raccoon', 'robodad'],
     sources: ['scene', 'littlemen', 'martians', 'moonrabbit', 'robodad'],
