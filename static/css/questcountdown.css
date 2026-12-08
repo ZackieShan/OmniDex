@@ -1,0 +1,121 @@
+/* Cryptid Quest: Mission Control's launch countdown (.qm-cd-*).
+   It fills the box a challenge is given (.qm-host) and sizes itself from it, never from the window: it is a
+   size container, so its parts are measured in cqw and cqh. Nothing in it scrolls. */
+
+#game-stage .qm-cd {
+  flex: 1 1 auto; min-height: 0; position: relative; container-type: size; overflow: hidden;
+  display: flex; flex-direction: column; gap: clamp(6px, 1.2cqh, 10px); padding: clamp(8px, 1.6cqw, 12px);
+  border-radius: 20px; background: #0d1330;
+}
+.qm-cd-scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.qm-cd > :not(.qm-cd-scene) { position: relative; z-index: 1; }
+.qm-cd-title { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* the top: three dots, Mission Control's question, and "say it again" */
+.qm-cd-top { flex: none; display: flex; align-items: center; gap: 8px; }
+.qm-cd-dots { flex: none; display: flex; flex-direction: column; gap: 5px; padding: 6px; border-radius: 14px; background: rgba(13, 19, 48, 0.7); }
+.qm-cd-dots i { width: 12px; height: 12px; border-radius: 50%; background: #4a515c; }
+.qm-cd-dots i.done { background: var(--accent-yellow, #FFCB05); }
+.qm-cd-dots i.here { background: transparent; box-shadow: 0 0 0 3px var(--accent-yellow, #FFCB05) inset; }
+.qm-cd-ask {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; padding: clamp(8px, 1.6cqh, 12px) clamp(12px, 2cqw, 18px);
+  border-radius: 20px; background: #fff8ea; color: #2b2116; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.qm-cd-pic { flex: none; font-size: clamp(28px, 6cqw, 44px); line-height: 1; }
+.qm-cd-ask b { font-size: clamp(17px, 3.3cqw, 24px); line-height: 1.25; font-weight: 800; }
+.qm-cd-ask.long b { font-size: clamp(15px, 2.9cqw, 21px); line-height: 1.22; }
+.qm-cd-again {
+  flex: none; width: 56px; height: 56px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.3); background: rgba(13, 19, 48, 0.75);
+  color: #fff; font-size: 24px; cursor: pointer;
+}
+
+/* the middle: the countdown and what to look at on the left, the rocket on its pad on the right */
+.qm-cd-mid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: clamp(6px, 1.4cqw, 12px); }
+.qm-cd-board { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(6px, 1.4cqh, 14px); }
+.qm-cd-clock { position: relative; flex: none; width: clamp(88px, min(24cqw, 21cqh), 168px); aspect-ratio: 1; }
+.qm-cd-clock svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.qm-cd-track { fill: rgba(13, 19, 48, 0.82); stroke: rgba(255, 255, 255, 0.18); stroke-width: 10; }
+.qm-cd-left { fill: none; stroke: #4ade80; stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 0.12s linear, stroke 0.3s; }
+.qm-cd-clock.soon .qm-cd-left { stroke: var(--accent-yellow, #FFCB05); }
+.qm-cd-clock.soon { animation: qm-cd-beat 1s ease-in-out infinite; }
+.qm-cd-clock.held .qm-cd-left { stroke: #ff9f43; }
+.qm-cd-num { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #fff; line-height: 1; }
+.qm-cd-num small { font-size: clamp(10px, 1.9cqw, 14px); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
+.qm-cd-num b { font-size: clamp(32px, min(8cqw, 7cqh), 62px); font-weight: 900; font-variant-numeric: tabular-nums; }
+.qm-cd-clock.held .qm-cd-num b { font-size: clamp(20px, min(4.6cqw, 4.2cqh), 34px); color: #ff9f43; letter-spacing: 0.04em; }
+.qm-cd-clock.held .qm-cd-num small { visibility: hidden; }
+
+.qm-cd-show {
+  flex: 0 1 auto; min-height: 0; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: clamp(4px, 1cqw, 8px); padding: clamp(6px, 1.4cqw, 12px); border-radius: 18px; background: rgba(13, 19, 48, 0.66);
+}
+.qm-cd-show:empty { display: none; }
+.qm-cd-thing {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent;
+  font-size: clamp(30px, min(6.4cqw, 6.2cqh), 50px); line-height: 1.05; cursor: pointer;
+}
+button.qm-cd-thing { width: clamp(48px, min(9.4cqw, 9cqh), 70px); height: clamp(48px, min(9.4cqw, 9cqh), 70px); border-radius: 50%; }
+.qm-cd-thing i {
+  position: absolute; right: -2px; bottom: -2px; min-width: 24px; height: 24px; border-radius: 12px; background: var(--accent-yellow, #FFCB05);
+  color: #14171c; font: 900 15px/24px system-ui, sans-serif; font-style: normal; text-align: center;
+}
+.qm-cd-thing i:empty { display: none; }
+.qm-cd-thing.counted { opacity: 0.55; }
+.qm-cd-group { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 40%; }
+.qm-cd-show-add .qm-cd-thing { font-size: clamp(26px, min(5.4cqw, 5.4cqh), 42px); }
+.qm-cd-op { font-size: clamp(30px, 6cqw, 46px); font-weight: 900; color: #fff; padding: 0 4px; }
+.qm-cd-sum { font-size: clamp(32px, min(7.4cqw, 8cqh), 58px); font-weight: 900; color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.qm-cd-big { font-size: clamp(48px, min(13cqw, 14cqh), 104px); line-height: 1.05; }
+
+.qm-cd-pad { position: relative; min-width: 0; min-height: 0; }
+.qm-cd-rocket { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* the answers: big numbers, letters or words; or a word's slots and its letter tiles */
+.qm-cd-play { flex: none; display: flex; flex-direction: column; gap: clamp(6px, 1.2cqh, 10px); }
+.qm-cd-choices { display: grid; gap: clamp(8px, 1.6cqw, 14px); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.qm-cd-choices.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.qm-cd-choice {
+  min-width: 0; min-height: clamp(60px, 11cqh, 92px); padding: 6px 4px; border-radius: 20px; border: 3px solid rgba(255, 255, 255, 0.2);
+  background: #fff8ea; color: #2b2116; font: inherit; font-weight: 900; cursor: pointer; overflow-wrap: anywhere;
+  transition: opacity 0.2s, transform 0.1s;
+}
+.qm-cd-choices.big .qm-cd-choice { font-size: clamp(30px, 6.4cqw, 50px); }
+.qm-cd-choices.big .qm-cd-choice.long { font-size: clamp(18px, 3.6cqw, 28px); }
+.qm-cd-choices.words .qm-cd-choice { font-size: clamp(22px, 4.6cqw, 34px); letter-spacing: 0.02em; }
+.qm-cd-choice:active { transform: scale(0.96); }
+.qm-cd-slots { display: flex; justify-content: center; gap: clamp(4px, 0.9cqw, 8px); }
+.qm-cd-slots i {
+  display: flex; align-items: flex-end; justify-content: center; width: clamp(30px, 7.4cqw, 52px); height: clamp(40px, 7.6cqh, 58px);
+  border-bottom: 5px solid var(--accent-yellow, #FFCB05); color: #fff; font-style: normal; font-weight: 900; font-size: clamp(26px, 5.6cqw, 42px); line-height: 1.1;
+  background: rgba(13, 19, 48, 0.55); border-radius: 10px 10px 4px 4px;
+}
+.qm-cd-slots i.in { animation: qm-cd-in 0.3s ease; }
+.qm-cd-slots.done i { border-color: #4ade80; color: #b2f2bb; }
+.qm-cd-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(6px, 1.2cqw, 10px); }
+.qm-cd-tile {
+  width: clamp(56px, 10.6cqw, 74px); height: clamp(56px, 9.6cqh, 74px); border-radius: 16px; border: 3px solid rgba(255, 255, 255, 0.2);
+  background: #fff8ea; color: #2b2116; font: inherit; font-size: clamp(26px, 5.4cqw, 40px); font-weight: 900; cursor: pointer; transition: opacity 0.2s, transform 0.1s;
+}
+.qm-cd-tile:active { transform: scale(0.95); }
+.qm-cd-tile.used { opacity: 0.15; }
+
+/* what Mission Control says, written out */
+.qm-cd-say {
+  flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  height: calc(2 * 1.3em + 16px); padding: 8px 14px; border-radius: 16px; background: rgba(13, 19, 48, 0.78);
+  font-size: clamp(14px, 2.6cqw, 18px); line-height: 1.3; font-weight: 700; color: #fff; text-align: center;
+}
+
+/* right, wrong, greyed, and the one that glows after two misses */
+.qm-cd .right { border-color: #4ade80 !important; box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.6), 0 6px 16px rgba(0, 0, 0, 0.4) !important; animation: qm-cd-pop 0.35s ease; }
+.qm-cd .wrong { animation: qm-cd-shake 0.45s ease; border-color: #ff5d5d !important; }
+.qm-cd .dim { opacity: 0.38; }
+.qm-cd .glow { animation: qm-cd-glow 1s ease-in-out infinite; }
+.qm-cd button:disabled { cursor: default; }
+.qm-cd-off .qm-cd-play { opacity: 0.55; }
+
+@keyframes qm-cd-pop { 50% { transform: scale(1.08); } }
+@keyframes qm-cd-in { from { transform: translateY(-10px); opacity: 0; } }
+@keyframes qm-cd-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+@keyframes qm-cd-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 203, 5, 0); } 50% { box-shadow: 0 0 0 8px rgba(255, 203, 5, 0.85); } }
+@keyframes qm-cd-beat { 50% { transform: scale(1.05); } }
