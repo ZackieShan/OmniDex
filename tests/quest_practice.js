@@ -2,7 +2,7 @@
  * (omnidex-wall/questcheck.js); the page never loads it. Two sites open at once; a stage that waits for one
  * elsewhere; a choice whose answer changes what comes later (a thank-you, a line, a cave opened); an encounter
  * with every kind of way out; an optional stage; a finale that needs only what it names; a thing found at one
- * site and taken back at another; a stage that ends with a ride straight home to the finale.
+ * site and taken back at another; a figure who says her own line; a stage that ends with a ride straight home.
  * It borrows Chapter 1's friend at the meadow (Bigfoot's meeting), its RoboDad, its finale and its end. */
 'use strict';
 (function () {
@@ -116,6 +116,8 @@
   // a thing of its own, found at the pond and taken back at the meadow; then a ride home, straight to the finale (no map)
   practice.items = { brasskey: { icon: '🔑', name: 'Brass key', say: '{A|Ah, a|Ooh, a} little brass key. It opens a little door somewhere.', use: 'Opens a little door' } };
   practice.sites.pond.stages[0].steps.push({ id: 'key', give: 'brasskey', say: 'Something glints at the edge of the pond. {A little brass key!|It is a little brass key!}' });
+  // a figure who says a line of her own, in her own voice, in a bubble by her (drawn in the scene)
+  practice.sites.pond.stages[0].steps.push({ id: 'fairy', who: 'dewdrop', say: '{Hello, Agent!|Oh, hello there, Agent!} I saw a little light bobbing in the reeds last night.' });
   meadow2.steps.push({ id: 'door', take: 'brasskey', say: 'The brass key opens a little door in the old oak tree. {Click!|Click, it turns!} Inside is a note: go home!' });
   meadow2.travel = 'home';
   meadow2.bye = 'A big friendly goat gives you a ride, all the way home to the clubhouse. {Hold on tight!|Off we go!}';

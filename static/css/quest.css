@@ -233,6 +233,8 @@
 .qx-pick.off small { flex-basis: 100%; font-size: 14px; font-weight: 700; color: #ffd43b; }
 .qx-pick.qg-saying { border-color: #ffd43b; box-shadow: 0 0 0 3px rgba(255,212,59,0.35); }
 .qx-pick.right { border-color: #51cf66; background: #1f3a26; }
+.qx-picked { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; padding: 6px 14px; border-radius: 20px; border: 3px solid #51cf66; background: #1f3a26; color: var(--text-bright, #fff); font-size: 18px; font-weight: 800; width: 100%; }
+.qx-picked i { font-style: normal; font-size: 30px; }
 /* a member of the cast, met for the first time: its card */
 .qx-cast-card { width: min(600px, 100%); text-align: left; }
 .qx-cast-card .qx-row { justify-content: center; }

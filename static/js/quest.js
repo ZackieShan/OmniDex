@@ -280,6 +280,7 @@ const Quest = (function () {
         if (step.scene) place(where, step.scene.place);
         thing(where, step.give);
         thing(where, step.take);
+        if (step.who && step.who !== 'professor' && step.who !== 'storyteller') someone(where, step.who);
         if (step.mini === 'tune' && step.data) tune(where, step.data.tune);
         ((step.choice && step.choice.options) || []).forEach(o => { thing(where, o.give); thing(where, o.take); });
         if (step.encounter) {
@@ -425,6 +426,16 @@ const Quest = (function () {
   const figureOf = id => { const B = Book(); return B && B.FIGURES && Object.prototype.hasOwnProperty.call(B.FIGURES, id) ? B.FIGURES[id] : null; };
   const figureArt = {};                                // a figure's SVG, made into a picture once
   /** Draw a figure with the middle of its feet at x, feetY, h tall: true when it is one (drawn now or as soon as its picture is ready). */
+  /** An SVG as a picture can load it: with its namespace (and xlink's, when it uses it), which a page's own inline
+   *  SVG can leave out but a picture cannot (Dewdrop's had none, and never showed). */
+  function fullSvg(svg) {
+    const s = String(svg == null ? '' : svg), open = s.match(/<svg\b[^>]*>/);
+    if (!open) return s;
+    let tag = open[0];
+    if (!/\sxmlns\s*=/.test(tag)) tag = tag.replace(/^<svg\b/, '<svg xmlns="http://www.w3.org/2000/svg"');
+    if (/\bxlink:/.test(s) && !/\sxmlns:xlink\s*=/.test(tag)) tag = tag.replace(/^<svg\b/, '<svg xmlns:xlink="http://www.w3.org/1999/xlink"');
+    return s.replace(open[0], tag);
+  }
   function drawFigure(c, id, x, feetY, h, t, look) {
     const f = figureOf(id);
     if (!f) return false;
@@ -435,7 +446,7 @@ const Quest = (function () {
       try { svg = typeof f.svg === 'function' ? f.svg(256) : f.svg; } catch (e) { svg = ''; }
       if (typeof svg !== 'string' || !svg || typeof Image === 'undefined') return true;
       art = figureArt[id] = new Image();
-      art.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      art.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(fullSvg(svg));
     }
     if (!art.complete || !art.naturalWidth) return true;                     // (still on its way: the next frame)
     const w = h * (art.naturalWidth / Math.max(1, art.naturalHeight));
@@ -1862,7 +1873,7 @@ const Quest = (function () {
         const arrive = text(elsewhere || !begun || !st.arriveLater ? st.arrive : st.arriveLater) || line('arrive');
         const look = { friend, look: 'silhouette', peek: 0 };
         let mine = scenePage({ stop: siteId, place: true, text: arrive, scene: Object.assign({}, look, elsewhere || {}) });
-        aheadSaid([arrive].concat(st.steps.flatMap(x => [text(x.before), text(x.after), text(x.say), x.choice && (!x.choice.who || x.choice.who === 'professor') ? text(x.choice.ask) : '']),
+        aheadSaid([arrive].concat(st.steps.flatMap(x => [text(x.before), text(x.after), x.who && x.who !== 'professor' ? '' : text(x.say), x.choice && (!x.choice.who || x.choice.who === 'professor') ? text(x.choice.ask) : '']),
           st.meet ? [text(st.meet.peek)] : []));       // (the professor's own lines: the recorded voice makes them while the stage begins)
         await talk(arrive);
         if (!live(mine)) return;
@@ -1894,12 +1905,15 @@ const Quest = (function () {
           return mine;
         }
         const said = text(step.say) || text(step.narrate);
+        const by = step.say && step.who && step.who !== 'professor' && step.who !== 'storyteller' ? step.who : '';     // (one of the cast, or a figure)
         if (said || step.give || step.take || step.sets) {     // a line, a thing given or taken, or a flag set
-          mine = scenePage({ stop: siteId, place: true, text: said, scene: Object.assign({}, look, step.scene || {}) });
+          const sayer = by ? { friend: by, look: 'portrait', peek: 1 } : {};
+          mine = scenePage({ stop: siteId, place: true, text: by ? '' : said, scene: Object.assign({}, look, sayer, step.scene || {}) });
           giveTake(step);
           if (said) {
             ctx.stage.querySelector('.qx-foot').innerHTML = onward();
-            if (step.narrate && !step.say) await narrate(said); else await talk(said);
+            if (by) await friendTalk(by, said);
+            else if ((step.narrate && !step.say) || step.who === 'storyteller') await narrate(said); else await talk(said);
             if (!live(mine)) return null;
             done();
             await tapped(ctx.stage, mine);
@@ -2009,8 +2023,10 @@ const Quest = (function () {
         const chosen = new Promise(resolve => {
           foot.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
             if (picked || !live(mine)) return;
-            picked = true; ctx.pop(); b.classList.add('right');
+            picked = true; ctx.pop();
             if (window.Speak) Speak.stop();
+            const it = items[Number(b.dataset.pick)];        // (chosen: nothing left to tap under what comes next, a new level's card or a line)
+            foot.innerHTML = `<div class="qx-picked"><i aria-hidden="true">${esc(it.icon || '⭐')}</i><b>${esc(it.label)}</b></div>`;
             resolve(Number(b.dataset.pick));
           }));
         });
@@ -2470,7 +2486,7 @@ const Quest = (function () {
     },
   });
 
-  return { newSave, fresh, nextStop, starsFor, heroArt, deckOf, routeOf, ROUTES, dayOf, castVoices,
+  return { fullSvg, newSave, fresh, nextStop, starsFor, heroArt, deckOf, routeOf, ROUTES, dayOf, castVoices,
     KEYS, stageDone, holds, pickText, siteState, finaleReady, setFlags, traitsOf, partyOf, partyWith, waysOf, checkChapter, dealCrime, hasChoices,
     MAP_KIT, mapArt, ownPlace, figureOf };
 })();
