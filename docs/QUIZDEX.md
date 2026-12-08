@@ -588,7 +588,45 @@ radio or music is playing, it is left alone and the player is told once.
 
 ### Field Guide
 
-(Field Guide is being built.)
+A field journal (`static/js/fieldbook.js` knows everything and deals the rounds; `fieldguide.js` draws
+them; `fieldguide.css`): paper with ruled lines and a red margin, a ruler down the edge, every picture
+taped in like a photograph. The cover offers **Living Things**, **Rocks & Metals**, or a bit of both
+(a mixed game takes turns, an animal round, then a rock round); a game is eight rounds to a score, and
+its stars are game time. A small player (level 5 and under) is told everything, every choice is a
+picture, and a wrong one is named before trying again; from level 8 the question is read on asking
+(**Read it to me**).
+
+- **Living things.** Who eats what: animals into baskets (plants and meat; from level 5 both; from 7
+  herbivore, carnivore and omnivore), by dragging or a tap and a tap; what does it eat?; which one eats
+  only plants? Food chains laid card by card, the sun first (three cards at 5 and 6, four from 7, and
+  from 9 a card from across the shore that does not belong). From 7: the producer, teeth and eyes as
+  clues; from 9: decomposers, the first consumer, what if one link were gone; from 11: the second
+  consumer and the top predator, the energy pyramid (about a tenth passes up each step) and the tricky
+  eaters (a panda's bamboo, a fox's berries).
+- **Rocks & metals.** Hands on: pan for gold (draw circles on the pan, or **Swirl it with me**: the sand
+  washes over the rim, the gold flecks stay, then they are counted), crack a geode with three taps of the
+  hammer, drop three rocks in the water (pumice floats), try the magnet, rub two nuggets on a white tile
+  (real gold leaves a gold streak, fool's gold a greenish-black one). Then the three kinds of rock (fire,
+  layer and changed rock for the smallest), how each rock is made, what each metamorphic rock was before,
+  the rock cycle (a stage missing; from 11, what turns one stage into the next), the Mohs scale (its
+  numbers from 9) and what a fingernail, a copper coin or a steel nail can scratch, and gold, silver,
+  platinum, copper and iron.
+- **The art** is drawn as SVG: thirteen rocks (each always the same: granite's speckles, sandstone's
+  layers, pumice's bubbles, gneiss's bands), the ten minerals of the scale, nuggets, ingots and a copper
+  coil, teeth, and the living things the tablet has no picture of (a polar bear, a seal, a hawk, a heron,
+  a tadpole, algae, small and big fish, an acorn, grass, an earthworm). The rest are the tablet's own
+  pictures, all from Unicode 12 or before.
+- **The journal** (on the cover) has three pages, Animals, Food chains and Rocks & metals: everything met
+  in a round is taped in, the rest stays a question mark; a tap says what it is. It counts the gold
+  flecks panned and the geodes cracked. Kept per player on the screen (`quiz_fieldguide`).
+- **Marks**: skill `nature` (an animal's diet `eat:rabbit`, a chain `chain:pond` ...) and `rocks`
+  (`kind:granite`, `metal:rust`, `mohs:quartz` ...); what was missed is dealt again sooner.
+
+`tests/test_fieldguide.py` holds the facts in a table of its own (every animal's diet and food, the
+chains, every rock's kind and parent rock, the Mohs scale, what each metal does) and checks 11,520
+rounds of 1,440 games at every level against it: exactly one right answer each, what each level can be
+dealt, every line plain words and at most 160 characters, every picture from Unicode 12 or one it
+draws. `omnidex-wall/fieldguidecheck.js` plays it in a browser.
 
 ### Wellness
 
