@@ -211,3 +211,78 @@
 @media (prefers-reduced-motion: reduce) {
   .qg-cl-paint .swirl.twirl { animation: none; }
 }
+
+/* ==== the Cryptid Quest's challenge (QuestMinis.color): the bench inside the Quest's own frame ====================
+   It fills the box the Quest gives it (.qm-host) and sizes itself from it, never from the window: the round dots and
+   what is asked, a little picture of the story (gone where there is no room for it), the bench, what is said. */
+.qm-color {
+  flex: 1 1 auto; min-height: 0; position: relative; container: qmcolor / size; overflow: hidden;
+  display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 20px; background: #1b2028;
+}
+.qm-color [hidden] { display: none !important; }
+.qm-color-top { flex: none; display: flex; align-items: center; gap: 8px; }
+.qm-color-dots { flex: none; display: flex; flex-direction: column; gap: 5px; padding: 6px; border-radius: 14px; background: rgba(20, 23, 28, 0.6); }
+.qm-color-dots i { display: block; width: 12px; height: 12px; border-radius: 50%; background: #4a515c; }
+.qm-color-dots i.done { background: var(--accent-yellow, #FFCB05); }
+.qm-color-dots i.here { background: transparent; box-shadow: 0 0 0 3px var(--accent-yellow, #FFCB05) inset; }
+.qm-color-ask {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 14px;
+  border-radius: 20px; background: #fff8ea; color: #2b2116; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.qm-color-chip { flex: none; font-size: 30px; line-height: 1; }
+.qm-color-ask b { font-size: clamp(16px, 3.1cqw, 21px); line-height: 1.25; font-weight: 800; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.qm-color-again {
+  flex: none; width: 56px; height: 56px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.3);
+  background: rgba(20, 23, 28, 0.75); color: #fff; font-size: 24px; cursor: pointer;
+}
+.qm-color-again:active { transform: scale(0.94); }
+.qm-color-strip { flex: none; position: relative; height: clamp(64px, 13cqh, 118px); border-radius: 16px; overflow: hidden; border: 2px solid rgba(255, 255, 255, 0.12); }
+.qm-color-art { display: block; width: 100%; height: 100%; }
+.qm-color-friend { position: absolute; right: 6px; bottom: 0; height: 100%; aspect-ratio: 1; }
+.qm-color .qm-color-paintme { transition: fill 0.9s ease; }
+.qm-color-play { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.qm-color-say {
+  flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  min-height: calc(2 * 1.3em + 14px); padding: 7px 14px; border-radius: 16px; background: rgba(20, 23, 28, 0.72);
+  font-size: clamp(14px, 2.5cqw, 17px); line-height: 1.3; font-weight: 700; color: #fff; text-align: center;
+}
+.qm-color-title { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.qm-color .glow { animation: qm-color-glow 1s ease-in-out infinite; }
+@keyframes qm-color-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 203, 5, 0); } 50% { box-shadow: 0 0 0 8px rgba(255, 203, 5, 0.85); } }
+
+/* the bench sized by the room the Quest gives it */
+.qm-color .qg-cl { gap: 8px; }
+.qm-color .qg-cl-bench { padding: clamp(8px, 1.6cqh, 14px) 10px; gap: clamp(6px, 1.3cqh, 12px); }
+.qm-color .qg-cl-top .qg-cl-bowl { flex: 0 1 auto; width: min(290px, 30cqh); }
+.qm-color .qg-cl.little .qg-cl-top .qg-cl-bowl { width: min(340px, 33cqh); }
+.qm-color .qg-cl-pot svg { max-width: min(100px, 11cqh); }
+.qm-color .qg-cl.little .qg-cl-pot svg { max-width: min(126px, 14cqh); }
+.qm-color .qg-cl-card-sw { width: min(96px, 10cqh); height: min(96px, 10cqh); }
+.qm-color .qg-cl-ans { min-height: 64px; }
+.qm-color .qg-cl-ans svg, .qm-color .qg-cl-ans .qg-cl-sw { max-width: min(136px, 15cqh); }
+.qm-color .qg-cl.little .qg-cl-answers.splats .qg-cl-ans svg { max-width: min(176px, 19cqh); }
+.qm-color .qg-cl-pic > svg { max-height: min(230px, 25cqh); }
+.qm-color .qg-cl-pic .qg-cl-wheel { max-width: min(290px, 30cqh); max-height: min(290px, 30cqh); }
+.qm-color .qg-cl-pic .qg-cl-rainbow { max-width: min(440px, 52cqh); }
+.qm-color .qg-cl-box { flex-basis: min(360px, 40cqh); }
+.qm-color .qg-cl-torch { min-height: 84px; }
+.qm-color .qg-cl-slot { max-height: min(118px, 12cqh); }
+.qm-color .qg-cl-chip .qg-cl-sw { max-width: min(118px, 12cqh); }
+@container qmcolor (max-height: 660px) {
+  .qm-color-strip { display: none; }
+}
+/* the light box and the tint bowl are the tallest rounds: a little smaller in the Quest's box */
+.qm-color .qg-cl-v-torch .qg-cl-bench { gap: 8px; }
+.qm-color .qg-cl-v-torch .qg-cl-box { flex-basis: min(300px, 28cqh); }
+.qm-color .qg-cl-v-torch .qg-cl-cards { gap: 6px; }
+.qm-color .qg-cl-v-torch .qg-cl-card { padding: 6px 10px; min-width: 112px; }
+.qm-color .qg-cl-v-torch .qg-cl-card-sw { width: min(72px, 7.5cqh); height: min(72px, 7.5cqh); }
+.qm-color .qg-cl-v-torch .qg-cl-card small { font-size: 11px; }
+.qm-color .qg-cl-torch { min-height: 64px; padding: 4px 6px; }
+.qm-color .qg-cl-torch svg { max-width: 84px; }
+.qm-color .qg-cl-this { min-height: 56px; }
+.qm-color .qg-cl-v-drops .qg-cl-top .qg-cl-bowl { width: min(290px, 26cqh); }
+.qm-color .qg-cl.little.qg-cl-v-drops .qg-cl-top .qg-cl-bowl { width: min(310px, 26cqh); }
+.qm-color .qg-cl.little.qg-cl-v-drops .qg-cl-pot svg { max-width: min(112px, 11.5cqh); }
+.qm-color .qg-cl-v-drops .qg-cl-card { padding: 6px 10px; }
+.qm-color .qg-cl-play-safe, .qm-color-play { justify-content: safe center; }

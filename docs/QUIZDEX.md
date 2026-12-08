@@ -614,6 +614,26 @@ least 4.5 away. A hint after a miss is worked out from the card's recipe (the sm
 that holds every drop already in the bowl, and the drop it lacks most), so following the hints always
 gets there; a paint the card has none of is told, and the bowl emptied.
 
+**In Cryptid Quest** the same bench is a challenge, `QuestMinis.color(host, o)` (in `colorlab.js`; the game
+and the challenge play their rounds on one `bench(env)`). A chapter asks for `o.data.task`:
+
+- `'mix'` with a `target` (a color name of `colormix.js`): a small player pours two pots (a secondary's own pot
+  where it needs one), a reader matches the card drop by drop, with as many drops as the level's own cards have;
+- `'shade'` with `base` and `want: 'lighter'|'darker'`, or a `target` named as a tint or shade (`'light blue'`);
+  with neither, one of each (a small player: lighter);
+- `'wheel'` (`ask: 'gap'|'opposite'`, or the gap, and from level 7 the opposite too);
+- `'light'` with a `target`: lights on and off for yellow, cyan, magenta, white, red, green or blue; the dials
+  for orange, gold, lime green, sky blue, pink or purple;
+- `'rainbow'` (the Dream World's bridge: faint colors show a small player where each band goes);
+- `'auto'`: two or three rounds from the level's band (what a task it does not know is played as too).
+
+`data.theme` (`sign`, `dream`, `lab`, `hike`) sets the first line and a strip picture (a faded signpost, the
+Dream World's gray flowers, the lab's flask, a trail blaze on a tree) that takes the color made at the end; the
+friend of the stop stands in it and cheers in their own voice (`o.voice`). Every line is written with choices
+(`{a|b|c}`, said through `o.vary` where the Quest gives one), at least three ways each. A wrong go is named and
+tried again; after two misses what is right glows. It resolves `{ done, first, tries, score, made }` (`made`: the
+color, as hex) or `{ done: false }` once the player has left; nothing in it scrolls at 1025 or 1097 high.
+
 ### Mutant Maker
 
 (Mutant Maker is being built.)
@@ -748,8 +768,8 @@ word cards at every level, what the professor says, and the photographs are in
 `tests/test_quizdex.py`.
 
 `tests/test_colorlab.py` (with `tests/colorlab_harness.js`): Color Lab's paint, light and inks,
-its color names, 300 games at every level with every line each round could say, and a child who
-follows the hints to every card.
+its color names, 300 games at every level with every line each round could say, a child who
+follows the hints to every card, and the Quest's challenge: every task a chapter can ask, at every level.
 
 `tests/test_quizdex.py`: the level rules, the database, the routes, the page, and (under Node)
 every sum, pattern, picture and question the games can produce, 280 Name That! boards for

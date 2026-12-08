@@ -137,10 +137,12 @@
     const earthy = ['red-orange', 'orange', 'yellow-orange'].includes(id);
     named(id, w.drops);
     named(id === 'red' ? 'pink' : 'light ' + id, plus(w.drops, { white: t }));
+    named(id === 'red' ? 'pink' : 'light ' + id, plus(w.drops, { white: t / 2 }));
     named(id === 'red' ? 'light pink' : 'pale ' + id, plus(w.drops, { white: 3 * t }));
     named(earthy ? ({ 'red-orange': 'reddish brown', orange: 'brown', 'yellow-orange': 'golden brown' })[id] : 'dark ' + id, plus(w.drops, { black: t }));
     named(earthy ? 'dark brown' : 'very dark ' + id, plus(w.drops, { black: 3 * t }));
     named('deep ' + id, plus(w.drops, { black: t / 3 }));
+    named('deep ' + id, plus(w.drops, { black: t / 2 }));
     named('grayish ' + id, plus(times(w.drops, 2), { white: t, black: t }));
   });
   named('brown', { red: 1, yellow: 1, blue: 1 });
@@ -174,6 +176,7 @@
     'light green': { yellow: 1, blue: 1, white: 2 }, 'dark green': { yellow: 1, blue: 1, black: 2 }, 'light purple': { red: 1, blue: 1, white: 2 },
   };
   const swatch = words => ({ id: words.replace(/ /g, '-'), words, hex: paint(BASIC[words] || (wheelOf(words) || {}).drops) });
+  const TINT_BASES = ['red', 'orange', 'green', 'blue', 'purple'];
   // the pots on a bench: one scoop of each is poured
   const POTS = {
     red: { red: 1 }, yellow: { yellow: 1 }, blue: { blue: 1 }, white: { white: 1 }, black: { black: 1 },
@@ -347,31 +350,9 @@
     },
     // add white (a tint) or black (a shade), a drop at a time, to match the card
     tint(L, rng, marks, used) {
-      const bases = ['red', 'orange', 'green', 'blue', 'purple'];
-      const options = [];
-      bases.forEach(b => ['white', 'black'].forEach(p => [1, 2, 3].forEach(n => {
-        if (L <= 5 && (p !== 'white' || n > 1)) return;
-        if (L === 6 && n > 2) return;
-        if (p === 'black' && n > 2) return;
-        options.push([b, p, n]);
-      })));
-      const good = options.filter(([b, p, n]) => {        // each drop must show, and one drop too many must too
-        const step = k => paint(plus(BASIC[b], { [p]: k }));
-        for (let k = 1; k <= n + 1; k++) if (dE(step(k - 1), step(k)) < 6) return false;
-        return true;
-      });
       const id = o => `tint:${o[0]}:${o[1] === 'white' ? 'w' : 'k'}${o[2]}`;
-      const [b, p, n] = byNeed(good.filter(o => !used.has(id(o))), marks, id, rng)[0];
-      const target = plus(BASIC[b], { [p]: n });
-      const words = nameOf(target);
-      const tint = p === 'white';
-      return {
-        view: 'drops', item: id([b, p, n]), base: Object.assign({}, BASIC[b]), pots: ['white', 'black'], auto: true, want: p,
-        target: { drops: target, hex: paint(target), words }, names: L >= 6, baseWords: b,
-        ask: L <= 5 ? `Make ${words}! Add drops of white to make the ${b} lighter.` : `Make the ${b} match the card. Add white or black, one drop at a time.`,
-        praise: tint ? `Yes! White makes a color lighter. A lighter ${b} is called a tint.` : `Yes! Black makes a color darker. A darker ${b} is called a shade.`,
-        miss: tint ? `White makes a color lighter: that is a tint. It took ${n} white.` : `Black makes a color darker: that is a shade. It took ${n} black.`,
-      };
+      const [b, p, n] = byNeed(tintOptions(L).filter(o => !used.has(id(o))), marks, id, rng)[0];
+      return tintRound(b, p, n, L);
     },
     // the same color, lighter and darker: tap from the lightest to the darkest
     order(L, rng, marks, used) {
@@ -473,21 +454,9 @@
     },
     // which lights make this light?
     lightmake(L, rng, marks, used) {
-      const T = [['yellow', { red: 1, green: 1 }], ['cyan', { green: 1, blue: 1 }], ['magenta', { red: 1, blue: 1 }], ['white', { red: 1, green: 1, blue: 1 }]];
-      const t = byNeed(T.filter(x => !used.has('light:' + x[0])), marks, x => 'light:' + x[0], rng)[0];
-      const [id, need] = t, on = LIGHTS.filter(k => need[k]);
-      const tries = {};
-      ['', 'red', 'green', 'blue', 'red+green', 'green+blue', 'red+blue', 'red+green+blue'].forEach(k => {
-        if (k !== on.join('+')) tries[k] = lines.lightTry(LIGHT_MIX[k][0]);
-      });
-      const said = LIGHT_MIX[on.join('+')][1] || id;
-      return {
-        view: 'torch', item: 'light:' + id, target: { words: id, hex: light(need), need }, dims: false, tries,
-        ask: `Which lights make ${said} light? Turn lights on and off, then tap This is it!`,
-        praise: id === 'white' ? 'Yes! Red, green and blue light together make white. White light holds every color.'
-          : `Yes! ${cap(and(on))} light make ${id}. Mixing light makes it lighter, not darker.`,
-        miss: id === 'white' ? 'All three, red, green and blue, make white light.' : `${cap(and(on))} light make ${id}.`,
-      };
+      const ids = ['yellow', 'cyan', 'magenta', 'white'];
+      const id = byNeed(ids.filter(x => !used.has('light:' + x)), marks, x => 'light:' + x, rng)[0];
+      return lightRound(id);
     },
     // two lights on one spot: what color is it?
     lightwhat(L, rng, marks, used) {
@@ -663,18 +632,73 @@
     },
     // the light box with dials
     dimmer(L, rng, marks, used) {
-      const T = [['orange', { red: 1, green: 0.5, blue: 0 }], ['gold', { red: 1, green: 0.75, blue: 0 }], ['lime green', { red: 0.5, green: 1, blue: 0 }],
-        ['sky blue', { red: 0.5, green: 0.75, blue: 1 }], ['pink', { red: 1, green: 0.5, blue: 0.75 }], ['purple', { red: 0.5, green: 0, blue: 1 }]];
-      const t = byNeed(T.filter(x => !used.has('dim:' + x[0].replace(/ /g, '-'))), marks, x => 'dim:' + x[0].replace(/ /g, '-'), rng)[0];
-      const [words, need] = t;
-      return {
-        view: 'torch', item: 'dim:' + words.replace(/ /g, '-'), dims: true, tries: {}, target: { words, hex: light(need), need },
-        ask: `Make ${words} light! Turn each light up or down, then tap This is it!`,
-        praise: `Yes! ${lines.lightRecipe(need)} Screens make every color this way, from red, green and blue.`,
-        miss: lines.lightRecipe(need),
-      };
+      const words = byNeed(Object.keys(DIMS).filter(x => !used.has('dim:' + x.replace(/ /g, '-'))), marks, x => 'dim:' + x.replace(/ /g, '-'), rng)[0];
+      return dimRound(words);
     },
   };
+  /** What a tint or shade round can ask for at a level: [base, 'white' or 'black', drops], each drop one that shows. */
+  function tintOptions(L) {
+    const options = [];
+    TINT_BASES.forEach(b => ['white', 'black'].forEach(p => [1, 2, 3].forEach(n => {
+      if (L <= 5 && (p !== 'white' || n > 1)) return;
+      if (L === 6 && n > 2) return;
+      if (p === 'black' && n > 2) return;
+      options.push([b, p, n]);
+    })));
+    return options.filter(([b, p, n]) => visibleSteps(b, p, n));
+  }
+  /** Each drop of white (or black) into this base shows, and so does one drop too many. */
+  function visibleSteps(b, p, n) {
+    const step = k => paint(plus(BASIC[b], { [p]: k }));
+    for (let k = 1; k <= n + 1; k++) if (dE(step(k - 1), step(k)) < 6) return false;
+    return true;
+  }
+  /** The base color in the bowl; n drops of white (a tint) or black (a shade) make the card. */
+  function tintRound(b, p, n, L) {
+    const target = plus(BASIC[b], { [p]: n });
+    const words = nameOf(target);
+    const tint = p === 'white';
+    return {
+      view: 'drops', item: `tint:${b}:${tint ? 'w' : 'k'}${n}`, base: Object.assign({}, BASIC[b]), pots: ['white', 'black'], auto: true, want: p,
+      target: { drops: target, hex: paint(target), words }, names: L >= 6, baseWords: b,
+      ask: L <= 5 ? `Make ${words}! Add drops of ${p} to make the ${b} ${tint ? 'lighter' : 'darker'}.` : `Make the ${b} match the card. Add white or black, one drop at a time.`,
+      praise: tint ? `Yes! White makes a color lighter. A lighter ${b} is called a tint.` : `Yes! Black makes a color darker. A darker ${b} is called a shade.`,
+      miss: tint ? `White makes a color lighter: that is a tint. It took ${n} white.` : `Black makes a color darker: that is a shade. It took ${n} black.`,
+    };
+  }
+
+  // lights on or off: what each set of them makes; and lights turned part way, for the dials
+  const LIGHT_SETS = { red: { red: 1 }, green: { green: 1 }, blue: { blue: 1 }, yellow: { red: 1, green: 1 }, cyan: { green: 1, blue: 1 },
+    magenta: { red: 1, blue: 1 }, white: { red: 1, green: 1, blue: 1 } };
+  const DIMS = { orange: { red: 1, green: 0.5, blue: 0 }, gold: { red: 1, green: 0.75, blue: 0 }, 'lime green': { red: 0.5, green: 1, blue: 0 },
+    'sky blue': { red: 0.5, green: 0.75, blue: 1 }, pink: { red: 1, green: 0.5, blue: 0.75 }, purple: { red: 0.5, green: 0, blue: 1 } };
+  /** Which lights, on or off, make this light? */
+  function lightRound(id) {
+    const need = LIGHT_SETS[id], on = LIGHTS.filter(k => need[k]);
+    const tries = {};
+    ['', 'red', 'green', 'blue', 'red+green', 'green+blue', 'red+blue', 'red+green+blue'].forEach(k => {
+      if (k !== on.join('+')) tries[k] = lines.lightTry(LIGHT_MIX[k][0]);
+    });
+    const said = LIGHT_MIX[on.join('+')][1] || id;
+    return {
+      view: 'torch', item: 'light:' + id, target: { words: id, hex: light(need), need }, dims: false, tries,
+      ask: `Which lights make ${said} light? Turn lights on and off, then tap This is it!`,
+      praise: id === 'white' ? 'Yes! Red, green and blue light together make white. White light holds every color.'
+        : (on.length === 1 ? `Yes! The ${id} light alone makes ${id}.` : `Yes! ${cap(and(on))} light make ${id}. Mixing light makes it lighter, not darker.`),
+      miss: id === 'white' ? 'All three, red, green and blue, make white light.' : (on.length === 1 ? `The ${id} light alone makes ${id}.` : `${cap(and(on))} light make ${id}.`),
+    };
+  }
+  /** Each light turned up or down to make this light. */
+  function dimRound(words) {
+    const need = DIMS[words];
+    return {
+      view: 'torch', item: 'dim:' + words.replace(/ /g, '-'), dims: true, tries: {}, target: { words, hex: light(need), need },
+      ask: `Make ${words} light! Turn each light up or down, then tap This is it!`,
+      praise: `Yes! ${lines.lightRecipe(need)} Screens make every color this way, from red, green and blue.`,
+      miss: lines.lightRecipe(need),
+    };
+  }
+
   /** A question with words for answers, and the reason. */
   function quiz(q, prefix, rng) {
     const answers = shuffle([{ id: 'right', words: q.right, text: true }].concat(q.wrong.map((w, i) => ({ id: 'w' + i, words: w, text: true }))), rng);
@@ -783,11 +807,203 @@
     return out.filter(x => typeof x === 'string');
   }
 
+  // =========================================================================================================
+  // The Cryptid Quest's challenge (QuestMinis.color, in colorlab.js): what a chapter asks for (data.task) as one to
+  // three of the game's own rounds, and the Quest's lines, written with choices so that they are never said the same
+  // way twice. The Quest hands a challenge its own way of choosing (o.vary); until it does, varyPick chooses.
+  // =========================================================================================================
+  const GROUP = /\{([^{}]*\|[^{}]*)\}/;
+  const tidy = text => text.replace(/ {2,}/g, ' ').replace(/ ([,.!?:])/g, '$1').trim();
+  /** One way of saying a line written with choices: {a|b|c} is one of them, {|x} an x or nothing (innermost first). */
+  function varyPick(text, rng) {
+    const R = typeof rng === 'function' ? rng : Math.random;
+    let s = String(text == null ? '' : text), guard = 0;
+    while (GROUP.test(s) && guard++ < 400) s = s.replace(GROUP, (m, body) => { const opts = body.split('|'); return opts[Math.floor(R() * opts.length) % opts.length]; });
+    return tidy(s);
+  }
+  /** Every way a line can be said (up to `most` of them), for the tests. */
+  function varyAll(text, most) {
+    const out = [], limit = most || 5000;
+    const walk = t => {
+      if (out.length >= limit) return;
+      const m = GROUP.exec(t);
+      if (!m) { out.push(tidy(t)); return; }
+      m[1].split('|').forEach(opt => walk(t.slice(0, m.index) + opt + t.slice(m.index + m[0].length)));
+    };
+    walk(String(text == null ? '' : text));
+    return out;
+  }
+  const either = list => '{' + list.join('|') + '}';
+  // what the professor says round the rounds; the story a chapter sets it in is data.theme
+  const QUEST = {
+    title: 'Color Lab',
+    themes: ['sign', 'dream', 'lab', 'hike', 'none'],
+    intro: {
+      sign: '{Oh dear|Goodness me|Look at this}, the {old |}signpost has {lost its paint|faded away}. {Shall we|Let us} {mix|make} {some |}{fresh|new} paint for it?',
+      dream: '{The colors here have drained away|This dream has lost its colors|Everything here has gone gray}. {Shall we|Let us} {mix|bring} {them|the colors} back{ together|}?',
+      lab: '{A dusty|An old|A forgotten} lab bench, {with|and} {jars|pots} of paint{ on it|}. {Shall we|Let us} {try|do} {a little|some} color science?',
+      hike: '{Hikers|Walkers} paint {marks|blazes} on trees to show the way. {This one|This blaze} has {faded|worn away}. {Shall we|Let us} paint a {new|fresh} one?',
+      none: '{Over to|On to|Off to} the paint pots{, agent|}! {Shall we|Let us} {mix|make} {some colors|a color or two}?',
+    },
+    done: {
+      sign: '{There|Look at that}! The {sign|signpost} {is bright again|has its color back|is as good as new}.',
+      dream: '{There|Look}! {The color is coming back|Color is flowing back|The gray is fading away}{ into the dream|}.',
+      lab: '{There|Look at that}! {The flask is full|A fresh color for the lab}{, agent|}. {Splendid science|Proper color science}!',
+      hike: '{There|Look}! {The blaze is bright again|A fresh blaze on the tree}. {Now nobody will get lost|Now the trail is easy to follow}.',
+      none: '{What a lovely color|Look at that color|A fine color}{, agent|}! {Well mixed|Splendid mixing|Bravo}!',
+    },
+    cheer: '{Thank you|Hooray|Wonderful|Ooh, lovely}!',
+    help: '{Here|Look|There}, {it is glowing|this one glows}! {Tap|Try} {that one|the glowing one}{, agent|}.',
+    helpPots: '{Look|Here}: {the glowing pots|the two pots that glow} {make it|are the ones}{, agent|}. {Tap them|Pour them in}!',
+    helpLights: '{Look|Here}: {the glowing lights|the lights that glow} {make it|are the ones}. {Turn them on|Try those}!',
+    helpSide: '{Look|Here}: {it goes on the glowing side|the glowing side is the one}{, agent|}.',
+    helpPot: '{Look|Here}: {try the glowing pot|the glowing pot is the one}{, agent|}.',
+    helpNext: '{Look|Here}: {the glowing one comes next|tap the glowing one next}{, agent|}.',
+  };
+  // a word or two in front of a line of the game, so that the Quest never says it quite the same way
+  const LEAD = {
+    ask: ['', 'Now, ', 'Right, ', 'So, '],
+    praise: ['Splendid', 'Bravo', 'Jolly good', 'Marvellous', 'Wonderful', 'Capital', 'Excellent', 'Brilliant'],
+    miss: ['Look! ', 'See! ', 'Here we are! '],
+    good: ['Yes! ', 'Lovely! ', 'Good! ', 'Right! '],
+    bad: ['', 'Hmm. ', 'Oops! ', 'Not quite. '],
+    plain: ['', 'Good. ', 'Lovely. ', 'Right. '],
+  };
+  /** A line of the game written with choices, as the Quest says it. `tone`: ask, praise, miss, good, bad or plain. */
+  function questLine(text, tone) {
+    const t = String(text || '').replace(/[{}|]/g, '');
+    if (!t) return '';
+    if (tone === 'praise') return `{${LEAD.praise.join('|')}}{|, agent}! ` + t.replace(/^(Yes|Spot on)! /, '');
+    if (tone === 'good') return either(LEAD.good.map(lead => lead + t.replace(/^Yes! /, '')));
+    if (tone === 'ask') return either(LEAD.ask.map(lead => (lead && !/^(I|Isaac)\b/.test(t) ? lead + t.charAt(0).toLowerCase() + t.slice(1) : lead + t)));
+    return either((LEAD[tone] || LEAD.plain).map(lead => lead + t));
+  }
+
+  /** The drops (the fewest) of a color the lab has a name for: one of the basic words, the wheel's, or any of NAMES. */
+  function recipeOf(words) {
+    const w = String(words || '').toLowerCase().trim();
+    const drops = BASIC[w] || (wheelOf(w) || {}).drops || (NAMES.find(n => n.words === w) || {}).drops;
+    if (!drops) return null;
+    const k = Object.values(drops).some(v => Math.abs(v - Math.round(v)) > 1e-9) ? 3 : 1;
+    const whole = {};
+    Object.keys(drops).forEach(q => { if (drops[q] > 0) whole[q] = Math.round(drops[q] * k); });
+    return lowest(whole);
+  }
+  const QUEST_TASKS = ['mix', 'shade', 'wheel', 'light', 'rainbow', 'auto'];
+  /** Every recipe of two or more paints, `most` drops at the most, in its fewest drops. */
+  function everyRecipe(most) {
+    const out = [];
+    const each = (i, d) => {
+      if (i === PAINTS.length) {
+        const vals = Object.values(d).filter(v => v > 0);
+        if (vals.length >= 2 && total(d) <= most && vals.reduce((g, v) => gcd(g, v), 0) === 1 && (d.red || d.yellow || d.blue)) out.push(Object.assign({}, d));
+        return;
+      }
+      for (let n = 0; n <= most; n++) { if (n) d[PAINTS[i]] = n; else delete d[PAINTS[i]]; if (total(d) <= most) each(i + 1, d); }
+      delete d[PAINTS[i]];
+    };
+    each(0, {});
+    return out;
+  }
+  /** Make a color: a small player pours two pots (a secondary's own pot where it needs one); a reader matches it drop by drop. */
+  function questMix(asked, L, rng) {
+    const want = recipeOf(asked) ? String(asked).toLowerCase().trim() : pickOne(L <= 5 ? ['orange', 'green', 'purple'] : ['orange', 'green', 'purple', 'pink', 'light blue', 'red-orange', 'yellow-green'], rng);
+    const wantHex = paint(recipeOf(want));
+    if (L <= 5) {
+      const ids = ['red', 'yellow', 'blue', 'white', 'black', 'orange', 'green', 'purple'];
+      let best = null;
+      ids.forEach((a, i) => ids.slice(i + 1).forEach(b => { const d = dE(paint(pourOf([a, b])), wantHex); if (!best || d < best.d - 1e-9) best = { d, pair: [a, b] }; }));
+      if (best && best.d < 6) {
+        const pair = best.pair.slice().sort();
+        const others = ['red', 'yellow', 'blue', 'white', 'black'].filter(q => !pair.includes(q));
+        const bench = shuffle(pair.concat(shuffle(others, rng).slice(0, L <= 4 ? 1 : 2)), rng);
+        const hex = paint(pourOf(pair)), words = nameOf(hex) === want ? want : nameOf(hex);
+        const tries = {};
+        bench.forEach((a, i) => bench.slice(i + 1).forEach(b => {
+          const key = [a, b].sort().join('+');
+          if (key !== pair.join('+')) tries[key] = lines.made([a, b], nameOf(pourOf([a, b])));
+        }));
+        return {
+          kind: 'make', view: 'pour', item: 'make:' + words.replace(/ /g, '-'), pots: bench.map(pot), scripted: false, recipe: pair, tries, names: false,
+          target: { id: words.replace(/ /g, '-'), words, hex },
+          ask: `Can you make ${words}? Tap two pots to mix them.`,
+          praise: `Yes! ${cap(and(pair))} make ${words}.`, miss: `${cap(and(pair))} make ${words}.`,
+        };
+      }
+    }
+    const pots = L <= 7 ? ['red', 'yellow', 'blue'] : (L <= 8 ? ['red', 'yellow', 'blue', 'white'] : PAINTS.slice());
+    const most = L <= 8 ? 4 : (L <= 10 ? 5 : 6);              // (as many drops as the game's own cards have at this level)
+    let recipe = recipeOf(want);
+    if (!(total(recipe) <= most)) {             // too many drops for a quick challenge: the nearest card that has few enough
+      let best = null;
+      everyRecipe(most).forEach(r => { const d = dE(paint(r), wantHex); if (!best || d < best.d) best = { d, r }; });
+      recipe = best.r;
+    }
+    const bench = pots.concat(Object.keys(recipe).filter(q => !pots.includes(q)));
+    const words = dE(paint(recipe), wantHex) < MATCH ? want : nameOf(recipe);
+    return {
+      kind: 'match', view: 'drops', item: 'match:' + recipeKey(recipe), base: {}, pots: PAINTS.filter(q => bench.includes(q)), auto: false, tries: 3, names: true,
+      target: { drops: recipe, hex: paint(recipe), words },
+      ask: L <= 8 ? 'Match the card! Add drops of paint one at a time, and count them. Then tap Done.' : 'Match the card! Add drops one at a time, then tap Done.',
+      praise: `Spot on! ${cap(recipeWords(recipe))} make this ${words}.`, miss: lines.recipe(recipe),
+    };
+  }
+  /** Lighter or darker: one round (data.want, or data.target named as a tint or shade of a base), or both. */
+  function questShade(d, L, rng) {
+    const options = tintOptions(Math.max(6, L));
+    const pickFor = (b, q) => {
+      const fit = options.filter(o => (!b || o[0] === b) && o[1] === q && (L > 5 || o[2] === 1));
+      return fit.length ? pickOne(fit, rng) : pickOne(options.filter(o => o[1] === q && (L > 5 || o[2] === 1)), rng);
+    };
+    const r = d.target ? recipeOf(d.target) : null;
+    if (r && !!r.white !== !!r.black && total({ red: r.red, yellow: r.yellow, blue: r.blue }) > 0) {   // a tint or a shade of a base we have
+      const q = r.white ? 'white' : 'black';
+      const colored = lowest({ red: r.red || 0, yellow: r.yellow || 0, blue: r.blue || 0 });
+      const base = TINT_BASES.concat(['yellow']).find(b => recipeKey(lowest(BASIC[b])) === recipeKey(colored));
+      const k = base ? (r.red || r.yellow || r.blue) / (BASIC[base].red || BASIC[base].yellow || BASIC[base].blue) : 0;
+      const n = base ? r[q] / k : 0;
+      if (base && Number.isInteger(n) && n >= 1 && n <= 3 && visibleSteps(base, q, n)) return [tintRound(base, q, n, L)];
+    }
+    const base = TINT_BASES.includes(d.base) ? d.base : null;
+    if (d.want === 'lighter' || d.want === 'darker') { const o = pickFor(base, d.want === 'lighter' ? 'white' : 'black'); return [tintRound(o[0], o[1], o[2], L)]; }
+    const lighter = pickFor(base, 'white');
+    if (L <= 5) return [tintRound(lighter[0], lighter[1], lighter[2], L)];
+    const darker = pickFor(base || lighter[0], 'black');
+    return [tintRound(lighter[0], lighter[1], lighter[2], L), tintRound(darker[0], darker[1], darker[2], L)];
+  }
+  /** The rounds of one Quest challenge, from what the chapter asks for: { task, target, base, want, ask, theme }. */
+  function questRounds(data, level, rng) {
+    const L = Math.max(3, Math.min(14, Math.round(level) || 7));
+    const R = typeof rng === 'function' ? rng : Math.random;
+    const d = data || {}, task = QUEST_TASKS.includes(d.task) ? d.task : 'auto';
+    const used = new Set();
+    const made = kind => { const spec = Object.assign({ kind }, MAKERS[kind](L, R, {}, used)); used.add(spec.item); return spec; };
+    let rounds;
+    if (task === 'mix') rounds = [questMix(d.target, L, R)];
+    else if (task === 'shade') rounds = questShade(d, L, R);
+    else if (task === 'wheel') rounds = d.ask === 'gap' ? [made('wheel')] : (d.ask === 'opposite' ? [made('opposite')] : (L <= 6 ? [made('wheel')] : [made('wheel'), made('opposite')]));
+    else if (task === 'light') {
+      const t = String(d.target || '').toLowerCase().trim();
+      rounds = [LIGHT_SETS[t] ? lightRound(t) : (DIMS[t] ? dimRound(t) : (L >= 13 ? made('dimmer') : made('lightmake')))];
+    } else if (task === 'rainbow') {
+      const r = made('rainbow');
+      r.ghost = L <= 5;                       // (a small player sees faint colors where each band goes)
+      if (d.theme === 'dream') r.ask = 'Mend the rainbow bridge! Tap its colors in order, red on the outside first.';
+      rounds = [r];
+    } else {
+      const band = L <= 4 ? ['name', 'make'] : (L <= 6 ? ['make', 'tint', 'order'] : (L <= 8 ? ['wheel', 'match', 'opposite']
+        : (L <= 10 ? ['lightmake', 'rainbow', 'lightwhat'] : (L <= 12 ? ['tone', 'harmony', 'match'] : ['hsv', 'dimmer', 'harmony']))));
+      rounds = shuffle(band, R).map(made);
+    }
+    return rounds.map((spec, n) => Object.assign(spec, { kind: spec.kind || (spec.view === 'torch' ? (spec.dims ? 'dimmer' : 'lightmake') : (spec.view === 'drops' ? 'tint' : spec.view)),
+      n, level: L, little: L <= 5, quiet: false, quest: true, names: L <= 5 ? false : spec.names }));     // (a small player hears the words, and needs none)
+  }
+
   const ColorMix = {
     hex, rgbOf, oklab, dE, lightness, hsv, ryb, paint, light, ink, lowest, recipeWords, recipeKey, nameOf, hint, lightHint,
     PAINTS, POTS, LIGHTS, LIGHT_HEX, LIGHT_MIX, lightKey, lightWords, INKS, WHEEL, SIX, PRIMARY, SECONDARY, BASIC, NAMES, CORNER,
     ring, wheelOf, opposite, pot, pourOf, swatch, plus, total, SAY, lines, DECKS, kindsAt, deal, linesOf, matchRecipes, WHY, PAINT_LIGHT, EYES, INK_BLACK,
-    MATCH, NEAR,
+    MATCH, NEAR, varyPick, varyAll, QUEST, LEAD, questLine, recipeOf, questRounds, QUEST_TASKS, LIGHT_SETS, DIMS, tintOptions, tintRound,
   };
   if (typeof window !== 'undefined') window.ColorMix = ColorMix;
   if (typeof module !== 'undefined' && module.exports) module.exports = ColorMix;

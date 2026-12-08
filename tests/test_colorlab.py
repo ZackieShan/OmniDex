@@ -122,3 +122,27 @@ def test_following_the_hints_always_matches_the_card(lab):
 def test_the_notes_tell_it():
     notes = (ROOT / "docs" / "QUIZDEX.md").read_text()
     assert "### Color Lab" in notes and "(Color Lab is being built.)" not in notes
+
+
+# ---- the Cryptid Quest's challenge: QuestMinis.color -------------------------------------------------------------
+
+def test_the_quest_challenge_deals_every_task_at_every_level(lab):
+    q = lab["quest"]
+    assert lab["questMini"]
+    assert q["plays"] == 27 * 12 * 40                    # every form a chapter can ask for, at every level, forty times
+    assert q["views"] == ["choose", "drops", "order", "pour", "torch"]       # nothing as long as the afterimage or a sort of six
+    f = q["forms"]
+    brown = f['{"task":"mix","target":"brown"}']
+    assert all(brown[str(L)] == ("make" if L <= 5 else "match") for L in range(3, 15))        # a small player pours two pots, a reader counts drops
+    assert f['{"task":"wheel"}']["5"] == "wheel" and f['{"task":"wheel"}']["9"] == "opposite,wheel"
+    assert f['{"task":"light","target":"pink"}']["4"] == "dimmer" and f['{"task":"light","target":"yellow"}']["13"] == "lightmake"
+    assert f['{"task":"rainbow","theme":"dream"}']["3"] == "rainbow" and f['{"task":"shade","target":"light blue"}']["9"] == "tint"
+    assert f['{"task":"nonsense"}'] == f['{"task":"auto"}'] == f["{}"]       # a task it does not know is played as auto
+    assert f['{"task":"auto"}']["3"] == "make,name" and f['{"task":"auto"}']["7"] == "match,opposite,wheel"
+    assert f['{"task":"auto"}']["13"] == "dimmer,harmony,hsv"
+
+
+def test_every_line_of_the_quest_challenge_has_three_ways_at_least(lab):
+    q = lab["quest"]
+    assert q["lines"] > 1000 and q["ways"] >= 3 and q["longest"] <= 160
+

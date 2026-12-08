@@ -24,6 +24,7 @@ const seeded = seed => () => { seed = (seed * 16807) % 2147483647; return (seed 
 const g = registered.find(x => x.id === 'colorlab') || {};
 out.game = { id: g.id, title: g.title, icon: g.icon, subject: g.subject, min: g.min, max: g.max, steps: g.steps, blurb: (g.blurb || '').length, starts: typeof g.start === 'function' };
 out.screen = !!sandbox.ColorLab && typeof sandbox.ColorLab.art.potArt === 'function';
+out.questMini = typeof (sandbox.QuestMinis || {}).color === 'function';            // the Quest's challenge is there to be asked for
 
 // ---- paint, light, inks ----
 const P = d => M.paint(d);
@@ -172,6 +173,71 @@ function checkRound(r, L) {
     });
   }
 }
+
+// ---- the Cryptid Quest's challenge (QuestMinis.color): every task a chapter can ask for, at every level ----
+const QUEST_FORMS = [
+  { task: 'mix' }, { task: 'mix', target: 'green' }, { task: 'mix', target: 'brown' }, { task: 'mix', target: 'pink' }, { task: 'mix', target: 'light blue' },
+  { task: 'mix', target: 'red-orange' }, { task: 'mix', target: 'pale blue-green' }, { task: 'mix', target: 'not a color' },
+  { task: 'shade' }, { task: 'shade', base: 'blue', want: 'lighter' }, { task: 'shade', base: 'red', want: 'darker' }, { task: 'shade', target: 'light blue' },
+  { task: 'shade', target: 'dark green' }, { task: 'wheel' }, { task: 'wheel', ask: 'gap' }, { task: 'wheel', ask: 'opposite' },
+  { task: 'light' }, { task: 'light', target: 'yellow' }, { task: 'light', target: 'white' }, { task: 'light', target: 'red' }, { task: 'light', target: 'pink' },
+  { task: 'rainbow' }, { task: 'rainbow', theme: 'dream' }, { task: 'auto' }, { task: 'auto', theme: 'lab' }, {}, { task: 'nonsense' },
+];
+out.quest = { plays: 0, forms: {}, views: [], ways: Infinity, longest: 0, lines: 0 };
+const questViews = new Set(), questLines = new Set();
+QUEST_FORMS.forEach((form, f) => {
+  const key = JSON.stringify(form);
+  out.quest.forms[key] = {};
+  for (let L = 3; L <= 14; L++) {
+    const kinds = new Set(), items = new Set();
+    for (let sd = 1; sd <= 40; sd++) {
+      let rounds;
+      try { rounds = M.questRounds(form, L, seeded(sd * 104729 + L * 31 + f)); } catch (e) { bad('quest rounds', [key, L, String(e.stack || e).slice(0, 300)]); break; }
+      out.quest.plays += 1;
+      if (!(rounds.length >= 1 && rounds.length <= 3)) bad('one to three rounds', [key, L, rounds.length]);
+      if (new Set(rounds.map(r => r.item)).size !== rounds.length) bad('no round twice in a challenge', [key, L, rounds.map(r => r.item)]);
+      rounds.forEach((r, n) => {
+        kinds.add(r.kind); items.add(r.item); questViews.add(r.view);
+        if (!r.quest || r.quiet || r.n !== n || r.level !== L || r.little !== (L <= 5)) bad('a quest round says what it is', [key, L, r.kind]);
+        if (!['choose', 'pour', 'drops', 'order', 'torch'].includes(r.view)) bad('a round too long for the Quest', [key, L, r.view]);
+        if (r.item.length > 24) bad('an item longer than 24', r.item);
+        checkRound(r, L);
+        M.linesOf(r).forEach(t => ['ask', 'praise', 'miss', 'good', 'bad', 'plain'].forEach(tone => questLines.add(M.questLine(t, tone))));
+        if (form.task === 'mix' && M.recipeOf(form.target)) {
+          const wantHex = P(M.recipeOf(form.target));
+          if (r.view === 'pour' && M.dE(r.target.hex, wantHex) >= 6) bad('the pots make what was asked for', [key, L, r.target]);
+          if (r.view === 'drops' && M.total(r.target.drops) > 6) bad('a quick card has six drops at most', [key, L, r.target]);
+          if (r.view === 'drops' && M.dE(r.target.hex, wantHex) < M.MATCH && r.target.words !== form.target) bad('the card is called what was asked for', [key, L, r.target.words]);
+        }
+        if (form.task === 'mix' && r.view === 'pour' && r.target.hex !== P(M.pourOf(r.recipe))) bad('the card is what its two pots make', [key, L, r.target]);
+        if (form.task === 'shade' && r.view !== 'drops') bad('a shade task is tints and shades', [key, L, r.kind]);
+        if (form.task === 'shade' && form.want && r.want !== (form.want === 'lighter' ? 'white' : 'black')) bad('lighter is white, darker is black', [key, L, r.want]);
+        if (form.task === 'shade' && form.base && !form.target && r.baseWords !== form.base) bad('the base asked for', [key, L, r.baseWords]);
+        if (form.task === 'light' && form.target && r.target.words !== form.target) bad('the light asked for', [key, L, r.target.words]);
+        if (form.task === 'wheel' && !['wheel', 'opposite'].includes(r.kind)) bad('a wheel task is the wheel', [key, L, r.kind]);
+        if (form.task === 'rainbow' && (r.kind !== 'rainbow' || r.ghost !== (L <= 5))) bad('the rainbow, with its faint colors for a small player', [key, L, r.kind, r.ghost]);
+      });
+    }
+    out.quest.forms[key][L] = [...kinds].sort().join(',');
+  }
+});
+out.quest.views = [...questViews].sort();
+Object.values(M.QUEST.intro).concat(Object.values(M.QUEST.done), [M.QUEST.cheer, M.QUEST.help, M.QUEST.helpPots, M.QUEST.helpLights, M.QUEST.helpSide, M.QUEST.helpPot, M.QUEST.helpNext])
+  .forEach(t => questLines.add(t));
+questLines.forEach(t => {
+  const ways = M.varyAll(t, 6000);
+  out.quest.lines += 1;
+  out.quest.ways = Math.min(out.quest.ways, ways.length);
+  ways.forEach(w => {
+    out.quest.longest = Math.max(out.quest.longest, w.length);
+    if (/[{}|]/.test(w)) bad('a choice left unpicked', w);
+    said.add(w);
+  });
+  const picked = M.varyPick(t, seeded(t.length + 7));
+  if (!ways.includes(picked)) bad('a line picked is one of its ways', [t, picked]);
+});
+out.lines = [...said];
+out.longest = Math.max(...out.lines.map(t => t.length));
 
 // ---- following the lab's hints always gets there ----
 const hinted = [];
