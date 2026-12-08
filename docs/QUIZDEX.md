@@ -725,7 +725,68 @@ whether a small child follows "a big bead hides a small one" without a grown-up.
 
 ### Wellness
 
-(Wellness is being built.)
+Dr. Sasquatch, a doctor for big feelings (the professor's look, in a white coat with a stethoscope and
+a head mirror), tells short stories of the hard moments of being small, and his friend Dewdrop, the
+Calm Fairy, teaches ways to calm down. The stories and every line are in `static/js/calmbook.js`; the
+office, the scenes and the practices in `static/js/calm.js` (shelf World, levels 3 to 14, steps 3, 6
+and 9). Nothing is clinical: it teaches what children's feelings work usually teaches, and somebody
+being hurt, or picked on again and again, is always for a grown-up to know.
+
+- **The first visit**: Dr. Sasquatch says hello (every feeling is OK; what we do with it is what
+  matters), Dewdrop flies in and teaches balloon breathing, and the stories begin. After that the
+  office offers **Story time**, **Calm now** and **My calm kit**.
+- **A story**: a scene drawn with the cryptid friends, the raccoon and RoboDad; "How might you feel?"
+  (four, six or eight faces; any face is fine, and Dr. Sasquatch says why that feeling makes sense);
+  "What could help?" (two helpful ideas and one that is not for a player who cannot read yet, three
+  and one after); an idea that would not help gets a soft "That might make it harder. What else could
+  you try?", never a buzzer; the helpful idea is then **practised on the glass**, and the story ends
+  well. The first visit tells first the three moments asked for: game time is over, other children
+  will not let you play, somebody wants your favourite toy. Seventeen stories in all (losing, a
+  tower that keeps falling, something knocked over by accident, waiting, a new place, an unkind word,
+  jealousy, rain on picnic day, a grown-up's no, not sleeping, a wrong answer, saying sorry, and
+  something that keeps happening), never-heard ones first.
+- **The fifteen calm tools**, each a practice: balloon breathing (the balloon grows as you breathe
+  in for four and shrinks as you breathe out for five; a finger held on it leads instead), the
+  starfish hand (trace up a finger breathing in, down breathing out), squeeze the lemons (hold until
+  the circle is full, then let go), the calm jar (shake it, and watch the sparkles settle), count to
+  ten (tap each number as it lights, then blow out the candle), name the feeling (a face, then how big),
+  use your words (said out loud; from level 6 the "I feel ... when ... I want ..." sentence is built
+  first), take a break (until the sand runs out), ask for help (who, then the words), hug a cuddly
+  toy, a happy place, and from level 6 big deal or little deal, from level 9 box breathing,
+  5-4-3-2-1 and thinking traps. A tool practised goes into the player's **calm kit**, to practise
+  again from there.
+- **Calm now** goes straight to five balloon breaths and the calm jar: no questions and no score, for a
+  moment when a child is really upset.
+- **Voices**: Dr. Sasquatch speaks as the professor does (the house's recorded voice, deepened, or the
+  British one where the grown-ups chose it); Dewdrop in a woman's voice of the screen's own, a little
+  higher and slower, the one Cryptid Quest's storyteller uses.
+- **Score**: two stars a story, one for a helpful idea picked first and one for its practice done;
+  a visit is three stories (four from level 6). Each story is marked under the skill `calm`, right
+  when the first idea picked helped.
+- **Kept** on the screen per player in `quiz_calm` (`CalmBook.keptOf`): hello heard, the calm kit, the
+  stories heard and how often, the visits.
+
+**In Cryptid Quest**, the calm tools are a challenge too: `QuestMinis.calm(host, o)` (in `calm.js`,
+its lines and its plan in `calmbook.js`). A chapter asks Dewdrop to help somebody who is grumpy,
+frightened, sad or worried (`o.data`: `tool` one of balloon, starfish, lemons, jar, count, box, senses or
+auto; `who` a cast id; `mood`; `theme` dream, hike, lab or sign), and the child practises the tool with
+them; or `task: 'feelings'`: how might they feel (a face), and what could help (an idea; one would not).
+The storyteller says how they look, they speak in their own voice (`o.voice(who, ...)`), Dewdrop teaches
+(`o.voice('dewdrop', ...)`); their feelings show as weather over their head that clears into a sun as
+they calm. Every line is in the Quest's Vary grammar, settled at the start (`o.vary` where the Quest
+hands one), with the group words right ("the Greys are"). A challenge always ends: a practice nobody
+touches carries on with help (then `first` is false and the score 60); it answers `{ done, first,
+tries, score, calmed, mood }` with `tool`, or `feeling` and `idea`. Somebody with no drawing yet is drawn
+as a soft stand-in. `window.CalmArt = { fairy(size), doctor(size) }` gives Dewdrop and Dr. Sasquatch as
+SVG to other screens (the Dream World).
+
+`tests/test_calm.py` (with `tests/calm_harness.js`): every story at every level offers its helpful
+ideas and exactly one that is not (and so in 200 deals), every tool exists and is practised by the
+screen, every line is short enough for the voice, no name but the cast's, no unkind word anywhere
+but in the ideas that would not help, what is kept from junk, the score, and the emoji the tablet has;
+for the Quest's challenge, every form at every level for one and for a group (5,184 plans), every way
+of saying every line, the score, the group words and CalmArt. `omnidex-wall/calmcheck.js` plays the
+game in a browser on the stand-in, and `omnidex-wall/calmquestcheck.js` the challenge in every form.
 
 ### The board games
 

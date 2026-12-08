@@ -1,1 +1,301 @@
-/* OmniDex Wellness: its own look, on the games' screen. Being built. */
+/* OmniDex Wellness (calm.js): Dr. Sasquatch's office, the Calm Fairy, the stories and the practices.
+   Soft evening colours, slow movement, big targets. Everything fits the game's room on the wall tablet
+   without scrolling: the scene (or the practice) takes what the other rows leave. */
+
+#game-stage > .qg-round.qg-calm {
+  margin: 0; flex: 1 1 auto; min-height: 0;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 12px; border-radius: 22px;
+  background: linear-gradient(180deg, #252c56 0%, #2e2858 100%);
+  color: #f4f1ff;
+  -webkit-user-select: none; user-select: none;
+}
+.qg-calm button { font-family: inherit; font-size: 16px; line-height: 1.25; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* (the size and weight of each kind of button are its own, below: each rule names its class with .qg-calm in front, so it wins over this one) */
+.qg-calm .qg-again, .qg-calm .qg-skip { min-height: 56px; padding: 0 20px; border-radius: 28px; font-size: 16px; background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.22); color: #f4f1ff; }
+.qg-calm .quiz-big { min-height: 60px; font-size: 18px; }
+.qg-calm-emo { font-size: 32px; line-height: 1; flex: 0 0 auto; }
+.qg-calm-jaricon { width: 34px; height: 37px; flex: 0 0 auto; }
+.qg-calm-head .qd-dots { margin: 0; }
+
+/* ---- the two of them ---- */
+.qg-calm-fairy { display: block; overflow: visible; animation: calm-float 3.4s ease-in-out infinite; }
+.qg-calm-fairy .qg-calm-wings { transform-box: view-box; transform-origin: 50px 56px; animation: calm-flutter 0.42s ease-in-out infinite alternate; }
+.qg-calm-fairy .qg-calm-aura { transform-box: fill-box; transform-origin: center; animation: calm-aura 3s ease-in-out infinite alternate; }
+.qg-calm-fairy .qg-calm-mouth { transform-box: fill-box; transform-origin: center; transform: scaleY(0.2); }
+.qg-calm-fairy.talking .qg-calm-mouth { animation: calm-talk 0.24s ease-in-out infinite alternate; }
+.qg-calm-fairy .qg-calm-wand { transform-box: fill-box; transform-origin: center; animation: calm-spin 6s linear infinite; }
+.qg-calm-tw { transform-box: fill-box; transform-origin: center; animation: calm-twinkle 2.6s ease-in-out infinite; }
+.qg-calm-doc .qg-calm-wave { transform-box: fill-box; transform-origin: 10% 90%; animation: calm-wave 3.2s ease-in-out infinite; }
+.qg-calm-doc.small { height: 94px; width: auto; }
+.qg-calm-fairy.small { height: 92px; width: auto; }
+
+/* ---- who is talking, and the bubble between them ---- */
+.qg-calm-talk { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; min-height: 96px; }
+.qg-calm-who { flex: 0 0 auto; opacity: 0.6; transition: opacity 0.3s ease, transform 0.3s ease; }
+.qg-calm-who.on { opacity: 1; transform: scale(1.05); }
+.qg-calm-bubble {
+  position: relative; flex: 1 1 auto; min-width: 0; min-height: 80px;
+  display: flex; align-items: center; padding: 10px 18px; border-radius: 22px;
+  background: #fdf8ff; color: #2b2340; font-size: 18.5px; line-height: 1.32; font-weight: 650;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+}
+.qg-calm-bubble span { display: block; text-wrap: pretty; }
+.qg-calm-bubble::before { content: ''; position: absolute; top: 50%; width: 18px; height: 18px; background: #fdf8ff; transform: translateY(-50%) rotate(45deg); opacity: 0; }
+.qg-calm-bubble.doc::before { left: -7px; opacity: 1; }
+.qg-calm-bubble.fairy::before { right: -7px; opacity: 1; }
+.qg-calm-talk.solo .qg-calm-bubble::before { display: none; }
+.qg-calm-bubble.fairy { background: #f2fffb; }
+.qg-calm-bubble.fairy::before { background: #f2fffb; }
+
+/* ---- the office ---- */
+.qg-calm-office { position: relative; flex: 1 1 auto; min-height: 0; border-radius: 20px; overflow: hidden; background: #3a3f78; }
+.qg-calm-room { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.qg-calm-lamp { animation: calm-glow 4.5s ease-in-out infinite alternate; }
+.qg-calm-docbig { position: absolute; left: 34%; bottom: 3%; height: 80%; transform: translateX(-50%); opacity: 1; }
+.qg-calm-docbig.on { transform: translateX(-50%) scale(1.02); }
+.qg-calm-docbig .qg-calm-doc { height: 100%; width: auto; }
+.qg-calm-fairybig { position: absolute; left: 63%; top: 20%; height: 36%; opacity: 1; transition: opacity 0.9s ease, transform 0.9s ease; }
+.qg-calm-fairybig .qg-calm-fairy { height: 100%; width: auto; }
+.qg-calm-fairybig.away { opacity: 0; transform: scale(0.2) translateY(-40px); }
+.qg-calm-home .qg-calm-who { opacity: 1; }
+.qg-calm-acts { flex: 0 0 auto; display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 10px; }
+.qg-calm-acts[hidden] { display: none; }
+.qg-calm .qg-calm-act {
+  position: relative; min-height: 104px; border-radius: 22px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  border: 3px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: #f4f1ff;
+  font-size: 18px; font-weight: 800; transition: transform 0.12s ease;
+}
+.qg-calm-act .qg-calm-emo { font-size: 40px; }
+.qg-calm-act.main { background: linear-gradient(180deg, #ffd96e, #ffb347); color: #2b2340; border-color: transparent; font-size: 21px; }
+.qg-calm-act i { position: absolute; top: 8px; right: 10px; padding: 1px 9px; border-radius: 12px; background: #7fe0c8; color: #1d2340; font-style: normal; font-size: 14px; }
+.qg-calm-act:active, .qg-calm-face:active, .qg-calm-idea:active, .qg-calm-tool:active { transform: scale(0.96); }
+
+/* ---- a story: its scene, the faces, the ideas ---- */
+.qg-calm-scenebox { position: relative; flex: 1 1 auto; min-height: 150px; border-radius: 18px; overflow: hidden; background: #1b2040; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.08); }
+.qg-calm-scenebox[hidden], .qg-calm-host[hidden], .qg-calm-pick[hidden] { display: none; }
+.qg-calm-scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.qg-calm-title { position: absolute; left: 10px; top: 10px; padding: 4px 13px; border-radius: 14px; background: rgba(20,24,52,0.6); color: #fff; font-size: 15px; font-weight: 800; }
+.qg-calm-pick { flex: 0 0 auto; height: 226px; display: flex; flex-direction: column; justify-content: center; }
+.qg-calm-story.practising .qg-calm-who[data-who="doc"] { opacity: 0.3; }
+
+.qg-calm-faces { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.qg-calm-faces.n6, .qg-calm-faces.n9 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.qg-calm-faces.n12 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.qg-calm .qg-calm-face {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: 98px; padding: 8px 4px; border-radius: 18px;
+  border: 3px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: #f4f1ff;
+  font-size: 16px; font-weight: 800; transition: transform 0.12s ease, opacity 0.2s, border-color 0.2s;
+}
+.qg-calm-face b { font-weight: 800; }
+.qg-calm-faceart { width: 66px; height: 66px; display: block; }
+.qg-calm-faces.n4 .qg-calm-face { min-height: 200px; }
+.qg-calm-faces.n4 .qg-calm-faceart { width: 104px; height: 104px; }
+.qg-calm-faces.n4 .qg-calm-face b { font-size: 19px; }
+.qg-calm-faces.n6 .qg-calm-faceart, .qg-calm-faces.n8 .qg-calm-faceart { width: 60px; height: 60px; }
+.qg-calm-faces.n6 .qg-calm-face, .qg-calm-faces.n8 .qg-calm-face { min-height: 104px; }
+.qg-calm-face.picked { border-color: #7fe0c8; background: rgba(127,224,200,0.16); box-shadow: 0 0 18px rgba(127,224,200,0.35); }
+.qg-calm-face.dim, .qg-calm-idea.dim, .qg-calm-helper.dim, .qg-calm-thought.dim { opacity: 0.35; }
+
+.qg-calm-ideas { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.qg-calm-ideas.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.qg-calm .qg-calm-idea {
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  min-height: 66px; padding: 8px 14px; border-radius: 18px;
+  border: 3px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.07); color: #f4f1ff;
+  font-size: 17.5px; font-weight: 700; line-height: 1.25; transition: transform 0.12s ease, opacity 0.25s, border-color 0.2s;
+}
+.qg-calm-ideas.n4 .qg-calm-idea { min-height: 104px; flex-direction: column; justify-content: center; text-align: center; gap: 6px; font-size: 16.5px; }
+.qg-calm-idea.picked { border-color: #7fe0c8; background: rgba(127,224,200,0.16); box-shadow: 0 0 18px rgba(127,224,200,0.35); }
+.qg-calm-ending { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px; border-radius: 18px; background: rgba(127,224,200,0.12); border: 3px solid rgba(127,224,200,0.5); font-size: 19px; font-weight: 800; text-align: center; }
+
+.qg-calm-foot { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; min-height: 60px; }
+.qg-calm-foot > :last-child:not(:first-child), .qg-calm-foot .qg-skip { margin-left: auto; }
+.qg-calm-foot .qg-calm-next { margin-left: auto; padding: 0 30px; }
+.qg-calm-foot .qg-skip:not([hidden]) + .qg-calm-next { margin-left: 10px; }
+.qg-calm-foot [hidden] { display: none; }
+
+/* ---- a practice on a page of its own; the calm kit ---- */
+.qg-calm-ptitle { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 0 4px; font-size: 21px; font-weight: 800; color: #fff; }
+.qg-calm-ptitle small { margin-left: auto; font-size: 15px; color: #c9c3ef; font-weight: 700; }
+.qg-calm-host { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.qg-calm-p { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; touch-action: none; }
+.qg-calm-phase { flex: 0 0 auto; min-height: 34px; font-size: 26px; font-weight: 800; color: #fff6c8; text-align: center; }
+.qg-calm-count { flex: 0 0 auto; display: flex; gap: 12px; justify-content: center; min-height: 18px; }
+.qg-calm-count i { width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,0.2); transition: background 0.3s, box-shadow 0.3s; }
+.qg-calm-count i.on { background: #7fe0c8; box-shadow: 0 0 12px #7fe0c8; }
+.qg-calm-newtool {
+  position: absolute; left: 50%; top: 46%; z-index: 3; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 28px; border-radius: 24px;
+  background: #fdf8ff; color: #2b2340; box-shadow: 0 10px 40px rgba(0,0,0,0.45); animation: calm-pop 0.5s ease-out both;
+}
+.qg-calm-newtool .qg-calm-emo { font-size: 54px; }
+.qg-calm-newtool .qg-calm-jaricon { width: 56px; height: 62px; }
+.qg-calm-newtool b { font-size: 22px; }
+.qg-calm-newtool small { font-size: 15px; color: #6a5f8a; font-weight: 700; }
+
+/* the balloon */
+.qg-calm-balsvg { flex: 1 1 0; min-height: 0; width: 100%; display: block; touch-action: none; }
+/* the starfish hand */
+.qg-calm-hand { flex: 1 1 0; min-height: 0; width: 100%; display: block; touch-action: none; }
+.qg-calm-dot { filter: drop-shadow(0 0 8px #ffd166); }
+/* the lemons */
+.qg-calm-lemonrow { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; flex: 1 1 auto; align-items: center; }
+.qg-calm .qg-calm-lemon { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; border-radius: 24px; border: 3px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #f4f1ff; font-size: 18px; font-weight: 800; touch-action: none; transition: opacity 0.3s, border-color 0.3s; }
+.qg-calm-lemon svg { width: 100%; max-width: 230px; height: auto; display: block; }
+.qg-calm-lemon:not(.on) { opacity: 0.45; }
+.qg-calm-lemon.on { border-color: #ffe066; box-shadow: 0 0 22px rgba(255,224,102,0.35); }
+.qg-calm-lemon.done { opacity: 0.8; border-color: #7fe0c8; }
+/* the calm jar, the bear, a happy place */
+.qg-calm-jar, .qg-calm-bear, .qg-calm-there { flex: 1 1 0; min-height: 0; width: 100%; display: block; touch-action: none; }
+.qg-calm-there { border-radius: 18px; }
+.qg-calm-there[hidden] { display: none; }
+.qg-calm-meter { flex: 0 0 auto; width: 70%; height: 16px; border-radius: 8px; background: rgba(255,255,255,0.15); overflow: hidden; }
+.qg-calm-meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff8fab, #ffd166); }
+.qg-calm-places { flex: 1 1 auto; min-height: 0; width: 100%; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 12px; }
+.qg-calm-places[hidden] { display: none; }
+.qg-calm .qg-calm-place { display: flex; flex-direction: column; min-height: 0; padding: 0; border-radius: 18px; overflow: hidden; border: 3px solid rgba(255,255,255,0.16); background: #1b2040; color: #fff; font-size: 17px; font-weight: 800; }
+.qg-calm-place canvas { flex: 1 1 0; min-height: 0; width: 100%; display: block; }
+.qg-calm-place b { flex: 0 0 auto; padding: 8px 6px; }
+/* count to ten, and the candle */
+.qg-calm-countp { justify-content: space-evenly; }
+.qg-calm-nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; width: 100%; }
+.qg-calm .qg-calm-num { aspect-ratio: 1; max-height: 96px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.55); font-size: 32px; font-weight: 800; transition: transform 0.2s, background 0.3s, color 0.3s; }
+.qg-calm-num.on { background: #ffe066; color: #2b2340; border-color: #fff3a6; transform: scale(1.1); box-shadow: 0 0 24px rgba(255,224,102,0.6); }
+.qg-calm-num.done { background: rgba(127,224,200,0.25); color: #fff; border-color: #7fe0c8; }
+.qg-calm .qg-calm-candle { width: 120px; height: 170px; padding: 0; border: 0; background: none; }
+.qg-calm-candle svg { width: 100%; height: 100%; display: block; }
+.qg-calm-candle .flame { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; }
+.qg-calm-candle.lit .flame { opacity: 1; animation: calm-flicker 0.5s ease-in-out infinite alternate; }
+.qg-calm-candle .smoke { opacity: 0; }
+.qg-calm-candle.out .smoke { animation: calm-smoke 1.6s ease-out both; }
+/* name the feeling */
+.qg-calm-namep .qg-calm-faces { width: 100%; }
+.qg-calm-faces.small .qg-calm-face { min-height: 0; padding: 4px; }
+.qg-calm-faces.small .qg-calm-faceart { width: 40px; height: 40px; }
+.qg-calm-faces.small .qg-calm-face b { font-size: 13px; }
+.qg-calm-sizes { width: 100%; }
+.qg-calm-sizes[hidden] { display: none; }
+.qg-calm-sizeask { text-align: center; font-size: 20px; font-weight: 800; margin-bottom: 8px; }
+.qg-calm-therm { display: flex; align-items: flex-end; gap: 10px; }
+.qg-calm .qg-calm-size { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; border: 0; border-radius: 16px; background: none; color: #f4f1ff; font-size: 16px; font-weight: 800; min-height: 56px; }
+.qg-calm-size i { display: block; width: 100%; height: calc(var(--k) * 120px + 22px); border-radius: 14px 14px 6px 6px; background: rgba(255,255,255,0.14); border: 3px solid rgba(255,255,255,0.2); }
+.qg-calm-size.on i { background: linear-gradient(180deg, #ff8fab, #ffd166); border-color: #fff3a6; }
+/* calm words */
+.qg-calm-build { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.qg-calm-built { min-height: 64px; font-size: 21px; font-weight: 800; text-align: center; color: #fff6c8; line-height: 1.3; }
+.qg-calm-tiles { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.qg-calm .qg-calm-tile { min-height: 60px; padding: 0 18px; border-radius: 16px; border: 0; background: #fdf8ff; color: #2b2340; font-size: 18.5px; font-weight: 800; }
+.qg-calm-tile.used { opacity: 0.2; }
+.qg-calm-say[hidden] { display: none; }
+.qg-calm-saybub { max-width: 560px; padding: 18px 24px; border-radius: 26px; background: #fdf8ff; color: #2b2340; font-size: 24px; font-weight: 800; line-height: 1.3; text-align: center; box-shadow: 0 6px 22px rgba(0,0,0,0.3); }
+.qg-calm-said[hidden], .qg-calm-ready[hidden] { display: none; }
+.nudge { animation: calm-nudge 0.4s ease; }
+/* a break */
+.qg-calm-corner { flex: 1 1 0; min-height: 0; width: 100%; display: block; border-radius: 18px; }
+.qg-calm-sand svg { height: 96px; width: auto; display: block; }
+/* ask for help */
+.qg-calm-helpers { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.qg-calm .qg-calm-helper { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 118px; border-radius: 20px; border: 3px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.07); color: #f4f1ff; font-size: 18px; font-weight: 800; transition: opacity 0.25s, min-height 0.3s; }
+.qg-calm-helper .qg-calm-emo { font-size: 44px; }
+.qg-calm-helper.picked { border-color: #7fe0c8; background: rgba(127,224,200,0.16); }
+.qg-calm-helpers.small .qg-calm-helper { min-height: 64px; flex-direction: row; font-size: 15px; }
+.qg-calm-helpers.small .qg-calm-emo { font-size: 26px; }
+/* big deal or little deal */
+.qg-calm-deal { width: 100%; min-height: 120px; display: flex; align-items: center; justify-content: center; padding: 18px 22px; border-radius: 24px; background: #fdf8ff; color: #2b2340; font-size: 26px; font-weight: 800; text-align: center; line-height: 1.25; }
+.qg-calm-deal.in { animation: calm-pop 0.35s ease-out both; }
+.qg-calm-bins { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.qg-calm .qg-calm-bin { min-height: 124px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: 22px; border: 3px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.07); color: #f4f1ff; font-size: 20px; font-weight: 800; }
+.qg-calm-bin .qg-calm-emo { font-size: 46px; }
+/* box breathing */
+.qg-calm-boxsvg { flex: 1 1 0; min-height: 0; width: 100%; display: block; }
+.qg-calm-boxsvg .lbl { fill: rgba(255,255,255,0.75); font-size: 17px; font-weight: 800; font-family: system-ui, sans-serif; }
+.qg-calm-boxsvg .dot { filter: drop-shadow(0 0 8px #ffd166); }
+/* 5-4-3-2-1 */
+.qg-calm-sensesp { gap: 8px; }
+.qg-calm-sense { display: flex; align-items: center; gap: 8px; opacity: 0.4; transition: opacity 0.3s; }
+.qg-calm-sense.on { opacity: 1; }
+.qg-calm-sense.done { opacity: 0.7; }
+.qg-calm-sense b { width: 30px; font-size: 28px; font-weight: 800; text-align: center; }
+.qg-calm .qg-calm-senseb { width: 66px; height: 66px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.07); display: flex; align-items: center; justify-content: center; padding: 0; }
+.qg-calm-senseb .qg-calm-emo { font-size: 32px; }
+.qg-calm-senseb.used { background: rgba(127,224,200,0.3); border-color: #7fe0c8; }
+/* thinking traps */
+.qg-calm-cloud { width: 100%; padding: 16px 20px; border-radius: 30px; background: #fdf8ff; color: #2b2340; font-size: 22px; font-weight: 800; line-height: 1.3; text-align: center; }
+.qg-calm-cloud q { quotes: '\201C' '\201D'; }
+.qg-calm-thoughts { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.qg-calm .qg-calm-thought { min-height: 64px; padding: 10px 16px; text-align: left; border-radius: 18px; border: 3px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.07); color: #f4f1ff; font-size: 18px; font-weight: 700; line-height: 1.3; transition: opacity 0.25s, border-color 0.2s; }
+.qg-calm-thought.picked { border-color: #7fe0c8; background: rgba(127,224,200,0.16); }
+
+/* the calm kit */
+.qg-calm-kitgrid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: center; }
+.qg-calm .qg-calm-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 96px; padding: 8px 6px; border-radius: 18px; border: 3px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.07); color: #f4f1ff; font-size: 15.5px; font-weight: 800; line-height: 1.2; text-align: center; }
+.qg-calm-tool.have { border-color: rgba(127,224,200,0.6); }
+.qg-calm-tool.not { opacity: 0.45; }
+
+@keyframes calm-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes calm-flutter { from { transform: scaleX(1); } to { transform: scaleX(0.84); } }
+@keyframes calm-aura { from { opacity: 0.65; transform: scale(0.96); } to { opacity: 1; transform: scale(1.04); } }
+@keyframes calm-talk { from { transform: scaleY(0.25); } to { transform: scaleY(1.5); } }
+@keyframes calm-spin { to { transform: rotate(360deg); } }
+@keyframes calm-twinkle { 0%, 100% { opacity: 0.25; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.1); } }
+@keyframes calm-wave { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-12deg); } 86% { transform: rotate(8deg); } 94% { transform: rotate(-6deg); } }
+@keyframes calm-glow { from { opacity: 0.75; } to { opacity: 1; } }
+@keyframes calm-pop { from { opacity: 0; transform: translate(-50%, -50%) scale(0.7); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.qg-calm-deal.in { animation-name: calm-pop-plain; }
+@keyframes calm-pop-plain { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+@keyframes calm-flicker { from { transform: scale(1, 1) rotate(-2deg); } to { transform: scale(0.94, 1.06) rotate(2deg); } }
+@keyframes calm-smoke { 0% { opacity: 0.9; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-16px); } }
+@keyframes calm-nudge { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .qg-calm-fairy, .qg-calm-fairy .qg-calm-wings, .qg-calm-fairy .qg-calm-aura, .qg-calm-tw, .qg-calm-doc .qg-calm-wave, .qg-calm-lamp, .qg-calm-fairy .qg-calm-wand { animation: none; }
+}
+
+/* ---- Cryptid Quest's calm challenge (QuestMinis.calm): it fills the box a challenge is given (.qm-host) and
+   sizes itself from it. A title row, the scene (the one being calmed, Dewdrop beside them), the practice, and
+   what is being said. The practices are the game's own, packed a little closer. ---- */
+.qm-calm { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 10px; border-radius: 18px;
+  background: linear-gradient(180deg, #252c56 0%, #2e2858 100%); color: #f4f1ff; -webkit-user-select: none; user-select: none; }
+.qm-calm-top { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; min-height: 56px; }
+.qm-calm-title { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; }
+.qm-calm-title b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qm-calm-title .qg-calm-emo { font-size: 30px; }
+.qm-calm-dots { flex: 0 0 auto; display: flex; gap: 7px; }
+.qm-calm-dots i { width: 13px; height: 13px; border-radius: 50%; background: #3a3f6a; }
+.qm-calm-dots i.done { background: #7fe0c8; }
+.qm-calm-dots i.here { background: transparent; box-shadow: inset 0 0 0 3px #ffd166; }
+.qm-calm .qm-calm-again { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.08); color: #f4f1ff; font-size: 22px; }
+.qm-calm-scene { position: relative; flex: 0 1 34%; min-height: 140px; border-radius: 16px; overflow: hidden; background: #1b2040; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.08); }
+.qm-calm-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.qm-calm-fairy { position: absolute; right: 5%; top: 10%; height: 64%; pointer-events: none; }
+.qm-calm-fairy .qg-calm-fairy { height: 100%; width: auto; }
+.qm-calm-thought { position: absolute; left: calc(36% + 30px); top: 6%; width: 74px; height: 74px; padding: 5px; border-radius: 50%; background: #fdf8ff; box-shadow: 0 4px 16px rgba(0,0,0,0.3); animation: calm-pop-plain 0.4s ease-out both; }
+.qm-calm-thought[hidden] { display: none; }
+.qm-calm-thought::after { content: ''; position: absolute; left: 4px; bottom: -6px; width: 14px; height: 14px; border-radius: 50%; background: #fdf8ff; }
+.qm-calm-thought svg { width: 100%; height: 100%; display: block; }
+.qm-calm-play { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.qm-calm-say { flex: 0 0 auto; min-height: 66px; display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 18px;
+  background: #fdf8ff; color: #2b2340; font-size: 18px; font-weight: 650; line-height: 1.3; box-shadow: 0 4px 14px rgba(0,0,0,0.25); }
+.qm-calm-say b { flex: 0 0 auto; padding: 3px 10px; border-radius: 12px; background: #e9e4ff; color: #4b3f8f; font-size: 14px; font-weight: 800; }
+.qm-calm-say b:empty { display: none; }
+.qm-calm-say.by-fairy b { background: #d9fbf2; color: #1f6b5c; }
+.qm-calm-say.by-who b { background: #ffe9c7; color: #7a4a12; }
+.qm-calm-say span { min-width: 0; text-wrap: pretty; }
+/* the practices in the challenge's smaller room */
+.qm-calm .qg-calm-p { gap: 8px; }
+.qm-calm .qg-calm-phase { font-size: 22px; min-height: 28px; }
+.qm-calm .qg-calm-count i { width: 15px; height: 15px; }
+.qm-calm .qg-calm-nums { gap: 8px; }
+.qm-calm .qg-calm-num { max-height: 72px; font-size: 26px; }
+.qm-calm .qg-calm-candle { width: 84px; height: 118px; }
+.qm-calm .qg-calm-lemon { padding: 6px; }
+.qm-calm .qg-calm-lemon svg { max-width: 170px; }
+.qm-calm .qg-calm-sensesp { gap: 5px; }
+.qm-calm .qg-calm-senseb { width: 56px; height: 56px; }
+.qm-calm .qg-calm-senseb .qg-calm-emo { font-size: 27px; }
+.qm-calm .qg-calm-sense b { font-size: 22px; width: 26px; }
+.qm-calm .qg-calm-faces.n4 .qg-calm-face { min-height: 150px; }
+.qm-calm .qg-calm-faces.n4 .qg-calm-faceart { width: 88px; height: 88px; }
+.qm-calm .qg-calm-face.glow, .qm-calm .qg-calm-senseb.glow { border-color: #ffe066; box-shadow: 0 0 0 3px #ffe066, 0 0 22px rgba(255,224,102,0.6); }
