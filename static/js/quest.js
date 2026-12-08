@@ -1912,7 +1912,7 @@ const Quest = (function () {
         const ways = waysOf(E, S, ch);
         const items = ways.map(x => {
           const w = x.way, it = w.item ? B.ITEMS[w.item] || {} : null;
-          const helper = x.helper ? friendName(x.helper, true) : '';
+          const helper = x.helper ? friendName(x.helper, true) : (x.kind === 'trait' ? 'A friend' : '');      // (greyed: nobody along can)
           const label = fill(text(w.label), { friend: helper, item: it ? (it.name || '').toLowerCase() : '' });
           const off = x.ok ? '' : (text(w.hint) || (x.kind === 'trait' ? (B.WANT[w.trait] || line('notYet'))
             : (x.kind === 'friend' ? fill(line('wantFriend'), { friend: friendName(w.friend, true) }) : (x.kind === 'item' ? fill(line('wantItem'), { item: (it.name || w.item).toLowerCase() }) : line('notYet')))));
