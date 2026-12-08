@@ -93,7 +93,10 @@ const Mutants = (function () {
     else s += '<ellipse cx="40" cy="98" rx="8" ry="4.5" fill="#e9a3a0"/><ellipse cx="86" cy="98" rx="8" ry="4.5" fill="#e9a3a0"/>';
     s += `<path d="M22 70C20 50 42 40 64 42C90 44 106 56 104 76C102 92 84 98 62 98C40 98 24 90 22 70Z" fill="${fur[0]}" stroke="${fur[1]}" stroke-width="2.5"/>`;
     s += `<ellipse cx="74" cy="55" rx="18" ry="5.5" fill="${fur[2]}" opacity="0.5"/>`;
-    if (long) s += [46, 58, 70, 82, 93].map(x => `<path d="M${x} 47q7 -13 14 -1" fill="none" stroke="${fur[1]}" stroke-width="2.6" stroke-linecap="round"/>`).join('');
+    if (long) {                                              // long hair: locks along the back, and strands down to the floor
+      s += `<path d="M42 51q8 -8 16 -1q8 -8 16 -1q8 -8 16 -1q6 -5 12 2" fill="none" stroke="${fur[2]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+      s += [34, 46, 58, 70, 82, 94].map(x => `<path d="M${x} 94q-3 8 0 15" fill="none" stroke="${fur[1]}" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>`).join('');
+    }
     s += `<path d="M38 48C34 35 48 31 51 45Z" fill="${albino ? '#f2c4c4' : (L.coat === 'r' ? '#c98d74' : '#77686c')}" stroke="${fur[1]}" stroke-width="1.6"/>`;
     s += `<circle cx="34" cy="62" r="4.4" fill="${albino ? '#e0406a' : '#111'}"/><circle cx="35.5" cy="60.5" r="1.4" fill="#fff"/>`;
     s += '<ellipse cx="21.5" cy="73" rx="3.4" ry="2.7" fill="#d77a7a"/><path d="M23 78q3 3 7 1" fill="none" stroke="#5a3a2a" stroke-width="1.4" stroke-linecap="round"/>';

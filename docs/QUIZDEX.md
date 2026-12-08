@@ -622,11 +622,11 @@ challenge calls right is worked out from the genes of everybody shown, never wri
 
 **The labs.** Two parents are tapped (for animals, a mom and a dad), **Make babies!** hatches
 four into the row below the lower of the two, and a family tree grows four generations deep,
-eight to a row, its lines drawn from each couple to their babies. **Gene goggles** show every
-creature's genes (beads, then letters from level 8; with three genes or more, the letters stand
-in place of the names), and a tap on a creature says how it looks and which hidden genes it
-carries; the first time the goggles go on (from level 6) it is said that dominant does not mean
-better or more common. **Newcomer** brings a creature with genes of its own into the top row; **New tree**
+eight to a row, its lines drawn from each couple to their babies. **Gene goggles** put every
+creature's genes where its name was (beads for one or two genes, with letters on them from level
+8; three genes or more as letters alone), and a tap on a creature shows how it looks and, with the
+goggles on, which hidden genes it carries; the first time the goggles go on (from level 6) it is
+said that dominant does not mean better or more common. **Newcomer** brings a creature with genes of its own into the top row; **New tree**
 starts again (asked on the page first). Each player keeps a tree of every kind on the screen it
 was made on (`quiz_mutants`); what is kept is looked at before it is used (`Genes.plainTree()`).
 
