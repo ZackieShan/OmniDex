@@ -319,11 +319,32 @@ def test_the_raccoon_says_kindly_what_he_took_and_how_to_win_it_back(book):
         assert A_LINE.match(line) and len(line) <= 220, (key, line)
 
 
-def test_every_roll_of_the_dice_is_a_little_luck_and_never_a_loss(book):
-    items = set(book["hatLists"]["items"])
+def test_every_roll_of_the_dice_means_something(book):
+    items, side = set(book["hatLists"]["items"]), book["side"]
+    kinds = [roll["kind"] for roll in book["luck"]]
+    assert set(kinds) == {"lose", "side", "item", "hat"} and kinds[0] == "lose" and kinds[19] == "hat"      # a bad roll loses, a twenty is a hat
+    assert kinds.count("lose") == 2 and kinds.count("side") >= 6 and kinds.count("item") >= 8
     for roll in book["luck"]:
-        assert roll["say"] and roll.get("xp", 0) > 0 and (not roll.get("item") or roll["item"] in items), roll
-    assert book["luck"][19].get("hat") is True
+        assert roll["say"] and roll["head"] and roll["icon"], roll
+        if roll["kind"] == "item":
+            assert roll["item"] in items and book["hatLists"]["useful"].get(roll["item"]), roll        # a thing found does something
+        if roll["kind"] == "side":
+            assert roll["side"] in side, roll
+    for name, quest in side.items():
+        assert quest["reward"] in items and book["hatLists"]["useful"].get(quest["reward"]) and quest["xp"] > 0, name
+    assert {"clover", "star", "ticket", "biscuit"} <= set(book["used"])
+
+
+def test_the_ducklings_are_counted_at_each_player_s_level(book):
+    for level, all_ in book["ducklings"]:
+        for d in all_:
+            assert d["answer"] == d["n"] + d["more"] and d["n"] >= 2, d
+            if level <= 5:
+                assert d["more"] == 0 and 2 <= d["n"] <= 5
+            elif level <= 8:
+                assert d["more"] == 0 and 4 <= d["n"] <= 9
+            else:
+                assert 3 <= d["more"] <= 9 and 4 <= d["n"] <= 9
 
 
 def test_every_line_the_professor_says_suits_the_recorded_voice(book):

@@ -198,3 +198,17 @@
 /* ---- a visitor's agent, filed under a player ---- */
 .qx-file-who { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; align-content: center; }
 
+/* ---- the dice's outcomes, the duel, a side quest's count ---- */
+.qx-dice-said em { font-style: normal; font-size: 24px; font-weight: 900; color: #2b8a3e; }
+.qx-over.lose .qx-dice-said em { color: #c92a2a; }
+.qx-over.side .qx-dice-said em { color: #1971c2; }
+.qx-dice-said small { display: inline-block; margin: 2px auto 0; padding: 4px 12px; border-radius: 14px; background: #f3e3bf; font-size: 16px; font-weight: 800; }
+.qx-duel-dice { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 6px 0; }
+.qx-duel-dice > div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.qx-duel-dice b { font-size: 16px; font-weight: 900; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qx-duel-die { display: block; width: 150px; height: 150px; }
+.qx-duel-vs { font-size: 26px; font-weight: 900; color: #c92a2a; }
+.qx-riddle-show { margin: -4px 0 10px; font-size: 34px; line-height: 1.25; letter-spacing: 2px; word-break: break-all; }
+.qx-thing.useful { border-color: rgba(255,212,59,0.55); }
+.qx-thing small { font-size: 12px; font-weight: 700; color: #ffd43b; line-height: 1.2; }
+

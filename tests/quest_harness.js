@@ -80,6 +80,9 @@ Object.keys(B.SAYS).forEach(k => {
 Object.keys(B.HATS).forEach(h => said('HATS.' + h, B.HATS[h].say));
 Object.keys(B.ITEMS).forEach(i => said('ITEMS.' + i, B.ITEMS[i].say));
 B.LUCK.forEach(l => said('LUCK', l[2].say));
+Object.keys(B.SIDE).forEach(k => ['open', 'well', 'fair', 'won', 'lost', 'tie'].forEach(f => said('SIDE.' + k + '.' + f, B.SIDE[k][f])));
+Object.keys(B.USED).forEach(k => said('USED.' + k, B.USED[k]));
+Object.keys(B.LOSE).forEach(k => ['took', 'where', 'nothing'].forEach(f => said('LOSE.' + k + '.' + f, B.LOSE[k][f].replace('{thing}', 'shiny acorn'))));
 const P = C1.prologue;
 [P.first, P.again, P.look, P.off].concat(P.brief).forEach(t => said('prologue', t));
 Object.keys(C1.quests).forEach(stop => {
@@ -120,7 +123,7 @@ out.hats = Object.keys(B.HATS).map(h => {
   [0, 0.37, 2.5].forEach(t => { try { B.drawHat(pretend(tally), h, t); } catch (e) { tally.bad.push(String(e)); } });
   return { hat: h, calls: tally.calls, depth: tally.depth, bad: tally.bad, under: tally.under };
 });
-out.hatLists = { starter: B.STARTER_HATS, level: B.LEVEL_HATS, end: C1.end.hat, items: Object.keys(B.ITEMS), starterItems: B.STARTER_ITEMS, tokens: Object.keys(C1.stops).map(s => C1.stops[s].token).filter(Boolean), endItem: C1.end.item };
+out.hatLists = { useful: Object.fromEntries(Object.keys(B.ITEMS).map(i => [i, B.ITEMS[i].use || ''])), starter: B.STARTER_HATS, level: B.LEVEL_HATS, end: C1.end.hat, items: Object.keys(B.ITEMS), starterItems: B.STARTER_ITEMS, tokens: Object.keys(C1.stops).map(s => C1.stops[s].token).filter(Boolean), endItem: C1.end.item };
 
 // ---- the challenges and the map ----
 out.challenges = B.challengesOf(C1).map(c => ({ key: c.key, mini: c.mini, subject: c.subject, stop: c.stop }));
@@ -164,5 +167,7 @@ out.riddleFor = [3, 5, 7, 9, 12, 14].map(level => { const got = new Set(); for (
 out.riddleFresh = (() => { const seen = []; for (let i = 0; i < 6; i++) seen.push(B.riddleFor(5, seen, rng).id); return seen; })();
 out.raccoon = B.RACCOON;
 out.chapterRiddles = C1.riddles;
+out.side = B.SIDE; out.used = B.USED; out.lose = B.LOSE;
+out.ducklings = [3, 5, 6, 8, 9, 14].map(level => { const all = []; for (let i = 0; i < 300; i++) all.push(B.ducklings(level, rng)); return [level, all]; });
 
 process.stdout.write(JSON.stringify(out));

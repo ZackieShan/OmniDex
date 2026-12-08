@@ -23,9 +23,14 @@ Somebody has eaten the professor's blueberry muffins at the clubhouse (the Socie
 | On the way to the fair | RoboDad | (he boasts) | a clue all the same |
 | The clubhouse | everybody | the secret whistle (a tune); who did it? | the case closed |
 
-On every path walked for the first time the agent rolls the dice of destiny (a twenty-sided die): a
-little luck (a biscuit, an acorn, a gold star, a hat on a twenty), never a loss, plus one for each friend
-along. Experience comes from challenges (more for one done at the first try), friends, clues and the
+On every path walked for the first time the agent rolls the dice of destiny (a twenty-sided die, plus one
+for each friend along), and every roll means something: a 1 or 2 and the wind whisks a thing away to the
+Lost and Found; a side quest (a lost duckling to count for a lucky clover, a treasure chest whose lock is a
+riddle for a gold star, RoboDad's dice duel for his secret tunnel ticket, where a lost duel costs a thing);
+or a useful find. The useful things do what they say: a lucky clover keeps one thing from being lost, a
+gold star doubles the next challenge's experience, a secret tunnel ticket skips one challenge whenever the
+agent chooses (the fast track: no stars for it), and a biscuit shared with a friend wins them over all the
+more. A twenty is a new hat. Experience comes from challenges (more for one done at the first try), friends, clues and the
 case; every level brings a hat. Each friend gives a keepsake. The finished case brings the detective's
 cap and a muffin, and the case can be solved again (a different culprit each time).
 

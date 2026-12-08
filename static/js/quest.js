@@ -346,6 +346,13 @@ const Quest = (function () {
         if (window.Speak && !Speak.on()) await wait(Math.max(0, readTime(text) - (Date.now() - began)));
         return ok;
       };
+      /** A card's lines read out while its button already listens: a tap moves on at once, cutting the reading short. */
+      const readThenTap = (box, mine, list, speak) => {
+        let done = false;
+        const tap = tapped(box, mine).then(go => { done = true; if (window.Speak) Speak.stop(); return go; });
+        (async () => { for (const t of list) { if (done || !live(mine)) break; await (speak || narrate)(t); } })();
+        return tap;
+      };
       const lines = async (list, mine) => { for (const text of list) { if (!live(mine)) return false; await talk(text); if (!live(mine)) return false; await wait(250); } return live(mine); };
       /** Wait for one of the page's buttons: resolves with its data-go. */
       const tapped = (root, mine) => new Promise(resolve => {
@@ -463,7 +470,25 @@ const Quest = (function () {
         if (hats.length) return { kind: 'hat', id: pickOne(hats) };
         return null;
       }
-      async function raccoon(mine) {
+      const has = item => S.items.includes(item);
+      const useUp = item => { S.items = S.items.filter(i => i !== item); keep(); };
+      /** A thing is lost (to the Lost and Found), as `how` says ({ icon, took, where, nothing }): unless a lucky
+       *  clover keeps it safe. Resolves with what was lost, or null. */
+      async function loseThing(mine, how) {
+        if (has('clover') && pinchable()) {
+          useUp('clover');
+          const box = overlay(`<div class="qx-card qx-raccoon"><div class="qx-clue-icon" aria-hidden="true">🍀</div>
+              <div class="qx-clue-text">${esc(B.USED.clover)}</div><div class="qx-row"><button type="button" class="quiz-big" data-go="ok">Phew! ›</button></div></div>`, 'qx-dim');
+          ctx.sound(true);
+          await readThenTap(box, mine, [B.USED.clover]);
+          box.remove();
+          return null;
+        }
+        return raccoon(mine, how);
+      }
+      async function raccoon(mine, how) {
+        const H = how || { icon: '🦝', took: B.RACCOON.took, where: B.RACCOON.where, nothing: B.RACCOON.nothing };
+        if (!how && has('clover') && pinchable()) return loseThing(mine, H);
         const gone2 = pinchable();
         if (gone2) {
           if (gone2.kind === 'item') S.items = S.items.filter(i => i !== gone2.id); else S.hats = S.hats.filter(h => h !== gone2.id);
@@ -471,26 +496,26 @@ const Quest = (function () {
           keep();
         }
         const thing = gone2 ? nameOfThing(gone2).toLowerCase() : '';
-        const lines2 = gone2 ? [fill(B.RACCOON.took, { thing }), B.RACCOON.where] : [B.RACCOON.nothing];
-        const box = overlay(`<div class="qx-card qx-raccoon"><div class="qx-clue-icon" aria-hidden="true">🦝</div>
+        const lines2 = gone2 ? [fill(H.took, { thing }), H.where] : [H.nothing];
+        const box = overlay(`<div class="qx-card qx-raccoon"><div class="qx-clue-icon" aria-hidden="true">${H.icon}</div>
             ${gone2 ? `<div class="qx-lost-thing">${gone2.kind === 'hat' ? '<canvas width="160" height="110"></canvas>' : `<span aria-hidden="true">${(B.ITEMS[gone2.id] || {}).icon || '❔'}</span>`}<b>${esc(nameOfThing(gone2))}</b></div>` : ''}
             <div class="qx-clue-text">${esc(lines2.join(' '))}</div>
             <div class="qx-row"><button type="button" class="quiz-big" data-go="ok">${gone2 ? 'Oh no! ›' : 'Phew! ›'}</button></div></div>`, 'qx-dim');
         if (gone2 && gone2.kind === 'hat') drawHatOn(box.querySelector('canvas'), gone2.id);
         ctx.sound(false);
-        for (const t of lines2) { if (!live(mine)) break; await narrate(t); }
-        await tapped(box, mine);
+        await readThenTap(box, mine, lines2);
         box.remove();
+        return gone2;
       }
 
       // ---- a riddle (the tortoise's on the road; the raccoon's in the Lost and Found) ----
       /** Resolves true when it was answered right at the first try. Two misses: the answer shines. */
-      async function riddle(mine, who, opener) {
-        const R = B.riddleFor(levelFor('letters'), S.riddles);
-        S.riddles = S.riddles.filter(x => x !== R.id).concat([R.id]).slice(-40);
+      async function riddle(mine, who, opener, given, title) {
+        const R = given || B.riddleFor(levelFor('letters'), S.riddles);
+        if (!given) S.riddles = S.riddles.filter(x => x !== R.id).concat([R.id]).slice(-40);
         const choices = shuffle([{ right: true, icon: R.a[0], word: R.a[1] }].concat(R.no.map(n => ({ right: false, icon: n[0], word: n[1] }))));
-        const box = overlay(`<div class="qx-card qx-riddle"><div class="qx-riddle-who"><span aria-hidden="true">${who}</span><b>A riddle!</b></div>
-            <div class="qx-riddle-q">${esc(R.q)}</div>
+        const box = overlay(`<div class="qx-card qx-riddle"><div class="qx-riddle-who"><span aria-hidden="true">${who}</span><b>${esc(title || 'A riddle!')}</b></div>
+            <div class="qx-riddle-q">${esc(R.q)}</div>${R.show ? `<div class="qx-riddle-show" aria-hidden="true">${esc(R.show)}</div>` : ''}
             <div class="qx-riddle-choices">${choices.map((c, i) => `<button type="button" class="qx-riddle-choice" data-n="${i}"><span aria-hidden="true">${c.icon}</span><b>${esc(c.word)}</b></button>`).join('')}</div>
             <div class="qx-row"><button type="button" class="qg-again" data-again>🔊 Hear it again</button></div></div>`, 'qx-dim');
         let misses = 0;
@@ -941,9 +966,7 @@ const Quest = (function () {
             <div class="qx-clue-icon" aria-hidden="true">${esc(clue.icon || '🔎')}</div><div class="qx-clue-text">${esc(clue.text)}</div>
             <div class="qx-row"><button type="button" class="quiz-big" data-go="ok">Into the notebook ›</button></div></div>`, 'qx-dim');
         ctx.sound(true);
-        await narrate(clue.text);
-        if (live(mine)) talk(line('clue'));
-        await tapped(box, mine);
+        await readThenTap(box, mine, [clue.text, line('clue')], text => (text === clue.text ? narrate(text) : talk(text)));
         box.remove();
       }
       function againCase() {
@@ -1094,21 +1117,82 @@ const Quest = (function () {
         die.innerHTML = dieFace(roll);
         const total = roll === 20 ? 20 : Math.min(19, roll + friendsWith);
         const what = B.luckFor(total);
-        let gotHat = '';
-        if (what.hat) { const unowned = B.LEVEL_HATS.concat(['deerstalker']).filter(h => !S.hats.includes(h) && h !== 'deerstalker'); gotHat = unowned[Math.floor(Math.random() * unowned.length)] || ''; giveHat(gotHat); }
-        if (what.item) give(what.item);
-        gain(what.xp || 0);
+        let gotHat = '', again = false;
+        if (what.kind === 'hat') { const unowned = B.LEVEL_HATS.filter(h => !S.hats.includes(h)); gotHat = unowned[Math.floor(Math.random() * unowned.length)] || ''; if (gotHat) giveHat(gotHat); else again = true; }
+        if (what.kind === 'item') { if (has(what.item)) again = true; else give(what.item); }
+        gain((what.xp || 0) + (again ? 5 : 0));
         keep();
         const sum = friendsWith && roll !== 20 ? `${roll} + ${friendsWith} for your friends = ${total}` : `${roll}`;
-        box.querySelector('.qx-dice-said').innerHTML = `<b>${esc(sum)}</b><span>${esc(what.icon || '')} ${esc(what.say)}</span>`;
+        box.classList.add(what.kind);
+        box.querySelector('.qx-dice-said').innerHTML = `<b>${esc(sum)}</b><em>${esc(what.icon || '')} ${esc(what.head || '')}</em><span>${esc(what.say)}</span>`
+          + (what.kind === 'item' && B.ITEMS[what.item] ? `<small>${esc(B.ITEMS[what.item].icon)} ${esc(B.ITEMS[what.item].use || '')}</small>` : '');
         box.querySelector('.qx-row').innerHTML = gotHat ? `<canvas class="qx-hat-big" width="160" height="110"></canvas>` : '';
         if (gotHat) drawHatOn(box.querySelector('canvas'), gotHat);
-        box.querySelector('.qx-row').insertAdjacentHTML('beforeend', '<button type="button" class="quiz-big" data-go="ok">Onward ›</button>');
-        ctx.sound(total >= 9);
-        await narrate(`${roll === 20 ? 'Twenty!' : total + '!'} ${what.say}`);
-        await tapped(box, mine);
+        box.querySelector('.qx-row').insertAdjacentHTML('beforeend', `<button type="button" class="quiz-big" data-go="ok">${what.kind === 'side' ? "Let's help! ›" : (what.kind === 'lose' ? 'Oh no! ›' : 'Onward ›')}</button>`);
+        ctx.sound(what.kind !== 'lose');
+        await readThenTap(box, mine, [`${roll === 20 ? 'Twenty!' : total + '!'} ${what.say}`].concat(again ? [B.USED.again] : []));
         box.remove();
+        if (!live(mine)) return;
+        if (what.kind === 'lose') await loseThing(mine, B.LOSE.wind);
+        else if (what.kind === 'side') await sideQuest(mine, what.side);
+        if (!live(mine)) return;
         await celebrate(mine);
+      }
+      /** A side quest the dice brought: done well, a useful thing (or experience, for one already had). */
+      async function sideQuest(mine, kind) {
+        const Q = B.SIDE[kind];
+        if (!Q) return;
+        const reward = async well => {
+          gain(Q.xp + (well ? 5 : 0));
+          if (well && Q.reward) { if (has(Q.reward)) { gain(5); } else give(Q.reward); }
+          keep();
+          ctx.sound(true);
+          await narrate(well ? Q.well : Q.fair);
+        };
+        if (kind === 'duckling') {
+          const d = B.ducklings(levelFor('numbers'));
+          const wrong = [d.answer - 1, d.answer + 1, d.answer + 2, d.answer - 2].filter(x => x >= 1 && x !== d.answer).slice(0, 2);
+          const R = { id: 'duckling', q: d.more ? `Mother duck has ${d.n} ducklings, and ${d.more} more come waddling up. How many is that altogether?` : 'How many ducklings can you count?',
+            show: '🐥'.repeat(d.n) + (d.more ? '  +  ' + '🐥'.repeat(d.more) : ''), a: [String(d.answer), 'ducklings'], no: wrong.map(x => [String(x), 'ducklings']) };
+          const well = await riddle(mine, '🦆', Q.open, R, 'A side quest!');
+          if (live(mine)) await reward(well);
+          return;
+        }
+        if (kind === 'chest') {
+          const well = await riddle(mine, '📦', Q.open, null, 'A riddle lock!');
+          if (live(mine)) await reward(well);
+          return;
+        }
+        if (kind === 'duel') await duel(mine, Q);
+      }
+      /** RoboDad's dice duel: the higher roll wins. He bets his tunnel ticket; a loss, he takes a thing. */
+      async function duel(mine, Q) {
+        const box = overlay(`<div class="qx-card qx-dice qx-duel">
+            <div class="qx-dice-title">🎲 The dice duel</div>
+            <div class="qx-duel-dice"><div><b>${esc(name())}</b><span class="qx-duel-die" data-me>${dieFace(20)}</span></div>
+              <div class="qx-duel-vs">VS</div><div><b>RoboDad</b><span class="qx-duel-die" data-robo>${dieFace(20)}</span></div></div>
+            <div class="qx-dice-said"><span>${esc(Q.open)}</span></div>
+            <div class="qx-row"><button type="button" class="quiz-big" data-go="roll">🎲 Roll!</button></div></div>`, 'qx-dim');
+        await readThenTap(box, mine, ['I never lose at dice. Beep.', Q.open], text => (text === Q.open ? narrate(text) : friendTalk('robodad', text)));
+        if (!live(mine)) { box.remove(); return; }
+        box.querySelector('.qx-row').innerHTML = '';
+        const me = 1 + Math.floor(Math.random() * 20), robo = 1 + Math.floor(Math.random() * 20);
+        for (let i = 0; i < 12 && live(mine); i++) {
+          box.querySelector('[data-me]').innerHTML = dieFace(1 + Math.floor(Math.random() * 20));
+          box.querySelector('[data-robo]').innerHTML = dieFace(1 + Math.floor(Math.random() * 20));
+          await wait(70 + i * 12);
+        }
+        box.querySelector('[data-me]').innerHTML = dieFace(me);
+        box.querySelector('[data-robo]').innerHTML = dieFace(robo);
+        const said = me > robo ? Q.won : (me < robo ? Q.lost : Q.tie);
+        box.querySelector('.qx-dice-said').innerHTML = `<b>${me} to ${robo}</b><span>${esc(said)}</span>`;
+        box.querySelector('.qx-row').innerHTML = '<button type="button" class="quiz-big" data-go="ok">Onward ›</button>';
+        if (me > robo) { if (has(Q.reward)) gain(5); else give(Q.reward); gain(Q.xp); keep(); ctx.sound(true); }
+        else if (me === robo) { gain(Q.xp); keep(); }
+        else ctx.sound(false);
+        await readThenTap(box, mine, [said]);
+        box.remove();
+        if (me < robo && live(mine)) await loseThing(mine, B.LOSE.robodad);
       }
       /** RoboDad, boasting. He lets his clue slip all the same. */
       async function robodad(mine) {
@@ -1150,17 +1234,31 @@ const Quest = (function () {
           const key = `${ch.id}-${stop}-${step.id}`;
           if (S.done[key]) continue;
           if (!ctx.stage.querySelector('.qx-scene-page')) mine = scenePage({ stop, place: true, text: step.before, scene: { friend: where.friend, look: 'silhouette', peek: 0 } });
-          ctx.stage.querySelector('.qx-foot').innerHTML = onward("Let's go! ›");
+          ctx.stage.querySelector('.qx-foot').innerHTML = onward("Let's go! ›") + (has('ticket') ? '<button type="button" class="qg-again" data-go="skip">🎟️ Skip it with your ticket</button>' : '');
           talk(step.before);
-          await tapped(ctx.stage, mine);
+          const how = await tapped(ctx.stage, mine);
           if (!live(mine)) return;
+          if (how === 'skip' && has('ticket')) {                       // the fast track: no stars, a little experience
+            useUp('ticket');
+            S.done[key] = true;
+            gain(B.XP.helped);
+            keep();
+            mine = scenePage({ stop, place: true, text: B.USED.ticket, scene: { friend: where.friend, look: 'silhouette', peek: 0, heroMove: 'hop' } });
+            ctx.sound(true);
+            await narrate(B.USED.ticket);
+            if (!live(mine)) return;
+            continue;
+          }
           const result = await challenge(step, stop);
           if (!result || !result.done) return;
           S.done[key] = true;
-          gain(result.first ? B.XP.first : B.XP.helped);
+          const starred = has('star');
+          if (starred) useUp('star');
+          gain((result.first ? B.XP.first : B.XP.helped) * (starred ? 2 : 1));
           pay(key, result);
           keep();
           mine = scenePage({ stop, place: true, text: step.after, scene: { friend: where.friend, look: 'silhouette', peek: 0, heroMove: 'hop' } });
+          if (starred) { ctx.sound(true); await narrate(B.USED.star); if (!live(mine)) return; }
           if ((Number(result.score) || 0) < MISSED) { await raccoon(mine); if (!live(mine)) return; }   // too many misses: the raccoon, on the page that is up
           ctx.stage.querySelector('.qx-foot').innerHTML = onward();
           await talk(`${step.after}`);
@@ -1259,6 +1357,7 @@ const Quest = (function () {
         if (scene) scene.set({ dance: false });
         const bubble = ctx.stage.querySelector('.qx-says'); if (bubble) bubble.hidden = true;
         if (deed === M.favourite) { gain(B.XP.favourite); ctx.sound(true); await talk(`That is ${fname}'s favourite thing!`); }
+        if (deed === 'snack' && has('biscuit')) { useUp('biscuit'); gain(B.XP.favourite); ctx.sound(true); await narrate(fill(B.USED.biscuit, { friend: fname })); }
         if (metBefore.includes(friend)) { await talk(M.again); }
         if (!live(mine)) return;
         await talk(M.tell);
@@ -1279,9 +1378,7 @@ const Quest = (function () {
             <div class="qx-row"><button type="button" class="quiz-big" data-go="ok">Hooray! ›</button></div></div>`, 'qx-cheer');
         try { if (F) F.portrait(box.querySelector('canvas'), friend, 0.6); } catch (e) { /* no picture */ }
         if (window.QuizDex && QuizDex.sound) ctx.sound(true);
-        await narrate(fill(B.SAYS.joins, { friend: fname }));
-        if (live(mine)) await narrate(M.token);
-        await tapped(box, mine);
+        await readThenTap(box, mine, [fill(B.SAYS.joins, { friend: fname }), M.token]);
         box.remove();
         if (!live(mine)) return;
         await celebrate(mine);
@@ -1312,16 +1409,21 @@ const Quest = (function () {
         if (!live(mine)) return;
         const whistleKey = `${ch.id}-finale-whistle`, accuseKey = `${ch.id}-finale-accuse`;
         if (!S.done[whistleKey]) {
-          ctx.stage.querySelector('.qx-foot').innerHTML = onward('🎵 The secret whistle ›');
+          ctx.stage.querySelector('.qx-foot').innerHTML = onward('🎵 The secret whistle ›') + (has('ticket') ? '<button type="button" class="qg-again" data-go="skip">🎟️ Skip it with your ticket</button>' : '');
           talk(Fz.whistle);
-          await tapped(ctx.stage, mine);
+          const how = await tapped(ctx.stage, mine);
           if (!live(mine)) return;
-          const result = await challenge({ mini: 'tune', subject: 'world', data: { tune: 'whistle' } }, ch.home);
+          let result = null, starred = false;
+          if (how === 'skip' && has('ticket')) { useUp('ticket'); result = { done: true, first: false, tries: 0, score: 60, skipped: true }; ctx.sound(true); await narrate(B.USED.ticket); }
+          else result = await challenge({ mini: 'tune', subject: 'world', data: { tune: 'whistle' } }, ch.home);
           if (!result || !result.done) return;
           S.done[whistleKey] = true;
-          gain(result.first ? B.XP.first : B.XP.helped);
-          pay(whistleKey, result);
+          starred = !result.skipped && has('star');
+          if (starred) useUp('star');
+          gain((result.first ? B.XP.first : B.XP.helped) * (starred ? 2 : 1));
+          if (!result.skipped) pay(whistleKey, result);
           keep();
+          if (starred) { mine = scenePage({ stop: ch.home, place: true, text: '' }); await narrate(B.USED.star); if (!live(mine)) return; }
           if ((Number(result.score) || 0) < MISSED) { mine = scenePage({ stop: ch.home, place: true, text: '' }); await raccoon(mine); if (!live(mine)) return; }
         }
         mine = scenePage({ stop: ch.home, place: true, text: Fz.whistleDone, scene: { party: S.friends.filter(f => ch.suspects.includes(f)).concat(['robodad']) } });
@@ -1395,7 +1497,7 @@ const Quest = (function () {
               ${open === 'hats' ? `<div class="qx-pack-me"><canvas width="260" height="260" aria-hidden="true"></canvas></div><div class="qx-hat-grid">${Object.keys(B.HATS).map(h => S.hats.includes(h)
                 ? `<button type="button" class="qx-hat ${S.hero && S.hero.hat === h ? 'on' : ''}" data-hat="${h}"><canvas width="120" height="86"></canvas><b>${esc(B.HATS[h].name)}</b></button>`
                 : '<div class="qx-hat secret" aria-hidden="true"><span>?</span></div>').join('')}</div>` : ''}
-              ${open === 'things' ? `<div class="qx-thing-grid">${S.items.map(i => B.ITEMS[i] ? `<button type="button" class="qx-thing" data-item="${i}"><span aria-hidden="true">${B.ITEMS[i].icon}</span><b>${esc(B.ITEMS[i].name)}</b></button>` : '').join('') || '<p class="qx-empty">Nothing yet.</p>'}</div>` : ''}
+              ${open === 'things' ? `<div class="qx-thing-grid">${S.items.map(i => B.ITEMS[i] ? `<button type="button" class="qx-thing ${B.ITEMS[i].use ? 'useful' : ''}" data-item="${i}"><span aria-hidden="true">${B.ITEMS[i].icon}</span><b>${esc(B.ITEMS[i].name)}</b>${B.ITEMS[i].use ? `<small>${esc(B.ITEMS[i].use)}</small>` : ''}</button>` : '').join('') || '<p class="qx-empty">Nothing yet.</p>'}</div>` : ''}
               ${open === 'notes' ? `<div class="qx-notes">${found.map(k => `<button type="button" class="qx-note" data-clue="${esc(k.id)}"><span aria-hidden="true">${esc(k.icon || '🔎')}</span><b>${esc(k.text)}</b></button>`).join('') || '<p class="qx-empty">No clues yet. A good detective keeps their eyes open!</p>'}</div>` : ''}
             </div>
             ${talkHtml(open === 'notes' ? B.SAYS.notebook : B.SAYS.backpack, true)}

@@ -180,9 +180,11 @@ const QuestBook = (function () {
     glass: { icon: '🔍', name: 'Magnifying glass', say: 'A magnifying glass, for looking at tiny things very closely.' },
     notebook: { icon: '📓', name: 'Field notebook', say: 'Your field notebook. Every clue you find is written in here.' },
     torch: { icon: '🔦', name: 'Torch', say: 'A torch, for dark places. Mothman likes it rather too much.' },
-    biscuit: { icon: '🍪', name: 'Biscuit', say: 'A very good biscuit. Friends love a biscuit.' },
+    biscuit: { icon: '🍪', name: 'Biscuit', say: 'A biscuit. Share it with a friend you meet, and they will like you all the more.', use: 'Share it with a friend' },
+    clover: { icon: '🍀', name: 'Lucky clover', say: 'A lucky clover. It keeps one of your things safe from being lost.', use: 'Keeps a thing safe' },
+    ticket: { icon: '🎟️', name: 'Tunnel ticket', say: 'A secret tunnel ticket. Use it to skip one challenge, whenever you like.', use: 'Skips a challenge' },
     acorn: { icon: '🌰', name: 'Shiny acorn', say: 'A shiny acorn. A squirrel would swap a lot for this.' },
-    star: { icon: '⭐', name: 'Gold star', say: 'A gold star sticker, for being brilliant.' },
+    star: { icon: '⭐', name: 'Gold star', say: 'A gold star. Your next challenge is worth double experience.', use: 'Double experience' },
     sock: { icon: '🧦', name: 'Odd sock', say: 'An odd sock. Whose is it? Nobody knows. Possibly RoboDad.' },
     compass: { icon: '🧭', name: 'Compass', say: 'A compass. It always knows which way is north.' },
     footprint: { icon: '👣', name: "Bigfoot's footprint", say: "A plaster cast of Bigfoot's footprint. It is enormous." },
@@ -192,19 +194,53 @@ const QuestBook = (function () {
   };
   const STARTER_ITEMS = ['glass', 'notebook', 'torch'];
 
-  // ---- a roll of the dice on the way somewhere: a little luck, never a loss ----
-  // [lowest roll, highest roll, what happens]. `item` gives a thing, `hat` a hat not owned yet, `xp` some experience.
+  // ---- the dice of destiny, on every road walked for the first time: every roll means something ----
+  // [lowest, highest, what happens] for the roll plus one for each friend along (a twenty is a twenty).
+  //   lose: a thing blows away to the Lost and Found (a lucky clover keeps it safe)
+  //   side: a side quest (duckling, chest, duel; see SIDE)
+  //   item: a thing that does something (one more of a thing already had is experience instead)
+  //   hat:  a hat not owned yet
   const LUCK = [
-    [1, 4, { say: "Splash! A puddle. Your boots are soggy, but a brave agent marches on.", xp: 2, icon: '💦' }],
-    [5, 8, { say: "You find a biscuit in your pocket. Lovely!", item: 'biscuit', xp: 3, icon: '🍪' }],
-    [9, 11, { say: "A friendly squirrel shows you a shortcut.", xp: 5, icon: '🐿️' }],
-    [12, 14, { say: "Something shiny under a leaf! A shiny acorn.", item: 'acorn', xp: 5, icon: '🌰' }],
-    [15, 16, { say: "You find an odd sock on a branch. How mysterious.", item: 'sock', xp: 6, icon: '🧦' }],
-    [17, 18, { say: "A compass, dropped by some other explorer. Finders keepers!", item: 'compass', xp: 8, icon: '🧭' }],
-    [19, 19, { say: "A gold star sticker, just lying there. Brilliant!", item: 'star', xp: 10, icon: '⭐' }],
-    [20, 99, { say: "A perfect roll! A brand new hat blows by on the wind. It is yours!", hat: true, xp: 12, icon: '🎉' }],
+    [1, 2, { kind: 'lose', head: 'Uh-oh!', icon: '💨', say: "Whoosh! A gust of wind whisks something out of your backpack!" }],
+    [3, 5, { kind: 'side', side: 'duckling', head: 'A side quest!', icon: '🐥', say: "Peep peep! A lost little duckling needs your help." }],
+    [6, 8, { kind: 'item', item: 'biscuit', head: 'A lucky find!', icon: '🍪', say: "You find a biscuit in your pocket. Share it with the next friend you meet!", xp: 3 }],
+    [9, 11, { kind: 'side', side: 'chest', head: 'A side quest!', icon: '📦', say: "A treasure chest, half buried in the leaves! Its lock is a riddle." }],
+    [12, 13, { kind: 'side', side: 'duel', head: 'A side quest!', icon: '🤖', say: "Beep boop! RoboDad leaps out from behind a tree and challenges you to a dice duel!" }],
+    [14, 15, { kind: 'item', item: 'clover', head: 'A lucky find!', icon: '🍀', say: "A four leaf clover! It will keep one of your things safe from being lost.", xp: 5 }],
+    [16, 17, { kind: 'item', item: 'star', head: 'A lucky find!', icon: '⭐', say: "A gold star! Your next challenge is worth double experience.", xp: 5 }],
+    [18, 19, { kind: 'item', item: 'ticket', head: 'Fast track!', icon: '🎟️', say: "A secret tunnel ticket! Use it to skip one challenge, whenever you like.", xp: 5 }],
+    [20, 99, { kind: 'hat', head: 'A perfect twenty!', icon: '🎉', say: "A perfect roll! A brand new hat blows by on the wind. It is yours!", xp: 12 }],
   ];
+  /** The side quests the dice can bring: what is said, the reward for doing it well, and the consolation. */
+  const SIDE = {
+    duckling: { reward: 'clover', xp: 10, open: "Mother duck has lost count of her ducklings. Can you count them for her?",
+      well: "Mother duck quacks a big thank you, and gives you a lucky clover from her nest.", fair: "Mother duck quacks thank you. Every duckling is safe." },
+    chest: { reward: 'star', xp: 10, open: "Answer the riddle on the lid, and the chest will open.",
+      well: "Click! The chest creaks open. Inside is a gold star!", fair: "Click! The chest opens. It is full of old leaves, but well done anyway." },
+    duel: { reward: 'ticket', xp: 8, open: "Roll the dice! The higher roll wins. RoboDad has bet his secret tunnel ticket.",
+      won: "You win! RoboDad hands over his secret tunnel ticket, beeping very sadly.",
+      lost: "RoboDad wins! He takes something from your backpack and rolls off, beeping happily.", tie: "A tie! RoboDad declares himself the winner anyway, but lets you keep everything." },
+  };
+  /** What the useful things do, said when they are used. */
+  const USED = {
+    clover: "Your lucky clover glows! Nothing is lost this time.",
+    star: "Your gold star sparkles. Double experience!",
+    ticket: "Whoosh! You hop through the secret tunnel and skip right past it.",
+    biscuit: "{friend} gobbles up your biscuit. That is the way to a friend's heart!",
+    again: "You have one of those already, so you get some experience instead.",
+    blown: "It blew all the way to the Lost and Found.",
+  };
   const luckFor = roll => (LUCK.find(([lo, hi]) => roll >= lo && roll <= hi) || LUCK[0])[2];
+  /** A count of ducklings for a player's numbers level: a few to count for the youngest, more later, and some
+   *  more coming along for a sum from level 9. */
+  function ducklings(level, rng) {
+    const R = typeof rng === 'function' ? rng : Math.random, L = Math.max(3, Number(level) || 3);
+    const int = (lo, hi) => lo + Math.floor(R() * (hi - lo + 1));
+    if (L <= 5) { const n = int(2, 5); return { n, more: 0, answer: n }; }
+    if (L <= 8) { const n = int(4, 9); return { n, more: 0, answer: n }; }
+    const n = int(4, 9), more = int(3, 9);
+    return { n, more, answer: n + more };
+  }
 
   // ---- too many misses in a challenge: a cheeky raccoon pinches something from the backpack. It waits in the
   // Lost and Found, to be won back with a riddle. Never the field kit, a friend's keepsake, the hat being
@@ -214,6 +250,14 @@ const QuestBook = (function () {
     where: "It is in the Lost and Found now. Answer a riddle to win it back.",
     nothing: "Careful, Agent! A cheeky raccoon was sniffing round your backpack, but there was nothing he could pinch.",
     back: "The raccoon gives back your {thing}, looking very sorry for himself.",
+  };
+
+  // ---- other ways a thing is lost (to the Lost and Found, as the raccoon's are) ----
+  const LOSE = {
+    wind: { icon: '💨', took: "Whoosh! The wind whisks your {thing} away!", where: "It blew all the way to the Lost and Found. Answer a riddle there to win it back.",
+      nothing: "Whoosh! The wind tugs at your backpack, but nothing blows away." },
+    robodad: { icon: '🤖', took: "RoboDad takes your {thing}, and beeps that he will keep it very safe.", where: "He drops it off at the Lost and Found. Answer a riddle there to win it back.",
+      nothing: "RoboDad looks in your backpack, but there is nothing he wants." },
   };
 
   // ---- riddles: on the road (a wise old tortoise has one), and in the Lost and Found. Each is for a level and
@@ -463,7 +507,7 @@ const QuestBook = (function () {
 
   return {
     SAYS, HATS, STARTER_HATS, LEVEL_HATS, drawHat, ITEMS, STARTER_ITEMS, LUCK, luckFor, NAMES, nameIdeas, levelAt, xpFor, xpFromFirst, XP, DEEDS, VOICES,
-    RACCOON, RIDDLES, riddleFor,
+    RACCOON, LOSE, RIDDLES, riddleFor, SIDE, USED, ducklings,
     CHAPTERS: { 1: C1 }, LAST: 1, challengesOf,
   };
 })();
