@@ -261,3 +261,4 @@
 .qm-quiz-tiles { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .qm-quiz-tiles button { width: 72px; }
 .qm-quiz-say { min-height: 52px; max-width: 620px; font-size: 20px; text-align: center; }
+.qm-quiz-play { width: min(620px, 100%); display: flex; flex-direction: column; align-items: center; }
