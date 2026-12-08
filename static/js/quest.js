@@ -43,7 +43,8 @@ const Quest = (function () {
   // ---- an agent, as kept ----------------------------------------------------------------------
   function newSave() {
     return { v: 2, hero: null, level: 1, xp: 0, items: [], hats: [], friends: [], chapter: 1, part: 'start', here: 'treehouse',
-      done: {}, paid: {}, solved: 0, case: null, clues: [], lost: [], riddles: [], hints: [], events: [], t: 0 };
+      done: {}, paid: {}, solved: 0, case: null, clues: [], lost: [], riddles: [], hints: [], events: [],
+      heard: [], flags: {}, met: [], dealt: [], t: 0 };
   }
   const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
   const ids = (list, most) => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && ID.test(x)))].slice(0, most);
@@ -60,7 +61,7 @@ const Quest = (function () {
     s.chapter = clamp(1, 99, Math.floor(Number(raw.chapter) || 1));
     s.part = ID.test(raw.part || '') ? raw.part : (s.hero ? 'prologue' : 'start');
     s.here = ID.test(raw.here || '') ? raw.here : 'treehouse';
-    s.done = {}; Object.keys(raw.done && typeof raw.done === 'object' ? raw.done : {}).forEach(k => { if (ID.test(k) && raw.done[k]) s.done[k] = true; });
+    s.done = {}; Object.keys(raw.done && typeof raw.done === 'object' ? raw.done : {}).slice(0, 900).forEach(k => { if (ID.test(k) && raw.done[k]) s.done[k] = true; });
     s.paid = {}; Object.keys(raw.paid && typeof raw.paid === 'object' ? raw.paid : {}).forEach(k => { if (ID.test(k) && /^\d{4}-\d\d-\d\d$/.test(String(raw.paid[k]))) s.paid[k] = String(raw.paid[k]); });
     s.solved = Math.max(0, Math.floor(Number(raw.solved) || 0));
     s.case = raw.case && typeof raw.case === 'object' && Array.isArray(raw.case.clues) ? raw.case : null;
@@ -69,6 +70,14 @@ const Quest = (function () {
     s.riddles = ids(raw.riddles, 40);
     s.hints = ids(raw.hints, 4);
     s.events = ids(raw.events, 16);
+    // what was heard lately (marks of lines, vary.js), the choices made and what came of them, the cast met, the crimes dealt
+    s.heard = (Array.isArray(raw.heard) ? raw.heard : []).filter(m => typeof m === 'string' && /^[a-z0-9]{1,8}$/.test(m)).slice(-400);
+    s.flags = {}; Object.keys(raw.flags && typeof raw.flags === 'object' ? raw.flags : {}).slice(0, 400).forEach(k => {
+      const v = raw.flags[k];
+      if (ID.test(k) && (v === true || (typeof v === 'string' && ID.test(v)))) s.flags[k] = v;
+    });
+    s.met = ids(raw.met, 120);
+    s.dealt = ids(raw.dealt, 60);
     s.t = Number(raw.t) || 0;
     if (!s.hero) s.part = 'start';
     return s;

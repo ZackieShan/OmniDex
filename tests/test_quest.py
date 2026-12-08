@@ -80,6 +80,18 @@ def test_an_agent_keeps_only_what_an_agent_is_made_of_every_value_in_its_bounds(
     assert kept["t"] == 0.0 and "extra" not in kept
 
 
+def test_an_agent_keeps_what_it_heard_chose_met_and_was_dealt_within_bounds():
+    kept = Q.kept_save(agent(heard=["a1", "b2", "a1", "TOO-LONG-MARK", "c3", 7] + [f"m{i}" for i in range(500)],
+                             flags={"c1-goats": "help", "c1-smelly": True, "c1-no": False, "BAD": True, "c1-x": "Not Id", "c1-n": 3},
+                             met=["bigfoot", "skunkape", "Bad Id", "bigfoot"], dealt=["c1-muffins", "c1-map", "<x>"]))
+    assert len(kept["heard"]) == 400 and kept["heard"][-1] == "m499" and "TOO-LONG-MARK" not in kept["heard"]
+    assert kept["flags"] == {"c1-goats": "help", "c1-smelly": True}
+    assert kept["met"] == ["bigfoot", "skunkape"] and kept["dealt"] == ["c1-muffins", "c1-map"]
+    assert Q.kept_save(agent(heard=["b", "a", "b"]))["heard"] == ["a", "b"]          # a line heard again is the newest
+    many = Q.kept_save(agent(done={f"c{i % 4}-s{i}": True for i in range(1200)}))
+    assert len(many["done"]) == Q.DONE_MOST
+
+
 def test_a_drawing_that_is_not_one_is_left_out_and_the_agent_kept():
     kept = Q.kept_save(agent(hero={"name": "Agent Pip", "drawing": {"lines": "scribble"}, "hat": "BAD HAT"}))
     assert kept["hero"]["drawing"] is None and kept["hero"]["hat"] == ""

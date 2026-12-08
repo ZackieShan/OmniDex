@@ -29,6 +29,10 @@ SAVE_MOST = 160_000          # characters of an agent as JSON (the drawing is mo
 CASE_MOST = 6_000            # characters of the case being solved
 ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+MARK = re.compile(r"^[a-z0-9]{1,8}$")          # a line as heard, as a short mark (vary.js)
+HEARD_MOST = 400                                # the lines a player is remembered to have heard lately
+FLAGS_MOST = 400                                # the choices made and what came of them, every chapter
+DONE_MOST = 900                                 # the steps done, every chapter
 TEXT_MOST = 240
 
 
@@ -43,6 +47,32 @@ def _ids(value: Any, most: int) -> List[str]:
             out.append(item)
         if len(out) >= most:
             break
+    return out
+
+
+def _marks(value: Any, most: int) -> List[str]:
+    """The newest `most` marks of what was heard, oldest first, each once."""
+    out: List[str] = []
+    for item in value if isinstance(value, list) else []:
+        if isinstance(item, str) and MARK.match(item):
+            if item in out:
+                out.remove(item)
+            out.append(item)
+    return out[-most:]
+
+
+def _flags(value: Any) -> Dict[str, Any]:
+    """Choices and what came of them: an id each, and true or an id as its value."""
+    out: Dict[str, Any] = {}
+    if isinstance(value, dict):
+        for key in list(value.keys())[:FLAGS_MOST]:
+            v = value[key]
+            if not _id(key):
+                continue
+            if v is True:
+                out[key] = True
+            elif _id(v):
+                out[key] = v
     return out
 
 
@@ -118,16 +148,20 @@ def kept_save(body: Any) -> Optional[Dict[str, Any]]:
         "riddles": _ids(body.get("riddles"), 40),
         "hints": _ids(body.get("hints"), 4),
         "events": _ids(body.get("events"), 16),
+        "heard": _marks(body.get("heard"), HEARD_MOST),
+        "flags": _flags(body.get("flags")),
+        "met": _ids(body.get("met"), 120),
+        "dealt": _ids(body.get("dealt"), 60),
         "t": float(_int(body.get("t"), 0, 4_102_444_800, 0)),
     }
     done = body.get("done")
     if isinstance(done, dict):
-        for key in list(done.keys())[:300]:
+        for key in list(done.keys())[:DONE_MOST]:
             if _id(key) and done[key]:
                 out["done"][key] = True
     paid = body.get("paid")
     if isinstance(paid, dict):
-        for key in list(paid.keys())[:300]:
+        for key in list(paid.keys())[:DONE_MOST]:
             if _id(key) and isinstance(paid[key], str) and DAY.match(paid[key]):
                 out["paid"][key] = paid[key]
     case = body.get("case")
