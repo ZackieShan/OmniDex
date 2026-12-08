@@ -582,7 +582,7 @@ const Quest = (function () {
         const n = id === 'raccoon' ? 'the raccoon' : (one ? (one.short || one.name.split(',')[0]) : id);
         return start ? n.charAt(0).toUpperCase() + n.slice(1) : n;
       };
-      const many = id => (B.PLURAL || []).includes(id);
+      const many = id => (B.PLURAL || []).includes(id) || (() => { const f = castEntry(id); return !!(f && (f.plural === true || f.group === true)); })();      // (a group: the book's, or so the cast says)
       const whose = n => (/s$/.test(n) ? `${n}'` : `${n}'s`);
       const favLine = id => `That is ${whose(friendName(id))} favourite thing!`;
       const joinsLine = id => fill(many(id) ? B.SAYS.joinsMany : B.SAYS.joins, { friend: friendName(id, true) });
@@ -1799,12 +1799,14 @@ const Quest = (function () {
       // ---- the cast: a card the first time each is met, a line afterwards ----
       const castEntry = id => { try { const F = Friends(); return F && F.byId ? F.byId(id) : null; } catch (e) { return null; } };
       const lowerThe = t => String(t || '').replace(/^The /, 'the ');
+      /** A place in the middle of a sentence: 'The forests of North America' -> 'the forests of North America' (a name keeps its capital). */
+      const placeIn = t => String(t || '').replace(/^(The|Outer|Deep|Dark|High|Remote|Rivers|Lakes|Forests|Swamps|Mountains|Woods|Caves|Wetlands|Rainforests|Jungles|Deserts|Islands)\b/, w => w.toLowerCase());
       /** Who it is, where it is said to be found, when it was first reported, and a fact: in a few short lines. */
       function cardLines(f) {
         if (Array.isArray(f.explain) && f.explain.length) return f.explain.slice(0, 4);
         const out = [];
         const name = f.name || f.short || f.id;
-        if (f.where) out.push(`${name} ${/^the /i.test(f.short || '') && /s$/.test(f.short || '') ? 'are' : 'is'} said to live in ${lowerThe(f.where).replace(/^the /, 'the ')}.`);
+        if (f.where) out.push(`${name} ${many(f.id) ? 'are' : 'is'} said to live in ${placeIn(f.where)}.`);
         if (Array.isArray(f.history) && f.history[0]) out.push(f.history[0]);
         if (f.fact) out.push(f.fact);
         return out.filter(Boolean).slice(0, 3);
@@ -1814,7 +1816,7 @@ const Quest = (function () {
         const f = castEntry(id);
         if (!f || !live(mine)) return;
         if (S.met.includes(id)) {
-          await narrate(fill(line('castAgain'), { who: f.name || f.short, where: lowerThe(f.where || 'far away') }));
+          await narrate(fill(line('castAgain'), { who: lowerThe(f.name || f.short), where: placeIn(f.where || 'far away') }));
           return;
         }
         S.met.push(id); keep();
@@ -2017,7 +2019,6 @@ const Quest = (function () {
         const friend = st.friend || where.friend, token = st.token !== undefined ? st.token : (st.id === 's1' ? where.token : '');
         const F = Friends(), fname = friendName(friend, true), joined = vary(joinsLine(friend));
         const mine = scenePage({ stop, place: true, text: M.peek, scene: { friend, look: 'silhouette', peek: 0.35 } });
-        if (castEntry(friend) && !S.met.includes(friend)) { await meetCast(friend, mine); if (!live(mine)) return; }
         const deeds = shuffle(Object.keys(B.DEEDS)).filter(d => d !== M.favourite).slice(0, 3).concat([M.favourite]);
         const shown = shuffle(deeds);
         const mic = !!Hearing && !deaf;
@@ -2066,6 +2067,7 @@ const Quest = (function () {
         const bubble = ctx.stage.querySelector('.qx-says'); if (bubble) bubble.hidden = true;
         if (deed === M.favourite) { gain(B.XP.favourite); ctx.sound(true); await talk(favLine(friend)); }
         if (deed === 'snack' && has('biscuit')) { useUp('biscuit'); gain(B.XP.favourite); ctx.sound(true); await narrate(fill(many(friend) ? B.USED.biscuitMany : B.USED.biscuit, { friend: fname })); }
+        if (castEntry(friend) && !S.met.includes(friend)) { await meetCast(friend, mine); if (!live(mine)) return; }      // (once it has shown itself: who it is)
         if (metBefore.includes(friend)) { await talk(M.again); }
         if (!live(mine)) return;
         await talk(M.tell);
