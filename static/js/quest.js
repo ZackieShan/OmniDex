@@ -1731,7 +1731,8 @@ const Quest = (function () {
         const arrive = text(elsewhere || !begun || !st.arriveLater ? st.arrive : st.arriveLater) || line('arrive');
         const look = { friend, look: 'silhouette', peek: 0 };
         let mine = scenePage({ stop: siteId, place: true, text: arrive, scene: Object.assign({}, look, elsewhere || {}) });
-        aheadSaid([arrive].concat(st.steps.flatMap(x => [text(x.before), text(x.after), text(x.say), text(x.narrate)]), st.meet ? [text(st.meet.peek)] : []));
+        aheadSaid([arrive].concat(st.steps.flatMap(x => [text(x.before), text(x.after), text(x.say), x.choice && (!x.choice.who || x.choice.who === 'professor') ? text(x.choice.ask) : '']),
+          st.meet ? [text(st.meet.peek)] : []));       // (the professor's own lines: the recorded voice makes them while the stage begins)
         await talk(arrive);
         if (!live(mine)) return;
         const nextScene = step => { const nx = st.steps.slice(st.steps.indexOf(step) + 1).find(x => !S.done[keyOf(x)]); return nx && nx.scene ? nx.scene : {}; };
