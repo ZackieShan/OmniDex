@@ -10,18 +10,41 @@ game: its stars are game time where learning games come first.
 One player at a time, each with their own agent kept on the box, so an adventure stops at any moment
 and goes on another day, on this tablet or another.
 
-## Chapter 1: The Case of the Missing Muffins
+## Chapter 1: The Woods Behind the Clubhouse
 
-Somebody has eaten the professor's blueberry muffins at the clubhouse (the Society's treehouse).
+Something has gone wrong at the clubhouse (the Society's treehouse), and it is a different mystery each time the
+chapter is played, new ones first: who ate the professor's blueberry muffins, who took the treasure map, who
+took the clapper out of the bell, who tracked mud all over the clubhouse, who took the paint for the new sign.
+Each has its own suspects (the newcomers of the woods among them: the Skunk Ape, the Lizard Man, the Jersey
+Devil, the Chupacabra and the cheeky raccoon), its own confessions and its own lines; all happen at the same
+treehouse, so they share the muffins' kinds of clue and say where the thing was kept. Every case is made with
+exactly one answer at every level, and its witnesses are the ones every agent meets: the scene, Bigfoot, Nessie,
+Mothman and RoboDad.
 
-| Where | Who | Challenges | Then |
-|---|---|---|---|
-| The clubhouse | the professor | (making an agent) | the case, and its first clue |
-| Bigfoot's forest | Bigfoot | read the signposts; build a bridge he can cross | won over, a clue |
-| The misty lake | Nessie | count her bubbles; draw something to fetch her hat | won over, a clue |
-| The night fair | Mothman | a little science of light; finish the circuit | won over, a clue |
-| On the way to the fair | RoboDad | (he boasts) | a clue all the same |
-| The clubhouse | everybody | the secret whistle (a tune); who did it? | the case closed |
+Four places, each with a story of its own, the second opening by what was done elsewhere:
+
+| Where | First story | Second story |
+|---|---|---|
+| Bigfoot's forest | a faded signpost to paint fresh or not (a Color Lab challenge: mix green); read the signposts; build a bridge Bigfoot can cross; Bigfoot won over, a clue | the pines at night (after the lake): read the tracks (Field Guide); the Jersey Devil throwing pinecones about |
+| The misty lake (after the forest) | count Nessie's bubbles; fetch her hat; Nessie won over, a clue | the old stone wall at sunset (after the swamp): sort its rocks (Field Guide); the shy Dover Demon; invite it to the clubhouse or let it rest |
+| The night fair (after the lake) | a little science of light; finish the circuit; Mothman won over, a clue | the farm behind it: who eats what (Field Guide); the Chupacabra creeping round the goat pen |
+| The Whispering Swamp (after the forest) | litter everywhere: pick it up or leave it; the Lizard Man (smiling if it was cleared, grumpy if not); the swamp's food chain (Field Guide) | the picnic spot (after the lake too): a sulking Chupacabra again if it was chased off at the farm; the hungry Skunk Ape; a geode (Field Guide) |
+| On the way to the fair | RoboDad (he boasts) | |
+| The clubhouse | everybody (whoever was befriended turns up), the secret whistle, who did it? | |
+
+An encounter offers its ways in order: a friend along who can (Mothman flies up to play tag, Bigfoot stands
+guard, Nessie sings, a friend fishes the bottles out), a friend won over, a thing in the backpack (a biscuit, an
+apple, Mothman's glowing badge), a learning challenge (a quick quiz, the Field Guide), and always a kind way (the
+calm tools among them: breathing slowly with the Dover Demon, squeezing the lemons with the Skunk Ape, asking the
+Chupacabra how it feels). What nobody along can do is shown greyed, with a word of why. Every creature can be
+befriended, and a befriended one joins the agent's friends (its traits help in later encounters) and comes to
+the clubhouse at the end; one chased off comes back sulking, for a second chance. Nothing is cruel or
+frightening: the creatures are grumpy, shy, sneaky, stinky, noisy or bored.
+
+The finale needs the forest, the lake, the fair and the swamp, and any two of the four second stories. An agent
+who won Bigfoot, Nessie and Mothman over before the second stories were written (without the signpost's choice)
+keeps everything: the first stories keep their steps and keys, and the clubhouse is ready for the finale at once,
+with the new places open too, to explore first or after; the professor says so on the map.
 
 On every path walked for the first time the agent rolls the dice of destiny (a twenty-sided die, plus one
 for each friend along). The roll picks a band, and the band one of its happenings (not one had lately):

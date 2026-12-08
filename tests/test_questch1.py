@@ -34,7 +34,7 @@ def ch():
 def test_the_chapter_is_written_soundly_and_names_no_single_crime(ch):
     assert ch["checks"] == []
     assert ch["title"] == "The Woods Behind the Clubhouse" and "Muffin" not in ch["title"]
-    assert ch["order"] == ["forest", "lake", "fair", "swamp"]
+    assert ch["order"] == ["forest", "swamp", "lake", "fair"]
 
 
 def test_several_mysteries_each_with_exactly_one_answer_at_every_level(ch):
@@ -158,7 +158,7 @@ def test_the_map_shows_the_swamp_the_pines_the_wall_and_the_farm(ch):
     assert "The Society" in svg
     stops = {s[0]: s for s in ch["stops"]}
     assert set(stops) == {"treehouse", "forest", "lake", "fair", "swamp"} and stops["swamp"][3] == "swamp"
-    assert {"forest>swamp", "swamp>treehouse", "fair>swamp"} <= set(ch["routes"])
+    assert {"forest>swamp", "swamp>lake", "lake>fair", "fair>treehouse", "treehouse>forest"} <= set(ch["routes"])     # a short path for every leg, in order
     for _, x, y, _, _ in ch["stops"]:
         assert 60 <= x <= 540 and 100 <= y <= 560
 

@@ -155,21 +155,21 @@
     const K = kit || {};
     const tree = K.tree || (() => '');
     const pine = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-2.5" y="0" width="5" height="10" fill="#5c3d22"/><path d="M0 -36 L 13 -10 L 6 -10 L 15 4 L -15 4 L -6 -10 L -13 -10 Z" fill="#2b5e3a"/></g>`;
-    const forest = [[60, 300, 1.1], [92, 330, 0.9], [170, 318, 1.0], [70, 420, 1.2], [190, 410, 0.85], [200, 360, 0.7]].map(t => tree(...t)).join('');
-    const pines = [[40, 246, 0.9], [74, 236, 1.05], [106, 252, 0.85], [32, 300, 0.8], [52, 362, 0.9]].map(t => pine(...t)).join('');
+    const forest = [[60, 300, 1.1], [92, 318, 0.9], [176, 318, 1.0], [70, 420, 1.2], [190, 410, 0.85], [204, 362, 0.7]].map(t => tree(...t)).join('');
+    const pines = [[44, 486, 0.9], [78, 506, 1.05], [116, 492, 0.85], [56, 552, 0.95], [150, 540, 0.8], [196, 590, 0.75], [40, 600, 0.7]].map(t => pine(...t)).join('');
     const reed = (x, y) => `<path d="M${x} ${y} q -3 -16 -1 -28 M${x + 5} ${y} q 2 -14 5 -24" stroke="#5d7a3a" stroke-width="2.5" fill="none" stroke-linecap="round"/><ellipse cx="${x - 1}" cy="${y - 29}" rx="2.6" ry="6" fill="#7a5230"/>`;
     return `${K.paper ? K.paper('') : ''}
-      ${K.hill ? K.hill(84, 128, 62, 74, true) + K.hill(152, 128, 44, 50, false) + K.hill(520, 128, 64, 82, true) + K.hill(452, 128, 40, 46, false) : ''}
+      ${K.hill ? K.hill(520, 128, 64, 82, true) + K.hill(452, 128, 40, 46, false) : ''}
       <path d="M300 160 m -118 0 c 0 -58 58 -84 118 -84 c 70 0 120 30 120 82 c 0 50 -56 72 -118 70 c -64 -2 -120 -16 -120 -68 Z" fill="#7cc0e8" stroke="#3f88b8" stroke-width="3"/>
       <path d="M240 150 q 14 -6 28 0 M300 190 q 14 -6 28 0 M330 128 q 14 -6 28 0" stroke="#e6f6ff" stroke-width="3" fill="none" stroke-linecap="round"/>
       <path d="M190 206 C 160 250 150 300 112 330 C 86 352 66 400 70 450 C 74 480 86 500 96 508" stroke="#7cc0e8" stroke-width="9" fill="none" stroke-linecap="round"/>
-      <path d="M44 520 C 40 488 84 470 128 482 C 172 494 186 530 166 560 C 146 590 86 592 58 574 C 40 562 46 540 44 520 Z" fill="#6f8f5a" stroke="#4a6338" stroke-width="3"/>
-      <path d="M70 530 q 12 -5 24 0 M110 556 q 12 -5 24 0 M128 512 q 10 -4 20 0" stroke="#a9c48f" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-      ${reed(52, 508)}${reed(160, 506)}${reed(176, 556)}${reed(62, 584)}
-      <rect x="92" y="540" width="40" height="8" rx="4" fill="#7a5230" transform="rotate(-12 112 544)"/>
+      <path d="M38 182 C 34 148 80 128 122 136 C 166 144 186 176 170 208 C 154 236 94 242 62 228 C 42 218 40 200 38 182 Z" fill="#6f8f5a" stroke="#4a6338" stroke-width="3"/>
+      <path d="M64 170 q 12 -5 24 0 M104 210 q 12 -5 24 0 M124 156 q 10 -4 20 0" stroke="#a9c48f" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      ${reed(46, 158)}${reed(166, 160)}${reed(176, 214)}${reed(58, 236)}
+      <rect x="88" y="196" width="40" height="8" rx="4" fill="#7a5230" transform="rotate(-12 108 200)"/>
       ${pines}${forest}
-      <path d="M206 226 l 14 -5 l 14 4 l 14 -6 l 14 5 l 14 -4" stroke="#9c8a74" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
-      <path d="M206 226 l 14 -5 l 14 4 l 14 -6 l 14 5 l 14 -4" stroke="#c9b9a2" stroke-width="2" fill="none" stroke-dasharray="3 5"/>
+      <path d="M330 262 l 14 -5 l 14 4 l 14 -6 l 14 5 l 14 -4" stroke="#9c8a74" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M330 262 l 14 -5 l 14 4 l 14 -6 l 14 5 l 14 -4" stroke="#c9b9a2" stroke-width="2" fill="none" stroke-dasharray="3 5"/>
       <g transform="translate(470 312)"><circle r="40" fill="none" stroke="#8b5e34" stroke-width="4"/>${[0, 1, 2, 3, 4, 5].map(i => `<line x1="0" y1="0" x2="${(40 * Math.cos(i * Math.PI / 3)).toFixed(1)}" y2="${(40 * Math.sin(i * Math.PI / 3)).toFixed(1)}" stroke="#8b5e34" stroke-width="2"/>`).join('')}<path d="M-12 48 L 0 0 L 12 48" stroke="#8b5e34" stroke-width="4" fill="none"/></g>
       <path d="M520 420 l 22 -34 l 22 34 z" fill="#e8505b" stroke="#8b3a3a" stroke-width="2"/><path d="M414 424 l 18 -28 l 18 28 z" fill="#f7c948" stroke="#a27b1a" stroke-width="2"/>
       <g transform="translate(512 486)"><rect x="-22" y="-14" width="44" height="30" fill="#c0392b" stroke="#7b241c" stroke-width="2.5"/><path d="M-27 -14 L 0 -34 L 27 -14 Z" fill="#922b21" stroke="#7b241c" stroke-width="2"/><rect x="-7" y="0" width="14" height="16" fill="#f5e6c8"/>
@@ -203,23 +203,22 @@
     crimes: OWN,
     party: ['raccoon', 'robodad'],
     home: 'treehouse',
-    order: ['forest', 'lake', 'fair', 'swamp'],
+    order: ['forest', 'swamp', 'lake', 'fair'],
     finaleNeeds: { any: [OLD_ROAD, NEW_ROAD] },
     stops: {
       treehouse: { name: 'The Clubhouse', icon: '🏡', place: 'treehouse', when: 'afternoon', x: 300, y: 548 },
       forest: { name: "Bigfoot's Forest", icon: '🌲', place: 'forest', when: 'afternoon', x: 128, y: 366, friend: 'bigfoot', token: 'footprint' },
       lake: { name: 'The Misty Lake', icon: '🌊', place: 'lake', when: 'sunrise', x: 300, y: 160, friend: 'nessie', token: 'shell' },
       fair: { name: 'The Night Fair', icon: '🎡', place: 'fair', when: 'bedtime', x: 472, y: 366, friend: 'mothman', token: 'glowbadge' },
-      swamp: { name: 'The Whispering Swamp', icon: '🐸', place: 'swamp', when: 'afternoon', x: 112, y: 524 },
+      swamp: { name: 'The Whispering Swamp', icon: '🐸', place: 'swamp', when: 'afternoon', x: 108, y: 186 },
     },
     routes: {
       'treehouse>forest': 'M300 548 C 230 540 150 470 128 366',
       'forest>lake': 'M128 366 C 120 280 200 190 300 160',
       'lake>fair': 'M300 160 C 400 190 470 270 472 366',
       'fair>treehouse': 'M472 366 C 460 460 380 540 300 548',
-      'forest>swamp': 'M128 366 C 96 420 92 470 112 524',
-      'swamp>treehouse': 'M112 524 C 170 566 240 566 300 548',
-      'fair>swamp': 'M472 366 C 520 470 470 604 300 606 C 200 608 130 590 112 524',
+      'forest>swamp': 'M128 366 C 96 310 88 250 108 186',
+      'swamp>lake': 'M108 186 C 160 140 230 132 300 160',
     },
     mapArt,
     mapFirst: "{Here is the Society's map, Agent.|This is the Society's own map.|Behold, the Society's map!} {Tap Bigfoot's forest to set off.|The forest is first. Tap it to set off.|Off to the forest first, Agent. Tap it!}",
