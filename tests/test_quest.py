@@ -271,8 +271,10 @@ def test_an_agent_comes_back_in_the_game_s_own_shape(book):
 
 
 def test_the_chapter_goes_forest_lake_fair_then_the_clubhouse(book):
-    assert book["next"] == {"none": None, "first": "forest", "second": "lake", "third": "fair", "home": "treehouse", "closed": None}
-    assert book["order"] == ["forest", "lake", "fair"] and book["home"] == "treehouse" and set(book["stops"]) == {"treehouse", "forest", "lake", "fair"}
+    # (Chapter 1's first stories open one after another, as they always did, and the swamp opens with the lake; a
+    # second story opens as the first ones are done, so the next open place after the lake is the pines in the forest)
+    assert book["next"] == {"none": None, "first": "forest", "second": "swamp", "third": "forest", "home": "forest", "closed": None}
+    assert book["order"] == ["forest", "swamp", "lake", "fair"] and book["home"] == "treehouse" and set(book["stops"]) == {"treehouse", "forest", "lake", "fair", "swamp"}
     assert all(there for _, _, there, _ in book["routes"]), book["routes"]                       # a path on the map for every leg walked
     assert book["robodadLeg"] in book["order"] and book["suspects"] == ["bigfoot", "nessie", "mothman", "robodad"]
 
@@ -283,8 +285,10 @@ def test_a_challenge_is_worth_stars_once_a_day(book):
 
 def test_every_challenge_is_one_of_the_parts_and_each_has_its_own_key(book):
     keys = [c["key"] for c in book["challenges"]]
-    assert len(keys) == len(set(keys)) == 8
-    assert [c["mini"] for c in book["challenges"]] == ["read", "bridge", "count", "rescue", "science", "circuit", "tune", "whodunit"]
+    assert len(keys) == len(set(keys)) == 14
+    assert [c["mini"] for c in book["challenges"]] == ["color", "read", "bridge", "field", "field", "field", "count", "rescue", "field",
+                                                         "science", "circuit", "field", "tune", "whodunit"]
+    assert {"c1-forest-read", "c1-forest-bridge", "c1-lake-count", "c1-lake-rescue", "c1-fair-science", "c1-fair-circuit"} <= set(keys)   # the first saves' keys
     assert {c["subject"] for c in book["challenges"]} <= {"letters", "numbers", "science", "world"}
 
 
@@ -500,22 +504,29 @@ def test_chapter_two_s_road_has_desert_and_space_happenings_of_its_own(book):
 
 def test_the_first_chapters_are_one_stage_at_each_stop_opening_one_after_another(book):
     c1, c2 = book["legacy"]["shape"]
-    assert c1["order"] == ["forest", "lake", "fair"] and c2["order"] == ["desert", "mountain", "moon"]
-    assert c1["sites"]["forest"] == [{"id": "s1", "needs": [], "steps": ["read", "bridge"], "meet": True}]
-    assert c1["sites"]["lake"][0]["needs"] == ["forest.s1"] and c1["sites"]["fair"][0]["needs"] == ["lake.s1"]
+    assert c1["order"] == ["forest", "swamp", "lake", "fair"] and c2["order"] == ["desert", "mountain", "moon"]
+    assert c1["order"] == ["forest", "swamp", "lake", "fair"]
+    assert c1["sites"]["forest"][0] == {"id": "s1", "needs": [], "steps": ["trailhead", "paint", "read", "bridge"], "meet": True}   # (the old steps, and a choice first)
+    assert c1["sites"]["lake"][0] == {"id": "s1", "needs": ["forest.s1"], "steps": ["count", "rescue"], "meet": True}
+    assert c1["sites"]["fair"][0] == {"id": "s1", "needs": ["lake.s1"], "steps": ["science", "circuit"], "meet": True}
+    assert [len(c1["sites"][site]) for site in c1["order"]] == [2, 2, 2, 2]
     assert c2["sites"]["moon"][0]["steps"] == ["countdown", "rocket", "planets"] and c2["sites"]["moon"][0]["needs"] == ["mountain.s1"]
     assert c1["crimes"] == ["muffins"] and c2["crimes"] == ["battery"]
 
 
 def test_every_save_of_the_first_chapters_finds_its_place(book):
     c1 = book["legacy"]["c1"]
-    assert c1["start"] == {"forest": "open", "lake": "locked", "fair": "locked", "finale": False, "next": "forest", "stage": {"forest": "s1", "lake": "s1", "fair": "s1"}}
-    assert c1["forestHalf"]["forest"] == "open" and c1["forestHalf"]["next"] == "forest"
-    assert (c1["forestMet"]["forest"], c1["forestMet"]["lake"], c1["forestMet"]["fair"], c1["forestMet"]["next"]) == ("done", "open", "locked", "lake")
+    assert c1["start"] == {"forest": "open", "lake": "locked", "fair": "locked", "swamp": "locked", "finale": False, "next": "forest",
+                           "stage": {"forest": "s1", "lake": "s1", "fair": "s1", "swamp": "s1"}}
+    assert c1["forestHalf"]["forest"] == "open" and c1["forestHalf"]["next"] == "forest" and c1["forestHalf"]["stage"]["forest"] == "s1"
+    # Bigfoot won over: the lake and the swamp open; the pines (the forest's second story) wait for the lake
+    assert (c1["forestMet"]["forest"], c1["forestMet"]["lake"], c1["forestMet"]["fair"], c1["forestMet"]["swamp"], c1["forestMet"]["next"]) == ("locked", "open", "locked", "open", "swamp")
     assert c1["lakeHalf"]["lake"] == "open" and book["legacy"]["resume"] == "rescue"      # the step after the one done
-    assert c1["allMet"]["finale"] is True and c1["allMet"]["next"] == "treehouse" and c1["finale"]["next"] == "treehouse"
+    # a save that won all three friends over before the new stories: the clubhouse is ready, the new places open too
+    assert c1["allMet"]["finale"] is True and c1["finale"]["finale"] is True
+    assert (c1["allMet"]["forest"], c1["allMet"]["fair"], c1["allMet"]["swamp"]) == ("open", "open", "open")
     assert c1["closed"]["next"] is None
-    assert (c1["newKeys"]["forest"], c1["newKeys"]["lake"], c1["newKeys"]["fair"]) == ("done", "done", "open")   # kept the new way too
+    assert (c1["newKeys"]["stage"]["forest"], c1["newKeys"]["stage"]["lake"], c1["newKeys"]["fair"]) == ("s2", "s2", "open")   # kept the new way too
     c2 = book["legacy"]["c2"]
     assert (c2["start"]["desert"], c2["start"]["mountain"], c2["start"]["moon"]) == ("open", "locked", "locked")
     assert c2["mountain"]["mountain"] == "open" and c2["moonHalf"]["moon"] == "open" and c2["allMet"]["next"] == "treehouse"
