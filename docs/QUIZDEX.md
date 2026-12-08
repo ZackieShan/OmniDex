@@ -578,6 +578,22 @@ carry). The page's own sound switch and volume are obeyed; with
 the sound off the bar still runs and the player is told why nothing is heard. If the house's
 radio or music is playing, it is left alone and the player is told once.
 
+### Color Lab
+
+(Color Lab is being built.)
+
+### Mutant Maker
+
+(Mutant Maker is being built.)
+
+### Field Guide
+
+(Field Guide is being built.)
+
+### Wellness
+
+(Wellness is being built.)
+
 ### The board games
 
 Five old games of a board and two sides, on the **Together** shelf: **Tic-Tac-Toe**, **Four in

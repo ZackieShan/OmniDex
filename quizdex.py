@@ -28,7 +28,8 @@ AGE_MIN, AGE_MAX = 1, 110
 COLORS = ("red", "orange", "yellow", "lime", "green", "teal", "blue", "indigo", "purple", "pink")
 
 # What a player can be marked on, one thing at a time (a letter, a sum, a question).
-SKILLS = ("sounds", "letters", "count", "trace", "add", "sub", "mul", "div", "science", "words")
+SKILLS = ("sounds", "letters", "count", "trace", "add", "sub", "mul", "div", "science", "words",
+          "color", "genes", "nature", "rocks", "calm")
 MARKS_AT_ONCE = 60
 ITEM_LENGTH = 24
 

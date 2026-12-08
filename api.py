@@ -1987,6 +1987,7 @@ FAMILY = [n.strip() for n in os.environ.get("SKYDEX_FAMILY", "").split(",") if n
 GAMES = {"plane", "flags", "match", "what", "ispy", "tune", "lang", "years", "morse", "clouds", "storm", "mapm", "post", "quiz",
          "sounds", "letters", "count", "trace", "words", "math", "next", "science",
          "race", "dots", "paint", "bug", "cryptid", "bridge", "namethat", "circuit", "tunes",
+         "colorlab", "mutants", "fieldguide", "calm",
          "ttt", "four", "boxes", "checkers", "reversi"}
 
 
