@@ -111,12 +111,12 @@
   function passBack(c, w, h, when) {
     under(c, 'mountain', when, 53);
     const k = lightOf(when);
+    const path = c.createLinearGradient(0, 440, 0, 600);                 // the dusty path first, the cliffs standing on it
+    path.addColorStop(0, tone('#d2b98f', k)); path.addColorStop(1, tone('#a88c64', k));
+    c.fillStyle = path; c.fillRect(0, 440, 800, 160);
     cliff(c, [[0, 110], [150, 130], [215, 250], [240, 470], [0, 470]], 110, 470, k);
     cliff(c, [[800, 130], [650, 150], [590, 262], [565, 470], [800, 470]], 130, 470, k);
     shellFossil(c, 100, 330, 15, k); shellFossil(c, 700, 384, 12, k); fishFossil(c, 640, 248, k);
-    const path = c.createLinearGradient(0, 460, 0, 600);
-    path.addColorStop(0, tone('#d2b98f', k)); path.addColorStop(1, tone('#a88c64', k));
-    c.fillStyle = path; c.fillRect(0, 468, 800, 132);
     [[90, 522, 22], [702, 542, 26], [330, 584, 14], [520, 568, 12], [430, 500, 10]].forEach(([x, y, r]) => {
       oval(c, x, y + 4, r, r * 0.45, 'rgba(0,0,0,0.18)'); oval(c, x, y, r, r * 0.6, tone('#9b8f80', k));
     });
@@ -126,10 +126,9 @@
   function ravineBack(c, w, h, when) {
     under(c, 'mountain', when, 61);
     const k = lightOf(when);
-    const rock = c.createLinearGradient(0, 440, 0, 600);
+    const rock = c.createLinearGradient(0, 440, 0, 600);                 // the rock all along, then the gap cut into it
     rock.addColorStop(0, tone('#bda57f', k)); rock.addColorStop(1, tone('#8c7656', k));
-    shape(c, [[0, 450], [332, 452], [324, 600], [0, 600]], rock);
-    shape(c, [[800, 446], [468, 450], [480, 600], [800, 600]], rock);
+    c.fillStyle = rock; c.fillRect(0, 446, 800, 154);
     const gap = c.createLinearGradient(0, 450, 0, 600);
     gap.addColorStop(0, tone('#4a3a2a', k)); gap.addColorStop(1, '#120c08');
     shape(c, [[332, 452], [354, 482], [340, 522], [358, 562], [346, 600], [480, 600], [462, 562], [478, 522], [458, 484], [468, 450]], gap);
@@ -479,18 +478,22 @@
   // =================================================================================================
   // The map: the deep woods, the stream, the rocky pass and the ravine, the old lab, the clubhouse
   // =================================================================================================
+  const MAP_PATHS = ['treehouse>trail', 'trail>stream', 'trail>pass', 'stream>pass', 'pass>lab', 'lab>treehouse'];
   function mapArt(routes, kit) {
     const trees = [[60, 360], [96, 470], [40, 520], [200, 480], [230, 330], [196, 210], [60, 200], [96, 150], [260, 600], [380, 470], [420, 560],
       [560, 520], [540, 260], [570, 200], [440, 250], [400, 330], [520, 600], [210, 410], [86, 300]].map(([x, y], i) => kit.tree(x, y, 0.8 + (i % 3) * 0.2)).join('');
     const stream = '<path d="M30 120 C 110 160 90 230 160 262 C 230 296 190 360 250 420 C 300 470 250 540 300 600" stroke="#5aa9dd" stroke-width="14" fill="none" stroke-linecap="round" opacity="0.85"/>';
     const ravine = '<path d="M380 120 L 398 150 L 386 180 L 404 214 L 392 246 L 410 280" stroke="#3a2a1c" stroke-width="9" fill="none" stroke-linejoin="round"/>';
-    const lab = `<g transform="translate(480 300)"><rect x="-44" y="-26" width="88" height="54" fill="#a86f52" stroke="#6b4b2e" stroke-width="3"/>
+    const lab = `<g transform="translate(486 282)"><rect x="-44" y="-26" width="88" height="54" fill="#a86f52" stroke="#6b4b2e" stroke-width="3"/>
       <path d="M-6 -26 A 22 22 0 0 1 38 -26 Z" fill="#9aa6ad" stroke="#6c777d" stroke-width="2"/>
       <rect x="-34" y="-14" width="16" height="14" fill="#ffe9a6"/><rect x="-10" y="-14" width="16" height="14" fill="#ffe9a6"/><rect x="18" y="4" width="14" height="24" fill="#4d3b2e"/>
       <line x1="-30" y1="-26" x2="-30" y2="-50" stroke="#4c545a" stroke-width="3"/><circle cx="-30" cy="-52" r="4" fill="#ff6b6b"/></g>`;
+    // the paths drawn are the hike's own (the other legs are walked on a curve, as the engine does)
+    const drawn = {};
+    MAP_PATHS.forEach(k => { if (routes && routes[k]) drawn[k] = routes[k]; });
     return kit.paper("The Society's Map of the Deep Woods")
       + kit.hill(300, 150, 90, 90) + kit.hill(400, 140, 70, 64) + kit.hill(220, 150, 60, 54)
-      + stream + ravine + trees + lab + kit.paths(routes) + kit.clubhouse(300, 520) + kit.compass(540, 590);
+      + stream + ravine + trees + lab + kit.paths(drawn) + kit.clubhouse(300, 520) + kit.compass(540, 590);
   }
 
   // =================================================================================================

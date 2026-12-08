@@ -161,7 +161,7 @@ def test_its_places_hat_critters_and_map_draw_cleanly(ch4):
     for c in ch4["critters"]:
         assert c["xmlns"] and c["sized"] and c["length"] > 1500, c
     m = ch4["map"]
-    assert m.get("title") and not m.get("undefinedIn") and m["paths"] == len(ch4["routes"]), m
+    assert m.get("title") and not m.get("undefinedIn") and m["paths"] == 6, m                       # the hike's own six paths, drawn
     assert ch4["end"] == {"hat": "goggles", "item": "labcoat"} and ch4["party"] == ["raccoon", "robodad"]
     items = {i["id"]: i for i in ch4["items"]}
     assert set(items) == {"wildbananas", "vinerope", "woolscarf", "waterbottle", "gatekey", "quartzpoint", "labcoat"}
