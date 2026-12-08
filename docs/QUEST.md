@@ -202,7 +202,11 @@ on an error is waved on by the professor ("this one is still being built"), neve
 - Each part has its own tests (`tests/test_questbuild.py`, `tests/test_questrescue.py`,
   `tests/test_questclues.py`).
 - In a browser, against the stand-in: a whole chapter played through at the wall's sizes, an agent picked
-  up again after a reload, and every page fitting without scrolling.
+  up again after a reload, and every page fitting without scrolling; on every page, at every moment, no line
+  shown with its choices, a blank or a hidden-word mark, and none sent to the voice so (`questcheck.js`). The
+  engine's own tests hold it to that too: every one of the professor's lines comes through `line()`, every line a
+  chapter writes through its conditions and its choices, and every way of every line is plain words
+  (`tests/test_quest.py`, `tests/test_questengine.py`).
 
 ## Writing a chapter
 
@@ -232,6 +236,12 @@ three. Where a line depends on what happened, write a list of `{ if, say }` (the
 one without `if` is the default):
 
     arrive: [{ if: 'goats=help', say: 'The goats wave hello.' }, { say: '{Back at|Here is} the meadow.' }]
+
+That holds for every line a chapter writes, wherever it is said or shown: a stage's and a step's, a meeting's
+(`peek`, `tell`, `token`, `again`, `bye`, the deeds), RoboDad's (`lines`, `prof`, `slip`, `bye`), the road's
+happenings, a riddle's question and who asks it, the map's, the finale's, and the labels and hints of a choice's
+options and an encounter's ways; the book's own lines (`says`) too. Each is said one of its ways and shown just
+as it is said: a line is never shown with its choices or its blanks.
 
 ### Conditions
 
@@ -313,6 +323,9 @@ is said; with a challenge or a clue, once it is done).
 | `{ clue: 'scene' }` | the case's clue from that witness (`scene` or a suspect) |
 | `{ choice: { ask, who, options } }` | two to four options, each `{ id, icon, label, say, sets, give, take, needs, hint }`; the step's flag holds the option chosen |
 | `{ encounter: { who, intro, says, ways, outcomes } }` | below |
+
+Once an option or a way is picked, the options go (the chosen one stays, lit, not a button); a new level's card
+waits until the choice or the encounter is done (its outcome told), so it never comes over options left to tap.
 
 ### Encounters
 
