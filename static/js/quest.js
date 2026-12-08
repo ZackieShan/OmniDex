@@ -1820,9 +1820,12 @@ const Quest = (function () {
       const placeIn = t => String(t || '').replace(/^(The|Outer|Deep|Dark|High|Remote|Rivers|Lakes|Forests|Swamps|Mountains|Woods|Caves|Wetlands|Rainforests|Jungles|Deserts|Islands)\b/, w => w.toLowerCase());
       /** Who it is, where it is said to be found, when it was first reported, and a fact: in a few short lines. */
       function cardLines(f) {
-        if (Array.isArray(f.explain) && f.explain.length) return f.explain.slice(0, 4);
+        if (Array.isArray(f.explain) && f.explain.length) return f.explain.slice(0, 4).map(t => vary(t));
+        // the cast's own three lines (who, where, when), then a fact; each may be written with its choices in it
+        const about = Array.isArray(f.about) ? f.about : (typeof f.about === 'string' ? f.about.split(/(?<=[.!?])\s+/) : []);
+        if (about.length) return about.slice(0, 3).concat(f.fact ? [f.fact] : []).map(t => vary(t)).filter(Boolean);
         const out = [];
-        const name = f.name || f.short || f.id;
+        const name = f.short ? f.short.charAt(0).toUpperCase() + f.short.slice(1) : (f.name || f.id);      // (a name with an accent is shown, never said)
         if (f.where) out.push(`${name} ${many(f.id) ? 'are' : 'is'} said to live in ${placeIn(f.where)}.`);
         if (Array.isArray(f.history) && f.history[0]) out.push(f.history[0]);
         if (f.fact) out.push(f.fact);
@@ -1833,7 +1836,7 @@ const Quest = (function () {
         const f = castEntry(id);
         if (!f || !live(mine)) return;
         if (S.met.includes(id)) {
-          await narrate(fill(line('castAgain'), { who: lowerThe(f.name || f.short), where: placeIn(f.where || 'far away') }));
+          await narrate(fill(line('castAgain'), { who: lowerThe(f.short || f.name), where: placeIn(f.where || 'far away') }));
           return;
         }
         S.met.push(id); keep();

@@ -107,7 +107,7 @@ const CryptidFriends = (function () {
       history: [
         'Champ lives in Lake Champlain, a long lake between New York and Vermont, with a little bit of it in Canada.',
         'In 1883, a sheriff called Nathan Mooney said he saw a great snake-like creature swimming in the lake.',
-        'In 1977, a lady called Sandra Mansi took a famous photograph of something with a long neck rising out of the water.',
+        'In 1977, a lady on a family trip took a famous photograph of something with a long neck rising out of the water.',
         'People around the lake have been telling stories about Champ for well over a hundred years.',
       ],
       fact: 'A baseball team in Vermont, the Lake Monsters, has Champ as its mascot.',
@@ -594,7 +594,7 @@ const CryptidFriends = (function () {
       relation: 'That is the Chupacabra! A terrible sneak, but he means well. He once hid in my wellies for a whole afternoon.',
       history: [
         'In 1995, farmers in Puerto Rico said a strange little creature had been sneaking into their goat pens at night.',
-        'A lady called Madelyne Tolentino said it stood on two legs, had spikes down its back, and hopped like a kangaroo.',
+        'One lady who saw it said it stood on two legs, had spikes down its back, and hopped like a kangaroo.',
         'Its name is Spanish, and cabra is the Spanish word for a goat.',
         'Later, stories about it spread to farms in Mexico, in Texas and all over the Americas.',
       ],
@@ -761,10 +761,10 @@ const CryptidFriends = (function () {
       gasp: '{Oh my|Gosh|Well I never}! Two huge orange eyes, peeping over the stone wall!',
       relation: 'That is the Dover Demon. Dreadfully shy, and very polite. He once helped me look for my spectacles. They were on my head.',
       history: [
-        'On a spring night in 1977, a young man called Bill Bartlett was driving home through Dover.',
+        'On a spring night in 1977, a teenager was driving home through Dover with his friends.',
         'He said he saw a little creature with a big head and glowing orange eyes, creeping along an old stone wall.',
         'Two more young people said they saw it too, before the week was out.',
-        'Bill drew a picture of what he saw, and his drawing is how everybody knows what it looks like.',
+        'He drew a picture of what he saw, and his drawing is how everybody knows what it looks like.',
       ],
       fact: 'Some people think the Dover visitor may have been a baby moose, seen by the light of a car at night.',
       cameo: 'Just then, the Dover Demon tiptoed along the stone wall, blinked his big orange eyes, and vanished.',
@@ -929,7 +929,7 @@ const CryptidFriends = (function () {
       gasp: '{Goodness|My word|Great Scott}! A tall green fellow with red eyes, by the swamp!',
       relation: 'That is the Lizard Man! Rather grumpy, I am told, because people keep dropping litter in his swamp. Quite right too.',
       history: [
-        'In the summer of 1988, a young man called Christopher Davis said he saw a tall green creature near Scape Ore Swamp.',
+        'In the summer of 1988, a teenager said he saw a tall green creature near Scape Ore Swamp.',
         'He said it was taller than a grown-up, with scaly skin, glowing red eyes and three fingers on each hand.',
         'Lots of people came to look for the Lizard Man that summer, and the swamp became famous.',
         'People bought Lizard Man T-shirts, and visitors still come to see the swamp where he was seen.',

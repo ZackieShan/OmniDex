@@ -191,7 +191,7 @@ try {
 } finally { F.byId = realById; }
 
 // every friend's name, and the drawings on a pretend canvas
-out.names = ALL.map(id => [id, W.nameOf(id), W.titleOf(id)]);
+out.names = [...new Set(ALL.concat(F.ids()))].map(id => [id, W.nameOf(id), W.titleOf(id)]);      // the board's own suspects, and every one of the cast
 out.friendIds = F.ids();
 function pretend(tally) {
   const grad = { addColorStop() {} };

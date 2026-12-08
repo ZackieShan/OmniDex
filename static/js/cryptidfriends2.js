@@ -453,7 +453,7 @@ const CryptidFriendsMore = (function () {
       gasp: '{Mercy me|Goodness gracious}! A tall, grey, hairy fellow with big yellow eyes is wading through the swamp behind your creature!',
       relation: 'That is the Honey Island Swamp Monster, from the bayous of Louisiana. We go canoeing together, and it always spots the alligators before I do.',
       history: [
-        'In 1963, a man called Harlan Ford said he saw a tall, grey, hairy creature in the Honey Island Swamp.',
+        'In 1963, a man who knew the swamp well said he saw a tall, grey, hairy creature in the Honey Island Swamp.',
         'Later, he and a friend found big footprints in the mud, with webbed toes like a duck\'s.',
         'It is said to smell very strongly, like a muddy swamp on a hot summer day.',
         'The swamp is a wild place of bayous and tall cypress trees, perfect for hiding in.',
