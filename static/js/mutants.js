@@ -196,7 +196,46 @@ const Mutants = (function () {
     for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2, r = i % 2 ? 33 : 42; d += `${i ? 'L' : 'M'}${f1(60 + Math.cos(a) * r)} ${f1(62 + Math.sin(a) * r)}`; }
     return `<path d="${d}Z" fill="${ink[0]}" stroke="${ink[1]}" stroke-width="4" stroke-linejoin="round"/><path d="M40 56q10 8 20 0q10 -8 20 0M44 74q8 6 16 0" fill="none" stroke="${ink[1]}" stroke-width="3.5" stroke-linecap="round"/>`;
   }
-  const DRAW = { monster, pea, gpig, lab, fly, snap, cattle: cow, mouse };
+  /** Cryptid Quest's lab critter: a small, furry, mint-green creature of the abandoned lab. */
+  function critter(L) {
+    const glow = L.glow === 'r', long = L.neck !== 'r', bigEars = L.ears === 'r', claws = L.claws !== 'r', webbed = L.feet === 'r';
+    const fur = '#8fd6c4', edge = glow ? '#e4ffb0' : '#2c7f6c', belly = '#e3f7f1', pink = '#ff9fbf', dark = '#1a2b2e';
+    const hy = long ? 30 : 50;                               // where the head is
+    let s = '';
+    if (glow) s += '<circle cx="60" cy="70" r="57" fill="#c6ff7a" opacity="0.13"/><circle cx="60" cy="70" r="47" fill="#c6ff7a" opacity="0.2"/>';
+    if (bigEars) {
+      [[37, -28], [83, 28]].forEach(([x, a]) => {
+        s += `<ellipse cx="${x}" cy="${hy - 15}" rx="13" ry="22" transform="rotate(${a} ${x} ${hy - 15})" fill="${fur}" stroke="${edge}" stroke-width="3"/>`;
+        s += `<ellipse cx="${x}" cy="${hy - 14}" rx="6.5" ry="14" transform="rotate(${a} ${x} ${hy - 14})" fill="${pink}"/>`;
+      });
+    } else {
+      [44, 76].forEach(x => { s += `<circle cx="${x}" cy="${hy - 15}" r="6.5" fill="${fur}" stroke="${edge}" stroke-width="2.6"/><circle cx="${x}" cy="${hy - 15}" r="3" fill="${pink}"/>`; });
+    }
+    if (webbed) {
+      [44, 76].forEach(x => {
+        s += `<path d="M${x - 14} 113L${x} 99L${x + 14} 113Q${x} 118 ${x - 14} 113Z" fill="#ff9f43" stroke="#b85f10" stroke-width="2.2" stroke-linejoin="round"/>`;
+        s += `<path d="M${x} 101L${x - 6} 113M${x} 101L${x + 6} 113" stroke="#b85f10" stroke-width="1.6"/>`;
+      });
+    } else s += `<ellipse cx="44" cy="108" rx="9.5" ry="5.5" fill="${edge}"/><ellipse cx="76" cy="108" rx="9.5" ry="5.5" fill="${edge}"/>`;
+    if (long) s += `<rect x="51" y="${hy}" width="18" height="${68 - hy}" rx="9" fill="${fur}" stroke="${edge}" stroke-width="3"/>`;
+    s += `<ellipse cx="60" cy="86" rx="28" ry="22" fill="${fur}" stroke="${edge}" stroke-width="3"/>`;
+    if (long) s += `<rect x="53.5" y="60" width="13" height="10" fill="${fur}"/>`;      // where the neck meets the body
+    s += `<ellipse cx="60" cy="90" rx="16" ry="12.5" fill="${belly}" opacity="0.85"/>`;
+    [[34, 26], [86, 94]].forEach(([x, hx]) => {                // arms, and what is at the end of them
+      s += `<path d="M${x} 82Q${(x + hx) / 2} 88 ${hx} 96" fill="none" stroke="${edge}" stroke-width="8.5" stroke-linecap="round"/>`;
+      s += `<path d="M${x} 82Q${(x + hx) / 2} 88 ${hx} 96" fill="none" stroke="${fur}" stroke-width="5" stroke-linecap="round"/>`;
+      if (claws) s += [-4, 0, 4].map(d => `<path d="M${hx + d} 98q${d < 0 ? -2 : (d > 0 ? 2 : 0)} 4 ${d < 0 ? 1 : (d > 0 ? -1 : 0)} 8" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>`).join('');
+      else s += `<circle cx="${hx}" cy="98" r="6" fill="${pink}" stroke="${edge}" stroke-width="2"/>`;
+    });
+    s += `<circle cx="60" cy="${hy}" r="20" fill="${fur}" stroke="${edge}" stroke-width="3"/>`;
+    s += `<circle cx="52" cy="${hy - 3}" r="6.2" fill="#fff"/><circle cx="68" cy="${hy - 3}" r="6.2" fill="#fff"/>`;
+    s += `<circle cx="53" cy="${hy - 2}" r="3.4" fill="${dark}"/><circle cx="69" cy="${hy - 2}" r="3.4" fill="${dark}"/><circle cx="54.2" cy="${hy - 3.4}" r="1.2" fill="#fff"/><circle cx="70.2" cy="${hy - 3.4}" r="1.2" fill="#fff"/>`;
+    s += `<path d="M57.5 ${hy + 5}L62.5 ${hy + 5}L60 ${hy + 8}Z" fill="${dark}"/><path d="M55 ${hy + 10}Q60 ${hy + 14} 65 ${hy + 10}" fill="none" stroke="${dark}" stroke-width="2" stroke-linecap="round"/>`;
+    s += `<circle cx="47" cy="${hy + 6}" r="3" fill="${pink}" opacity="0.6"/><circle cx="73" cy="${hy + 6}" r="3" fill="${pink}" opacity="0.6"/>`;
+    if (glow) s += sparkle(14, 24, 6, '#e9ffb8') + sparkle(106, 34, 5, '#e9ffb8') + sparkle(12, 96, 4.5, '#e9ffb8');
+    return s;
+  }
+  const DRAW = { monster, pea, gpig, lab, fly, snap, cattle: cow, mouse, critter };
   /** A creature, drawn from its genes. */
   function draw(c, cls) { return svg(DRAW[c.kind](G.looks(c), c), cls); }
 
@@ -204,6 +243,7 @@ const Mutants = (function () {
   function cover(kind) {
     if (kind === 'monster') return svg('<path d="M60 14C84 14 98 52 98 76C98 100 82 112 60 112C38 112 22 100 22 76C22 52 36 14 60 14Z" fill="#fff4dc" stroke="#c9b48a" stroke-width="3"/><circle cx="46" cy="52" r="6" fill="#9fd3ff"/><circle cx="72" cy="70" r="8" fill="#ffc2e0"/><circle cx="52" cy="92" r="5" fill="#c6ff7a"/><circle cx="78" cy="40" r="4" fill="#ffd166"/>');
     if (kind === 'fly') return svg('<ellipse cx="60" cy="66" rx="17" ry="34" fill="#fbfbf6" stroke="#c9c1b0" stroke-width="2.5"/><path d="M56 32q-6 -14 -2 -22M64 32q6 -14 2 -22" fill="none" stroke="#c9c1b0" stroke-width="2.5" stroke-linecap="round"/>');
+    if (kind === 'critter') return svg('<rect x="34" y="16" width="52" height="92" rx="26" fill="#bff3e6" fill-opacity="0.35" stroke="#7fd1b9" stroke-width="3"/><rect x="38" y="52" width="44" height="52" rx="20" fill="#7fd1b9" opacity="0.55"/><circle cx="52" cy="70" r="4" fill="#e3f7f1"/><circle cx="66" cy="84" r="3" fill="#e3f7f1"/><circle cx="58" cy="94" r="2.4" fill="#e3f7f1"/><rect x="42" y="8" width="36" height="12" rx="4" fill="#5a6b72" stroke="#2b3a40" stroke-width="2"/>');
     if (kind === 'pea' || kind === 'snap') return svg('<path d="M10 108C24 84 96 84 110 108Z" fill="#7a5032" stroke="#4e321e" stroke-width="2.5"/><circle cx="60" cy="88" r="9" fill="#a8d672" stroke="#5f8a2e" stroke-width="2"/><path d="M60 80q2 -14 12 -18" fill="none" stroke="#5fbf5a" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="74" cy="60" rx="7" ry="4" transform="rotate(-28 74 60)" fill="#5fbf5a"/>');
     return svg('<path d="M14 94C14 66 30 44 60 44C90 44 106 66 106 94Z" fill="#7aa6d9" stroke="#4a6f9a" stroke-width="3"/><path d="M24 76H96M20 86H100" stroke="#e9f2fb" stroke-width="4" stroke-linecap="round" opacity="0.7"/><rect x="10" y="92" width="100" height="14" rx="6" fill="#4a6f9a"/>');
   }
@@ -238,6 +278,11 @@ const Mutants = (function () {
     if (id === 'hair' && !dom) return `<path d="M${x - 5 * k} ${y}q2.5 -4 5 0q2.5 4 5 0" fill="none" stroke="#5e3a1f" stroke-width="${1.6 * k}"/>`;
     if (id === 'height') return `<path d="M${x} ${y + (dom ? 6 : 3) * k}L${x} ${y - (dom ? 6 : 2) * k}M${x - 3 * k} ${y - (dom ? 3 : 0) * k}L${x} ${y - (dom ? 6 : 3) * k}L${x + 3 * k} ${y - (dom ? 3 : 0) * k}" fill="none" stroke="#1d4d1a" stroke-width="${1.6 * k}" stroke-linecap="round"/>`;
     if (id === 'albino' && !dom) return `<circle cx="${x}" cy="${y}" r="${2.4 * k}" fill="#e0406a"/>`;
+    // the lab critter's genes
+    if (id === 'ears') return dom ? `<circle cx="${x}" cy="${y}" r="${2.6 * k}" fill="none" stroke="${ink}" stroke-width="${1.6 * k}"/>` : `<ellipse cx="${x}" cy="${y}" rx="${3.4 * k}" ry="${5.6 * k}" fill="none" stroke="${ink}" stroke-width="${1.6 * k}"/>`;
+    if (id === 'claws' && dom) return `<path d="M${x - 4 * k} ${y - 4 * k}q-1 4 1 8M${x} ${y - 4 * k}v8M${x + 4 * k} ${y - 4 * k}q1 4 -1 8" fill="none" stroke="${ink}" stroke-width="${1.6 * k}" stroke-linecap="round"/>`;
+    if (id === 'feet' && !dom) return `<path d="M${x - 5 * k} ${y + 3 * k}L${x} ${y - 4 * k}L${x + 5 * k} ${y + 3 * k}Z" fill="none" stroke="${ink}" stroke-width="${1.5 * k}" stroke-linejoin="round"/>`;
+    if (id === 'neck') return `<path d="M${x} ${y + (dom ? 6 : 2) * k}V${y - (dom ? 6 : 2) * k}" stroke="${ink}" stroke-width="${2.4 * k}" stroke-linecap="round"/>`;
     return '';
   }
   /** One gene's two copies as beads (the dominant one first; a recessive copy that is hidden tucked behind it). */
@@ -865,7 +910,491 @@ const Mutants = (function () {
     menu();
   }
 
+  // =========================================================================================
+  // Cryptid Quest: QuestMinis.genes, breeding a lab critter with the trait that solves a problem
+  // =========================================================================================
+  // Lines are written the Quest's way, so that nobody hears quite the same thing twice: {a|b|c} picks one way of
+  // saying it, {|x} says x or nothing, and {word}-style blanks are filled in first. The Quest hands o.vary(text) for
+  // its own picking (it remembers what a player has heard); without it, the small picker here is used.
+  const BLANKS = /\{(word|why|why2|name|other|rec|dom|n|who|letter|gword|grec)\}/g;
+  // how a look is said after "a gene for": "a gene for glowing", "a gene for big ears"
+  const GENE_WORD = { 'a glow': 'glowing', 'no glow': 'not glowing' };
+  const geneWord = w => GENE_WORD[w] || w;
+  const fillIn = (text, values) => String(text).replace(BLANKS, (m, k) => (values && values[k] != null ? String(values[k]) : m));
+  function pickWay(text, rng) {
+    let s = String(text);
+    const inner = /\{([^{}]*)\}/;
+    for (let guard = 0; inner.test(s) && guard < 400; guard++) {
+      s = s.replace(inner, (m, body) => { const parts = body.split('|'); return parts[Math.min(parts.length - 1, Math.floor(rng() * parts.length))]; });
+    }
+    return s.replace(/\s+([,.!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+  }
+  /** How many ways a line can be said, and how long the longest is (for the tests). */
+  function waysOf(text) {
+    let i = 0;
+    const t = String(text);
+    function seq() {
+      let n = 1, len = 0;
+      while (i < t.length && t[i] !== '|' && t[i] !== '}') {
+        if (t[i] === '{') { i += 1; const g = alt(); n *= g.n; len += g.len; if (t[i] === '}') i += 1; } else { len += 1; i += 1; }
+      }
+      return { n, len };
+    }
+    function alt() {
+      let n = 0, len = 0;
+      for (;;) { const s2 = seq(); n += s2.n; len = Math.max(len, s2.len); if (t[i] === '|') { i += 1; continue; } break; }
+      return { n, len };
+    }
+    return seq();
+  }
+
+  // Every line of the breeding room. {word}: what is wanted ("big ears"); {why}: what for; {rec}: the hidden look.
+  const QL = {
+    title: { breed: '🧬 Breed a lab critter', carrier: '🧬 Who carries the gene?', chance: '🧬 What are the chances?', auto: '🧬 The breeding room' },
+    intro: {
+      lab: '{In the old breeding room|Behind a dusty glass door|In a cobwebby corner of the lab}, {a few|some} lab critters {blink at us|peek out of their cages|wiggle their noses}{| in the half dark}.',
+      hike: '{Under the tall trees|Beside the trail|In a mossy hollow}, {a few|some} little critters {peek out at us|blink at us|sniff the air}.',
+      dream: '{On a soft dream meadow|Among the dream clouds|Somewhere in the Dream World}, {a few|some} {little|curious} critters {float by|blink sleepily|wave at us}.',
+      sign: '{By the old signpost|Under a faded sign|At the edge of the woods}, {a few|some} little critters {peek out at us|blink at us|sniff the air}.',
+    },
+    need: '{We need|What we need is|Our job: breed} a critter with {word}{why}.',
+    pick: {
+      could: '{Pick|Choose|Find} two critters that {could|can} have a baby with {word}.',
+      hidden: '{Not one of them shows it.|They all look the same.|None of them has it.} Which two {could|can} have a baby with {word}? {Try the gene goggles!|The gene goggles will help.|Look with the gene goggles.}',
+      best: '{Pick|Choose|Find} the two with the {best|biggest} chance of a baby with {word}.',
+      all: '{Pick|Choose|Find} two critters {whose babies will all have {word}|that can only have babies with {word}}.',
+    },
+    goggles: '{Gene goggles on!|Goggles on!|Now we can see the genes!} {A small bead can hide behind a big one.|Look for the small beads hiding behind the big ones.|Hidden genes show now.}',
+    gogglesLetters: '{Gene goggles on!|Goggles on!|Now every letter shows!} {The question marks were hidden letters.|Now the hidden letters show.|Every hidden letter is showing.}',
+    breed: '{Now tap|Tap|Press} Breed{|, agent}!',
+    none: '{No|Not one} {baby|critter} with {word} {this time|in this litter}. {It is all up to chance.|Chance decides.|Chance is like that.} {Breed again!|Try another litter!|Once more!}',
+    found: '{There!|Look!|Hooray!} {A baby with {word}!|One has {word}!} {Tap it|Tap that one} {to take it along|to bring it with us|to choose it}.',
+    tapWrong: '{That one has|This one has} {other}. {Find|Tap} the {baby|one} with {word}.',
+    wrong: {
+      noneHas: '{Not those two.|Hmm, not that pair.|Those two cannot do it.} {Neither of them has a gene for {gword}.|Neither one carries a gene for {gword}.} {Try again!|Pick two others!|Have another go!}',
+      oneHas: '{Not those two.|Hmm, not that pair.|Nearly!} {A baby needs a gene for {gword} from each parent, and only one of them has one.|Only one of them has a gene for {gword}, and a baby needs two.} {Try again!|Pick two others!}',
+      notBest: '{Those two could,|That pair might,|They could do it,} {but another pair has a better chance.|but there is a better pair.} {Look again!|Try again!}',
+      notAll: '{Those two could,|That pair might,} {but not every baby would have {word}.|but some babies would not have {word}.} {Look for a critter with two genes for {gword}.|Find one with two {letter} genes.}',
+    },
+    help: '{Here is a pair that works.|Try these two.|This pair will do it.} {Tap them both.|Tap the two that glow.}',
+    helpOne: '{The right one is glowing.|Look: the right one glows.|Tap the one that glows.}',
+    praise: '{Splendid|Marvellous|Brilliant|Capital|Well done}{, agent|}!',
+    carrierAsk: '{This baby has {rec}.|Look: this baby has {rec}.|See? This baby has {rec}.} Which parent must {carry|have} a hidden gene for {grec}?',
+    carrierBoth: '{Right|Yes|Exactly}: the baby needs a gene for {grec} from each parent, and neither parent shows it, so {both hide one|each one hides one}.',
+    carrierOne: '{Right|Yes|Exactly}: the baby needs a gene for {grec} from each parent. The parent with {rec} gave one, so {name} {must hide|hides} the other.',
+    carrierWrong: '{Not quite.|Hmm, look again.|Try again.} {The baby got one gene for {grec} from each parent.|A baby gets one gene from each parent.} {Who could have given it?|Which ones could have given it?}',
+    chanceAsk: {
+      can: '{Can|Could} these two have a baby with {word}{|, do you think}?',
+      will: '{Will|Would} their babies have {word}{|, do you think}?',
+      fourths: '{What are the chances of|How likely is} a baby with {word}{|, out of 4}?',
+      percent: '{What are the chances of|How likely is} a baby with {word}, as a percent{| this time}?',
+    },
+    chanceWrong: '{Not quite.|Hmm, look again.|Try again.} {Look at the genes each parent can give.|Count the genes each one can pass on.|Each parent gives one gene.}',
+    chanceWhy: {
+      recYes: '{a baby needs|it takes} a gene for {gword} from each parent, and both have one to give',
+      recNo: '{a baby needs|it takes} a gene for {gword} from each parent, and {who} has none',
+      domYes: 'one gene for {gword} is {enough|all it takes}, and {who} has one',
+      domNo: 'neither of them has a gene for {gword}{|, so no baby can get one}',
+      count: '{n} of the 4 {squares|ways their genes can meet} {make|give} a baby with {word}',
+      count1: '1 of the 4 {squares|ways their genes can meet} {makes|gives} a baby with {word}',
+    },
+    chanceRight: '{Right|Yes|Exactly}: {why2}.',
+    swap: '{Let us bring in|In comes|Here comes} {name}, who has a gene for {gword}. {Let us breed!|Now we breed!|Time to breed!}',
+    madeEnd: '{name} has {word}{why}. {Off we go!|Just what we needed!|Now to put it to work!}',
+  };
+  const ANSWERS = {
+    can: [['yes', 'Yes'], ['no', 'No']],
+    will: [['all', 'All of them'], ['some', 'Some might'], ['none', 'None of them']],
+    fourths: [0, 1, 2, 3, 4].map(n => [String(n), n + ' in 4']),
+    percent: [0, 25, 50, 75, 100].map(n => [String(n), n + '%']),
+  };
+
+  /** Cryptid Quest's breeding room, without a page: its rounds, what each tap does, what is said, and its end.
+   *  QuestMinis.genes shows it; a test plays it the same way. start() and act(tap) return what happens, in order:
+   *  { say, who } ('story' for the storyteller, else the professor), { round }, { hatch: babies }, { wrong: ids },
+   *  { glow: ids }, { reveal }, { swap: critter }, { end: result }. A tap is { pick: id }, { goggles: true },
+   *  { breed: true }, { baby: id } or { answer: id }. */
+  function questGame(o) {
+    o = o || {};
+    const rng = typeof o.rng === 'function' ? o.rng : Math.random;
+    const data = o.data && typeof o.data === 'object' ? o.data : {};
+    const L = Math.max(3, Math.min(14, Math.round(Number(o.level) || 8)));
+    const plan = G.critterRounds(L, data, rng);
+    const want = plan.want, gene = want.gene, gn = G.geneOf('critter', gene);
+    const theme = ['lab', 'hike', 'dream', 'sign'].indexOf(data.theme) >= 0 ? data.theme : 'lab';
+    const why = typeof data.why === 'string' && data.why.trim() ? data.why.trim().replace(/[.!]+$/, '') : want.why;
+    const values = { word: want.word, why: why ? ', ' + why : '', rec: gn.r.w, dom: gn.D.w, letter: want.look === 'D' ? gn.D.l : gn.r.l, gword: geneWord(want.word), grec: geneWord(gn.r.w) };
+    const way = (text, extra) => {
+      const t = fillIn(text, Object.assign({}, values, extra || {}));
+      try { if (typeof o.vary === 'function') return String(o.vary(t)); } catch (e) { /* the picker here, then */ }
+      return pickWay(t, rng);
+    };
+    const looks = c => G.lookOf(gn, c.genes[gene]);
+    const has = c => looks(c) === want.look;
+    const st = {
+      level: L, want, theme, task: plan.task, rounds: plan.rounds, at: -1, phase: 'intro', picked: [], goggles: L <= 5, toldGoggles: false,
+      litter: [], litters: 0, glow: [], revealed: false, misses: 0, helped: false, scores: [], firsts: [], tries: 0, made: null, ask: '', lines: {}, over: false,
+      title: QL.title[plan.task] || QL.title.auto,
+    };
+    let finish = null;
+    const done = new Promise(resolve => { finish = resolve; });
+    const ahead = lines => { try { if (typeof o.ahead === 'function') o.ahead(lines.filter(x => typeof x === 'string' && x)); } catch (e) { /* said when needed */ } };
+    const cur = () => st.rounds[st.at];
+    const roundScore = () => (st.helped ? 0.3 : [1, 0.6, 0.4][Math.min(2, st.misses)]);
+
+    /** A round's lines, settled when it starts, so that what is made ready is what is said. */
+    function settle(r) {
+      const lines = {};
+      if (r.type === 'breed') {
+        const hidden = r.level >= 6 && want.look === 'r' && r.candidates.every(c => !has(c));
+        lines.ask = way(r.rule === 'best' ? QL.pick.best : (r.rule === 'all' ? QL.pick.all : (hidden ? QL.pick.hidden : QL.pick.could)));
+        lines.goggles = way(r.letters ? QL.gogglesLetters : QL.goggles);
+        lines.breed = way(QL.breed);
+        lines.none = way(QL.none);
+        lines.found = way(QL.found);
+        lines.tapWrong = way(QL.tapWrong, { other: want.look === 'D' ? gn.r.w : gn.D.w });
+        Object.keys(QL.wrong).forEach(k => { lines[k] = way(QL.wrong[k]); });
+        lines.help = way(QL.help);
+      } else if (r.type === 'carrier') {
+        const [a, b] = r.parents;
+        lines.ask = way(QL.carrierAsk);
+        lines.right = way(QL.praise) + ' ' + (r.right === 'both' ? way(QL.carrierBoth) : way(QL.carrierOne, { name: (r.right === 'pa' ? a : b).name }));
+        lines.wrong = way(QL.carrierWrong);
+        lines.help = way(QL.helpOne);
+      } else {
+        const [a, b] = r.parents;
+        const rec = want.look === 'r', n = r.ways, allele = rec ? gn.r.l : gn.D.l;
+        const holder = [a, b].find(c => c.genes[gene].indexOf(allele) >= 0) || a;      // one with a copy of what is wanted
+        const lacker = [a, b].find(c => c.genes[gene].indexOf(allele) < 0) || b;       // one with none
+        const why2 = r.ask === 'can' || r.ask === 'will'
+          ? way(n > 0 ? (rec ? QL.chanceWhy.recYes : QL.chanceWhy.domYes) : (rec ? QL.chanceWhy.recNo : QL.chanceWhy.domNo), { who: (n > 0 ? holder : lacker).name })
+          : way(n === 1 ? QL.chanceWhy.count1 : QL.chanceWhy.count, { n }) + (r.ask === 'percent' ? `, and ${n} in 4 is ${n * 25}%` : '');
+        lines.ask = way(QL.chanceAsk[r.ask]);
+        lines.right = way(QL.praise) + ' ' + way(QL.chanceRight, { why2 });
+        lines.wrong = way(QL.chanceWrong);
+        lines.help = way(QL.helpOne);
+        lines.none = way(QL.none);
+      }
+      st.lines = lines;
+      ahead(Object.values(lines));
+      return lines;
+    }
+    function begin(i) {
+      st.at = i; st.misses = 0; st.helped = false; st.picked = []; st.glow = []; st.litter = []; st.revealed = false;
+      const r = cur();
+      st.phase = r.type === 'breed' ? 'pick' : 'answer';
+      st.goggles = L <= 5 || r.type === 'chance';
+      settle(r);
+      st.ask = st.lines.ask;
+      return [{ round: i }, { say: st.lines.ask }];
+    }
+    function made(c) {
+      st.made = c;
+      return { genes: JSON.parse(JSON.stringify(c.genes)), svg: draw(c), name: c.name || '', looks: G.describe(c) };
+    }
+    function next() {
+      const r = cur();
+      st.scores.push(roundScore());
+      st.firsts.push(st.misses === 0 && !st.helped);
+      if (st.at + 1 < st.rounds.length) return begin(st.at + 1);
+      st.phase = 'done'; st.over = true;
+      const score = Math.max(10, Math.min(100, Math.round(100 * st.scores.reduce((x, y) => x + y, 0) / st.scores.length)));
+      const c = st.made || (r.candidates && r.candidates.find(has)) || null;
+      const result = { done: true, first: st.firsts.every(Boolean), tries: Math.max(st.tries, st.rounds.length), score, made: c ? made(c) : null };
+      const out = [];
+      if (c) out.push({ say: way(QL.madeEnd, { name: c.name || 'This critter' }) });
+      out.push({ end: result });
+      finish(result);
+      return out;
+    }
+    /** A litter of four from the two picked (a real cross, at random). */
+    function litter(a, b) {
+      const kids = [0, 1, 2, 3].map(i => G.baby(a, b, rng, { id: `b${st.litters}${i}` }));
+      const taken = new Set([a.name, b.name]);
+      kids.forEach((k, i) => { k.name = G.nameFor('monster', taken, i + 1, rng); taken.add(k.name); });
+      st.litters += 1;
+      st.litter = kids;
+      return kids;
+    }
+    function wrongKind(r, a, b) {
+      const rec = want.look === 'r', give = c => c.genes[gene].some(x => x === (rec ? gn.r.l : gn.D.l));
+      if (r.rule === 'best') return [a, b].every(give) ? 'notBest' : ([a, b].some(give) ? 'oneHas' : 'noneHas');
+      if (r.rule === 'all') return [a, b].some(give) ? 'notAll' : 'noneHas';
+      if (rec) return [a, b].some(give) ? 'oneHas' : 'noneHas';
+      return 'noneHas';
+    }
+
+    const game = {
+      state: st, done,
+      start() {
+        st.phase = 'intro';
+        const intro = way(QL.intro[theme]), need = way(QL.need);
+        ahead([intro, need]);
+        return [{ say: intro, who: 'story' }, { say: need }].concat(begin(0));
+      },
+      /** Leaving in the middle: the end, with nothing done. */
+      leave() { if (!st.over) { st.over = true; st.phase = 'done'; finish({ done: false }); } return [{ end: { done: false } }]; },
+      act(tap) {
+        if (st.over || !tap) return [];
+        const r = cur();
+        if (tap.goggles && r.type === 'breed' && L >= 6) {
+          st.goggles = !st.goggles;
+          if (st.goggles && !st.toldGoggles) { st.toldGoggles = true; return [{ say: st.lines.goggles }]; }
+          return [];
+        }
+        if (r.type === 'breed') {
+          if (tap.pick && (st.phase === 'pick')) {
+            const i = st.picked.indexOf(tap.pick);
+            if (i >= 0) st.picked.splice(i, 1);
+            else if (r.candidates.some(c => c.id === tap.pick)) { st.picked.push(tap.pick); if (st.picked.length > 2) st.picked.shift(); }
+            return st.picked.length === 2 ? [{ say: st.lines.breed }] : [];
+          }
+          if (tap.breed && (st.phase === 'pick' || st.phase === 'again') && st.picked.length === 2) {
+            const [a, b] = st.picked.map(id => r.candidates.find(c => c.id === id));
+            if (st.phase === 'pick') {
+              st.tries += 1;
+              const ok = r.right.some(([x, y]) => (x === a.id && y === b.id) || (x === b.id && y === a.id));
+              if (!ok) {
+                st.misses += 1;
+                const out = [{ wrong: [a.id, b.id] }, { say: st.lines[wrongKind(r, a, b)] }];
+                st.picked = [];
+                if (st.misses >= 2 && !st.helped) { st.helped = true; st.glow = r.right[0].slice(); out.push({ glow: st.glow }, { say: st.lines.help }); }
+                return out;
+              }
+              st.glow = [];
+            }
+            const kids = litter(a, b);
+            const hit = kids.some(has);
+            st.phase = hit ? 'tap' : 'again';
+            return [{ hatch: kids }, { say: hit ? st.lines.found : st.lines.none }];
+          }
+          if (tap.baby && st.phase === 'tap') {
+            const k = st.litter.find(c => c.id === tap.baby);
+            if (!k) return [];
+            if (!has(k)) return [{ wrong: [k.id] }, { say: st.lines.tapWrong }];
+            st.made = k;
+            return [{ say: way(QL.praise) }].concat(next());
+          }
+          return [];
+        }
+        if (tap.answer && st.phase === 'answer') {
+          st.tries += 1;
+          if (tap.answer !== r.right) {
+            st.misses += 1;
+            const out = [{ wrong: [tap.answer] }, { say: st.lines.wrong }];
+            if (st.misses >= 2 && !st.helped) { st.helped = true; st.glow = [r.right]; out.push({ glow: st.glow }, { say: st.lines.help }); }
+            return out;
+          }
+          st.revealed = true; st.glow = [];
+          const out = [{ reveal: true }, { say: st.lines.right }];
+          if (r.type === 'carrier') {
+            st.made = [r.parents[0], r.parents[1], r.baby].find(c => c.id === r.made) || r.baby;
+          } else if (r.last) {
+            // a chance round on its own ends with a critter that has it: babies until one comes
+            let [a, b] = r.parents;
+            if (r.ways === 0) {                     // these two cannot: keep the one that has a copy, and bring in a partner who has one too
+              const keep = want.look === 'r' ? ([a, b].find(c => c.genes[gene].indexOf(gn.r.l) >= 0) || a) : a;
+              a = keep; b = G.critterPartner(keep, want, rng);
+              out.push({ say: way(QL.swap, { name: b.name }) }, { swap: [a, b] });
+            }
+            let kids = litter(a, b), n = 0;
+            out.push({ hatch: kids });
+            while (!kids.some(has) && n < 30) { out.push({ say: st.lines.none }); kids = litter(a, b); out.push({ hatch: kids }); n += 1; }
+            st.made = kids.find(has) || a;
+          }
+          return out.concat(next());
+        }
+        return [];
+      },
+    };
+    return game;
+  }
+
+  /** The look of the place the breeding room is in: the abandoned lab, the deep woods, the Dream World, the signpost. */
+  function backdrop(theme) {
+    if (theme === 'hike' || theme === 'sign') {
+      const trees = [[30, 70], [95, 52], [170, 78], [250, 58], [330, 72], [390, 50]].map(([x, h]) => `<path d="M${x} ${400 - h * 3.4}L${x - 34} ${400 - h * 1.4}H${x + 34}Z" fill="#1d3b2a"/><path d="M${x} ${400 - h * 2.8}L${x - 42} ${400 - h * 0.6}H${x + 42}Z" fill="#183324"/>`).join('');
+      return `<svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="400" fill="#13261d"/><rect y="250" width="400" height="150" fill="#1b2f22"/>${trees}${theme === 'sign' ? '<rect x="300" y="250" width="8" height="70" fill="#6b4a2a"/><rect x="270" y="245" width="70" height="22" rx="4" fill="#8a6a3a"/>' : ''}</svg>`;
+    }
+    if (theme === 'dream') {
+      const stars = [[40, 50], [120, 30], [210, 70], [300, 40], [360, 90], [80, 120], [250, 130]].map(([x, y]) => sparkle(x, y, 4, '#fff6c9')).join('');
+      return `<svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="400" fill="#2a2350"/><rect y="220" width="400" height="180" fill="#3b2f6a"/>${stars}<ellipse cx="90" cy="300" rx="90" ry="26" fill="#4b3d82"/><ellipse cx="310" cy="320" rx="100" ry="30" fill="#4b3d82"/></svg>`;
+    }
+    const jars = [[40, '#7fd1b9'], [78, '#b49cff'], [300, '#c6ff7a'], [340, '#ff9fbf']].map(([x, ink]) => `<rect x="${x}" y="300" width="26" height="36" rx="6" fill="#ffffff" fill-opacity="0.08" stroke="#8fb3c0" stroke-opacity="0.35" stroke-width="2"/><rect x="${x + 3}" y="316" width="20" height="17" rx="4" fill="${ink}" opacity="0.45"/>`).join('');
+    let tiles = '';
+    for (let y = 20; y < 330; y += 36) tiles += `<path d="M0 ${y}H400" stroke="#ffffff" stroke-opacity="0.04"/>`;
+    for (let x = 0; x < 400; x += 44) tiles += `<path d="M${x} 0V330" stroke="#ffffff" stroke-opacity="0.03"/>`;
+    return `<svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="400" fill="#13232a"/>${tiles}
+      <path d="M200 0V24" stroke="#5a6b72" stroke-width="3"/><path d="M178 40L222 40L212 24L188 24Z" fill="#5a6b72"/><path d="M180 40L120 330H280L220 40Z" fill="#fff4c2" opacity="0.05"/>
+      <path d="M0 0L60 0M0 0L0 60M0 0L50 44M12 0Q16 22 0 30M34 0Q38 30 0 50" stroke="#c9d6dc" stroke-opacity="0.18" fill="none"/>
+      <rect y="336" width="400" height="64" fill="#1e3138"/><rect y="330" width="400" height="8" fill="#2c444d"/>${jars}</svg>`;
+  }
+
+  /** The box the Quest gives a challenge, filled with the breeding room. Resolves { done, first, tries, score, made }. */
+  let lastQuest = null;                    // the breeding room on the screen (for the browser check)
+  function questGenes(host, o) {
+    o = o || {};
+    const game = questGame(o), st = game.state, want = st.want, gn = G.geneOf('critter', want.gene);
+    lastQuest = game;
+    let busy = false, over = false, timers = [];
+    const alive = () => !over && host.isConnected !== false && (typeof o.alive !== 'function' || !!o.alive());
+    const wait = ms => new Promise(resolve => { timers.push(setTimeout(resolve, ms)); });
+    const pic = c => { const k = {}; G.KINDS.critter.genes.forEach(g => { k[g.id] = g.id === want.gene ? (want.look === 'D' ? 'DD' : 'rr') : ({ ears: 'DD', claws: 'rr', feet: 'DD', glow: 'DD', neck: 'rr' })[g.id]; }); return G.make('critter', k); };
+    host.innerHTML = `
+      <div class="qm-genes theme-${st.theme}">
+        <div class="qm-genes-back" aria-hidden="true">${backdrop(st.theme)}</div>
+        <div class="qm-genes-top">
+          <canvas class="qm-genes-friend" width="96" height="96" aria-hidden="true"></canvas>
+          <b class="qm-genes-title">${esc(st.title)}</b>
+          <span class="qm-genes-dots" aria-hidden="true">${st.rounds.map(() => '<i></i>').join('')}</span>
+          <button type="button" class="qm-genes-again" aria-label="Say it again">🔊</button>
+        </div>
+        <div class="qm-genes-want">${draw(pic(), 'want')}<div><b>Wanted: ${esc(want.word)}</b>${st.want.why || (o.data && o.data.why) ? `<small>${esc((o.data && typeof o.data.why === 'string' && o.data.why) || want.why)}</small>` : ''}</div></div>
+        <div class="qm-genes-ask"></div>
+        <div class="qm-genes-play"></div>
+        <div class="qm-genes-say" aria-live="polite"></div>
+      </div>`;
+    const root = host.querySelector('.qm-genes'), play = root.querySelector('.qm-genes-play');
+    const sayBox = root.querySelector('.qm-genes-say');
+    let lastSaid = '';
+    // the friend of this stop, where there is one to draw
+    try {
+      const cv = root.querySelector('.qm-genes-friend');
+      if (o.friend && window.CryptidFriends && window.CryptidFriends.byId(o.friend)) window.CryptidFriends.portrait(cv, o.friend, 0); else cv.hidden = true;
+    } catch (e) { root.querySelector('.qm-genes-friend').hidden = true; }
+
+    let settleView = null;
+    const result = new Promise(resolve => { settleView = resolve; });
+    function end(res) {
+      if (over) return;
+      over = true;
+      clearInterval(guard);
+      timers.forEach(clearTimeout); timers = [];
+      if (!res.done) game.leave();
+      settleView(res);
+    }
+    const guard = setInterval(() => { if (!over && !alive()) end({ done: false }); }, 300);
+
+    /** Shown, and said: the storyteller for a story line, else the professor. Resolves once said (or at the latest after a while). */
+    function tell(text, who) {
+      lastSaid = text || '';
+      sayBox.textContent = lastSaid;
+      const fn = who === 'story' && typeof o.narrate === 'function' ? o.narrate : o.say;
+      if (!text || typeof fn !== 'function') return wait(Math.min(2600, 500 + String(text || '').length * 28));
+      let saying;
+      try { saying = Promise.resolve(fn(text)); } catch (e) { saying = Promise.resolve(false); }
+      return Promise.race([saying.catch(() => false), wait(9000)]);
+    }
+    const sound = right => { try { if (typeof o.sound === 'function') o.sound(right); } catch (e) { /* quiet */ } };
+    const pop = () => { try { if (typeof o.pop === 'function') o.pop(); } catch (e) { /* quiet */ } };
+    root.querySelector('.qm-genes-again').addEventListener('click', () => { if (lastSaid && alive()) tell(lastSaid); });
+
+    // ---- what is on the glass ----
+    const letters = st.level >= 8;
+    /** One critter's copies of the wanted gene: beads (letters on them from level 8); a hidden copy is a "?" until the goggles are on. */
+    function genesView(c, hide) {
+      const key = G.keyOf(gn, c.genes[want.gene]);
+      if (hide && key !== 'rr') {
+        const r = 10.5, ink = gn.D.ink, dark = isLight(ink) ? '#1a1a2e' : '#ffffff';
+        const inner = letters ? `<text x="12" y="16.2" text-anchor="middle" font-size="13" font-weight="800" fill="${dark}">${gn.D.l}</text>` : glyph(gn, true, 12, 12);
+        return `<span class="qm-genes-g"><svg class="qg-mm-bead" viewBox="0 0 47 24" aria-hidden="true"><circle cx="12" cy="12" r="${r}" fill="${ink}" stroke="rgba(0,0,0,0.45)" stroke-width="1.4"/>${inner}<circle cx="35" cy="12" r="8.5" fill="#3a4350" stroke="#9aa3b0" stroke-width="1.6" stroke-dasharray="3 2"/><text x="35" y="16" text-anchor="middle" font-size="11" font-weight="800" fill="#e9f1fa">?</text></svg></span>`;
+      }
+      return `<span class="qm-genes-g">${beadPair(gn, c.genes[want.gene], letters)}</span>`;
+    }
+    const card = (c, o2) => `<button type="button" class="qm-genes-card${o2.cls ? ' ' + o2.cls : ''}" data-id="${esc(c.id)}" ${o2.off ? 'disabled' : ''}>${draw(c)}<b>${esc(c.name || '')}</b>${o2.genes === false ? '' : genesView(c, o2.hide)}</button>`;
+
+    function render() {
+      if (over) return;
+      root.querySelectorAll('.qm-genes-dots i').forEach((d, i) => { d.className = i < st.at ? 'done' : (i === st.at ? 'here' : ''); });
+      root.querySelector('.qm-genes-ask').textContent = st.ask || '';
+      const r = st.rounds[st.at];
+      if (!r) return;
+      if (r.type === 'breed') {
+        const hide = !st.goggles;
+        play.innerHTML = `
+          <div class="qm-genes-cands n${r.candidates.length}">${r.candidates.map(c => card(c, { cls: (st.picked.indexOf(c.id) >= 0 ? 'picked' : '') + (st.glow.indexOf(c.id) >= 0 ? ' glow' : ''), hide, off: st.phase !== 'pick' })).join('')}</div>
+          <div class="qm-genes-tools">${st.level >= 6 ? `<button type="button" class="qg-tool qm-genes-goggles${st.goggles ? ' on' : ''}" data-do="goggles">🥽 Gene goggles</button>` : ''}
+            <button type="button" class="quiz-big qm-genes-breed" data-do="breed" ${st.picked.length === 2 && (st.phase === 'pick' || st.phase === 'again') ? '' : 'disabled'}>🧪 ${st.phase === 'again' ? 'Breed again' : 'Breed!'}</button></div>
+          <div class="qm-genes-litter">${st.litter.map(k => `<button type="button" class="qm-genes-baby${st.phase === 'tap' && G.lookOf(gn, k.genes[want.gene]) === want.look ? ' has' : ''}" data-baby="${esc(k.id)}" ${st.phase === 'tap' ? '' : 'disabled'}>${draw(k)}${genesView(k, false)}</button>`).join('') || [0, 1, 2, 3].map(() => `<span class="qm-genes-pod">${cover('critter')}</span>`).join('')}</div>`;
+      } else {
+        const [a, b] = r.parents;
+        const hide = r.type === 'carrier' && !st.revealed;
+        const fam = r.type === 'carrier'
+          ? `<div class="qm-genes-family">${card(a, { genes: !hide, off: true, cls: 'parent' })}<span class="qm-genes-plus">${helix(40, 30, 1.5)}</span>${card(b, { genes: !hide, off: true, cls: 'parent' })}<span class="qm-genes-arrow" aria-hidden="true">➜</span>${card(r.baby, { genes: !hide, off: true, cls: 'kid' })}</div>`
+          : `<div class="qm-genes-family">${card(a, { off: true, cls: 'parent' })}<span class="qm-genes-plus">${helix(48, 34, 1.5)}</span>${card(b, { off: true, cls: 'parent' })}</div>`;
+        const choices = r.type === 'carrier'
+          ? [['pa', a.name, a], ['pb', b.name, b], ['both', 'Both of them', null]]
+          : ANSWERS[r.ask].map(([id, text]) => [id, text, null]);
+        play.innerHTML = `${fam}
+          <div class="qm-genes-choices n${choices.length}${r.type === 'chance' && (r.ask === 'fourths' || r.ask === 'percent') ? ' nums' : ''}">${choices.map(([id, text, c]) => `<button type="button" class="qm-genes-choice${st.glow.indexOf(id) >= 0 ? ' glow' : ''}${st.revealed && id === r.right ? ' right' : ''}" data-answer="${esc(id)}" ${st.phase === 'answer' ? '' : 'disabled'}>${c ? draw(c, 'small') : ''}<b>${esc(text)}</b></button>`).join('')}</div>
+          <div class="qm-genes-litter">${st.litter.map(k => `<span class="qm-genes-baby${G.lookOf(gn, k.genes[want.gene]) === want.look ? ' has' : ''}">${draw(k)}${genesView(k, false)}</span>`).join('')}</div>`;
+      }
+      wire();
+    }
+    function wire() {
+      play.querySelectorAll('.qm-genes-card:not([disabled])').forEach(b => b.addEventListener('click', () => tap({ pick: b.dataset.id })));
+      play.querySelectorAll('[data-do="goggles"]').forEach(b => b.addEventListener('click', () => tap({ goggles: true })));
+      play.querySelectorAll('[data-do="breed"]').forEach(b => b.addEventListener('click', () => tap({ breed: true })));
+      play.querySelectorAll('.qm-genes-baby[data-baby]').forEach(b => b.addEventListener('click', () => tap({ baby: b.dataset.baby })));
+      play.querySelectorAll('[data-answer]').forEach(b => b.addEventListener('click', () => tap({ answer: b.dataset.answer })));
+    }
+    async function run(effects) {
+      busy = true;
+      root.classList.add('busy');
+      for (const e of effects) {
+        if (!alive()) return;
+        if (e.round != null) { render(); continue; }
+        if (e.wrong) {
+          sound(false);
+          e.wrong.forEach(id => { const el = play.querySelector(`[data-id="${id}"], [data-baby="${id}"], [data-answer="${id}"]`); if (el) el.classList.add('wrong'); });
+          continue;
+        }
+        if (e.glow) { render(); continue; }
+        if (e.reveal) { sound(true); render(); continue; }
+        if (e.swap) { const r = st.rounds[st.at]; r.parents = e.swap.slice(); render(); continue; }
+        if (e.hatch) {
+          pop();
+          render();
+          play.querySelectorAll('.qm-genes-baby').forEach((b, i) => { b.style.setProperty('--d', (i * 0.22) + 's'); b.classList.add('born'); });
+          await wait(1300);
+          continue;
+        }
+        if (e.say) {
+          if (e.say === st.lines.found || e.say === st.lines.right) sound(true);
+          render();
+          await tell(e.say, e.who);
+          continue;
+        }
+        if (e.end) {
+          render();
+          await wait(400);
+          end(e.end);
+          return;
+        }
+      }
+      busy = false;
+      root.classList.remove('busy');
+      render();
+    }
+    function tap(t) {
+      if (over || !alive()) return;
+      if (busy) {                              // while something is said, a critter can still be picked (it shows at once)
+        if (t.pick || t.goggles) { game.act(t); render(); }
+        return;
+      }
+      pop();
+      run(game.act(t));
+    }
+    render();
+    run(game.start());
+    return result;
+  }
+  if (typeof window !== 'undefined') {
+    window.QuestMinis = window.QuestMinis || {};
+    window.QuestMinis.genes = (host, o) => questGenes(host, o);
+  }
+
   register();
-  return { draw, genesOf, beadPair, cover, helix, _now: () => current };
+  return { draw, genesOf, beadPair, cover, helix, questGame, QL, ANSWERS, pickWay, waysOf, fillIn, _now: () => current, _quest: () => (lastQuest ? lastQuest.state : null) };
 })();
 if (typeof window !== 'undefined') window.Mutants = Mutants;

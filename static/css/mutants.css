@@ -211,3 +211,73 @@
   .qg-mm-cell .qg-mm-art { --mm-art: 62px; }
   .qg-mm-hill { height: 200px; }
 }
+
+/* ---- Cryptid Quest's breeding room (QuestMinis.genes): it fills the box a challenge is given (.qm-host) ---- */
+.qm-genes { --mm-art: 88px; position: relative; display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; padding: 10px 12px 12px; border-radius: 20px;
+  overflow: hidden; color: var(--text-bright); background: #13232a; }
+.qm-genes > * { position: relative; z-index: 1; }
+.qm-genes .qm-genes-back { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.qm-genes-back svg { width: 100%; height: 100%; display: block; }
+.qm-genes .qg-mm-art { display: block; width: var(--mm-art); height: var(--mm-art); flex: 0 0 auto; overflow: visible; }
+.qm-genes-top { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.qm-genes-friend { width: 48px; height: 48px; border-radius: 12px; flex: 0 0 auto; }
+.qm-genes-title { flex: 1 1 auto; font-size: 20px; font-weight: 800; color: #7fe3cf; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.qm-genes-dots { display: flex; gap: 6px; }
+.qm-genes-dots i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, 0.2); }
+.qm-genes-dots i.done { background: var(--accent-yellow); }
+.qm-genes-dots i.here { background: transparent; box-shadow: 0 0 0 3px var(--accent-yellow) inset; }
+.qm-genes-again { width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); background: rgba(16, 22, 30, 0.8); color: #fff; font-size: 22px; cursor: pointer; }
+.qm-genes-want { display: flex; align-items: center; gap: 10px; padding: 4px 14px 4px 6px; border-radius: 18px; background: rgba(8, 14, 20, 0.62); border: 2px solid rgba(127, 227, 207, 0.35); }
+.qm-genes-want .qg-mm-art { --mm-art: 64px; }
+.qm-genes-want b { display: block; font-size: 20px; color: var(--accent-yellow); }
+.qm-genes-want small { display: block; font-size: 15px; color: var(--text); line-height: 1.3; }
+.qm-genes-ask { min-height: 2.5em; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 20px; font-weight: 800; line-height: 1.25; text-wrap: balance;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
+.qm-genes-play { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.qm-genes-cands { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.qm-genes-cands.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 6%; }
+.qm-genes-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 8px; border-radius: 18px; border: 3px solid rgba(255, 255, 255, 0.16);
+  background: rgba(20, 30, 40, 0.88); color: var(--text-bright); font: inherit; cursor: pointer; transition: transform 0.12s, border-color 0.15s, box-shadow 0.2s; }
+.qm-genes-card:disabled { cursor: default; }
+.qm-genes-card > b { font-size: 15px; line-height: 1.1; }
+.qm-genes-card.picked { border-color: var(--accent-yellow); transform: translateY(-3px); box-shadow: 0 0 18px rgba(255, 203, 5, 0.35); }
+.qm-genes-card.glow, .qm-genes-choice.glow { border-color: #c6ff7a; animation: qm-genes-glow 1.2s ease-in-out infinite; }
+.qm-genes-card.wrong, .qm-genes-choice.wrong, .qm-genes-baby.wrong { border-color: #ff5a5f; animation: qm-genes-shake 0.4s ease; }
+@keyframes qm-genes-glow { 0%, 100% { box-shadow: 0 0 6px rgba(198, 255, 122, 0.3); } 50% { box-shadow: 0 0 22px rgba(198, 255, 122, 0.8); } }
+@keyframes qm-genes-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.qm-genes-g { display: flex; justify-content: center; min-height: 24px; }
+.qm-genes-g .qg-mm-bead { width: 47px; height: 24px; }
+.qm-genes-tools { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.qm-genes-tools .qg-tool { min-height: 56px; font-size: 17px; }
+.qm-genes-goggles.on { border-color: #c6ff7a; color: #c6ff7a; }
+.quiz-big.qm-genes-breed { min-height: 60px; min-width: 190px; font-size: 21px; }
+.quiz-big.qm-genes-breed:disabled { opacity: 0.35; }
+.qm-genes-litter { display: flex; justify-content: center; align-items: flex-end; gap: 10px; min-height: 112px; }
+.qm-genes-pod .qg-mm-art { --mm-art: 74px; opacity: 0.55; }
+.qm-genes-baby { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px 6px; border-radius: 16px; border: 3px solid transparent; background: rgba(20, 30, 40, 0.75);
+  color: inherit; font: inherit; }
+button.qm-genes-baby:not(:disabled) { cursor: pointer; }
+.qm-genes-baby .qg-mm-art { --mm-art: 74px; }
+.qm-genes-baby .qg-mm-bead { width: 40px; height: 20px; }
+.qm-genes-baby.has { border-color: #c6ff7a; box-shadow: 0 0 14px rgba(198, 255, 122, 0.45); }
+.qm-genes-baby.born .qg-mm-art { animation: qg-mm-pop 0.5s cubic-bezier(.2,1.5,.5,1) both; animation-delay: var(--d); }
+.qm-genes-family { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.qm-genes-family .qm-genes-card { --mm-art: 84px; min-width: 120px; }
+.qm-genes-family .qm-genes-card.kid { --mm-art: 84px; border-style: dashed; }
+.qm-genes-plus .qg-mm-helix { width: 40px; height: 30px; }
+.qm-genes-arrow { font-size: 30px; color: #7fe3cf; padding: 0 2px; }
+.qm-genes-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.qm-genes-choices.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 10%; }
+.qm-genes-choices.nums { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.qm-genes-choice { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; padding: 6px 10px; border-radius: 18px; border: 3px solid rgba(255, 255, 255, 0.16);
+  background: rgba(20, 30, 40, 0.9); color: var(--text-bright); font: inherit; font-size: 19px; font-weight: 800; cursor: pointer; }
+.qm-genes-choices.nums .qm-genes-choice { font-size: 21px; padding: 6px 4px; }
+.qm-genes-choice .qg-mm-art.small { --mm-art: 46px; }
+.qm-genes-choice.right { border-color: #3ddc84; box-shadow: 0 0 16px rgba(61, 220, 132, 0.4); }
+.qm-genes-choice:disabled { cursor: default; }
+.qm-genes-say { min-height: 2.6em; display: flex; align-items: center; justify-content: center; padding: 6px 12px; border-radius: 14px; background: rgba(8, 14, 20, 0.62);
+  font-size: 17px; line-height: 1.35; text-align: center; }
+@media (min-height: 1060px) {
+  .qm-genes { --mm-art: 96px; }
+  .qm-genes-baby .qg-mm-art, .qm-genes-pod .qg-mm-art { --mm-art: 80px; }
+}

@@ -196,4 +196,87 @@ out.describe = {
   hidden: [G.hiddenWords(G.make('monster', { color: 'Dr' }), ['color']), G.hiddenWords(G.make('pea', { flower: 'Dr', shape: 'Dr', seed: 'Dr' }), ['flower', 'shape', 'seed']), G.hiddenWords(G.make('monster', { color: 'DD' }), ['color'])],
 };
 
+// ---- Cryptid Quest: the breeding room (QuestMinis.genes), played without a page ----
+// Every data form at every level, many times: the right answers tapped (a wrong one first now and then), what is
+// said kept, and the end checked against the Quest's contract. The puzzles are kept small, for Python to work out again.
+const FORMS = [{ task: 'breed', want: { ears: 'big' } }, { task: 'breed', want: { claws: 'claws' } }, { task: 'breed', want: { feet: 'webbed' } },
+  { task: 'breed', want: { glow: 'glow' } }, { task: 'breed', want: { neck: 'long' } }, { task: 'breed', want: 'ears' }, { task: 'carrier', want: { ears: 'big' } },
+  { task: 'carrier', want: { claws: 'claws' } }, { task: 'chance', want: { feet: 'webbed' } }, { task: 'chance', want: { neck: 'long' } },
+  { task: 'auto' }, { task: 'auto', want: { glow: true }, theme: 'dream' }, { task: 'auto', theme: 'hike' }, { task: 'auto', theme: 'sign', why: 'to reach the key' },
+  {}, { task: 'nonsense', want: { tail: 'long' } }];
+const gx = id => G.geneOf('critter', id);
+const shows = (st, c) => G.lookOf(gx(st.want.gene), c.genes[st.want.gene]) === st.want.look;
+out.quest = { plays: 0, results: [], puzzles: [], said: [], wants: {}, kinds: {} };
+const QSEEDS = Number(process.env.MUTANTS_QUEST_SEEDS || 4);
+for (let L = 3; L <= 14; L++) {
+  FORMS.forEach((data, fi) => {
+    for (let s = 1; s <= QSEEDS; s++) {
+      const rng = G.seeded(L * 7919 + fi * 131 + s);
+      const said = [], ahead = [];
+      let game;
+      try { game = M.questGame({ level: L, data, rng, say: t => said.push(t), ahead: lines => ahead.push(...lines) }); } catch (e) { bad('the breeding room would not start', { L, data, e: String(e) }); continue; }
+      const st = game.state, wrongFirst = s % 2 === 0;
+      st.rounds.forEach(r => out.quest.puzzles.push({ L, form: fi, type: r.type, want: st.want, rule: r.rule || '', ask: r.ask || '', right: r.right, ways: r.ways == null ? null : r.ways,
+        candidates: (r.candidates || []).map(plain), parents: (r.parents || []).map(plain), baby: plain(r.baby || null), made: r.made || '' }));
+      let effects = game.start(), result = null, guard = 0, wrongDone = !wrongFirst;
+      const step = () => {
+        const r = st.rounds[st.at];
+        if (r.type === 'breed') {
+          if (st.phase === 'pick') {
+            if (L >= 6 && !st.goggles) game.act({ goggles: true });
+            let pair = r.right[0];
+            if (!wrongDone) {
+              wrongDone = true;
+              const ids = r.candidates.map(c => c.id);
+              for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (!r.right.some(([a, b]) => (a === ids[i] && b === ids[j]) || (a === ids[j] && b === ids[i]))) { pair = [ids[i], ids[j]]; i = j = 99; }
+            }
+            pair.forEach(id => game.act({ pick: id }));
+            return game.act({ breed: true });
+          }
+          if (st.phase === 'again') return game.act({ breed: true });
+          if (st.phase === 'tap') {
+            if (!wrongDone) { wrongDone = true; const w = st.litter.find(k => !shows(st, k)); if (w) return game.act({ baby: w.id }); }
+            return game.act({ baby: st.litter.find(k => shows(st, k)).id });
+          }
+        }
+        if (st.phase === 'answer') {
+          if (!wrongDone) { wrongDone = true; const all = r.type === 'carrier' ? ['pa', 'pb', 'both'] : M.ANSWERS[r.ask].map(x => x[0]); return game.act({ answer: all.find(x => x !== r.right) }); }
+          return game.act({ answer: r.right });
+        }
+        return [];
+      };
+      while (!result && guard++ < 300) {
+        effects.forEach(e => { if (e.say) said.push(e.say); if (e.end) result = e.end; });
+        if (result) break;
+        try { effects = step(); } catch (e) { bad('a tap broke the breeding room', { L, data, e: String(e) }); break; }
+      }
+      out.quest.plays += 1;
+      out.quest.kinds[st.task] = (out.quest.kinds[st.task] || 0) + 1;
+      out.quest.wants[st.want.gene + ':' + st.want.look] = (out.quest.wants[st.want.gene + ':' + st.want.look] || 0) + 1;
+      if (!result) { bad('the breeding room never ended', { L, data, s, phase: st.phase }); continue; }
+      out.quest.results.push({ L, form: fi, wrongFirst, rounds: st.rounds.map(r => r.type), result: { done: result.done, first: result.first, tries: result.tries, score: result.score,
+        made: result.made ? { genes: result.made.genes, svg: result.made.svg.slice(0, 60), name: result.made.name, shows: shows(st, { genes: result.made.genes }) } : null }, want: st.want, litters: st.litters });
+      said.forEach(t => { if (out.quest.said.length < 4000) out.quest.said.push(t); });
+      const unsaid = said.filter(t => ahead.indexOf(t) < 0 && !/^(Splendid|Marvellous|Brilliant|Capital|Well done)/.test(t) && !/ has (big ears|small ears|claws|soft paws|webbed feet|plain feet|a glow|no glow|a long neck|a short neck)/.test(t) && !/^(Let us bring in|In comes|Here comes)/.test(t));
+      if (unsaid.length) bad('lines said that were not made ready first', unsaid.slice(0, 3));
+    }
+  });
+}
+// leaving in the middle
+const gone = M.questGame({ level: 7, data: { task: 'breed' }, rng: G.seeded(3) });
+gone.start();
+out.quest.left = gone.leave();
+// every line of the breeding room: how many ways it can be said, and the longest (with the longest words filled in)
+const longest = { word: 'a short neck', why: ', to hear the high hum that is the code of the pin pad', why2: 'a baby needs a gene for webbed feet from each parent, and Scrumble has none, and 4 in 4 is 100%',
+  name: 'Scrumble', other: 'soft paws', rec: 'a short neck', dom: 'small ears', n: '4', who: 'Scrumble', letter: 'N', gword: 'not glowing', grec: 'a short neck' };
+const flat = (o2, pre) => Object.keys(o2).forEach(k => { const v = o2[k]; if (typeof v === 'string') out.quest.lines.push({ id: pre + k, ...M.waysOf(M.fillIn(v, longest)) }); else if (v && typeof v === 'object') flat(v, pre + k + '.'); });
+out.quest.lines = [];
+flat(M.QL, '');
+out.quest.wantOf = {
+  big: G.wantOf({ ears: 'big' }), small: G.wantOf({ ears: 'small' }), claws: G.wantOf({ claws: 'claws' }), paws: G.wantOf({ claws: 'soft paws' }),
+  webbed: G.wantOf({ feet: 'webbed' }), plain: G.wantOf({ feet: 'plain' }), glow: G.wantOf({ glow: true }), noglow: G.wantOf({ glow: 'none' }),
+  long: G.wantOf({ neck: 'long' }), short: G.wantOf({ neck: 'short' }), word: G.wantOf('feet'), junk: G.wantOf({ tail: 'curly' }, G.seeded(2)), nothing: G.wantOf(null, G.seeded(4)),
+};
+out.quest.minis = typeof (globalThis.QuestMinis || {}).genes;
+
 process.stdout.write(JSON.stringify(out));

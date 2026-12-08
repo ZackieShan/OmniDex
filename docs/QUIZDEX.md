@@ -630,6 +630,29 @@ said that dominant does not mean better or more common. **Newcomer** brings a cr
 starts again (asked on the page first). Each player keeps a tree of every kind on the screen it
 was made on (`quiz_mutants`); what is kept is looked at before it is used (`Genes.plainTree()`).
 
+**In Cryptid Quest: the breeding room.** `QuestMinis.genes(host, o)` is Mutant Maker's challenge for the
+Quest's chapters (the abandoned lab of Chapter 4 above all). Its creature is the **lab critter**, drawn here:
+big or small ears, claws or soft paws, webbed or plain feet, a glow (a mutation) and a long or short neck. Big
+ears, webbed feet and the glow are recessive, so two carriers have to be found; claws and a long neck are
+dominant, so one copy is enough. `o.data.want` names what the lab needs (`{ ears: 'big' }`, `{ claws: 'claws' }`,
+`{ feet: 'webbed' }`, `{ glow: true }`, `{ neck: 'long' }`, or just the gene's name; nothing picks one), with a
+reason for each (the pin pad's high hum, the lock, the flooded basement, the dark corridor, the high shelf) unless
+`o.data.why` gives the chapter's own. `o.data.task`:
+
+| Task | What happens |
+|---|---|
+| `breed` | Two parents picked from three or four critters, then litters of four until a baby has the trait, and that baby tapped. Up to 5: one critter shows it and one carries it, beads in full view. 6 and 7: none shows it; the gene goggles show which ones hide it. 8 and 9: letters on the beads. 10 and up: the pair with the best chance (a dominant trait from 8: a pair whose babies will all have it). |
+| `carrier` | A family of three: which parent must carry the hidden gene? |
+| `chance` | Can they? (up to 5), will they? (6 and 7), in fourths (8 to 11), as a percent (12 and up); then babies until one has it (a partner who carries it is brought in where these two cannot). |
+| `auto` | Breeding alone up to 5; one question then breeding up to 9; a family, a chance and breeding from 10. |
+
+`o.data.theme` (`lab`, `hike`, `dream` or `sign`) chooses the picture behind it. Wrong picks are told why, and
+after two the right ones glow; a small player is never stuck. It resolves `{ done, first, tries, score, made }`,
+where `made` is `{ genes, svg, name, looks }`: the critter that has what was wanted, for the chapter to show at
+work. Every line is written in the Quest's way of saying things differently (`{a|b|c}`), at least three ways
+each, and is settled when its round starts, so that what is made ready is what is said. The game runs without
+a page (`Mutants.questGame`), which is how the tests play it.
+
 **Checks.** `tests/test_mutants.py` (with `tests/mutants_harness.js`): Mendel's ratios over
 forty thousand babies (3 : 1, 1 : 2 : 1, 1 : 1, 9 : 3 : 3 : 1, 1 : 2 : 1 for snapdragons), every
 challenge of sixty deals at every level with its answer worked out again in Python (a family
@@ -637,8 +660,12 @@ tree by trying every way the family could be), every line short enough to be sai
 the ray, the mice, and every creature drawn. `omnidex-wall/mutantscheck.js` plays every level
 through on the stand-in at both wall sizes, with wrong taps first for a small player, and the
 labs (parents, babies, goggles, the ray twice, a newcomer, every animal, the trees kept after a
-reload). Not tried by anybody: real fingers, the recorded voice saying the lines, and whether
-a small child follows "a big bead hides a small one" without a grown-up.
+reload). The breeding room is played 768 times in the harness (every data form at levels 3 to 14,
+with a wrong pick first half the time), each puzzle's answer worked out again in Python, and every
+line counted (its ways, its longest); `omnidex-wall/questgenescheck.js` plays every form in a
+stand-in page at both wall sizes and checks the contract, the critter handed back, the fit and
+leaving in the middle. Not tried by anybody: real fingers, the recorded voice saying the lines, and
+whether a small child follows "a big bead hides a small one" without a grown-up.
 
 ### Field Guide
 

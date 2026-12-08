@@ -406,3 +406,93 @@ def test_every_creature_every_cover_and_every_bead_draws(run):
     assert glow and all("#c6ff7a" in s for s in glow) and not any('opacity="0.13"' in s for s in plain)
     albino = [s for (k, st, sex), s in arts.items() if k == "gpig" and json.loads(st)["albino"] == "rr"]
     assert albino and all("#e0406a" in s for s in albino)
+
+
+# ---- Cryptid Quest: the breeding room (QuestMinis.genes) -----------------------------------------
+
+def test_the_lab_critter_has_five_genes_chosen_to_teach(run):
+    critter = {g["id"]: g for g in run["kinds"]["critter"]["genes"]}
+    assert list(critter) == ["ears", "claws", "feet", "glow", "neck"] and not run["kinds"]["critter"]["sexes"]
+    # what the lab needs: big ears, webbed feet and the glow are recessive (two carriers needed), claws and a long neck dominant
+    assert (critter["ears"]["rw"], critter["feet"]["rw"], critter["glow"]["rw"]) == ("big ears", "webbed feet", "a glow")
+    assert (critter["claws"]["Dw"], critter["neck"]["Dw"]) == ("claws", "a long neck")
+    assert critter["glow"]["ray"] and run["kinds"]["critter"]["lab"] == ""       # a mutation; not one of the free labs
+
+
+def test_what_a_chapter_asks_for_is_read_plainly(run):
+    w = run["quest"]["wantOf"]
+    looks = {k: (v["gene"], v["look"]) for k, v in w.items()}
+    assert looks["big"] == ("ears", "r") and looks["small"] == ("ears", "D") and looks["claws"] == ("claws", "D") and looks["paws"] == ("claws", "r")
+    assert looks["webbed"] == ("feet", "r") and looks["plain"] == ("feet", "D") and looks["glow"] == ("glow", "r") and looks["noglow"] == ("glow", "D")
+    assert looks["long"] == ("neck", "D") and looks["short"] == ("neck", "r") and looks["word"] == ("feet", "r")
+    assert w["junk"]["gene"] in ("ears", "claws", "feet", "glow", "neck") and w["nothing"]["gene"] in ("ears", "claws", "feet", "glow", "neck")
+    assert w["big"]["why"] and w["paws"]["why"] == "" and w["noglow"]["why"] == ""          # a reason only for what the lab needs
+
+
+def test_every_breeding_room_plays_to_its_end_and_keeps_the_contract(run):
+    q = run["quest"]
+    assert q["minis"] == "function" and q["plays"] == 12 * 16 * 4 == len(q["results"])
+    assert set(q["kinds"]) == {"breed", "carrier", "chance", "auto"} and len(q["wants"]) == 5
+    for p in q["results"]:
+        r = p["result"]
+        assert r["done"] is True and isinstance(r["first"], bool) and r["tries"] >= 1 and 10 <= r["score"] <= 100, p
+        m = r["made"]
+        assert m and set(m["genes"]) == {"ears", "claws", "feet", "glow", "neck"} and m["svg"].startswith("<svg") and m["shows"], p
+        assert r["first"] is (not p["wrongFirst"]) and (r["score"] == 100) is (not p["wrongFirst"]), p
+        assert 1 <= len(p["rounds"]) <= 3 and p["rounds"][-1] in ("breed", "carrier", "chance")
+        if p["L"] <= 5 and len(p["rounds"]) > 1:
+            raise AssertionError(("a small player gets one round", p))
+    assert q["left"] == [{"end": {"done": False}}]
+
+
+def test_every_breeding_puzzle_has_the_right_answer(run):
+    for z in run["quest"]["puzzles"]:
+        gene, look = z["want"]["gene"], z["want"]["look"]
+        if z["type"] == "breed":
+            cands = z["candidates"]
+            assert len(cands) == (3 if z["L"] <= 5 else 4)
+            pairs = {}
+            for a, b in itertools.combinations(cands, 2):
+                pairs[(a["id"], b["id"])] = ways(run, a, b, gene, look)
+            best = max(pairs.values())
+            if z["rule"] == "could":
+                good = {k for k, v in pairs.items() if v > 0}
+            elif z["rule"] == "all":
+                good = {k for k, v in pairs.items() if v == 4}
+            else:
+                good = {k for k, v in pairs.items() if v == best}
+            assert {tuple(x) for x in z["right"]} == good and 0 < len(good) < len(pairs), z
+            if z["L"] in (6, 7) and look == "r":                            # every one looks the same: the goggles are needed
+                assert all(look_ != "r" for look_ in (look_of(run, c, gene) for c in cands))
+        elif z["type"] == "carrier":
+            a, b = z["parents"]
+            keys = [key(run, a, gene), key(run, b, gene)]
+            assert key(run, z["baby"], gene) == "rr" and z["right"] == ("both" if keys == ["Dr", "Dr"] else ("pa" if keys[0] == "Dr" else "pb"))
+            for c in (a, b):
+                for g in run["kinds"]["critter"]["genes"]:
+                    if g["id"] != gene:
+                        assert z["baby"]["genes"][g["id"]][0] in a["genes"][g["id"]] and z["baby"]["genes"][g["id"]][1] in b["genes"][g["id"]]
+            made = next(c for c in (a, b, z["baby"]) if c["id"] == z["made"])
+            assert look_of(run, made, gene) == look
+        else:
+            a, b = z["parents"]
+            n = ways(run, a, b, gene, look)
+            assert z["ways"] == n
+            want = {"can": "yes" if n else "no", "will": "all" if n == 4 else ("none" if n == 0 else "some"), "fourths": str(n), "percent": str(n * 25)}[z["ask"]]
+            assert z["right"] == want and z["ask"] == ("can" if z["L"] <= 5 else "will" if z["L"] <= 7 else "fourths" if z["L"] <= 11 else "percent"), z
+
+
+def look_of(run, c, gid):
+    return look(run, c, gid)
+
+
+def test_every_line_of_the_breeding_room_can_be_said_many_ways_and_is_short(run):
+    lines = {x["id"]: x for x in run["quest"]["lines"]}
+    for k, x in lines.items():
+        assert x["len"] <= 160, k
+        spoken = not k.startswith("title.") and not k.startswith("chanceWhy.")
+        if spoken:
+            assert x["n"] >= 3, k                                          # nobody hears quite the same thing twice
+    assert lines["intro.lab"]["n"] >= 12 and lines["need"]["n"] >= 3
+    for t in run["quest"]["said"]:
+        assert 0 < len(t) <= 160 and not re.search(r"[{}|⟦⟧]", t) and "  " not in t, t

@@ -81,6 +81,18 @@ const Genes = (function () {
         gene('eyes', 'eye color', ['R', 'red eyes', '#d9332f'], ['r', 'brown eyes', '#7a4a2a'], { ray: true }),
       ],
     },
+    // Cryptid Quest's lab critter, bred in the abandoned lab for the traits that solve its problems. Which copy is
+    // dominant is chosen so that the puzzles teach: big ears, webbed feet and the glow are recessive (two carriers
+    // must be found), claws and a long neck are dominant (one copy is enough).
+    critter: {
+      noun: 'lab critter', nouns: 'lab critters', baby: 'baby', babies: 'babies', sexes: false, lab: '', short: 'cr', genes: [
+        gene('ears', 'ear', ['E', 'small ears', '#7fd1b9'], ['e', 'big ears', '#ff9fbf'], { from: 3 }),
+        gene('claws', 'claw', ['C', 'claws', '#f1dfb8'], ['c', 'soft paws', '#ffc7d6'], { from: 3 }),
+        gene('feet', 'foot', ['F', 'plain feet', '#c9a27a'], ['f', 'webbed feet', '#ff9f43'], { from: 3 }),
+        gene('glow', 'glow', ['G', 'no glow', '#9aa3b0'], ['g', 'a glow', '#c6ff7a'], { from: 3, ray: true }),
+        gene('neck', 'neck', ['N', 'a long neck', '#7ee0b5'], ['n', 'a short neck', '#b8c0cc'], { from: 3 }),
+      ],
+    },
     // only in the challenges: the two real exceptions, and the mice on the snowy hill
     snap: {
       noun: 'snapdragon', nouns: 'snapdragons', baby: 'baby plant', babies: 'baby plants', sexes: false, lab: '', short: 'sn', genes: [
@@ -232,6 +244,10 @@ const Genes = (function () {
       return `${L.coat === 'D' ? 'a black' : 'a brown'} guinea pig${hair}`;
     }
     if (c.kind === 'lab') return L.yellow === 'r' ? 'a yellow Labrador' : `${L.coat === 'D' ? 'a black' : 'a chocolate'} Labrador`;
+    if (c.kind === 'critter') {
+      const bits = ['ears', 'claws', 'feet', 'neck'].filter(has).map(id => { const gn = geneOf('critter', id); return L[id] === 'D' ? gn.D.w : gn.r.w; });
+      return `${L.glow === 'r' ? 'a glowing' : 'a'} lab critter${withs(bits)}`;
+    }
     if (c.kind === 'fly') {
       const bits = [];
       if (has('wings')) bits.push(L.wings === 'D' ? 'normal wings' : 'tiny wings');
@@ -1006,8 +1022,117 @@ const Genes = (function () {
     return c.right.indexOf(got) >= 0;
   }
 
+  // ===========================================================================================
+  // Cryptid Quest: the lab critter's puzzles (QuestMinis.genes in mutants.js plays them)
+  // ===========================================================================================
+  // What each trait is wanted for in the abandoned lab, and which look it is.
+  const WANTS = {
+    ears: { look: 'r', why: 'to hear the high hum that is the code of the pin pad' },
+    claws: { look: 'D', why: 'to pick the lock' },
+    feet: { look: 'r', why: 'to paddle through the flooded basement' },
+    glow: { look: 'r', why: 'to light up the dark corridor' },
+    neck: { look: 'D', why: 'to reach the high shelf' },
+  };
+  /** The look a chapter asks for, made plain: { gene, look ('D' or 'r'), word ("big ears"), why }.
+   *  `want` is { ears: 'big' } (or claws, feet, glow, neck, with a word of either look), a gene's id, or nothing. */
+  function wantOf(want, rng) {
+    rng = rng || Math.random;
+    let id = null, value = true;
+    if (typeof want === 'string') id = want;
+    else if (want && typeof want === 'object') { id = Object.keys(want).find(k => WANTS[k]) || null; if (id) value = want[id]; }
+    if (!WANTS[id]) { id = pick(rng, Object.keys(WANTS)); value = true; }
+    const gn = geneOf('critter', id);
+    let look = WANTS[id].look;
+    if (typeof value === 'string' && value.trim()) {
+      const v = value.trim().toLowerCase().replace(/s$/, '');
+      const inD = gn.D.w.toLowerCase().indexOf(v) >= 0, inR = gn.r.w.toLowerCase().indexOf(v) >= 0;
+      if (v === 'no' || v === 'none' || v === 'off') look = 'D';
+      else if (inR && !inD) look = 'r';
+      else if (inD && !inR) look = 'D';
+    } else if (value === false) look = WANTS[id].look === 'r' ? 'D' : 'r';
+    return { gene: id, look, word: look === 'D' ? gn.D.w : gn.r.w, why: look === WANTS[id].look ? WANTS[id].why : '' };
+  }
+  /** A lab critter: the genes asked for, and every other gene at random (so that no two look alike). */
+  function critter(set, rng, extra) {
+    const all = {};
+    KINDS.critter.genes.forEach(gn => { all[gn.id] = set && set[gn.id] ? set[gn.id] : pick(rng, ['DD', 'Dr', 'Dr', 'rr']); });
+    return make('critter', all, extra);
+  }
+  const named = (list, rng) => { const taken = new Set(); list.forEach((c, i) => { c.name = nameFor('monster', taken, i + 1, rng); taken.add(c.name); }); return list; };
+
+  /** Breed a critter with the wanted look: three or four to choose two parents from. `rule`: 'could' (any
+   *  pair that can have such a baby), 'best' (the pair with the best chance), 'all' (a pair whose babies all have it). */
+  function critterBreed(level, want, rng) {
+    const L = Math.max(3, Math.min(14, Number(level) || 8)), g = want.gene, rec = want.look === 'r';
+    let keys, rule;
+    if (rec) {
+      if (L <= 5) { keys = ['rr', 'Dr', 'DD']; rule = 'could'; }
+      else if (L <= 7) { keys = ['Dr', 'Dr', 'DD', 'DD']; rule = 'could'; }
+      else if (L <= 9) { keys = ['Dr', 'rr', 'DD', 'DD']; rule = 'could'; }
+      else { keys = ['Dr', 'Dr', 'rr', 'DD']; rule = 'best'; }
+    } else if (L <= 5) { keys = ['Dr', 'rr', 'rr']; rule = 'could'; }
+    else if (L <= 7) { keys = ['Dr', 'rr', 'rr', 'rr']; rule = 'could'; }
+    else { keys = ['DD', 'Dr', 'rr', 'rr']; rule = 'all'; }
+    const candidates = named(shuffle(rng, keys).map((key, i) => critter({ [g]: key }, rng, { id: 'q' + (i + 1) })), rng);
+    const ways = (a, b) => chance(a, b, { [g]: want.look })[0];
+    const pairs = [];
+    for (let i = 0; i < candidates.length; i++) for (let j = i + 1; j < candidates.length; j++) pairs.push([candidates[i], candidates[j], ways(candidates[i], candidates[j])]);
+    const best = Math.max(...pairs.map(x => x[2]));
+    const right = pairs.filter(([, , w]) => (rule === 'could' ? w > 0 : (rule === 'all' ? w === 4 : w === best))).map(([a, b]) => [a.id, b.id]);
+    return { type: 'breed', want, rule, candidates, right, goggles: L >= 6, letters: L >= 8, level: L };
+  }
+  /** Which parent must carry the hidden copy? A family of three: two parents and a baby with the recessive look. */
+  function critterCarrier(level, want, rng) {
+    const L = Math.max(3, Math.min(14, Number(level) || 8)), g = want.gene;
+    const both = rng() < 0.5;
+    const keys = both ? ['Dr', 'Dr'] : shuffle(rng, ['Dr', 'rr']);
+    const [a, b] = named([critter({ [g]: keys[0] }, rng, { id: 'pa' }), critter({ [g]: keys[1] }, rng, { id: 'pb' })], rng);
+    const kid = baby(a, b, rng, { id: 'kid', name: 'Baby' });
+    kid.genes[g] = [a.genes[g].find(x => x === geneOf('critter', g).r.l), b.genes[g].find(x => x === geneOf('critter', g).r.l)];
+    const right = both ? 'both' : (keys[0] === 'Dr' ? 'pa' : 'pb');
+    const made = [a, b, kid].find(c => lookOf(geneOf('critter', g), c.genes[g]) === want.look) || kid;
+    return { type: 'carrier', want, parents: [a, b], baby: kid, right, made: made.id, letters: L >= 8, level: L };
+  }
+  /** What are the chances of a baby with the wanted look? `possible`: only crosses that can have one. */
+  function critterChance(level, want, rng, possible) {
+    const L = Math.max(3, Math.min(14, Number(level) || 8)), g = want.gene;
+    const crosses = [['Dr', 'Dr'], ['Dr', 'rr'], ['DD', 'Dr'], ['DD', 'rr'], ['rr', 'rr'], ['Dr', 'Dr']];
+    const ways = (x, y) => chance(make('critter', { [g]: x }), make('critter', { [g]: y }), { [g]: want.look })[0];
+    const ok = crosses.filter(([x, y]) => !possible || ways(x, y) > 0);
+    const [x, y] = shuffle(rng, pick(rng, ok));
+    const [a, b] = named([critter({ [g]: x }, rng, { id: 'pa' }), critter({ [g]: y }, rng, { id: 'pb' })], rng);
+    const n = ways(x, y);
+    const ask = L <= 5 ? 'can' : (L <= 7 ? 'will' : (L <= 11 ? 'fourths' : 'percent'));
+    const right = ask === 'can' ? (n > 0 ? 'yes' : 'no') : (ask === 'will' ? (n === 4 ? 'all' : (n === 0 ? 'none' : 'some')) : (ask === 'fourths' ? String(n) : String(n * 25)));
+    return { type: 'chance', want, parents: [a, b], ways: n, ask, right, letters: L >= 8, level: L };
+  }
+  /** A partner for `p` with whom a baby with the wanted look can come (for a chance round that has to end with one). */
+  function critterPartner(p, want, rng) {
+    const g = want.gene, gn = geneOf('critter', g);
+    const key = want.look === 'r' ? (lookOf(gn, p.genes[g]) === 'r' ? 'Dr' : 'rr') : 'DD';
+    return named([critter({ [g]: key }, rng, { id: 'px' })], rng)[0];
+  }
+  /** The rounds a chapter's `data` asks for: one for 'breed', 'carrier' or 'chance', and for 'auto' one to three
+   *  by level (breeding last, so the chapter always gets its critter). */
+  function critterRounds(level, data, rng) {
+    rng = rng || Math.random;
+    data = data && typeof data === 'object' ? data : {};
+    const L = Math.max(3, Math.min(14, Number(level) || 8));
+    const want = wantOf(data.want, rng);
+    const task = ['breed', 'carrier', 'chance'].indexOf(data.task) >= 0 ? data.task : 'auto';
+    let rounds;
+    if (task === 'breed') rounds = [critterBreed(L, want, rng)];
+    else if (task === 'carrier') rounds = [critterCarrier(L, want, rng)];
+    else if (task === 'chance') rounds = [Object.assign(critterChance(L, want, rng, L > 5), { last: true })];
+    else if (L <= 5) rounds = [critterBreed(L, want, rng)];
+    else if (L <= 9) rounds = [rng() < 0.5 ? critterCarrier(L, want, rng) : critterChance(L, want, rng, false), critterBreed(L, want, rng)];
+    else rounds = [critterCarrier(L, want, rng), critterChance(L, want, rng, false), critterBreed(L, want, rng)];
+    return { task, want, rounds };
+  }
+
   return {
-    STEPS, ROWS, PER_ROW, LITTER, ROUNDS, KINDS, LABS, TALK, MONSTER_NAMES, PET_NAMES, FACTS, POOL, FOURTHS,
+    STEPS, ROWS, PER_ROW, LITTER, ROUNDS, KINDS, LABS, TALK, MONSTER_NAMES, PET_NAMES, FACTS, POOL, FOURTHS, WANTS,
+    wantOf, critter, critterBreed, critterCarrier, critterChance, critterPartner, critterRounds,
     band, seeded, kindOf, geneOf, letters, lettersOf, keyOf, lookOf, looks, carries, inPlay, shown, make, baby, describe, hiddenWords, nameFor,
     odds, chance, square, square16, mustCarry, rayGene, zap, founders, newTree, newcomer, breed, plainTree, rowOf, herd,
     challenge, deal, isRight, TYPES: Object.keys(MAKERS),
