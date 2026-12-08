@@ -116,6 +116,8 @@ def kept_save(body: Any) -> Optional[Dict[str, Any]]:
         "lost": [{"kind": x["kind"], "id": x["id"]} for x in (body.get("lost") if isinstance(body.get("lost"), list) else [])
                  if isinstance(x, dict) and x.get("kind") in ("item", "hat") and _id(x.get("id"))][:12],
         "riddles": _ids(body.get("riddles"), 40),
+        "hints": _ids(body.get("hints"), 4),
+        "events": _ids(body.get("events"), 16),
         "t": float(_int(body.get("t"), 0, 4_102_444_800, 0)),
     }
     done = body.get("done")

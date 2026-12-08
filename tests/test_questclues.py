@@ -27,7 +27,7 @@ CH1 = ["bigfoot", "nessie", "mothman", "robodad"]
 A_LINE = re.compile(r"^[A-Z][A-Za-z0-9 ,.'!?:%²\-]*[.!?']$")
 MOST = 220                                                           # the longest line the voice is asked to make ahead
 # every picture these two files show, each one in Unicode 12 or before (the wall tablet has not been checked for newer)
-PICTURES = set("🍪🧸👣🥁💧🌊🌿🦋✨💡🌲🔩🔊❄🧀♨🐢🦌🌵🦘🐭👥🛸💤🦆🎡🔋🔎🧁🔍📁🚪🌾⚓🏡🐄🚜🐟⭐🌰🏮🧦🍌🔦🥄🎈"
+PICTURES = set("🐸🍪🧸👣🥁💧🌊🌿🦋✨💡🌲🔩🔊❄🧀♨🐢🦌🌵🦘🐭👥🛸💤🦆🎡🔋🔎🧁🔍📁🚪🌾⚓🏡🐄🚜🐟⭐🌰🏮🧦🍌🔦🥄🎈"
                "🍎🌃🌈🦉🐔🐝📚🧊🌳🚗🦇🌙🧍🎵🔌🦕👀📍🔢🔬☀⛰⛺↩⬆🖐🛤🗺🏞🛣🕳🏔🏘🏰🏜🏖🌧☁")
 
 

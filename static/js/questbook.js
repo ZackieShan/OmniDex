@@ -179,14 +179,19 @@ const QuestBook = (function () {
   const ITEMS = {
     glass: { icon: '🔍', name: 'Magnifying glass', say: 'A magnifying glass, for looking at tiny things very closely.' },
     notebook: { icon: '📓', name: 'Field notebook', say: 'Your field notebook. Every clue you find is written in here.' },
-    torch: { icon: '🔦', name: 'Torch', say: 'A torch, for dark places. Mothman likes it rather too much.' },
-    biscuit: { icon: '🍪', name: 'Biscuit', say: 'A biscuit. Share it with a friend you meet, and they will like you all the more.', use: 'Share it with a friend' },
-    clover: { icon: '🍀', name: 'Lucky clover', say: 'A lucky clover. It keeps one of your things safe from being lost.', use: 'Keeps a thing safe' },
+    torch: { icon: '🔦', name: 'Torch', say: 'A torch. It lights up dark tunnels and thick fog, and you keep it.', use: 'Lights dark places', keep: true },
+    apple: { icon: '🍎', name: 'Apple', say: 'A crunchy apple. A hungry animal would love it.', use: 'Feed a hungry animal' },
+    honey: { icon: '🍯', name: 'Honey', say: 'A pot of honey. Bees and sleepy animals adore it.', use: 'Bees love it' },
+    key: { icon: '🗝️', name: 'Old key', say: 'An old key. It opens a locked gate, or a treasure chest.', use: 'Opens a lock' },
+    umbrella: { icon: '☂️', name: 'Umbrella', say: 'An umbrella. It keeps the rain off, and you keep it.', use: 'Keeps the rain off', keep: true },
+    balloon: { icon: '🎈', name: 'Balloon', say: 'A big balloon. Hold on tight and float over a river or a fallen tree.', use: 'Float over a river' },
+    biscuit: { icon: '🍪', name: 'Biscuit', say: 'A biscuit. Feed it to a hungry animal, or share it with a friend you meet.', use: 'Feed an animal, or share it' },
+    clover: { icon: '🍀', name: 'Lucky clover', say: 'A lucky clover. Use it to roll the dice of destiny again.', use: 'Roll the dice again' },
     ticket: { icon: '🎟️', name: 'Tunnel ticket', say: 'A secret tunnel ticket. Use it to skip one challenge, whenever you like.', use: 'Skips a challenge' },
-    acorn: { icon: '🌰', name: 'Shiny acorn', say: 'A shiny acorn. A squirrel would swap a lot for this.' },
-    star: { icon: '⭐', name: 'Gold star', say: 'A gold star. Your next challenge is worth double experience.', use: 'Double experience' },
-    sock: { icon: '🧦', name: 'Odd sock', say: 'An odd sock. Whose is it? Nobody knows. Possibly RoboDad.' },
-    compass: { icon: '🧭', name: 'Compass', say: 'A compass. It always knows which way is north.' },
+    acorn: { icon: '🌰', name: 'Shiny acorn', say: 'A shiny acorn. A squirrel would swap a lot for this.', use: 'A squirrel would swap it' },
+    star: { icon: '⭐', name: 'Gold star', say: 'A gold star. Use it on the map to fast travel straight to a place.', use: 'Fast travel' },
+    sock: { icon: '🧦', name: 'Odd sock', say: 'An odd sock. Whose is it? Possibly RoboDad has lost one.', use: 'Somebody is missing it' },
+    compass: { icon: '🧭', name: 'Compass', say: 'A compass. It finds the way through fog, and you keep it.', use: 'Finds the way in fog', keep: true },
     footprint: { icon: '👣', name: "Bigfoot's footprint", say: "A plaster cast of Bigfoot's footprint. It is enormous." },
     shell: { icon: '🐚', name: "Nessie's shell", say: 'A shell from the bottom of the lake, from Nessie herself.' },
     glowbadge: { icon: '🌟', name: "Mothman's badge", say: 'A glow in the dark badge from Mothman. It shines at night.' },
@@ -194,23 +199,103 @@ const QuestBook = (function () {
   };
   const STARTER_ITEMS = ['glass', 'notebook', 'torch'];
 
-  // ---- the dice of destiny, on every road walked for the first time: every roll means something ----
-  // [lowest, highest, what happens] for the roll plus one for each friend along (a twenty is a twenty).
-  //   lose: a thing blows away to the Lost and Found (a lucky clover keeps it safe)
-  //   side: a side quest (duckling, chest, duel; see SIDE)
-  //   item: a thing that does something (one more of a thing already had is experience instead)
-  //   hat:  a hat not owned yet
-  const LUCK = [
-    [1, 2, { kind: 'lose', head: 'Uh-oh!', icon: '💨', say: "Whoosh! A gust of wind whisks something out of your backpack!" }],
-    [3, 5, { kind: 'side', side: 'duckling', head: 'A side quest!', icon: '🐥', say: "Peep peep! A lost little duckling needs your help." }],
-    [6, 8, { kind: 'item', item: 'biscuit', head: 'A lucky find!', icon: '🍪', say: "You find a biscuit in your pocket. Share it with the next friend you meet!", xp: 3 }],
-    [9, 11, { kind: 'side', side: 'chest', head: 'A side quest!', icon: '📦', say: "A treasure chest, half buried in the leaves! Its lock is a riddle." }],
-    [12, 13, { kind: 'side', side: 'duel', head: 'A side quest!', icon: '🤖', say: "Beep boop! RoboDad leaps out from behind a tree and challenges you to a dice duel!" }],
-    [14, 15, { kind: 'item', item: 'clover', head: 'A lucky find!', icon: '🍀', say: "A four leaf clover! It will keep one of your things safe from being lost.", xp: 5 }],
-    [16, 17, { kind: 'item', item: 'star', head: 'A lucky find!', icon: '⭐', say: "A gold star! Your next challenge is worth double experience.", xp: 5 }],
-    [18, 19, { kind: 'item', item: 'ticket', head: 'Fast track!', icon: '🎟️', say: "A secret tunnel ticket! Use it to skip one challenge, whenever you like.", xp: 5 }],
-    [20, 99, { kind: 'hat', head: 'A perfect twenty!', icon: '🎉', say: "A perfect roll! A brand new hat blows by on the wind. It is yours!", xp: 12 }],
-  ];
+  // The dice pick a band; the band, one of its happenings, not one had lately.
+  const BANDS = [[1, 3, 'lose'], [4, 8, 'block'], [9, 13, 'side'], [14, 19, 'find'], [20, 99, 'hat']];
+  const BAND_HEAD = { lose: ['Uh-oh!', '😱'], block: ['Something in the way!', '🚧'], side: ['A side quest!', '🗺️'], find: ['A lucky find!', '🎁'], hat: ['A perfect twenty!', '🎉'] };
+  const bandFor = total => (BANDS.find(([lo, hi]) => total >= lo && total <= hi) || BANDS[0])[2];
+  const LOST_WHERE = "It ended up in the Lost and Found. Answer a riddle there to win it back.";
+  const LOST_NONE = "Luckily, there was nothing for it to take.";
+  const HAPPEN = {
+    lose: [
+      { id: 'wind', icon: '💨', say: "Whoosh! A gust of wind whips through your backpack!", took: "The wind whisks your {thing} away!" },
+      { id: 'squirrel', icon: '🐿️', say: "A sneaky squirrel scampers up your leg and into your backpack!", took: "The squirrel runs off with your {thing}!" },
+      { id: 'holes', icon: '🎒', say: "Oh no! There is a hole in the bottom of your backpack!", took: "Your {thing} drops out through the hole!" },
+      { id: 'monkey', icon: '🐒', say: "A cheeky monkey swings down from a tree, giggling.", took: "The monkey grabs your {thing} and swings away!" },
+      { id: 'rain', icon: '🌧️', say: "Splish splosh! A sudden rain shower soaks the path.", took: "Your {thing} gets so soggy that it floats away!", protect: 'umbrella', saved: "You pop open your umbrella. Dry as a bone!" },
+      { id: 'banana', icon: '🍌', say: "Whoops! You slip on a banana skin!", took: "Your {thing} flies out of your backpack and rolls away!" },
+    ],
+    block: [
+      { id: 'bison', icon: '🐃', say: "A sleepy bison is snoozing right across the path. It is far too big to climb over!",
+        ways: [{ item: 'biscuit', say: "You wave a biscuit under its nose. The bison sniffs, smiles, and plods off after it." },
+          { item: 'honey', say: "The bison licks the honey, sighs happily, and rolls out of the way." },
+          { friend: 'bigfoot', say: "Bigfoot gives the bison a gentle push. It rolls right off the path, still snoring." }],
+        other: { riddle: true, say: "The bison opens one eye. It will move, if you can answer its riddle." } },
+      { id: 'hippo', icon: '🦛', say: "A hungry hippo is wallowing in the river, right where you need to cross.",
+        ways: [{ item: 'apple', say: "Chomp! The hippo loves your apple so much that it gives you a ride across on its back!", xp: 12 },
+          { item: 'biscuit', say: "Gulp! One biscuit, and the hippo lets you hop across on its back." },
+          { friend: 'nessie', say: "Nessie swims up and carries you across. The hippo waves goodbye." }],
+        other: { count: 'stepping stones', show: '⚪', say: "Count the stepping stones, and hop across!" } },
+      { id: 'duck', icon: '🦆', say: "A very grumpy duck is guarding the little bridge. Quack!",
+        ways: [{ item: 'biscuit', say: "You share a biscuit. The grumpy duck becomes the happiest duck you have ever seen." },
+          { item: 'apple', say: "The duck nibbles the apple, quacks thank you, and waddles off." },
+          { friend: 'nessie', say: "Nessie peeks up out of the water, and the grumpy duck waddles off in a hurry." }],
+        other: { riddle: true, say: "The duck will let you pass, if you answer its riddle. Quack." } },
+      { id: 'tree', icon: '🌲', say: "A big old tree has fallen right across the path!",
+        ways: [{ friend: 'bigfoot', say: "Bigfoot lifts the whole tree like a twig, and puts it neatly to one side." },
+          { item: 'balloon', say: "You hold on to your balloon and float right over the tree!" }],
+        other: { count: 'branches', show: '🌿', say: "Count the branches, and climb over them one by one!" } },
+      { id: 'tunnel', icon: '🕳️', say: "The path goes into a very dark tunnel. You cannot see a thing!",
+        ways: [{ item: 'torch', say: "Click! Your torch lights the way through the tunnel." },
+          { friend: 'mothman', say: "Mothman's glowing eyes light the tunnel up like two lanterns." }],
+        other: { count: 'glow worms', show: '✨', say: "Count the glow worms on the ceiling, and follow their light!" } },
+      { id: 'gate', icon: '🚪', say: "A tall gate with a big rusty padlock blocks the road.",
+        ways: [{ item: 'key', say: "Your old key fits! Click. The gate swings open." },
+          { friend: 'bigfoot', say: "Bigfoot lifts the gate off its hinges, and puts it back afterwards. Very polite." }],
+        other: { riddle: true, say: "The padlock is a riddle lock! Answer it, and it opens." } },
+      { id: 'bees', icon: '🐝', say: "A buzzing cloud of busy bees is crossing the path.",
+        ways: [{ item: 'honey', say: "You leave the honey for the bees. They buzz off with it, very happily." },
+          { friend: 'mothman', say: "Mothman hums a buzzy tune, and the bees dance away after him." }],
+        other: { count: 'bees', show: '🐝', say: "Count the bees as they fly past, and the path is clear!" } },
+      { id: 'fog', icon: '🌫️', say: "A thick white fog rolls in. Which way is the path?",
+        ways: [{ item: 'compass', say: "Your compass points the way. Straight on!" },
+          { item: 'torch', say: "Your torch makes a bright path through the fog." },
+          { friend: 'mothman', say: "Mothman glows, and you follow his light." }],
+        other: { riddle: true, say: "A wise old owl hoots from the fog. Answer her riddle, and she will guide you." } },
+      { id: 'river', icon: '🌊', say: "The bridge has washed away, and the river is far too deep to wade!",
+        ways: [{ item: 'balloon', say: "You float over the river on your balloon. Wheee!" },
+          { friend: 'nessie', say: "Nessie gives you a ride across. Hold on tight!" }],
+        other: { count: 'stepping stones', show: '⚪', say: "Count the stepping stones, and hop across!" } },
+      { id: 'mud', icon: '🥾', say: "Squelch! Your boots are stuck fast in sticky mud!",
+        ways: [{ friend: 'bigfoot', say: "Bigfoot pulls you out with one big hairy hand. Pop!" },
+          { item: 'umbrella', say: "You hook the handle of your umbrella round a branch, and pull yourself out." }],
+        other: { riddle: true, say: "A friendly frog will pull you out, if you answer her riddle." } },
+    ],
+    side: [
+      { id: 'duckling', icon: '🐥', say: "Peep peep! A lost little duckling needs your help." },
+      { id: 'chest', icon: '📦', say: "A treasure chest, half buried in the leaves! Its lock is a riddle." },
+      { id: 'duel', icon: '🤖', say: "Beep boop! RoboDad leaps out from behind a tree and challenges you to a dice duel!" },
+      { id: 'frog', icon: '🐸', say: "A fortune telling frog sits on a lily pad. She knows a secret about the case!" },
+      { id: 'puppy', icon: '🐶', say: "A lost puppy is wandering about, wagging its tail." },
+      { id: 'well', icon: '⛲', say: "A wishing well! Close your eyes, and make a wish." },
+      { id: 'picnic', icon: '🐜', say: "A family of ants is having a picnic, but their basket is empty!" },
+      { id: 'swap', icon: '🐿️', say: "A squirrel with a twitchy nose is looking for a shiny acorn." },
+      { id: 'sock', icon: '🧦', say: "RoboDad is hopping about on one foot. He has lost a sock!" },
+      { id: 'map', icon: '🗺️', say: "A scrap of an old treasure map blows into your hands!" },
+    ],
+    find: [
+      { id: 'f-biscuit', item: 'biscuit', icon: '🍪', say: "You find a biscuit in your pocket. Hungry animals love biscuits!" },
+      { id: 'f-apple', item: 'apple', icon: '🍎', say: "A rosy apple falls from a tree, right into your hands!" },
+      { id: 'f-honey', item: 'honey', icon: '🍯', say: "A pot of honey, left on a tree stump by somebody kind!" },
+      { id: 'f-key', item: 'key', icon: '🗝️', say: "Something glints in the grass. With your magnifying glass, you find an old key!" },
+      { id: 'f-umbrella', item: 'umbrella', icon: '☂️', say: "An umbrella, hanging on a branch. Just in case it rains!" },
+      { id: 'f-balloon', item: 'balloon', icon: '🎈', say: "A big red balloon drifts down from the sky. Hold on tight!" },
+      { id: 'f-compass', item: 'compass', icon: '🧭', say: "A compass, dropped by some other explorer. Finders keepers!" },
+      { id: 'f-clover', item: 'clover', icon: '🍀', say: "A four leaf clover! Use it to roll the dice again." },
+      { id: 'f-star', item: 'star', icon: '⭐', say: "A gold star! Use it on the map to fast travel straight to a place." },
+      { id: 'f-ticket', item: 'ticket', icon: '🎟️', say: "A secret tunnel ticket! Use it to skip one challenge, whenever you like." },
+    ],
+    hat: [{ id: 'hat', icon: '🎉', say: "A perfect roll! A brand new hat blows by on the wind. It is yours!" }],
+  };
+  /** One happening for a band, not one of those had lately ('seen', newest last). */
+  function happening(band, seen, rng) {
+    const R = typeof rng === 'function' ? rng : Math.random;
+    const all = HAPPEN[band] || HAPPEN.find;
+    const recent = new Set((seen || []).slice(-Math.max(0, all.length - 2)));
+    const fresh = all.filter(e => !recent.has(e.id));
+    const from = fresh.length ? fresh : all;
+    return from[Math.floor(R() * from.length)];
+  }
+
   /** The side quests the dice can bring: what is said, the reward for doing it well, and the consolation. */
   const SIDE = {
     duckling: { reward: 'clover', xp: 10, open: "Mother duck has lost count of her ducklings. Can you count them for her?",
@@ -220,17 +305,32 @@ const QuestBook = (function () {
     duel: { reward: 'ticket', xp: 8, open: "Roll the dice! The higher roll wins. RoboDad has bet his secret tunnel ticket.",
       won: "You win! RoboDad hands over his secret tunnel ticket, beeping very sadly.",
       lost: "RoboDad wins! He takes something from your backpack and rolls off, beeping happily.", tie: "A tie! RoboDad declares himself the winner anyway, but lets you keep everything." },
+    frog: { xp: 10, open: "Answer my riddle, and I shall tell you a secret about the case. Ribbit!",
+      well: "Ribbit! Here is my secret. It was not {suspect}.", fair: "Ribbit. Close enough! My secret is this. It was not {suspect}.",
+      done: "Ribbit! You know my secret already, so have a biscuit instead." },
+    puppy: { xp: 10, open: "Answer the riddle on its collar, and the puppy will find its way home!",
+      back: "The puppy is so happy that it runs off, and comes back with your {thing} from the Lost and Found!",
+      gift: "The puppy is so happy that it brings you a biscuit. Good puppy!" },
+    well: { xp: 6, open: "Your wish comes true! Something drops out of the bucket." },
+    picnic: { xp: 10, open: "Can you help them?", shared: "You share your biscuit. The ants give you a pot of honey in return!",
+      fair: "The ants ask you a riddle instead, and give you a pot of honey for the answer!" },
+    swap: { xp: 8, open: "Do you have an acorn for her?", swapped: "You swap your shiny acorn for an old key. What a bargain!",
+      fair: "No acorn? She asks you to count her acorns instead, and gives you a biscuit for helping." },
+    sock: { xp: 8, open: "Have you seen it anywhere?", given: "BEEP! MY FAVOURITE SOCK! RoboDad gives you his secret tunnel ticket to say thank you.",
+      fair: "RoboDad finds it himself. It was on his other foot. He gives you a biscuit for trying." },
+    map: { reward: 'star', xp: 10, open: "To read the map, answer the riddle written on it.",
+      well: "The map leads you to a hollow tree, and inside is a gold star!", fair: "The map leads to a hollow tree. It is empty, but what an adventure!" },
   };
   /** What the useful things do, said when they are used. */
   const USED = {
-    clover: "Your lucky clover glows! Nothing is lost this time.",
-    star: "Your gold star sparkles. Double experience!",
+    clover: "Your lucky clover glows. Roll again!",
+    star: "Whoosh! Your gold star whisks you straight there.",
+    fast: "Where to? Tap a place on the map, and whoosh!",
     ticket: "Whoosh! You hop through the secret tunnel and skip right past it.",
     biscuit: "{friend} gobbles up your biscuit. That is the way to a friend's heart!",
     again: "You have one of those already, so you get some experience instead.",
     blown: "It blew all the way to the Lost and Found.",
   };
-  const luckFor = roll => (LUCK.find(([lo, hi]) => roll >= lo && roll <= hi) || LUCK[0])[2];
   /** A count of ducklings for a player's numbers level: a few to count for the youngest, more later, and some
    *  more coming along for a sum from level 9. */
   function ducklings(level, rng) {
@@ -506,8 +606,8 @@ const QuestBook = (function () {
   }
 
   return {
-    SAYS, HATS, STARTER_HATS, LEVEL_HATS, drawHat, ITEMS, STARTER_ITEMS, LUCK, luckFor, NAMES, nameIdeas, levelAt, xpFor, xpFromFirst, XP, DEEDS, VOICES,
-    RACCOON, LOSE, RIDDLES, riddleFor, SIDE, USED, ducklings,
+    SAYS, HATS, STARTER_HATS, LEVEL_HATS, drawHat, ITEMS, STARTER_ITEMS, NAMES, nameIdeas, levelAt, xpFor, xpFromFirst, XP, DEEDS, VOICES,
+    RACCOON, LOSE, RIDDLES, riddleFor, SIDE, USED, ducklings, BANDS, BAND_HEAD, bandFor, HAPPEN, happening, LOST_WHERE, LOST_NONE,
     CHAPTERS: { 1: C1 }, LAST: 1, challengesOf,
   };
 })();

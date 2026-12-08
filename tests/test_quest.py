@@ -319,20 +319,27 @@ def test_the_raccoon_says_kindly_what_he_took_and_how_to_win_it_back(book):
         assert A_LINE.match(line) and len(line) <= 220, (key, line)
 
 
-def test_every_roll_of_the_dice_means_something(book):
-    items, side = set(book["hatLists"]["items"]), book["side"]
-    kinds = [roll["kind"] for roll in book["luck"]]
-    assert set(kinds) == {"lose", "side", "item", "hat"} and kinds[0] == "lose" and kinds[19] == "hat"      # a bad roll loses, a twenty is a hat
-    assert kinds.count("lose") == 2 and kinds.count("side") >= 6 and kinds.count("item") >= 8
-    for roll in book["luck"]:
-        assert roll["say"] and roll["head"] and roll["icon"], roll
-        if roll["kind"] == "item":
-            assert roll["item"] in items and book["hatLists"]["useful"].get(roll["item"]), roll        # a thing found does something
-        if roll["kind"] == "side":
-            assert roll["side"] in side, roll
-    for name, quest in side.items():
-        assert quest["reward"] in items and book["hatLists"]["useful"].get(quest["reward"]) and quest["xp"] > 0, name
-    assert {"clover", "star", "ticket", "biscuit"} <= set(book["used"])
+def test_every_roll_of_the_dice_means_something_and_there_are_dozens_of_happenings(book):
+    bands, happen, items = book["bands"], book["happen"], set(book["hatLists"]["items"])
+    assert bands[:3] == ["lose"] * 3 and bands[19] == "hat" and set(bands) == {"lose", "block", "side", "find", "hat"}
+    total = sum(len(v) for v in happen.values())
+    assert total >= 36, total                                                                      # a few dozen
+    ids = [e["id"] for v in happen.values() for e in v]
+    assert len(ids) == len(set(ids))
+    useful = book["hatLists"]["useful"]
+    for e in happen["find"]:
+        assert e["item"] in items and useful.get(e["item"]), e                                     # a thing found does something
+    friends = {"bigfoot", "nessie", "mothman"}
+    for e in happen["block"]:
+        assert e["ways"] and e["other"] and (e["other"].get("riddle") or e["other"].get("count")), e  # always a way past
+        for w in e["ways"]:
+            assert (w.get("item") in items and useful.get(w["item"])) or w.get("friend") in friends, (e["id"], w)
+    for e in happen["lose"]:
+        assert "{thing}" in e["took"] and (not e.get("protect") or e["protect"] in items), e
+    assert {e["id"] for e in happen["side"]} <= set(book["side"]) and len(happen["side"]) >= 8
+    assert len(set(book["happening"][:6])) == 6                                                   # not the same one again and again
+    for name in ("clover", "star", "ticket", "biscuit", "apple", "honey", "key", "umbrella", "balloon", "torch", "compass"):
+        assert useful.get(name), name
 
 
 def test_the_ducklings_are_counted_at_each_player_s_level(book):

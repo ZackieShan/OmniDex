@@ -62,9 +62,10 @@ for (let i = 0; i < 300; i++) out.names.push(B.nameIdeas(rng));
 out.levels = [];
 for (let xp = 0; xp <= 3000; xp += 5) out.levels.push([xp, B.levelAt(xp), B.xpFor(B.levelAt(xp)), B.xpFor(B.levelAt(xp) + 1)]);
 
-// ---- the dice ----
-out.luck = [];
-for (let roll = 1; roll <= 20; roll++) out.luck.push(Object.assign({ roll }, B.luckFor(roll)));
+// ---- the dice: a band for every roll, and the happenings in each ----
+out.bands = Array.from({ length: 20 }, (_, i) => B.bandFor(i + 1));
+out.happen = B.HAPPEN;
+out.happening = (() => { const seen = []; for (let i = 0; i < 8; i++) seen.push(B.happening('block', seen, rng).id); return seen; })();
 
 // ---- every line the professor says, with its blanks filled ----
 const facts = { name: 'Agent Pip Wobbleton', friend: 'Bigfoot', n: 12, hat: "Detective's cap", player: 'Kid 1' };
@@ -79,8 +80,15 @@ Object.keys(B.SAYS).forEach(k => {
 });
 Object.keys(B.HATS).forEach(h => said('HATS.' + h, B.HATS[h].say));
 Object.keys(B.ITEMS).forEach(i => said('ITEMS.' + i, B.ITEMS[i].say));
-B.LUCK.forEach(l => said('LUCK', l[2].say));
-Object.keys(B.SIDE).forEach(k => ['open', 'well', 'fair', 'won', 'lost', 'tie'].forEach(f => said('SIDE.' + k + '.' + f, B.SIDE[k][f])));
+Object.keys(B.HAPPEN).forEach(band => B.HAPPEN[band].forEach(e => {
+  said('HAPPEN.' + e.id, e.say);
+  if (e.took) said('HAPPEN.' + e.id + '.took', e.took.replace('{thing}', 'shiny acorn'));
+  if (e.saved) said('HAPPEN.' + e.id + '.saved', e.saved);
+  (e.ways || []).forEach((w, i) => said('HAPPEN.' + e.id + '.way' + i, w.say));
+  if (e.other) said('HAPPEN.' + e.id + '.other', e.other.say);
+}));
+said('LOST_WHERE', B.LOST_WHERE); said('LOST_NONE', B.LOST_NONE);
+Object.keys(B.SIDE).forEach(k => Object.keys(B.SIDE[k]).filter(f => typeof B.SIDE[k][f] === 'string' && f !== 'reward').forEach(f => said('SIDE.' + k + '.' + f, B.SIDE[k][f].replace('{suspect}', 'Mothman').replace('{thing}', 'shiny acorn'))));
 Object.keys(B.USED).forEach(k => said('USED.' + k, B.USED[k]));
 Object.keys(B.LOSE).forEach(k => ['took', 'where', 'nothing'].forEach(f => said('LOSE.' + k + '.' + f, B.LOSE[k][f].replace('{thing}', 'shiny acorn'))));
 const P = C1.prologue;

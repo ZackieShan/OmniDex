@@ -670,6 +670,13 @@ if (typeof window !== 'undefined') window.Whodunit = Whodunit;
       const gone = () => over || !alive() || !document.body.contains(root);
       const finish = result => { if (over) return; over = true; cancelAnimationFrame(frame); resolve(result); };
       const leave = () => finish({ done: false });
+      // a secret told on the road (Cryptid Quest's fortune telling frog): that suspect is not it, from the start
+      const tips = (o.data && Array.isArray(o.data.hints) ? o.data.hints : []).filter(id => id !== aCase.culprit && suspects.includes(id));
+      tips.forEach(id => {
+        cleared.add(id);
+        const c = cards.find(x => x.dataset.id === id);
+        if (c) { c.classList.add('out'); const stamp = c.querySelector('.qm-who-stamp'); if (stamp) stamp.textContent = '🐸 Not it'; }
+      });
       /** He says it, and it stays written while he does: with the voice off, for long enough to read. */
       const reading = text => Math.min(6000, Math.max(1200, String(text).length * 45));
       const tell = async (text, least) => {

@@ -24,13 +24,27 @@ Somebody has eaten the professor's blueberry muffins at the clubhouse (the Socie
 | The clubhouse | everybody | the secret whistle (a tune); who did it? | the case closed |
 
 On every path walked for the first time the agent rolls the dice of destiny (a twenty-sided die, plus one
-for each friend along), and every roll means something: a 1 or 2 and the wind whisks a thing away to the
-Lost and Found; a side quest (a lost duckling to count for a lucky clover, a treasure chest whose lock is a
-riddle for a gold star, RoboDad's dice duel for his secret tunnel ticket, where a lost duel costs a thing);
-or a useful find. The useful things do what they say: a lucky clover keeps one thing from being lost, a
-gold star doubles the next challenge's experience, a secret tunnel ticket skips one challenge whenever the
-agent chooses (the fast track: no stars for it), and a biscuit shared with a friend wins them over all the
-more. A twenty is a new hat. Experience comes from challenges (more for one done at the first try), friends, clues and the
+for each friend along). The roll picks a band, and the band one of its happenings (not one had lately):
+over forty in all.
+
+| Roll | Band | What can happen |
+|---|---|---|
+| 1-3 | a loss | the wind, a sneaky squirrel, a hole in the backpack, a cheeky monkey, a banana skin, a rain shower (an umbrella keeps it off): a thing goes to the Lost and Found |
+| 4-8 | something in the way | a sleepy bison, a hungry hippo, a grumpy duck, a fallen tree, a dark tunnel, a locked gate, bees, fog, a washed-away bridge, sticky mud |
+| 9-13 | a side quest | a lost duckling to count, a treasure chest with a riddle lock (a key opens it at once), RoboDad's dice duel, a fortune telling frog, a lost puppy, a wishing well, an ants' picnic, a squirrel's swap, RoboDad's lost sock, a treasure map |
+| 14-19 | a find | a biscuit, an apple, honey, an old key, an umbrella, a balloon, a compass, a lucky clover, a gold star, a tunnel ticket |
+| 20 | a hat | a hat not owned yet |
+
+Something in the way is got past with a thing that helps (a biscuit, an apple or honey for an animal, the
+key for the gate, the torch or compass in the dark and fog, a balloon over the river or the tree, the
+umbrella's handle out of the mud), a friend who can (Bigfoot lifts, Nessie carries across water, Mothman
+lights the dark), or always a riddle or a count. The things that help and are missing are shown too,
+greyed, so a child sees what a thing is for. Every thing does something: a lucky clover rolls the dice again
+(before anything happens), a gold star is fast travel on the map (straight there, nothing on the road; RoboDad
+still turns up if he is waiting), a tunnel ticket skips a challenge (no stars for it), a biscuit is shared
+with a friend for a bonus, an acorn and an odd sock can be swapped in a side quest. The fortune telling frog
+tells which suspect it was not: it is written in the notebook, and that suspect is greyed out on the clue
+board from the start. Experience comes from challenges (more for one done at the first try), friends, clues and the
 case; every level brings a hat. Each friend gives a keepsake. The finished case brings the detective's
 cap and a muffin, and the case can be solved again (a different culprit each time).
 
