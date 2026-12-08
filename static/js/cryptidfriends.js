@@ -410,6 +410,21 @@ const CryptidFriends = (function () {
       cameo: 'Just then, Batsquatch flapped overhead on his great bat wings, and gave us a friendly wave.',
       again: 'Batsquatch again! Still no relation, I am pleased to say.',
     },
+    {
+      id: 'nordics', name: 'The Nordics', short: 'the Nordics', where: 'Outer space, and the California desert', first: '1952',
+      habitats: ['desert', 'moon', 'spaceship', 'mountain', 'backyard', 'beach'], size: 1.3, moves: 'walk',
+      gasp: 'Great galaxies! A very tall visitor in a shiny silver suit, with long golden hair!',
+      relation: 'Those are the Nordics, visitors from the stars. They are terribly polite, and they always wipe their space boots before coming in.',
+      history: [
+        'In 1952, a man called George Adamski said he met a visitor with long golden hair in the California desert.',
+        'He said the visitor came from the planet Venus, and wanted everybody on Earth to live in peace.',
+        'Later stories said visitors like him came from the Pleiades, a little cluster of stars also called the Seven Sisters.',
+        'People call these tall, kind visitors from the stories the Nordics.',
+      ],
+      fact: 'Nobody could live on Venus: under its thick clouds it is hotter than any oven in a kitchen, hot enough to melt lead.',
+      cameo: 'Just then, one of the Nordics strolled past in a shiny silver suit, and gave us a very polite wave.',
+      again: 'The Nordics again! Do come in, and mind your heads on the door frame.',
+    },
   ];
 
   const byId = id => LIST.find(f => f.id === id) || null;
@@ -684,6 +699,34 @@ const CryptidFriends = (function () {
           oval(c, '#ffffff', -8.5, -72.5, 1.3, 0.9); oval(c, '#ffffff', 5.5, -72.5, 1.3, 0.9);
           smile(c, '#59626b', 0, -58, 3.2, 1, 0.8);
         }
+      },
+    },
+    nordics: {
+      w: 64, bg: ['#1b2f5e', '#7aa2d6'],
+      draw(c, t, S, K) {
+        const skin = K('#f1d3b8'), suit = K('#cfd8dc'), hair = K('#f2c94c'), boot = K('#78909c');
+        c.translate(0, Math.sin(t * 1.4) * 0.6);
+        line(c, suit, 6.4, [[-5, -44], [-6, -5]]); line(c, suit, 6.4, [[5, -44], [6, -5]]);          // legs in the suit
+        oval(c, boot, -7, -3, 5, 2.4); oval(c, boot, 7, -3, 5, 2.4);
+        c.beginPath(); c.moveTo(-11, -76); c.quadraticCurveTo(0, -80, 11, -76); c.lineTo(9, -42); c.lineTo(-9, -42); c.closePath();
+        c.fillStyle = suit; c.fill();                                                                // a one-piece suit
+        if (!S) line(c, '#f4f8fa', 2, [[-5, -73], [-4, -46]]);
+        c.fillStyle = K('#90a4ae'); c.fillRect(-9.5, -51, 19, 3.6);
+        if (S) glow(c, '#80deea', 0, -49.2, 2.2, 2.2); else oval(c, '#80deea', 0, -49.2, 2.4, 2.2);   // the belt's light
+        line(c, suit, 4.4, [[-10, -74], [-14, -58], [-13, -44]]); oval(c, skin, -13, -42, 2.8, 2.8);
+        c.save(); c.translate(10, -74); c.rotate(-2.5 + Math.sin(t * 3) * 0.28);                     // a polite wave
+        line(c, suit, 4.4, [[0, 0], [0, 13], [1, 22]]); oval(c, skin, 1, 24, 2.8, 2.8); c.restore();
+        line(c, skin, 4.6, [[0, -77], [0, -81]]);
+        c.beginPath(); c.moveTo(-9.5, -92); c.quadraticCurveTo(-14, -80, -11.5, -70); c.lineTo(11.5, -70);
+        c.quadraticCurveTo(14, -80, 9.5, -92); c.closePath(); c.fillStyle = hair; c.fill();           // long golden hair
+        oval(c, skin, 0, -88, 8.2, 9.6);
+        c.beginPath(); c.ellipse(0, -92, 9.6, 7.4, 0, Math.PI, TAU); c.closePath(); c.fillStyle = hair; c.fill();
+        if (!S) {
+          oval(c, '#ffffff', -3.2, -88, 2, 1.5); oval(c, '#ffffff', 3.2, -88, 2, 1.5);
+          oval(c, '#1e88e5', -3.2, -88, 1.1, 1.1); oval(c, '#1e88e5', 3.2, -88, 1.1, 1.1);
+          oval(c, '#f4a9a8', -5.4, -84.4, 1.6, 1); oval(c, '#f4a9a8', 5.4, -84.4, 1.6, 1);
+          smile(c, '#a1665e', 0, -83.2, 3, 1.2, 0.9);
+        } else { glow(c, '#90caf9', -3.2, -88, 1, 1); glow(c, '#90caf9', 3.2, -88, 1, 1); }
       },
     },
     littlemen: {

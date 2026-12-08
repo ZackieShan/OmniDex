@@ -1481,6 +1481,7 @@ const Quest = (function () {
         ctx.ahead([arrive].concat(q.steps.flatMap(s => [s.before, s.after]), [q.meet.peek]));
         await talk(arrive);
         if (!live(mine)) return;
+        const nextScene = step => { const nx = q.steps.slice(q.steps.indexOf(step) + 1).find(x => !S.done[`${ch.id}-${stop}-${x.id}`]); return nx && nx.scene ? nx.scene : {}; };
         for (const step of q.steps) {
           const key = `${ch.id}-${stop}-${step.id}`;
           if (S.done[key]) continue;
@@ -1494,7 +1495,7 @@ const Quest = (function () {
             S.done[key] = true;
             gain(B.XP.helped);
             keep();
-            mine = scenePage({ stop, place: true, text: B.USED.ticket, scene: { friend: where.friend, look: 'silhouette', peek: 0, heroMove: 'hop' } });
+            mine = scenePage({ stop, place: true, text: B.USED.ticket, scene: Object.assign({ friend: where.friend, look: 'silhouette', peek: 0, heroMove: 'hop' }, nextScene(step)) });
             ctx.sound(true);
             await narrate(B.USED.ticket);
             if (!live(mine)) return;
@@ -1506,7 +1507,7 @@ const Quest = (function () {
           gain(result.first ? B.XP.first : B.XP.helped);
           pay(key, result);
           keep();
-          mine = scenePage({ stop, place: true, text: step.after, scene: { friend: where.friend, look: 'silhouette', peek: 0, heroMove: 'hop' } });
+          mine = scenePage({ stop, place: true, text: step.after, scene: Object.assign({ friend: where.friend, look: 'silhouette', peek: 0, heroMove: 'hop' }, nextScene(step)) });
           if ((Number(result.score) || 0) < MISSED) { await raccoon(mine); if (!live(mine)) return; }   // too many misses: the raccoon, on the page that is up
           ctx.stage.querySelector('.qx-foot').innerHTML = onward();
           await talk(`${step.after}`);
@@ -1531,7 +1532,7 @@ const Quest = (function () {
           level: levelFor(step.subject || 'letters'), subject: step.subject || 'letters', player: who,
           say: text => talk(text), ahead: texts => ctx.ahead(texts), sound: right => ctx.sound(right), pop: () => ctx.pop(),
           narrate: text => narrate(text), voice: (id, text) => castSay(id, text),
-          alive: () => live(mine), rng: Math.random, friend: where.friend || '', hero: { name: name(), drawing: S.hero ? S.hero.drawing : null, hat: S.hero ? S.hero.hat : '' },
+          alive: () => live(mine), rng: Math.random, levelOf: subject => levelFor(subject), friend: where.friend || '', hero: { name: name(), drawing: S.hero ? S.hero.drawing : null, hat: S.hero ? S.hero.hat : '' },
           place: (step.scene && step.scene.place) || where.place, when: (step.scene && step.scene.when) || where.when, data,
         };
         if (typeof fn !== 'function' || (step.mini === 'whodunit' && !S.case)) return stuck(host, mine);

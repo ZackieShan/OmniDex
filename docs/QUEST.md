@@ -64,6 +64,35 @@ tell a joke) or says out loud with the microphone; each friend has a favourite, 
 and nothing unkind is ever needed. Friends won over here are counted with those met in Cryptid Corner's
 photographs (its cabinet's friends drawer and the badges).
 
+## Chapter 2: The Lights Over the Mountains
+
+The glow teased at the end of Chapter 1 was a flying saucer: the Little Green Men have crash-landed in
+the desert, and somebody has taken their saucer's Glow Battery, so they cannot fly home. The suspects are
+the Greys, the Nordics, the cheeky raccoon (who loves shiny things) and RoboDad. Every alien in it is one
+from real UFO stories: the Little Green Men (Kelly, Kentucky, 1955), the Greys (Roswell, 1947, and the
+pictures of visitors since), the Nordics (the 1950s desert stories of tall visitors, later said to come from
+the Pleiades). The professor tells the stories as stories ("people said") and the science as fact.
+
+| Where | Who | Challenges | Then |
+|---|---|---|---|
+| The clubhouse | the professor | (the new case) | its first clue |
+| The crash site (desert, sunset) | the Little Green Men | read the signposts; draw something to get one of them down from a tall rock | won over, a toy flying saucer, a clue |
+| The Glowing Mountain (a starry night) | the Greys | the stars (science); light their signal beacon (a circuit) | won over, a tractor beam, a clue |
+| On the way to the mountain | RoboDad | (he boasts about his shiny batteries) | a clue all the same |
+| To the Moon (the launch pad, then the Moon) | the Nordics | the launch countdown (three quick questions against the clock: math, or spelling for readers, at the player's level); build a rocket and fly it to the Moon (the physics of rocketry); the planets (science) | won over, a star translator, a clue |
+| The clubhouse | everybody | the alien song (a tune) to call the mothership; who took it? | the case closed: a space helmet and a spare glow battery |
+
+The map is the Society's star map. The road has the usual happenings and, in this chapter, some of its
+own: a dust devil, a jackrabbit, a sleepy camel, a crater, a sandstorm, a cactus, a shooting star, a moon
+cake on a rock. The new friends' gifts do something too: the toy saucer floats over water and craters, the
+tractor beam lifts heavy things out of the way (a fallen tree, a gate, a cactus), the star translator talks
+to any animal (the bison and the camel move when asked nicely), space food found on the road feeds a hungry
+animal, and the glow battery lights the dark (the tunnel, a sandstorm).
+
+A closed case offers the next chapter on the first page, the map and the end. Once two chapters are open,
+a chapters page plays any of them again from its start (only when the case in hand is closed, so nothing
+half done is lost). An agent keeps everything from chapter to chapter: level, friends, hats and things.
+
 ## Who speaks
 
 The professor speaks in the house's recorded voice. When a line of his is not ready yet he waits a few
@@ -71,7 +100,8 @@ seconds for it, and only then uses the screen's British voice (the one the house
 for the chapter are asked for ahead when the game opens, so after the first time they are ready. Everybody
 else speaks in the screen's own voices: a storyteller (a woman's voice) tells what happens (each kindness,
 the clues, the dice, a friend joining, the riddles, the raccoon), Nessie speaks in a woman's voice too,
-Bigfoot and Mothman lower, RoboDad as a robot, and on the clue board the culprit owns up in their own
+Bigfoot and Mothman lower, RoboDad as a robot, the Nordics in a calm woman's voice, the Greys high, slow and
+calm, the Little Green Men and the raccoon high and squeaky, and on the clue board the culprit owns up in their own
 voice. Where a voice's name says whether it is a woman's or a man's, that decides; the wall tablet's do
 not, so hers is any voice but his British one, and a grown-up can choose hers by ear on the first page.
 
@@ -88,10 +118,14 @@ not, so hers is any voice but his British one, and a grown-up can choose hers by
 | `static/css/quest*.css` | their looks |
 | `quest.py` | an agent looked at before it is kept; what a child said, understood |
 
-A new chapter is mostly a new entry in `QuestBook.CHAPTERS`: its stops (place, time of day, friend,
+A new chapter is mostly a new entry in `QuestBook.CHAPTERS` (Chapter 2's is the fuller example): its stops (place, time of day, friend,
 keepsake, where on the map), the order of the adventures, what is said at each step, the challenges
 (`mini`, `subject`, `data`), each friend's meeting (their reaction to every kindness, their favourite),
-RoboDad's leg, and the finale. The places are Cryptid Corner's own, painted by `Cryptid.scene`.
+RoboDad's leg, and the finale. Optional: `routes` and `map` (its own map), `tune` and `tuneButton`
+(the finale's tune), `party` (who is at the clubhouse at the end), `sources` and `crime` (a case whose
+clues come from others than the suspects), `happen` (its own road happenings), `mapFirst` and `mapNext`,
+and on a stop's quest `arriveScene` with a step's `scene` (a stop that starts somewhere else) and
+`arriveLater`. The places are Cryptid Corner's own, painted by `Cryptid.scene`.
 
 ### A challenge
 
@@ -148,5 +182,6 @@ on an error is waved on by the professor ("this one is still being built"), neve
 
 ## Later
 
-Chapter 2 is teased at the end of Chapter 1 (a strange glow over the mountains, which already shimmers
-on the map). A way for two children to play one adventure together is an idea for later.
+Chapter 3 is teased at the end of Chapter 2 (a spooky old hotel on the hill): an idea of the house's for a
+gentler, wind-down chapter (helping the guests of a haunted hotel, with the classic monsters), not built. A
+way for two children to play one adventure together is an idea for later.

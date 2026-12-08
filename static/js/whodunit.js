@@ -66,6 +66,7 @@ const Whodunit = (function () {
     teakettler: ['steam', 'small', 'pine'],
     dropbear: ['fur', 'reach', 'pine'],
     batsquatch: ['fur', 'wings', 'reach', 'bigfeet'],
+    nordics: ['space', 'crowd', 'reach', 'hands'],
     robodad: ['metal', 'beep', 'glow', 'tracks', 'hands'],
   };
   // names, where cryptidfriends.js is not loaded (its own are used where it is)
@@ -75,9 +76,9 @@ const Whodunit = (function () {
     moonrabbit: 'the Moon Rabbit', jackalope: 'the jackalope', skunkape: 'the Skunk Ape', lovelandfrog: 'the Loveland Frog',
     hodag: 'the Hodag', nightcrawlers: 'the Fresno Nightcrawlers', kappa: 'the kappa', tsuchinoko: 'the tsuchinoko',
     bodmin: 'the Beast of Bodmin', gouger: 'the sidehill gouger', hoopsnake: 'the hoop snake', furtrout: 'the fur-bearing trout',
-    teakettler: 'the teakettler', dropbear: 'the drop bear', batsquatch: 'Batsquatch', robodad: 'RoboDad',
+    teakettler: 'the teakettler', dropbear: 'the drop bear', batsquatch: 'Batsquatch', nordics: 'the Nordics', robodad: 'RoboDad',
   };
-  const PLURAL = new Set(['melonheads', 'greys', 'littlemen', 'martians', 'nightcrawlers']);
+  const PLURAL = new Set(['melonheads', 'greys', 'littlemen', 'martians', 'nightcrawlers', 'nordics']);
   // where each spends a night far away, for an alibi
   const HOME = {
     forest: 'deep in the forest', mountain: 'high up on a mountain', lake: 'at the bottom of the lake', backyard: 'in a backyard far away',

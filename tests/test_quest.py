@@ -427,12 +427,13 @@ def test_a_culprit_owns_up_in_their_own_words():
 def test_chapter_two_follows_the_glow_to_the_desert_the_mountain_and_the_moon(book):
     two = next(c for c in book["chapters"] if c["n"] == 2)
     assert two["order"] == ["desert", "mountain", "moon"] and two["home"] == "treehouse"
-    assert two["friends"] == ["littlemen", "martians", "moonrabbit"] and all(two["known"])
-    assert two["suspects"] == ["martians", "moonrabbit", "raccoon", "robodad"] and set(two["suspects"]) <= set(two["party"])
-    assert two["sources"] == ["scene", "littlemen", "martians", "moonrabbit", "robodad"] and two["crime"] == "battery"
+    assert two["friends"] == ["littlemen", "greys", "nordics"] and all(two["known"])                 # aliens of real UFO stories
+    assert two["suspects"] == ["greys", "nordics", "raccoon", "robodad"] and set(two["suspects"]) <= set(two["party"])
+    assert two["sources"] == ["scene", "littlemen", "greys", "nordics", "robodad"] and two["crime"] == "battery"
     minis = [(c["mini"], c["data"]) for c in two["challenges"]]
     for wanted in [("rocket", {"to": "moon"}), ("rescue", {"problem": "ledge"}), ("circuit", {"lights": "beacon"}),
-                   ("tune", {"tune": "mothership"}), ("science", {"topic": "space"}), ("read", {"sign": "desert"})]:
+                   ("tune", {"tune": "mothership"}), ("science", {"topic": "stars"}), ("science", {"topic": "planets"}),
+                   ("countdown", {"kind": "auto", "theme": "launch"}), ("read", {"sign": "desert"})]:
         assert wanted in minis, wanted
     assert two["challenges"][-1]["mini"] == "whodunit" and two["tune"] == "mothership"
     keys = [c["key"] for c in two["challenges"]]
@@ -454,19 +455,19 @@ def test_every_chapter_is_whole_and_everything_it_gives_exists(book):
         assert all(set(d) == deeds | {"other"} for d in c["deeds"]) and set(c["favourites"]) <= deeds
     ends = [c["endHat"] for c in book["chapters"]]
     assert len(set(ends)) == len(ends)                                                               # a new hat for each case closed
-    assert {"littlemen", "martians"} <= set(book["plural"]) and "moonrabbit" not in book["plural"]
+    assert {"littlemen", "greys", "nordics"} <= set(book["plural"])
 
 
-def test_the_new_cast_has_voices_and_the_moon_rabbit_a_woman_s(book):
-    for who in ("littlemen", "martians", "moonrabbit", "raccoon"):
+def test_the_new_cast_has_voices_and_the_nordics_a_woman_s(book):
+    for who in ("littlemen", "greys", "nordics", "raccoon"):
         assert who in book["voices"], who
-    assert book["voices"]["moonrabbit"]["who"] == "she"
+    assert book["voices"]["nordics"]["who"] == "she"
 
 
 def test_chapter_two_s_road_has_desert_and_space_happenings_of_its_own(book):
     items, useful = set(book["hatLists"]["items"]), book["hatLists"]["useful"]
     usual = {e["id"] for v in book["happen"].values() for e in v}
-    friends = {"bigfoot", "nessie", "mothman", "littlemen", "martians", "moonrabbit"}
+    friends = {"bigfoot", "nessie", "mothman", "littlemen", "greys", "nordics"}
     own = dict(book["chapterHappen"])
     assert own["c1"] == {} and sum(len(v) for v in own["c2"].values()) >= 10
     ids = [e["id"] for v in own["c2"].values() for e in v]
