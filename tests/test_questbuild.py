@@ -155,3 +155,37 @@ def test_the_professor_does_not_say_the_same_praise_word_over_and_over(made):
     for kind, by_level in made["lines"].items():
         for level, said in by_level.items():
             assert len(said) == len(set(said)), (kind, level)       # nothing in a challenge's lines twice
+
+
+# ---- Chapter 2: the Greys' beacon (the circuit), and the mothership's song (the tune) ----
+def test_chapter_one_plays_as_before(made):
+    assert made["chapterOneSame"] is True
+
+
+def test_the_beacon_belongs_to_the_greys(made):
+    for level, said in made["lines"]["beacon"].items():
+        assert "Greys" in said[0] or "beacon" in said[0], (level, said[0])
+        assert not any("Martian" in line for line in said), level
+
+
+@pytest.mark.parametrize("level", LEVELS)
+def test_the_mothership_song_is_copy_cats_shape_at_its_level(made, level):
+    t = next(x for x in made["ship"] if x["level"] == level)
+    assert t["count"] == t["wantCount"] and t["show"] == t["wantShow"] and t["given"] == t["wantGiven"], t
+    assert t["onPipes"] and t["pipes"] <= 10, t
+    assert t["steps"] == sorted(set(t["steps"])) and t["steps"][-1] < t["length"], t       # one note a step, inside the bar
+    big = [j for j in t["jumps"] if j > t["reach"]]
+    assert all(j >= 1 for j in t["jumps"]), t                                              # never the same note twice running
+    assert (len(big) == 1 and 4 <= big[0] <= 6) if t["leap"] else not big, t              # as far apart as Copy Cat's notes are
+    assert t["voice"] == "box" and t["same"], t                                            # a music box; the same song every time
+    assert t["clean"] == {"done": True, "misses": 0, "score": 100}, t
+
+
+def test_the_mothership_song_is_its_own(made):
+    famous = [2, -4, -12, 7]            # a film's five famous notes, as steps between them: none of the song is that
+    for t in made["ship"]:
+        assert -12 not in t["semis"], t
+        steps = t["semis"]
+        assert not any(steps[i:i + 4] == famous for i in range(len(steps))), t
+    assert len({tuple(t["semis"]) for t in made["ship"]}) >= 5                              # a longer song for older players
+

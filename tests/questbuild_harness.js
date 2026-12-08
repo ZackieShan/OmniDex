@@ -88,6 +88,28 @@ LEVELS.forEach(L => {
     });
   }
 });
+// ---- Chapter 2: the Greys' beacon, and the mothership's song ----
+out.lines.beacon = {}; out.lines.ship = {}; out.ship = [];
+LEVELS.forEach(L => {
+  out.lines.beacon[L] = Q.linesFor('circuit', L, { lights: 'beacon' });
+  out.lines.ship[L] = Q.linesFor('tune', L, { tune: 'mothership' });
+  const ph = Q.alienPhrase(L), how = T.copying(L), want = ph.notes.map(n => n[1]);
+  const at = want.map(n => ph.rows.indexOf(n));
+  const clean = Q.copier(ph);
+  let last = null;
+  for (let i = clean.state.at; i < want.length; i++) last = clean.press(want[i]);
+  out.ship.push({
+    level: L, count: want.length, wantCount: how.count, show: ph.show, wantShow: how.show, given: !!ph.given, wantGiven: !!how.given, length: ph.length,
+    onPipes: want.every(n => ph.rows.includes(n)), pipes: ph.rows.length, steps: ph.notes.map(n => n[0]), jumps: at.slice(1).map((r, i) => Math.abs(r - at[i])),
+    reach: how.reach, leap: !!how.leap, semis: want.slice(1).map((n, i) => n - want[i]), voice: ph.voice, same: JSON.stringify(Q.alienPhrase(L)) === JSON.stringify(ph),
+    clean: { done: !!(last && last.done), misses: clean.state.misses, score: Q.tuneScore(clean.state) },
+  });
+});
+// with 'fair' and 'whistle' (or no data at all), Chapter 1's lines exactly
+out.chapterOneSame = LEVELS.every(L => JSON.stringify(Q.linesFor('circuit', L)) === JSON.stringify(Q.linesFor('circuit', L, { lights: 'fair' }))
+  && JSON.stringify(Q.linesFor('tune', L)) === JSON.stringify(Q.linesFor('tune', L, { tune: 'whistle' }))
+  && JSON.stringify(Q.linesFor('circuit', L)) !== JSON.stringify(Q.linesFor('circuit', L, { lights: 'beacon' }))
+  && JSON.stringify(Q.linesFor('tune', L)) !== JSON.stringify(Q.linesFor('tune', L, { tune: 'mothership' })));
 // a deck of lines: each is said, and never one twice running
 {
   const d = Q.deck(['a', 'b', 'c'], seeded(5)), said = Array.from({ length: 30 }, () => d());
