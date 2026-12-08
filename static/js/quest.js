@@ -264,6 +264,18 @@ const Quest = (function () {
   }
   /** Names in a sentence: 'the forest', 'the forest and the lake', 'the forest, the lake and the fair'. */
   const listOf = names => (names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
+  /** The crime this time, in a chapter of several: one this agent has not been dealt yet, by chance; once all have
+   *  been, the one dealt longest ago. Remembered in the save (S.dealt, newest last). known: the crimes there are. */
+  function dealCrime(S, ch, known, rng) {
+    const list = (ch.crimes && ch.crimes.length ? ch.crimes : [ch.crime || 'muffins']).filter(c => !known || known[c]);
+    const pool = list.length ? list : ['muffins'];
+    const key = c => `${ch.id}-${c}`, newOnes = pool.filter(c => !S.dealt.includes(key(c)));
+    const r = typeof rng === 'function' ? rng : Math.random;
+    const crime = newOnes.length ? newOnes[Math.floor(r() * newOnes.length) % newOnes.length]
+      : pool.slice().sort((a, b) => S.dealt.indexOf(key(a)) - S.dealt.indexOf(key(b)))[0];
+    S.dealt = S.dealt.filter(x => x !== key(crime)).concat([key(crime)]).slice(-60);
+    return crime;
+  }
   /** Flags a step sets: 'name' (true), ['a', 'b'], or { name: value } (true, or an id). */
   function setFlags(S, ch, sets) {
     if (!sets) return;
@@ -703,8 +715,8 @@ const Quest = (function () {
         const facts = { name: name() }, P = ch.prologue, Fz = ch.finale, said = [];
         const F = Friends();
         const parts = {
-          prologue: [fill(P.first, facts), P.again].concat(P.brief, [P.look, P.off]),
-          finale: Object.values(Fz).map(t => fill(t, facts)).concat([ch.robodad.prof]),
+          prologue: [fill(text(P.first), facts), text(P.again)].concat((Array.isArray(P.brief) ? P.brief : [P.brief]).map(t => text(t)), [text(P.look), text(P.off)]),
+          finale: Object.values(Fz).map(t => fill(text(t), facts)).concat([ch.robodad.prof]),
         };
         ch.order.forEach(site => stagesOf(ch, site).forEach(st => {
           const M = st.meet, friend = st.friend || (ch.stops[site] || {}).friend;
@@ -1226,11 +1238,14 @@ const Quest = (function () {
       }
 
       // ---- the case: the professor's muffins ----
+      const crimeNow = () => dealCrime(S, ch, window.Whodunit && window.Whodunit.CRIMES, Math.random);
       function newCase() {
         let made = null;
-        const how = { suspects: ch.suspects.slice(), level: levelFor('letters'), rng: Math.random };
-        if (ch.sources) how.sources = ch.sources.slice();               // (Chapter 1's muffins: the suspects' own clues, as always)
-        if (ch.crime) how.crime = ch.crime;
+        const crime = crimeNow(), def = window.Whodunit && window.Whodunit.CRIMES ? window.Whodunit.CRIMES[crime] : null;
+        const own = def && Array.isArray(def.suspects) && def.suspects.length && (ch.crimes || []).length > 1;     // (a chapter of several crimes: each its own suspects)
+        const how = { suspects: (own ? def.suspects : ch.suspects).slice(), level: levelFor('letters'), rng: Math.random, crime };
+        const sources = own ? def.sources : ch.sources;
+        if (sources) how.sources = sources.slice();                       // (Chapter 1's muffins: the suspects' own clues, as always)
         try { if (window.Whodunit && window.Whodunit.make) made = window.Whodunit.make(how); } catch (e) { made = null; }
         S.case = made && Array.isArray(made.clues) ? made : null;
         S.clues = [];
@@ -1265,13 +1280,14 @@ const Quest = (function () {
         soundCase();
         S.part = 'prologue'; S.here = ch.home; keep();
         const P = ch.prologue;
-        const intro = first ? [fill(P.first, { name: name() })].concat(P.brief) : [P.again].concat(P.brief.slice(1, 3));
-        aheadSaid(intro.concat([P.look, P.off]));
+        const brief = (Array.isArray(P.brief) ? P.brief : [P.brief]).map(t => text(t)).filter(Boolean);
+        const intro = (first ? [fill(text(P.first), { name: name() })].concat(brief) : [text(P.again)].concat(brief.slice(1, 3))).filter(Boolean);
+        aheadSaid(intro.concat([text(P.look), text(P.off)]));
         if (!(await lines(intro, mine))) return;
         S.done[`${ch.id}-briefed`] = true;
         const sceneClue = clueFrom('scene');
         if (sceneClue) {
-          await talk(P.look);
+          await talk(text(P.look));
           if (!live(mine)) return;
           ctx.stage.querySelector('.qx-foot').innerHTML = `<button type="button" class="quiz-big" data-go="look">🔍 Look closely</button>`;
           await tapped(ctx.stage, mine);
@@ -1283,7 +1299,7 @@ const Quest = (function () {
         S.part = 'map';
         keep();
         ctx.stage.querySelector('.qx-foot').innerHTML = onward('🗺️ To the map ›');
-        talk(P.off);
+        talk(text(P.off));
         await tapped(ctx.stage, mine);
         if (live(mine)) map(true);
       }
@@ -2099,14 +2115,14 @@ const Quest = (function () {
       async function finale() {
         const Fz = ch.finale;
         S.part = 'finale'; keep();
-        let mine = scenePage({ stop: ch.home, place: true, text: fill(Fz.arrive, { name: name() }) });
-        aheadSaid([fill(Fz.arrive, { name: name() }), Fz.whistle, Fz.whistleDone, Fz.think, fill(Fz.solved, { name: name() }), Fz.reward, Fz.party, Fz.tease]);
-        await talk(fill(Fz.arrive, { name: name() }));
+        let mine = scenePage({ stop: ch.home, place: true, text: fill(text(Fz.arrive), { name: name() }) });
+        aheadSaid([fill(text(Fz.arrive), { name: name() }), text(Fz.whistle), text(Fz.whistleDone), text(Fz.think), fill(text(Fz.solved), { name: name() }), text(Fz.reward), text(Fz.party), text(Fz.tease)]);
+        await talk(fill(text(Fz.arrive), { name: name() }));
         if (!live(mine)) return;
         const whistleKey = `${ch.id}-finale-whistle`, accuseKey = `${ch.id}-finale-accuse`;
         if (!S.done[whistleKey]) {
           ctx.stage.querySelector('.qx-foot').innerHTML = onward(ch.tuneButton || '🎵 The secret whistle ›') + (has('ticket') ? '<button type="button" class="qg-again" data-go="skip">🎟️ Skip it with your ticket</button>' : '');
-          talk(Fz.whistle);
+          talk(text(Fz.whistle));
           const how = await tapped(ctx.stage, mine);
           if (!live(mine)) return;
           let result = null;
@@ -2119,13 +2135,13 @@ const Quest = (function () {
           keep();
           if ((Number(result.score) || 0) < MISSED) { mine = scenePage({ stop: ch.home, place: true, text: '' }); await raccoon(mine); if (!live(mine)) return; }
         }
-        mine = scenePage({ stop: ch.home, place: true, text: Fz.whistleDone, scene: { party: partyOf() } });
-        await talk(Fz.whistleDone);
+        mine = scenePage({ stop: ch.home, place: true, text: text(Fz.whistleDone), scene: { party: partyOf() } });
+        await talk(text(Fz.whistleDone));
         if (!live(mine)) return;
         await celebrate(mine);
         if (!live(mine)) return;
         ctx.stage.querySelector('.qx-foot').innerHTML = onward('🔎 Solve the case ›');
-        talk(Fz.think);
+        talk(text(Fz.think));
         await tapped(ctx.stage, mine);
         if (!live(mine)) return;
         soundCase();
@@ -2144,17 +2160,17 @@ const Quest = (function () {
       }
       async function theEnd(newHat) {
         const Fz = ch.finale;
-        const mine = scenePage({ stop: ch.home, place: true, text: fill(Fz.solved, { name: name() }), scene: { party: partyOf(), dance: true, heroMove: 'hop' } });
+        const mine = scenePage({ stop: ch.home, place: true, text: fill(text(Fz.solved), { name: name() }), scene: { party: partyOf(), dance: true, heroMove: 'hop' } });
         overlay('<div class="qx-stamp" aria-hidden="true">CASE CLOSED</div>', 'qx-stamp-box');
         ctx.sound(true);
         if (window.QuizDex) { try { QuizDex.sound(true); } catch (e) { /* the stamp is enough */ } }
-        await talk(fill(Fz.solved, { name: name() }));
+        await talk(fill(text(Fz.solved), { name: name() }));
         if (!live(mine)) return;
         if (newHat) {
           const box = overlay(`<div class="qx-card qx-level"><div class="qx-level-n">🔎 ${esc(B.HATS[ch.end.hat].name)}</div><canvas class="qx-hat-big" width="200" height="140"></canvas>
               <div class="qx-row"><button type="button" class="quiz-big" data-go="wear">🎩 Wear it</button><button type="button" class="qg-again" data-go="ok">Later</button></div></div>`, 'qx-cheer');
           drawHatOn(box.querySelector('canvas'), ch.end.hat);
-          talk(Fz.reward);
+          talk(text(Fz.reward));
           const go = await tapped(box, mine);
           if (go === 'wear' && S.hero) { S.hero.hat = ch.end.hat; keep(); if (scene) scene.set({ hat: ch.end.hat }); head(); }
           box.remove();
@@ -2162,7 +2178,7 @@ const Quest = (function () {
         if (!live(mine)) return;
         await celebrate(mine);
         if (!live(mine)) return;
-        await talk(Fz.party);
+        await talk(text(Fz.party));
         if (!live(mine)) return;
         const stamp = ctx.stage.querySelector('.qx-stamp-box'); if (stamp) stamp.remove();
         const up = nextCh();
@@ -2170,7 +2186,7 @@ const Quest = (function () {
             <div class="qx-end-title">Chapter ${ch.n} complete</div><div class="qx-end-name">${esc(ch.title)}</div>
             <div class="qx-row">${up ? `<button type="button" class="quiz-big" data-go="next">🚀 Chapter ${up.n} ›</button><button type="button" class="qg-again" data-go="home">🏡 The start</button>`
               : '<button type="button" class="quiz-big" data-go="home">🏡 The start</button>'}<button type="button" class="qg-again" data-go="again">🔁 Solve it again</button></div></div>`;
-        talk(Fz.tease);
+        talk(text(Fz.tease));
         const go = await tapped(ctx.stage, mine);
         if (!live(mine)) return;
         if (go === 'next' && up) return startChapter(up.n);
@@ -2274,6 +2290,6 @@ const Quest = (function () {
   });
 
   return { newSave, fresh, nextStop, starsFor, heroArt, deckOf, routeOf, ROUTES, dayOf, castVoices,
-    KEYS, stageDone, holds, pickText, siteState, finaleReady, setFlags, traitsOf, partyOf, partyWith, waysOf, checkChapter };
+    KEYS, stageDone, holds, pickText, siteState, finaleReady, setFlags, traitsOf, partyOf, partyWith, waysOf, checkChapter, dealCrime };
 })();
 if (typeof window !== 'undefined') window.Quest = Quest;

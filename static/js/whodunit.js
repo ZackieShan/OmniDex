@@ -549,6 +549,48 @@ const Whodunit = (function () {
   };
   /** A crime's own words: Chapter 1's muffins for a name it does not know. */
   const crimeOf = name => (typeof name === 'string' && Object.prototype.hasOwnProperty.call(CRIMES, name) ? CRIMES[name] : CRIMES.muffins);
+  /** A chapter adds a crime of its own (from its own file): id, title, stamp, its clues' words (tags, each with
+   *  icon, short, file, scene, seen, thief, lacks and its not), each suspect's traits, alibis, confessions,
+   *  sorry, suspects, sources and the board's lines (says). What it leaves out is the muffins' own, so a crime
+   *  told at the same treehouse may borrow their clues; a crime somewhere else writes its own tags. */
+  function addCrime(def) {
+    if (!def || typeof def !== 'object' || typeof def.id !== 'string' || !/^[a-z][a-z0-9]{0,23}$/.test(def.id)) throw new Error('A crime needs an id.');
+    const base = CRIMES.muffins;
+    CRIMES[def.id] = Object.assign({ title: 'Who did it?', stamp: '🔎', tags: base.tags, traits: {}, alibi: base.alibi, lacks: base.lacks, has: base.has,
+      witness: base.witness, confess: {}, said: {}, sorry: base.sorry, suspects: [], sources: null, says: {} }, def);
+    return CRIMES[def.id];
+  }
+  const castOf = id => { try { const F = typeof window !== 'undefined' && window.CryptidFriends; return F && F.byId ? F.byId(id) : null; } catch (e) { return null; } };
+  /** What a suspect would leave behind at this crime: the crime's own list for it; else, for one of the cast, its
+   *  own clue traits, or what follows from what it can do, how big it is and where it lives (only the clues this
+   *  crime has words for). null for one the crime cannot use. */
+  function traitsFor(crime, id) {
+    if (Array.isArray(crime.traits[id])) return crime.traits[id];
+    const f = castOf(id);
+    if (!f) return null;
+    const has = t => !!crime.tags[t];
+    if (Array.isArray(f.clues)) return f.clues.filter(has);
+    const can = Array.isArray(f.traits) ? f.traits : [], hab = Array.isArray(f.habitats) ? f.habitats : [], size = Number(f.size) || 1, moves = f.moves || '';
+    const out = new Set(), add = (...ts) => ts.forEach(t => { if (has(t)) out.add(t); });
+    if (f.fur) add('fur', 'hairy');
+    if (can.includes('fly') || moves === 'fly') add('wings');
+    if (can.includes('swim') || moves === 'swim') add('wet', 'splash');
+    if (hab.some(h => /lake|sea|river|swamp|pond/.test(h))) add('weed');
+    if (size >= 1.2) add('reach', 'bigfeet', 'stomp', 'heavy', 'footprints');
+    if (can.includes('tall')) add('reach', 'climb');
+    if (can.includes('strong')) add('stomp', 'heavy');
+    if (can.includes('glow')) add('glow', 'shiny');
+    if (can.includes('smell')) add('smell');
+    if (can.includes('tiny') || size <= 0.6) add('small');
+    if (can.includes('paws')) add('hands', 'fingers');
+    if (moves === 'hop') add('hop');
+    if (hab.includes('forest')) add('pine');
+    if (hab.includes('moon') || hab.includes('spaceship')) add('space');
+    if ((hab.includes('mountain') || hab.includes('northpole')) && can.includes('cold')) add('snow');
+    return out.size ? [...out] : null;
+  }
+  /** A group (the Greys have, the Nordics are): known here, or so the cast says. */
+  const isMany = id => PLURAL.has(id) || (() => { const f = castOf(id); return !!(f && (f.plural === true || f.group === true)); })();
 
   // ---- names and words ---------------------------------------------------------------------------
   function friendShort(id) {
@@ -563,7 +605,7 @@ const Whodunit = (function () {
   const VERBS = { has: 'have', is: 'are', does: 'do', was: 'were', leaves: 'leave', glows: 'glow', lives: 'live', beeps: 'beep', rolls: 'roll', smells: 'smell', goes: 'go',
     knows: 'know', whispers: 'whisper', thinks: 'think', hops: 'hop', flies: 'fly', climbs: 'climb' };
   function fill(line, id, who) {
-    const many = PLURAL.has(id);
+    const many = isMany(id);
     return line.replace(/\{S\}/g, nameOf(id)).replace(/\{F\}/g, who || nameOf(id)).replace(/\{(\w+)\}/g, (all, verb) => (VERBS[verb] ? (many ? VERBS[verb] : verb) : all));
   }
   const homeOf = id => {
@@ -712,11 +754,11 @@ const Whodunit = (function () {
     const level = clamp(3, 14, Math.round(Number(opts.level) || 7));
     const tier = tierOf(level);
     const crime = crimeOf(opts.crime);
-    let suspects = [...new Set((Array.isArray(opts.suspects) ? opts.suspects : crime.suspects).filter(id => crime.traits[id]))].slice(0, 6);
+    let suspects = [...new Set((Array.isArray(opts.suspects) ? opts.suspects : crime.suspects).filter(id => traitsFor(crime, id)))].slice(0, 6);
     if (suspects.length < 2) suspects = crime.suspects.slice();
     const culprit = suspects.includes(opts.culprit) ? opts.culprit : pickOf(suspects, rng);
     const traits = {};
-    suspects.forEach(id => { traits[id] = crime.traits[id].slice(); });
+    suspects.forEach(id => { traits[id] = traitsFor(crime, id).slice(); });
     const sources = sourcesFor(opts.sources || crime.sources, suspects);
     const useful = options(suspects, traits, culprit, false, crime.tags), every = options(suspects, traits, culprit, true, crime.tags);
     let chosen = null;
@@ -974,7 +1016,7 @@ const Whodunit = (function () {
     } finally { c.restore(); }
   }
 
-  return { make, solve, fits, ruledOut, valid, nameOf, plainName, titleOf, drawRobo, drawRaccoon, portrait, tierOf, crimeOf, TRAITS, TAGS, ALIBI, CONFESS, CHAPTER_ONE,
+  return { make, solve, fits, ruledOut, valid, nameOf, plainName, titleOf, drawRobo, drawRaccoon, portrait, tierOf, crimeOf, addCrime, traitsFor, isMany, TRAITS, TAGS, ALIBI, CONFESS, CHAPTER_ONE,
     CHAPTER_TWO, CONFESS_SAID, CRIMES, _clueFits: clueFits, _options: options, _whyOut: whyOut, _drawNordic: drawNordic };
 })();
 if (typeof window !== 'undefined') window.Whodunit = Whodunit;

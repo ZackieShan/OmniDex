@@ -171,6 +171,25 @@ for (let level = 3; level <= 14; level++) {
   });
 }
 
+// a chapter's own crime, and a suspect the crime has no traits for: read from the cast
+const fakeCast = { testbeast: { id: 'testbeast', name: 'The Test Beast', short: 'the Test Beast', size: 1.4, habitats: ['forest', 'lake'], moves: 'walk', traits: ['fly', 'strong', 'swim'] },
+  testherd: { id: 'testherd', name: 'The Test Herd', short: 'the Test Herd', size: 0.5, habitats: ['moon'], moves: 'hop', traits: ['tiny', 'paws'], plural: true } };
+const realById = F.byId;
+F.byId = id => fakeCast[id] || realById(id);
+try {
+  W.addCrime({ id: 'testmap', title: 'Who took the map?', stamp: '🗺️', sorry: "{S} {is} sorry. 'I only wanted to look at it!'" });
+  out.addedCrime = { known: !!W.CRIMES.testmap, title: W.crimeOf('testmap').title, borrowed: W.crimeOf('testmap').tags === W.CRIMES.muffins.tags };
+  out.derived = { beast: W.traitsFor(W.CRIMES.muffins, 'testbeast'), herd: W.traitsFor(W.CRIMES.muffins, 'testherd'), nobody: W.traitsFor(W.CRIMES.muffins, 'nobodyatall'),
+    battery: W.traitsFor(W.CRIMES.battery, 'testbeast'), many: [W.isMany('testherd'), W.isMany('testbeast'), W.isMany('greys')] };
+  const made = [];
+  for (let seed = 1; seed <= 60; seed++) {
+    const c = W.make({ crime: 'testmap', suspects: ['bigfoot', 'testbeast', 'testherd', 'robodad'], level: 3 + (seed % 12), rng: seeded(seed * 7 + 1) });
+    made.push({ valid: !!W.valid(c), crime: c.crime, suspects: c.suspects, culprit: c.culprit, confess: c.confess, names: c.suspects.map(id => W.nameOf(id)) });
+  }
+  out.testCases = made;
+  try { W.addCrime({ title: 'no id' }); out.noId = 'taken'; } catch (e) { out.noId = 'refused'; }
+} finally { F.byId = realById; }
+
 // every friend's name, and the drawings on a pretend canvas
 out.names = ALL.map(id => [id, W.nameOf(id), W.titleOf(id)]);
 out.friendIds = F.ids();

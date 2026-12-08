@@ -590,3 +590,11 @@ def test_dewdrop_the_calm_fairy_has_a_soft_voice_of_her_own(book):
     d, nessie, story = book["voices"]["dewdrop"], book["voices"]["nessie"], book["voices"]["storyteller"]
     assert d["who"] == "she" and d["rate"] < 0.9 and (d["pitch"], d["rate"]) != (nessie["pitch"], nessie["rate"]) != (story["pitch"], story["rate"])
 
+
+def test_each_time_a_chapter_is_played_a_crime_not_dealt_yet_comes_first(book):
+    first, second = book["deals"][:3], book["deals"][3:6]
+    assert sorted(first) == ["bell", "map", "muffins"] and sorted(second) == ["bell", "map", "muffins"]   # every one before any again
+    assert second == first and book["deals"][6] == first[0]                       # then the one dealt longest ago
+    assert book["dealt"] == ["c7-" + c for c in second[1:] + [first[0]]]
+    assert book["dealUnknown"] == "muffins" and book["dealOld"] == "muffins"     # a crime nobody wrote: the muffins
+

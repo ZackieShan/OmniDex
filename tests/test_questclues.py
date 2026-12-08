@@ -389,3 +389,20 @@ def test_chapter_twos_science_teaches_what_the_house_asked_for(made):
     assert right["Who were the first two people to walk on the Moon?"] == "Neil Armstrong and Buzz Aldrin"
     assert right["What did Michael Collins do on Apollo 11?"] == "Flew round the Moon"
     assert right["About how fast must a rocket go to escape the Earth's gravity?"] == "About 11 kilometers a second"
+
+
+def test_a_chapter_adds_its_own_crime_and_a_suspect_s_traits_come_from_the_cast(made):
+    assert made["addedCrime"] == {"known": True, "title": "Who took the map?", "borrowed": True}
+    d = made["derived"]
+    assert {"wings", "wet", "splash", "weed", "reach", "bigfeet", "stomp", "pine"} <= set(d["beast"])
+    assert {"small", "hands", "hop", "space"} <= set(d["herd"]) and d["nobody"] is None
+    assert set(d["battery"]) <= {"hairy", "footprints", "small", "fingers", "space", "starmap", "silver", "heavy", "golden", "climb", "shiny", "metal", "beep", "tracks", "antenna"}
+    assert d["many"] == [True, False, True]                                    # the cast says it is a group
+    cases = made["testCases"]
+    assert all(c["valid"] and c["crime"] == "testmap" for c in cases)
+    assert {c["culprit"] for c in cases} >= {"testbeast", "testherd"}           # the new ones can be the culprit
+    assert all("The Test Herd" in c["names"] for c in cases)
+    herd = next(c for c in cases if c["culprit"] == "testherd")
+    assert herd["confess"].startswith("The Test Herd are sorry")               # spoken of as a group
+    assert made["noId"] == "refused"
+

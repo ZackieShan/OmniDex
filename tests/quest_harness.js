@@ -136,6 +136,14 @@ out.ways2 = {
 };
 out.practiceShape = { order: PR.order, sites: Object.fromEntries(PR.order.map(id => [id, PR.sites[id].stages.map(st => st.id)])), finaleNeeds: PR.finaleNeeds };
 
+// ---- crimes: each time a chapter is played, one not dealt yet comes first ----
+const ch3 = { id: 'c7', crimes: ['muffins', 'map', 'bell'] };
+const dealS = Q.newSave();
+out.deals = Array.from({ length: 7 }, () => Q.dealCrime(dealS, ch3, { muffins: 1, map: 1, bell: 1 }, rng));
+out.dealt = dealS.dealt.slice();
+out.dealUnknown = Q.dealCrime(Q.newSave(), { id: 'c6', crimes: ['nothere'] }, { muffins: 1 }, rng);
+out.dealOld = Q.dealCrime(Q.newSave(), { id: 'c1' }, null, rng);
+
 // ---- stars ----
 const paidToday = Object.assign(Q.newSave(), { paid: { 'c1-forest-read': '2026-12-07' } });
 out.stars = {
