@@ -16,6 +16,9 @@ load('vary.js');
 load('questbook.js');
 load('questch1.js');
 load('questch2.js');
+load('questlab.js');                                        // (Chapter 4's pin pad: what its lines and its tune say)
+load('questch3.js');
+load('questch4.js');
 vm.runInThisContext(fs.readFileSync(path.join(__dirname, 'quest_practice.js'), 'utf8'), { filename: 'quest_practice.js' });   // (the tests' own chapter)
 load('quest.js');
 const B = globalThis.QuestBook, Q = globalThis.Quest;
@@ -340,6 +343,7 @@ out.chapters = Object.values(B.CHAPTERS).map(CH => {
   return {
     id: CH.id, n: CH.n, title: CH.title, icon: CH.icon || '', order: CH.order, home: CH.home, stops: Object.keys(CH.stops),
     routes: legs2.map(([a, b]) => [a, b, !!Q.routeOf(a, b, CH.routes), !!Q.routeOf(b, a, CH.routes)]),
+    legacy: !!CH.quests, paths: Object.keys(CH.routes || {}),          // (written the first way, its stops walked in order; or the new, in any order)
     friends: CH.order.map(s => CH.stops[s].friend), known: CH.order.map(s => !!(FR && FR.byId(CH.stops[s].friend))),
     tokens: CH.order.map(s => CH.stops[s].token).filter(Boolean), endHat: CH.end.hat, endItem: CH.end.item,
     suspects: CH.suspects, sources: CH.sources || null, crime: CH.crime || null, party: CH.party || null,

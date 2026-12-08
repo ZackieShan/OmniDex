@@ -176,6 +176,46 @@ color of a summer night), the nightcap, five things, two songs (`songbird`, `lul
 its own (a sleepy flock of dream sheep to count, dream fog, a staircase of stars). Tests:
 `tests/test_questch3.py` with `tests/questch3_harness.js`; in a browser, `omnidex-wall/questch3check.js`.
 
+## Chapter 4: The Abandoned Lab
+
+`static/js/questch4.js` (the chapter, its crimes, places, things, hat and critters) and `static/js/questlab.js`
+(the teleporter's pin pad). Long ago, before the Society, the professor had a little lab deep in the woods, where he
+bred lab critters to learn how babies get their looks from their parents. Last night its lights came on: somebody
+has been in it. Nothing in it is invented about the cast: the woods are walked with real cryptids of the stories,
+and the lab is the professor's own.
+
+| Site | Stages | What happens |
+|---|---|---|
+| The deep woods (Orang Pendek) | s1; s2 optional, once the stream and the pass are done | whose tracks in the mud (Field Guide); a trail of sweet wrappers, followed or not; the Mapinguari, the forest's grumpy guardian (a calm friend, Bigfoot's old forest manners, the forest's food chain, or a promise to leave no trace); later the Yowie's huge footprints and the Yowie itself |
+| The stream (the Mawas) | s1, after the deep woods | the Nandi Bear drinking: a wild animal, got past safely (a friend who hides well, or staying calm, backing away, never running); panning for gold, with the lab gate's lost key in the pan; a little fish put back or kept; who eats whom in the stream; a water bottle filled or not |
+| The rocky pass (the Almas) | s1, after the deep woods; s2 the ravine | the layers and their fossils, oldest at the bottom; the grumpy Tatzelwurm, rocks fallen on its door (a strong friend, the scratch test for a digging rock, or the calm tools); a geode, its quartz kept or given; across the ravine by a bridge built for the Mawas, the vine rope, the professor's painted arrows (if the path was kept), or the Thunderbird, asked politely (if a kindness was done) |
+| The old lab | s1 to s4, after the ravine and the stream | the gate (the panned key, the Mawas lifting it, or a gap in the fence); a critter bred with claws to pick the door's lock; the dark hall, a glowing critter, and the frightened Ozark Howler; the flooded basement (webbed feet fetch the teleporter's power cell) and the top shelf (a long neck fetches the notebook); the teleporter: a big-eared critter hears its code and the child taps it into the pin pad; a critter taken home or not; the lights off or a night light on; then everybody is teleported home |
+
+Every line is in the Vary grammar (a line said often has twelve ways or more). The decisions are kept as flags and
+change what comes later: the arrows open a crossing, a kindness (the fish put back, the quartz given, the guardian
+or the Tatzelwurm won over) brings the Thunderbird, the water bottle and the wild bananas are ways to calm the
+Ozark Howler, the lab's critter comes to the finale, and the lights change the professor's thanks.
+
+The case is one of three crimes, new ones first: who has been in the old lab, who took the page with the teleporter
+code, who opened the critters' cages. The suspects are the Mawas, the Almas, the cheeky raccoon and RoboDad; the
+clues come from the scene (the professor's trail camera, in the prologue), Orang Pendek, the Mawas, the Almas and
+RoboDad (on the way to the lab). The three crimes share the lab's evidence words (hairs, big bare footprints, the cat
+flap, a tricky latch, frost on the window, the top shelf, a cracked floorboard, leaves, shiny things, scratch marks,
+a steel bolt, a beep, wheel tracks); each has its own confessions.
+
+**The pin pad** (`QuestMinis.pinpad`): the critter's big ears catch a hum far too high for people to hear, and it
+beeps the code back. Up to level 5 three numbers of one to four beeps (a dot lights for every beep, so the code can be
+counted with the sound off); from 6 four numbers, up to six beeps, then up to nine; from 12 four numbers from 0 to 9,
+each a note (higher for a bigger number) matched by ear on the pad, whose keys play their notes. Soft sine notes from
+C5 to E6. A wrong number is shown, the right ones stay green, the code is played again, and after two misses the right
+key glows. `QuestLab.codeFor`, `noteOf` and `scoreOf` are plain functions for the tests.
+
+Its own: places `c4-stream`, `c4-pass`, `c4-ravine`, `c4-lab` and `c4-labin` (inside the lab, its `when` the room's
+state: `lit`, `dark`, `glow`, `flooded`, `tele`); figures `critter-claws`, `-glow`, `-webbed`, `-neck` and `-ears`
+(drawn by Mutant Maker); things (wild bananas, vine rope, wool scarf, water bottle, old gate key, quartz point, lab
+coat); the lab goggles hat; the map of the deep woods. Checks: `tests/test_questch4.py` (with
+`tests/questch4_harness.js`) and, in a browser against the stand-in, `omnidex-wall/questch4check.js`.
+
 ## Who speaks
 
 The professor speaks in the house's recorded voice. When a line of his is not ready yet he waits a few
@@ -502,48 +542,6 @@ meetings `c3-meadow-meet`), `flags` (`c3-goats: 'help'`), `met` (the cast met), 
 each stop is stage s1 of its site, opening once the stop before it is done, and their saves keep the keys they
 always had.
 
-## Chapter 4: The Abandoned Lab
-
-`static/js/questch4.js` (the chapter, its crimes, places, things, hat and critters) and `static/js/questlab.js`
-(the teleporter's pin pad). Long ago, before the Society, the professor had a little lab deep in the woods, where he
-bred lab critters to learn how babies get their looks from their parents. Last night its lights came on: somebody
-has been in it. Nothing in it is invented about the cast: the woods are walked with real cryptids of the stories,
-and the lab is the professor's own.
-
-| Site | Stages | What happens |
-|---|---|---|
-| The deep woods (Orang Pendek) | s1; s2 optional, once the stream and the pass are done | whose tracks in the mud (Field Guide); a trail of sweet wrappers, followed or not; the Mapinguari, the forest's grumpy guardian (a calm friend, Bigfoot's old forest manners, the forest's food chain, or a promise to leave no trace); later the Yowie's huge footprints and the Yowie itself |
-| The stream (the Mawas) | s1, after the deep woods | the Nandi Bear drinking: a wild animal, got past safely (a friend who hides well, or staying calm, backing away, never running); panning for gold, with the lab gate's lost key in the pan; a little fish put back or kept; who eats whom in the stream; a water bottle filled or not |
-| The rocky pass (the Almas) | s1, after the deep woods; s2 the ravine | the layers and their fossils, oldest at the bottom; the grumpy Tatzelwurm, rocks fallen on its door (a strong friend, the scratch test for a digging rock, or the calm tools); a geode, its quartz kept or given; across the ravine by a bridge built for the Mawas, the vine rope, the professor's painted arrows (if the path was kept), or the Thunderbird, asked politely (if a kindness was done) |
-| The old lab | s1 to s4, after the ravine and the stream | the gate (the panned key, the Mawas lifting it, or a gap in the fence); a critter bred with claws to pick the door's lock; the dark hall, a glowing critter, and the frightened Ozark Howler; the flooded basement (webbed feet fetch the teleporter's power cell) and the top shelf (a long neck fetches the notebook); the teleporter: a big-eared critter hears its code and the child taps it into the pin pad; a critter taken home or not; the lights off or a night light on; then everybody is teleported home |
-
-Every line is in the Vary grammar (a line said often has twelve ways or more). The decisions are kept as flags and
-change what comes later: the arrows open a crossing, a kindness (the fish put back, the quartz given, the guardian
-or the Tatzelwurm won over) brings the Thunderbird, the water bottle and the wild bananas are ways to calm the
-Ozark Howler, the lab's critter comes to the finale, and the lights change the professor's thanks.
-
-The case is one of three crimes, new ones first: who has been in the old lab, who took the page with the teleporter
-code, who opened the critters' cages. The suspects are the Mawas, the Almas, the cheeky raccoon and RoboDad; the
-clues come from the scene (the professor's trail camera, in the prologue), Orang Pendek, the Mawas, the Almas and
-RoboDad (on the way to the lab). The three crimes share the lab's evidence words (hairs, big bare footprints, the cat
-flap, a tricky latch, frost on the window, the top shelf, a cracked floorboard, leaves, shiny things, scratch marks,
-a steel bolt, a beep, wheel tracks); each has its own confessions.
-
-**The pin pad** (`QuestMinis.pinpad`): the critter's big ears catch a hum far too high for people to hear, and it
-beeps the code back. Up to level 5 three numbers of one to four beeps (a dot lights for every beep, so the code can be
-counted with the sound off); from 6 four numbers, up to six beeps, then up to nine; from 12 four numbers from 0 to 9,
-each a note (higher for a bigger number) matched by ear on the pad, whose keys play their notes. Soft sine notes from
-C5 to E6. A wrong number is shown, the right ones stay green, the code is played again, and after two misses the right
-key glows. `QuestLab.codeFor`, `noteOf` and `scoreOf` are plain functions for the tests.
-
-Its own: places `c4-stream`, `c4-pass`, `c4-ravine`, `c4-lab` and `c4-labin` (inside the lab, its `when` the room's
-state: `lit`, `dark`, `glow`, `flooded`, `tele`); figures `critter-claws`, `-glow`, `-webbed`, `-neck` and `-ears`
-(drawn by Mutant Maker); things (wild bananas, vine rope, wool scarf, water bottle, old gate key, quartz point, lab
-coat); the lab goggles hat; the map of the deep woods. Checks: `tests/test_questch4.py` (with
-`tests/questch4_harness.js`) and, in a browser against the stand-in, `omnidex-wall/questch4check.js`.
-
 ## Later
 
-Chapter 3 (the Dream World: color, music and the Calm Fairy) and Chapter 4 (the abandoned lab in the woods:
-the Field Guide, then mutants bred to solve its problems) are written in the format above, each in its own
-file. A way for two children to play one adventure together is an idea for later.
+A way for two children to play one adventure together is an idea for later.

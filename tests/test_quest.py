@@ -466,7 +466,11 @@ def test_every_chapter_is_whole_and_everything_it_gives_exists(book):
     for c in book["chapters"]:
         places = c["order"] + [c["home"]]
         assert c["title"] and c["icon"] and set(c["stops"]) == set(places), c["id"]
-        assert all(r[2] or r[3] for r in c["routes"]), c["routes"]                                  # a path for every leg
+        if c["legacy"]:
+            assert all(r[2] or r[3] for r in c["routes"]), c["routes"]                              # a path for every leg, walked in order
+        else:                                                                                       # (walked in any order: a leg with no path drawn is a gentle curve)
+            ends = {end for p in c["paths"] for end in p.split(">")}
+            assert ends <= set(places) and set(c["order"]) <= ends, (c["id"], c["paths"])
         assert set(c["tokens"]) <= items and c["endItem"] in items and c["endHat"] in hats, c["id"]
         assert c["endHat"] not in book["hatLists"]["starter"] + book["hatLists"]["level"]
         assert c["robodadLeg"] in places and set(c["riddleLegs"]) <= set(places)
