@@ -2220,6 +2220,23 @@ class Database:
             return None
         return save if isinstance(save, dict) else None
 
+    def quest_move(self, frm: str, to: str, replace: bool = False) -> Dict[str, Any]:
+        """One player's agent becomes another's (a visitor's filed under a player): {"ok": True}; {"taken": True}
+        when `to` has an agent already and `replace` was not asked; {"error": ...} when there is nothing to move."""
+        now = time.time()
+        with self._transaction() as conn:
+            row = conn.execute("SELECT save_json FROM quest_saves WHERE name = ?", (frm,)).fetchone()
+            if not row or frm == to:
+                return {"error": "nothing to move"}
+            if conn.execute("SELECT 1 FROM quest_saves WHERE name = ?", (to,)).fetchone() and not replace:
+                return {"taken": True}
+            conn.execute("INSERT INTO quest_saves (name, save_json, at) VALUES (?, ?, ?) "
+                         "ON CONFLICT(name) DO UPDATE SET save_json = excluded.save_json, at = excluded.at", (to, row["save_json"], now))
+            conn.execute("DELETE FROM quest_saves WHERE name = ?", (frm,))
+            conn.execute("INSERT OR IGNORE INTO quest_friends (name, friend, at) SELECT ?, friend, at FROM quest_friends WHERE name = ?", (to, frm))
+            conn.execute("DELETE FROM quest_friends WHERE name = ?", (frm,))
+        return {"ok": True}
+
     def quest_all(self) -> List[Tuple[str, Dict[str, Any], float]]:
         """Every agent: (player, agent, when it was last kept), the most recently kept first."""
         out = []

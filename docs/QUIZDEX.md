@@ -274,6 +274,11 @@ is not for this game. The cabinet has a drawer of his friends once the first one
 those met in colour, with who met them first; the rest a secret. Friends won over in Cryptid Quest
 count here too (and in the badges' count of friends met), once each.
 
+The word cards hold red herrings: two cards of the wrong kind for a small player, three from level 7,
+the sneaky ones first: a word that looks like the kind asked for ("muddy", with a thing inside it, when a
+thing word is asked for; "bouncy", with a doing word inside it, for a doing word; "wiggle" for a
+describing word). The professor says what kind a wrong one is.
+
 ### Cryptid Quest
 
 A role-playing game in the professor's world: the child draws and names a field agent of his

@@ -531,6 +531,9 @@ def test_cryptid_corner_deals_word_cards_of_the_right_kind_at_every_level(games)
     told = games["cryptid"]
     assert told["menu"] is True and told["decks"] == 10 * 3 * 60
     assert told["bad"] == []
+    # red herrings: a word of another kind that looks like the kind asked for comes first, in most hands
+    herrings = told["sneakyDecks"]
+    assert herrings["total"] == told["decks"] and herrings["with"] >= told["decks"] * 0.6, herrings
     assert told["asks"] == ["adjective,verb,noun", "adjective,verb,noun", "adjective,verb,noun,adjective,verb,noun", "adjective,verb,noun,adjective,verb,noun"]
     assert told["game"] == {"subject": "letters", "min": 4, "max": 14, "steps": [4, 7, 10], "two": False, "party": False}
 

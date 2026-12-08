@@ -2437,6 +2437,22 @@ async def api_quest_keep(request: Request) -> Dict[str, Any]:
     return {"ok": True, "at": _db.quest_keep(name, save)}
 
 
+@app.post("/api/quest/move")
+async def api_quest_move(request: Request) -> Dict[str, Any]:
+    """A visitor's agent filed under one of the household's players: {"ok": true}; {"taken": true} when that
+    player has an agent already (ask again with "replace": true to put this one in its place)."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    if not isinstance(body, dict):
+        return {"error": "bad request"}
+    to = _quest_who(body.get("to"))
+    if not to:
+        return {"error": "bad request"}
+    return _db.quest_move("", to, bool(body.get("replace")))
+
+
 @app.get("/api/quest/agents")
 def api_quest_agents() -> Dict[str, Any]:
     """The clubhouse wall: every agent on this box, the household's players first in their own order."""

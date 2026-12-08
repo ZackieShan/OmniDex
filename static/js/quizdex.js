@@ -131,7 +131,7 @@ const Speak = (function () {
   // it asks again while the line is being made, for a quarter of a minute at most.
   // `deep` (below 1) plays the clip that much slower, its pitch going down with it: a bigger,
   // deeper voice made of the same recording (Cryptid Corner's professor speaks so).
-  function recordedSay(text, mine, done, own, patient, deep) {
+  function recordedSay(text, mine, done, own, hold, deep) {
     const key = house + '\n' + text;
     const play = url => {
       if (mine !== turn) return;
@@ -151,10 +151,10 @@ const Speak = (function () {
     };
     if (clips.has(key)) return play(clips.get(key));
     let asks = 0;
-    const ask = () => fetch('/api/voice/say?voice=' + encodeURIComponent(house) + '&wait=' + (patient ? 5 : 2.5) + '&text=' + encodeURIComponent(text))
+    const ask = () => fetch('/api/voice/say?voice=' + encodeURIComponent(house) + '&wait=' + hold.wait + '&text=' + encodeURIComponent(text))
       .then(r => {
         asks += 1;
-        if (r.status === 202 && patient && asks < 4 && mine === turn) return ask();     // still being made: ask again
+        if (r.status === 202 && asks < hold.asks && mine === turn) return ask();     // still being made: ask again
         return r.status === 200 ? r.blob() : null;
       });
     ask()
@@ -175,7 +175,9 @@ const Speak = (function () {
    *  and false when something else was said, or the game left, before it had finished.
    *  opts: { lang, rate, pitch (the screen's own voice), deep (a recorded voice slowed and
    *  lowered), own (the screen's own voice even where a recorded one is chosen), voiceName (one of
-   *  this screen's own voices by name, where it has it: a character of a game's own), patient, always }. */
+   *  this screen's own voices by name, where it has it: a character of a game's own), patient, always,
+   *  wait and asks (how long to wait for a recorded line that is still being made: seconds a time, up
+   *  to 5, and how many times; a line not ready by then is said in the screen's own voice this once) }. */
   function say(text, opts) {
     opts = opts || {};
     const lang = opts.lang || 'en-US';
@@ -187,7 +189,9 @@ const Speak = (function () {
       if (hushed || !text || (!on() && !opts.always)) return done(true);
       text = String(text);
       pending = done;
-      setTimeout(() => done(true), opts.patient ? 30000 : 12000);  // never leave a game waiting on a voice
+      const hold = opts.patient ? { wait: 5, asks: 4 }
+        : { wait: Math.max(0.5, Math.min(5, Number(opts.wait) || 2.5)), asks: Math.max(1, Math.min(4, Math.round(Number(opts.asks) || 1))) };
+      setTimeout(() => done(true), opts.patient ? 30000 : 12000 + (hold.asks - 1) * hold.wait * 1000);  // never leave a game waiting on a voice
 
       // this screen's own voice (or, where it has none, the server's stand-in)
       const own = afterStop => {
@@ -223,7 +227,7 @@ const Speak = (function () {
       };
 
       // English lines are said in the recorded voice when one is chosen; another language keeps the screen's own
-      if (house && player && !opts.own && /^en/i.test(lang) && text.length <= 220) return recordedSay(text, mine, done, () => own(false), opts.patient, opts.deep);
+      if (house && player && !opts.own && /^en/i.test(lang) && text.length <= 220) return recordedSay(text, mine, done, () => own(false), hold, opts.deep);
       own(wasBusy);
     });
   }

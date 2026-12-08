@@ -728,6 +728,7 @@ run(js('boardgames.js'));
     const rng = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     const bad = [];
     let decks = 0;
+    const sneakyDecks = { total: 0, with: 0 };
     if (menu) {
       const kindOf = {};
       Object.keys(menu.words).forEach(k => menu.words[k].forEach(w => { kindOf[w.word] = [k, w.tier]; }));
@@ -737,7 +738,10 @@ run(js('boardgames.js'));
         decks += 1;
         const right = deck.filter(c => c.right), wrong = deck.filter(c => !c.right), top = CR.tierFor(level);
         const why = [];
-        if (deck.length !== (level >= 7 ? 6 : 4)) why.push('size ' + deck.length);
+        if (deck.length !== (level >= 7 ? 7 : 5)) why.push('size ' + deck.length);
+        sneakyDecks.total += 1;
+        if (deck.some(c => c.sneaky)) sneakyDecks.with += 1;
+        if (deck.some(c => c.sneaky && (c.right || !CR.sneaky(c.word, c.kind, kind, menu.words)))) why.push('a sneaky card that is not');
         if (right.length !== (level >= 7 ? 4 : 3)) why.push('right ' + right.length);
         if (new Set(deck.map(c => c.word)).size !== deck.length) why.push('a word twice');
         deck.forEach(c => {
@@ -761,7 +765,7 @@ run(js('boardgames.js'));
     const fitted = CR.fit(drawing), pts = fitted.lines[0].pts.concat(fitted.eyes, [fitted.parts[0].at, fitted.parts[0].to]);
     const game = QD._games.find(g => g.id === 'cryptid');
     out.cryptid = {
-      decks, bad, menu: !!menu,
+      decks, bad, menu: !!menu, sneakyDecks,
       an: ['apple', 'banana', 'umbrella', 'unicorn', 'hour', 'one', 'enormous', 'useful', 'rubber duck', 'Ice cream'].map(w => CR.an(w)),
       asks: [CR.asksFor(4), CR.asksFor(6), CR.asksFor(7), CR.asksFor(14)].map(a => a.join(',')),
       names: [CR.nameIdeas('fluffy', 'rubber duck', () => 0.1), CR.nameIdeas('enormous', 'banana', () => 0.99), CR.nameIdeas('magnificent', 'accordion', () => 0.5)],

@@ -39,8 +39,8 @@ const Quest = (function () {
 
   // ---- an agent, as kept ----------------------------------------------------------------------
   function newSave() {
-    return { v: 1, hero: null, level: 1, xp: 0, items: [], hats: [], friends: [], chapter: 1, part: 'start', here: 'treehouse',
-      done: {}, paid: {}, solved: 0, case: null, clues: [], t: 0 };
+    return { v: 2, hero: null, level: 1, xp: 0, items: [], hats: [], friends: [], chapter: 1, part: 'start', here: 'treehouse',
+      done: {}, paid: {}, solved: 0, case: null, clues: [], lost: [], riddles: [], t: 0 };
   }
   const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
   const ids = (list, most) => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && ID.test(x)))].slice(0, most);
@@ -51,6 +51,7 @@ const Quest = (function () {
     const hero = raw.hero && typeof raw.hero === 'object' ? raw.hero : null;
     s.hero = hero && typeof hero.name === 'string' && hero.name ? { name: hero.name.slice(0, 40), drawing: hero.drawing || null, hat: ID.test(hero.hat || '') ? hero.hat : '', made: Number(hero.made) || 0 } : null;
     s.xp = Math.max(0, Math.floor(Number(raw.xp) || 0));
+    if ((Number(raw.v) || 1) < 2 && Book() && Book().xpFromFirst) s.xp = Book().xpFromFirst(s.xp);     // kept on the first, easier ladder
     s.level = Math.max(1, Book() ? Book().levelAt(s.xp) : 1);
     s.items = ids(raw.items, 80); s.hats = ids(raw.hats, 60); s.friends = ids(raw.friends, 60);
     s.chapter = clamp(1, 99, Math.floor(Number(raw.chapter) || 1));
@@ -61,6 +62,8 @@ const Quest = (function () {
     s.solved = Math.max(0, Math.floor(Number(raw.solved) || 0));
     s.case = raw.case && typeof raw.case === 'object' && Array.isArray(raw.case.clues) ? raw.case : null;
     s.clues = ids(raw.clues, 12);
+    s.lost = (Array.isArray(raw.lost) ? raw.lost : []).filter(x => x && (x.kind === 'item' || x.kind === 'hat') && ID.test(x.id || '')).slice(0, 12).map(x => ({ kind: x.kind, id: x.id }));
+    s.riddles = ids(raw.riddles, 40);
     s.t = Number(raw.t) || 0;
     if (!s.hero) s.part = 'start';
     return s;
@@ -235,9 +238,13 @@ const Quest = (function () {
   // A voice's name sometimes says which it is ("... Female", or the code of one of Android's own voices).
   const SHE = /female|woman|girl|-x-(sfg|tpf|tpc|iob|iog|gba|gbc|gbg|afa|aua|auc|ena|enc|ahp|cxx)-/i;
   const HE = /(^|[^e])male\b|\bman\b|-x-(iol|iom|tpd|gbb|gbd|rjs|aub|aud|end|ene)-/i;
-  /** From a screen's voices ({ name, lang }): the one for a she (the grown-ups' choice, else one whose name
-   *  says she is a woman, else a British one, else any not known to be a man's), the one for a he (only
-   *  one known to be a man's), whether each is known, and every English voice, women's first. */
+  /** From a screen's voices ({ name, lang }), who speaks in which:
+   *  - prof: the professor's, when his recorded voice is not ready (and in his British mode): the British
+   *    voice, as the house chose for him, unless it is hers;
+   *  - she: the storyteller's and Nessie's: the grown-ups' choice, else one whose name says she is a woman,
+   *    else any not known to be a man's, never the professor's British one unless chosen;
+   *  - he: Bigfoot's and Mothman's: only one known to be a man's ('' = this screen's usual voice, lower);
+   *  whether hers and his are known to be a woman's and a man's, and every English voice, women's first. */
   function castVoices(list, chosen) {
     const english = (Array.isArray(list) ? list : []).filter(v => v && typeof v.name === 'string' && /^en/i.test(String(v.lang || '')));
     const women = english.filter(v => SHE.test(v.name));
@@ -245,10 +252,13 @@ const Quest = (function () {
     const others = english.filter(v => !women.includes(v) && !men.includes(v));
     const tag = v => String(v.lang || '').toLowerCase().replace('_', '-');
     const byLang = (pool, lang) => pool.find(v => tag(v).startsWith(lang)) || pool[0] || null;
+    const british = english.find(v => tag(v).startsWith('en-gb') && !SHE.test(v.name)) || english.find(v => tag(v).startsWith('en-gb')) || null;
+    const notHis = v => !british || v.name !== british.name;
     const picked = chosen ? english.find(v => v.name === chosen) || null : null;
-    const she = picked || byLang(women, 'en-gb') || byLang(others, 'en-gb');
+    const she = picked || byLang(women.filter(notHis), 'en-us') || byLang(others.filter(notHis), 'en-us') || byLang(women, 'en-us') || byLang(others, 'en-us');
     const he = byLang(men, 'en-us');
-    return { she: she ? she.name : '', he: he ? he.name : '', knownShe: !!picked || women.length > 0, knownHe: men.length > 0,
+    const prof = british && (!she || british.name !== she.name) ? british : (men[0] || english.find(v => !she || v.name !== she.name) || null);
+    return { she: she ? she.name : '', he: he ? he.name : '', prof: prof ? prof.name : '', knownShe: !!picked || women.length > 0, knownHe: men.length > 0,
       order: women.concat(others, men).map(v => v.name) };
   }
 
@@ -283,7 +293,11 @@ const Quest = (function () {
       const name = () => (S.hero ? S.hero.name : '');
       const voiceMode = () => { try { return localStorage.getItem(VOICE) === 'british' ? 'british' : 'deep'; } catch (e) { return 'deep'; } };
       const setVoice = mode => { try { localStorage.setItem(VOICE, mode === 'british' ? 'british' : 'deep'); } catch (e) { /* this time only */ } };
-      const voiceOf = extra => Object.assign({ lang: 'en-GB', deep: 0.84, pitch: 0.62, rate: 0.86, own: voiceMode() === 'british' }, extra || {});
+      const voiceOf = extra => {
+        let prof = '';
+        try { prof = castVoices(window.Speak && Speak.screenVoices ? Speak.screenVoices() : [], (() => { try { return localStorage.getItem('quest_her_voice') || ''; } catch (e) { return ''; } })()).prof; } catch (e) { prof = ''; }
+        return Object.assign({ lang: 'en-GB', deep: 0.84, pitch: 0.62, rate: 0.86, own: voiceMode() === 'british', wait: 4, asks: 2 }, prof ? { voiceName: prof } : {}, extra || {});
+      };
       const readTime = text => 700 + String(text || '').length * 38;
 
       /** He says it, his mouth going while he does (and with the voice off, there is time to read it). */
@@ -353,10 +367,47 @@ const Quest = (function () {
         try { localStorage.setItem(localKey, JSON.stringify(S)); } catch (e) { /* the box has it */ }
         if (saving) { saveAgain = true; return; }
         saving = fetch('/api/quest/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ who, save: S }) })
-          .catch(() => null)
-          .then(() => { saving = null; if (saveAgain) { saveAgain = false; flush(); } });
+          .then(r => r.json()).catch(() => null)
+          .then(told => {
+            saving = null;
+            if (told && told.ok) savedTick();
+            if (saveAgain) { saveAgain = false; flush(); }
+          });
+      }
+      /** A tick by the agent's name: kept on the box. */
+      function savedTick() {
+        const head = ctx.stage.querySelector('.qx-head .qx-who b');
+        if (!head || gone) return;
+        let tick = ctx.stage.querySelector('.qx-saved');
+        if (!tick) { tick = document.createElement('i'); tick.className = 'qx-saved'; tick.textContent = '✓ Saved'; head.after(tick); }
+        tick.classList.remove('on'); void tick.offsetWidth; tick.classList.add('on');
       }
       const keep = () => { S.t = Date.now() / 1000; flush(); };
+
+      /** Every line the professor will say in this chapter, for this agent, from where the agent is: the box
+       *  makes them in his recorded voice while the game is played, so that he never has to borrow another. */
+      function aheadChapter() {
+        if (!S.hero) return;
+        const facts = { name: name() }, P = ch.prologue, Fz = ch.finale, said = [];
+        const F = Friends();
+        const parts = {
+          prologue: [fill(P.first, facts), P.again].concat(P.brief, [P.look, P.off]),
+          finale: Object.values(Fz).map(t => fill(t, facts)).concat([ch.robodad.prof]),
+        };
+        ch.order.forEach(stop => {
+          const q = ch.quests[stop], M = q.meet, one = F ? F.byId(ch.stops[stop].friend) : null, fname = one ? one.name.split(',')[0] : '';
+          parts[stop] = [q.arrive].concat(q.steps.flatMap(st => [st.before, st.after]), [M.peek, M.peek + ' ' + B.SAYS.deed, M.again, M.tell, M.bye, `That is ${fname}'s favourite thing!`]);
+        });
+        const from = Math.max(0, ['prologue'].concat(ch.order, ['finale']).indexOf(S.part));
+        ['prologue'].concat(ch.order, ['finale']).slice(from).concat(['prologue'].concat(ch.order).slice(0, from)).forEach(k => said.push(...(parts[k] || [])));
+        ['map', 'roll', 'clue', 'hatOn'].forEach(k => said.push(...B.SAYS[k]));
+        said.push(B.SAYS.mapFirst, B.SAYS.mapDone, B.SAYS.locked, ...Object.values(B.SAYS.mapNext), B.SAYS.saved, B.SAYS.lostFound, B.SAYS.lostNone);
+        [S.level + 1, S.level + 2].forEach(n => {
+          const hat = B.LEVEL_HATS[n - 2] && !S.hats.includes(B.LEVEL_HATS[n - 2]) ? B.LEVEL_HATS[n - 2] : '';
+          B.SAYS.levelUp.forEach(v => said.push(fill(v, { n }) + (hat ? ' ' + fill(B.SAYS.newHat, { hat: B.HATS[hat].name }) : '')));
+        });
+        ctx.ahead(said.filter(Boolean));
+      }
 
       // ---- experience, levels and stars ----
       function gain(xp) {
@@ -393,6 +444,111 @@ const Quest = (function () {
           box.remove();
           head();
         }
+      }
+
+      // ---- too many misses: a cheeky raccoon pinches something; it waits in the Lost and Found ----
+      const MISSED = 50;                                   // a challenge finished below this (much help, many misses) has a consequence
+      const nameOfThing = x => (x.kind === 'hat' ? (B.HATS[x.id] || {}).name : (B.ITEMS[x.id] || {}).name) || x.id;
+      /** What the raccoon can take: a thing found on the way first, then a hat (never the field kit, a friend's keepsake,
+       *  the hat being worn, the detective's cap, or the muffin). */
+      function pinchable() {
+        const kept = new Set(B.STARTER_ITEMS.concat(Object.values(ch.stops).map(x => x.token).filter(Boolean), [ch.end.item]));
+        const things = S.items.filter(i => !kept.has(i));
+        const worn = S.hero ? S.hero.hat : '';
+        const hats = S.hats.filter(h => h !== worn && h !== ch.end.hat);
+        const pickOne = list => list[Math.floor(Math.random() * list.length)];
+        if (things.length) return { kind: 'item', id: pickOne(things) };
+        const levelHats = hats.filter(h => !B.STARTER_HATS.includes(h));
+        if (levelHats.length) return { kind: 'hat', id: pickOne(levelHats) };
+        if (hats.length) return { kind: 'hat', id: pickOne(hats) };
+        return null;
+      }
+      async function raccoon(mine) {
+        const gone2 = pinchable();
+        if (gone2) {
+          if (gone2.kind === 'item') S.items = S.items.filter(i => i !== gone2.id); else S.hats = S.hats.filter(h => h !== gone2.id);
+          S.lost.push(gone2);
+          keep();
+        }
+        const thing = gone2 ? nameOfThing(gone2).toLowerCase() : '';
+        const lines2 = gone2 ? [fill(B.RACCOON.took, { thing }), B.RACCOON.where] : [B.RACCOON.nothing];
+        const box = overlay(`<div class="qx-card qx-raccoon"><div class="qx-clue-icon" aria-hidden="true">🦝</div>
+            ${gone2 ? `<div class="qx-lost-thing">${gone2.kind === 'hat' ? '<canvas width="160" height="110"></canvas>' : `<span aria-hidden="true">${(B.ITEMS[gone2.id] || {}).icon || '❔'}</span>`}<b>${esc(nameOfThing(gone2))}</b></div>` : ''}
+            <div class="qx-clue-text">${esc(lines2.join(' '))}</div>
+            <div class="qx-row"><button type="button" class="quiz-big" data-go="ok">${gone2 ? 'Oh no! ›' : 'Phew! ›'}</button></div></div>`, 'qx-dim');
+        if (gone2 && gone2.kind === 'hat') drawHatOn(box.querySelector('canvas'), gone2.id);
+        ctx.sound(false);
+        for (const t of lines2) { if (!live(mine)) break; await narrate(t); }
+        await tapped(box, mine);
+        box.remove();
+      }
+
+      // ---- a riddle (the tortoise's on the road; the raccoon's in the Lost and Found) ----
+      /** Resolves true when it was answered right at the first try. Two misses: the answer shines. */
+      async function riddle(mine, who, opener) {
+        const R = B.riddleFor(levelFor('letters'), S.riddles);
+        S.riddles = S.riddles.filter(x => x !== R.id).concat([R.id]).slice(-40);
+        const choices = shuffle([{ right: true, icon: R.a[0], word: R.a[1] }].concat(R.no.map(n => ({ right: false, icon: n[0], word: n[1] }))));
+        const box = overlay(`<div class="qx-card qx-riddle"><div class="qx-riddle-who"><span aria-hidden="true">${who}</span><b>A riddle!</b></div>
+            <div class="qx-riddle-q">${esc(R.q)}</div>
+            <div class="qx-riddle-choices">${choices.map((c, i) => `<button type="button" class="qx-riddle-choice" data-n="${i}"><span aria-hidden="true">${c.icon}</span><b>${esc(c.word)}</b></button>`).join('')}</div>
+            <div class="qx-row"><button type="button" class="qg-again" data-again>🔊 Hear it again</button></div></div>`, 'qx-dim');
+        let misses = 0;
+        box.querySelector('[data-again]').addEventListener('click', () => { if (live(mine)) narrate(R.q); });
+        ctx.ahead([R.q]);
+        if (opener) await narrate(opener);
+        if (!live(mine)) return false;
+        narrate(R.q);
+        const first = await new Promise(resolve => {
+          box.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', async () => {
+            if (!live(mine) || b.disabled) return;
+            const c = choices[Number(b.dataset.n)];
+            if (c.right) {
+              b.classList.add('right'); ctx.sound(true);
+              box.querySelectorAll('[data-n]').forEach(o => { o.disabled = true; });
+              await narrate(B.SAYS.riddleRight[Math.floor(Math.random() * B.SAYS.riddleRight.length)]);
+              resolve(misses === 0);
+              return;
+            }
+            misses += 1; ctx.sound(false);
+            b.classList.add('wrong'); b.disabled = true;
+            if (misses >= 2) { box.querySelectorAll('[data-n]').forEach((o, i) => { if (choices[i].right) o.classList.add('glow'); }); narrate(B.SAYS.riddleHint); }
+            else narrate(B.SAYS.riddleWrong[Math.floor(Math.random() * B.SAYS.riddleWrong.length)]);
+          }));
+        });
+        box.remove();
+        keep();
+        return first;
+      }
+      /** The tortoise on the road: a riddle; answered at once, a little present. */
+      async function roadRiddle(mine) {
+        const T = ch.riddles;
+        const first = await riddle(mine, '🐢', T.who);
+        if (!live(mine)) return;
+        gain(first ? 10 : 5);
+        if (first && T.gift) give(T.gift);
+        keep();
+        await celebrate(mine);
+      }
+      /** The Lost and Found: the raccoon gives back the oldest thing he took, for a riddle answered. */
+      async function lostAndFound(back) {
+        const mine = clear();
+        ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-lost">${headHtml(false)}
+            <div class="qg-cc-title"><span aria-hidden="true">🧺</span> Lost and Found</div>
+            <div class="qx-lost-list">${S.lost.length ? S.lost.map(x => `<div class="qx-lost-thing">${x.kind === 'hat' ? `<canvas width="140" height="96" data-hat="${x.id}"></canvas>` : `<span aria-hidden="true">${(B.ITEMS[x.id] || {}).icon || '❔'}</span>`}<b>${esc(nameOfThing(x))}</b></div>`).join('') : '<p class="qx-empty">Nothing here!</p>'}</div>
+            ${talkHtml(S.lost.length ? B.SAYS.lostFound : B.SAYS.lostNone, true)}
+            <div class="qg-foot qx-foot">${S.lost.length ? '<button type="button" class="quiz-big" data-go="riddle">🦝 Answer his riddle</button>' : ''}<button type="button" class="qg-again" data-go="back">‹ Back</button></div></div>`;
+        head();
+        ctx.stage.querySelectorAll('canvas[data-hat]').forEach(c => drawHatOn(c, c.dataset.hat));
+        talk(S.lost.length ? B.SAYS.lostFound : B.SAYS.lostNone);
+        const go = await tapped(ctx.stage, mine);
+        if (!live(mine)) return;
+        if (go !== 'riddle') return (back || map)();
+        await riddle(mine, '🦝', '');
+        if (!live(mine)) return;
+        const got = S.lost.shift();
+        if (got) { if (got.kind === 'item') give(got.id); else giveHat(got.id); keep(); await narrate(fill(B.RACCOON.back, { thing: nameOfThing(got).toLowerCase() })); }
+        if (live(mine)) lostAndFound(back);
       }
 
       // ---- what every page is made of ----
@@ -461,9 +617,9 @@ const Quest = (function () {
       const onward = (label, go) => `<button type="button" class="quiz-big" data-go="${go || 'on'}">${esc(label || 'Onward ›')}</button>`;
 
       // ---- the first page: hello, the agent, the professor's voice ----
-      async function home() {
+      async function home(note) {
         const mine = clear();
-        const said = !S.hero ? line('hello') : (S.part === 'done' ? line('done', { name: name() }) : line('back', { name: name() }));
+        const said = note || (!S.hero ? line('hello') : (S.part === 'done' ? line('done', { name: name() }) : line('back', { name: name() })));
         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-home">
             <div class="qg-cc-title"><span aria-hidden="true">🧭</span> Cryptid Quest</div>
             <div class="qg-cc-hero">${Cry() ? Cry().professor('big') : ''}<div class="qg-cc-bubble big"><span>${esc(said)}</span></div></div>
@@ -479,7 +635,7 @@ const Quest = (function () {
               <button type="button" data-her="1" aria-label="Another voice">›</button></div>
             <div class="qg-foot">
               ${S.hero ? `<button type="button" class="quiz-big" data-go="on">▶ ${S.part === 'done' ? 'Solve it again' : 'Carry on'}</button>
-                <button type="button" class="qg-again" data-go="pack">🎒 Backpack</button>` : '<button type="button" class="quiz-big" data-go="new">🧭 Become a field agent</button>'}
+                <button type="button" class="qg-again" data-go="pack">🎒 Backpack</button>${who ? '' : '<button type="button" class="qg-again" data-go="file">💾 Save to a player</button>'}` : '<button type="button" class="quiz-big" data-go="new">🧭 Become a field agent</button>'}
               <button type="button" class="qg-again" data-go="club">🏡 Clubhouse</button>
             </div>
           </div>`;
@@ -519,8 +675,46 @@ const Quest = (function () {
         if (go === 'new') return drawHero();
         if (go === 'club') return clubhouse(home);
         if (go === 'pack') return backpack(home);
+        if (go === 'file') return fileTo();
         if (S.part === 'done') { againCase(); return prologue(); }
         return carryOn();
+      }
+      /** A visitor's agent filed under one of the household's players: it is theirs from then on. */
+      async function fileTo() {
+        const mine = clear();
+        let players = [];
+        try { players = ((await (await fetch('/api/profiles')).json()).profiles || []).map(x => x.name).filter(n => n && n.toLowerCase() !== 'guest'); } catch (e) { players = []; }
+        if (!live(mine)) return;
+        ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-file">${headHtml(false)}
+            <div class="qg-cc-title"><span aria-hidden="true">💾</span> Save to a player</div>
+            <div class="qx-file-who">${players.map(n => `<button type="button" class="qx-deed" data-to="${esc(n)}"><i aria-hidden="true">⭐</i><b>${esc(n)}</b></button>`).join('') || '<p class="qx-empty">No players yet.</p>'}</div>
+            ${talkHtml(B.SAYS.saveTo, true)}
+            <div class="qg-foot qx-foot"><button type="button" class="qg-again" data-go="back">‹ Back</button></div></div>`;
+        head();
+        talk(B.SAYS.saveTo);
+        let asked = '';
+        ctx.stage.querySelectorAll('[data-to]').forEach(b => b.addEventListener('click', async () => {
+          if (!live(mine)) return;
+          ctx.pop();
+          const to = b.dataset.to;
+          keep();
+          if (saving) await saving;                        // (the newest of it first)
+          let told = null;
+          try {
+            told = await (await fetch('/api/quest/move', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, replace: asked === to }) })).json();
+          } catch (e) { told = null; }
+          if (!live(mine)) return;
+          if (told && told.taken) { asked = to; talk(fill(B.SAYS.taken, { player: to })); return; }
+          if (told && told.ok) {
+            try { localStorage.removeItem(localKey); } catch (e) { /* the box has it */ }
+            S = newSave(); art = null;
+            home(fill(B.SAYS.savedFor, { player: to }));
+            return;
+          }
+          talk('Hmm, that did not work. Try again in a moment.');
+        }));
+        await tapped(ctx.stage, mine);
+        if (live(mine)) home();
       }
       /** Wherever the agent was. */
       function carryOn() {
@@ -715,6 +909,7 @@ const Quest = (function () {
         B.STARTER_ITEMS.forEach(give);
         S.part = 'prologue';
         keep();
+        aheadChapter();
         const bub = ctx.stage.querySelector('.qg-cc-bubble span');
         const said = line('kit');
         if (bub) bub.textContent = said;
@@ -809,7 +1004,8 @@ const Quest = (function () {
             </svg></div>
             ${talkHtml(said, true)}
             <div class="qg-foot qx-foot">${S.part === 'done' ? '<button type="button" class="quiz-big" data-go="again">🔁 Solve it again</button>' : ''}
-              <button type="button" class="qg-again" data-go="pack">🎒 Backpack</button><button type="button" class="qg-again" data-go="home">🏡 Start</button></div>
+              ${S.lost.length ? `<button type="button" class="qg-again" data-go="lost">🧺 Lost and Found <small>${S.lost.length}</small></button>` : ''}
+              <button type="button" class="qg-again" data-go="pack">🎒 Backpack</button><button type="button" class="qg-again" data-go="home">💾 Save and stop</button></div>
           </div>`;
         head();
         const token = ctx.stage.querySelector('.qx-token');
@@ -836,7 +1032,8 @@ const Quest = (function () {
         const act = await tapped(ctx.stage, mine);
         if (!live(mine) || busy) return;
         if (act === 'pack') return backpack(map);
-        if (act === 'home') return home();
+        if (act === 'lost') return lostAndFound(map);
+        if (act === 'home') { keep(); return home(B.SAYS.saved); }
         if (act === 'again') { againCase(); return prologue(); }
       }
       /** The agent walks the path on the map; on a path walked for the first time, the dice are rolled halfway. */
@@ -869,6 +1066,11 @@ const Quest = (function () {
         if (ch.robodad && ch.robodad.leg === to && !S.done[`${ch.id}-robodad`]) {
           await robodad(mine);
           if (!live(mine)) return;
+        }
+        if (ch.riddles && ch.riddles.legs.includes(to) && !S.done[`${ch.id}-riddle-${to}`]) {
+          await roadRiddle(mine);
+          if (!live(mine)) return;
+          S.done[`${ch.id}-riddle-${to}`] = true; keep();
         }
         await go(0.5, 1, 1300);
       }
@@ -959,6 +1161,7 @@ const Quest = (function () {
           pay(key, result);
           keep();
           mine = scenePage({ stop, place: true, text: step.after, scene: { friend: where.friend, look: 'silhouette', peek: 0, heroMove: 'hop' } });
+          if ((Number(result.score) || 0) < MISSED) { await raccoon(mine); if (!live(mine)) return; }   // too many misses: the raccoon, on the page that is up
           ctx.stage.querySelector('.qx-foot').innerHTML = onward();
           await talk(`${step.after}`);
           if (!live(mine)) return;
@@ -1119,6 +1322,7 @@ const Quest = (function () {
           gain(result.first ? B.XP.first : B.XP.helped);
           pay(whistleKey, result);
           keep();
+          if ((Number(result.score) || 0) < MISSED) { mine = scenePage({ stop: ch.home, place: true, text: '' }); await raccoon(mine); if (!live(mine)) return; }
         }
         mine = scenePage({ stop: ch.home, place: true, text: Fz.whistleDone, scene: { party: S.friends.filter(f => ch.suspects.includes(f)).concat(['robodad']) } });
         await talk(Fz.whistleDone);
@@ -1262,6 +1466,7 @@ const Quest = (function () {
         if (gone || mine !== page || !ctx.alive()) return;
         S = kept; metBefore = met;
         art = S.hero ? heroArt(S.hero.drawing) : null;
+        aheadChapter();
         home();
       })();
     },

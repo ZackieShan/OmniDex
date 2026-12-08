@@ -168,3 +168,33 @@
   .qx-clue-icon { font-size: 60px; }
   .qx-clue-text { font-size: 21px; }
 }
+
+/* ---- saved, where a child can see it ---- */
+.qx-saved { flex: 0 0 auto; font-style: normal; font-size: 13px; font-weight: 800; color: #69db7c; opacity: 0; }
+.qx-saved.on { animation: qx-saved 2.4s ease-out; }
+@keyframes qx-saved { 0% { opacity: 0; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+.qx-who { position: relative; }
+.qx-who .qx-saved { position: absolute; right: 0; top: 2px; }
+
+/* ---- the cheeky raccoon, and the Lost and Found ---- */
+.qx-lost-thing { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; margin: 6px 8px; font-size: 16px; font-weight: 800; }
+.qx-lost-thing span { font-size: 54px; line-height: 1.1; }
+.qx-lost-thing canvas { width: 120px; height: 82px; }
+.qx-lost-list { flex: 1 1 auto; min-height: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 8px; color: var(--text-bright, #fff); }
+.qx-lost .qg-cc-title, .qx-file .qg-cc-title { font-size: 30px; }
+
+/* ---- a riddle ---- */
+.qx-riddle-who { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.qx-riddle-who span { font-size: 52px; }
+.qx-riddle-who b { font-size: 22px; font-weight: 900; color: #2b8a3e; text-transform: uppercase; letter-spacing: 0.6px; }
+.qx-riddle-q { margin: 8px 0 12px; font-size: 23px; font-weight: 800; line-height: 1.35; }
+.qx-riddle-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.qx-riddle-choice { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 118px; padding: 8px; border-radius: 20px; border: 3px solid #d9bf86; background: var(--paper-2); color: var(--ink); font: inherit; font-size: 17px; font-weight: 800; cursor: pointer; }
+.qx-riddle-choice span { font-size: 50px; line-height: 1.1; }
+.qx-riddle-choice.right { border-color: #2f9e44; background: #d3f9d8; }
+.qx-riddle-choice.wrong { opacity: 0.45; }
+.qx-riddle-choice.glow { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(245,159,0,0.5); animation: qx-nudge 1.2s ease-in-out infinite; }
+
+/* ---- a visitor's agent, filed under a player ---- */
+.qx-file-who { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; align-content: center; }
+

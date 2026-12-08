@@ -143,6 +143,25 @@ def test_the_clubhouse_wall_shows_every_agent_the_house_s_order_first(house):
     assert set(agents[0]) == {"name", "hero", "level", "friends", "solved"}                     # (nothing else of an agent goes on the wall)
 
 
+def test_a_visitor_s_agent_can_be_filed_under_a_player(house):
+    move = lambda body: asyncio.run(api.api_quest_move(Request(body)))
+    assert move({"to": "Kid 1"}) == {"error": "nothing to move"}
+    keep({"who": "", "save": agent(hero={"name": "Captain Noodle", "drawing": DRAWN}, friends=["nessie"])})
+    assert move({"to": "Kid 1"}) == {"ok": True}
+    assert api.api_quest_save(who="")["save"] is None and api.api_quest_save(who="Kid 1")["save"]["hero"]["name"] == "Captain Noodle"
+    assert api.api_cryptid_friends(who="Kid 1")["met"] == ["nessie"] and api.api_cryptid_friends(who="")["met"] == []
+    keep({"who": "", "save": agent(hero={"name": "Scout Twig", "drawing": DRAWN})})
+    assert move({"to": "Kid 1"}) == {"taken": True}                                              # Kid 1 has one already: asked first
+    assert move({"to": "Kid 1", "replace": True}) == {"ok": True} and api.api_quest_save(who="Kid 1")["save"]["hero"]["name"] == "Scout Twig"
+    bad = {"error": "bad request"}
+    assert move({"to": ""}) == bad and move({"to": "Guest"}) == bad and move({"to": "Stranger"}) == bad and move(None) == bad
+
+
+def test_an_agent_keeps_its_lost_things_and_the_riddles_it_was_asked():
+    kept = Q.kept_save(agent(v=2, lost=[{"kind": "item", "id": "acorn"}, {"kind": "hat", "id": "wizard"}, {"kind": "car", "id": "x"}, "x"], riddles=["sun", "BAD", "dog"]))
+    assert kept["v"] == 2 and kept["lost"] == [{"kind": "item", "id": "acorn"}, {"kind": "hat", "id": "wizard"}] and kept["riddles"] == ["sun", "dog"]
+
+
 def test_friends_won_over_in_the_quest_count_with_those_met_in_photographs(house):
     import cryptid as C
     from test_cryptid import a_case, NOW
@@ -267,7 +286,37 @@ def test_levels_climb_with_experience(book):
     levels = book["levels"]
     assert levels[0][1] == 1 and all(b[1] >= a[1] for a, b in zip(levels, levels[1:]))
     assert all(low <= xp < high for xp, _, low, high in levels)
-    assert {xp: lv for xp, lv, _, _ in levels}[25] == 2 and {xp: lv for xp, lv, _, _ in levels}[75] == 3 and {xp: lv for xp, lv, _, _ in levels}[150] == 4
+    at = {xp: lv for xp, lv, _, _ in levels}
+    assert at[55] == 1 and at[60] == 2 and at[175] == 2 and at[180] == 3 and at[360] == 4 and at[600] == 5     # a hat is earned
+
+
+def test_an_agent_of_the_first_ladder_keeps_its_level_and_how_far_along_it_was(book):
+    ladder = book["ladder"]
+    assert ladder["first"] == [[0, 0, 1], [30, 72, 2], [75, 180, 3], [80, 192, 3], [150, 360, 4], [249, 598, 4], [250, 600, 5], [400, 960, 6]]
+    assert ladder["migrated"]["xp"] == 192 and ladder["migrated"]["level"] == 3 and ladder["migrated"]["v"] == 2
+    assert ladder["kept"]["xp"] == 80 and ladder["kept"]["level"] == 2
+    assert ladder["lost"]["lost"] == [{"kind": "item", "id": "acorn"}, {"kind": "hat", "id": "wizard"}] and ladder["lost"]["riddles"] == ["sun", "dog"]
+
+
+def test_riddles_are_kind_to_small_readers_and_harder_for_big_ones(book):
+    riddles = book["riddles"]
+    assert len(riddles) >= 20 and len({r["id"] for r in riddles}) == len(riddles)
+    for r in riddles:
+        assert A_LINE.match(r["q"]) and len(r["q"]) <= 220 and r["q"].endswith("?"), r["q"]
+        words = [r["a"][1]] + [n[1] for n in r["no"]]
+        assert len(r["no"]) == 2 and len(set(words)) == 3 and all(x[0] for x in [r["a"]] + r["no"]), r
+    young = dict(book["riddleFor"])
+    assert all(next(x for x in riddles if x["id"] == i)["level"] <= 3 for i in young[3])
+    assert all(next(x for x in riddles if x["id"] == i)["level"] >= 8 for i in young[12])
+    assert len(set(book["riddleFresh"])) == 6                                                      # not the same one twice running
+    assert set(book["chapterRiddles"]["legs"]) <= {"forest", "lake", "fair", "treehouse"} and book["chapterRiddles"]["gift"]
+
+
+def test_the_raccoon_says_kindly_what_he_took_and_how_to_win_it_back(book):
+    r = book["raccoon"]
+    for key in ("took", "where", "nothing", "back"):
+        line = r[key].replace("{thing}", "shiny acorn")
+        assert A_LINE.match(line) and len(line) <= 220, (key, line)
 
 
 def test_every_roll_of_the_dice_is_a_little_luck_and_never_a_loss(book):
@@ -319,13 +368,15 @@ def test_the_hat_sits_on_top_of_the_agent_and_its_feet_on_the_ground(book):
 
 def test_the_cast_speaks_in_a_woman_s_voice_and_a_man_s_where_the_screen_has_them(book):
     c = book["cast"]
-    assert c["android"]["she"] == "en-gb-x-gba-local" and c["android"]["he"] == "en-us-x-iol-local" and c["android"]["knownShe"] and c["android"]["knownHe"]
+    assert c["android"]["she"] == "en-us-x-sfg-local" and c["android"]["he"] == "en-us-x-iol-local" and c["android"]["knownShe"] and c["android"]["knownHe"]
+    assert c["android"]["prof"] == "en-gb-x-rjs-local"                                            # his own: the British man's, never hers
     assert c["android"]["order"][:2] == ["en-us-x-sfg-local", "en-gb-x-gba-local"] and "de-de-x-nfh-local" not in c["android"]["order"]   # women first; English only
-    assert c["desk"]["she"] == "Google UK English Female" and c["desk"]["he"] == "Google UK English Male"
-    assert c["plain"] == {"she": "English United Kingdom", "he": "", "knownShe": False, "knownHe": False,
-                          "order": ["English United States", "English United Kingdom"]}                       # names that say nothing: the British one for her
+    assert c["desk"]["she"] == "Google UK English Female" and c["desk"]["he"] == c["desk"]["prof"] == "Google UK English Male"
+    # names that say nothing (the wall tablet's): the British one stays the professor's, so hers is another
+    assert c["plain"] == {"she": "English United States", "he": "", "prof": "English United Kingdom", "knownShe": False, "knownHe": False,
+                          "order": ["English United States", "English United Kingdom"]}
     assert c["chosen"]["she"] == "English United States" and c["chosen"]["knownShe"] is True                    # a grown-up chose by ear
-    assert c["gone"]["she"] == "English United Kingdom"                                                          # a choice the screen no longer has
+    assert c["gone"]["she"] == "English United States"                                                           # a choice the screen no longer has
     assert c["none"]["she"] == c["none"]["he"] == "" and c["nothing"]["order"] == []
     v = book["voices"]
     assert v["storyteller"]["who"] == v["nessie"]["who"] == "she" and v["bigfoot"]["who"] == v["mothman"]["who"] == "he" and v["robodad"]["who"] == "robot"

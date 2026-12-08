@@ -67,7 +67,7 @@ out.luck = [];
 for (let roll = 1; roll <= 20; roll++) out.luck.push(Object.assign({ roll }, B.luckFor(roll)));
 
 // ---- every line the professor says, with its blanks filled ----
-const facts = { name: 'Agent Pip Wobbleton', friend: 'Bigfoot', n: 12, hat: "Detective's cap" };
+const facts = { name: 'Agent Pip Wobbleton', friend: 'Bigfoot', n: 12, hat: "Detective's cap", player: 'Kid 1' };
 const fillIn = text => String(text).replace(/\{(\w+)\}/g, (m, k) => (k in facts ? String(facts[k]) : m));
 out.lines = [];
 const said = (where, text) => { if (typeof text === 'string') out.lines.push([where, fillIn(text)]); };
@@ -152,5 +152,17 @@ out.cast = {
   none: Q.castVoices([{ name: 'Deutsch', lang: 'de-DE' }], ''), nothing: Q.castVoices(null, ''),
 };
 out.voices = B.VOICES;
+
+// ---- the slower ladder, and an agent kept on the first one ----
+out.ladder = { first: [0, 30, 75, 80, 150, 249, 250, 400].map(x => [x, B.xpFromFirst(x), B.levelAt(B.xpFromFirst(x))]),
+  migrated: Q.fresh({ v: 1, hero: { name: 'Agent Pip' }, xp: 80 }), kept: Q.fresh({ v: 2, hero: { name: 'Agent Pip' }, xp: 80 }),
+  lost: Q.fresh({ hero: { name: 'Agent Pip' }, lost: [{ kind: 'item', id: 'acorn' }, { kind: 'hat', id: 'wizard' }, { kind: 'shoe', id: 'x' }, { kind: 'item', id: 'BAD' }], riddles: ['sun', 'dog'] }) };
+
+// ---- riddles and the raccoon ----
+out.riddles = B.RIDDLES;
+out.riddleFor = [3, 5, 7, 9, 12, 14].map(level => { const got = new Set(); for (let i = 0; i < 200; i++) got.add(B.riddleFor(level, [], rng).id); return [level, [...got]]; });
+out.riddleFresh = (() => { const seen = []; for (let i = 0; i < 6; i++) seen.push(B.riddleFor(5, seen, rng).id); return seen; })();
+out.raccoon = B.RACCOON;
+out.chapterRiddles = C1.riddles;
 
 process.stdout.write(JSON.stringify(out));

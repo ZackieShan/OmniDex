@@ -98,7 +98,7 @@ def kept_save(body: Any) -> Optional[Dict[str, Any]]:
         return None
     drawing = doodle.drawing(hero.get("drawing")) if hero.get("drawing") is not None else None
     out: Dict[str, Any] = {
-        "v": 1,
+        "v": _int(body.get("v"), 1, 9, 1),
         "hero": {"name": name, "drawing": drawing, "hat": _id(hero.get("hat")), "made": float(_int(hero.get("made"), 0, 4_102_444_800, 0))},
         "xp": _int(body.get("xp"), 0, 10_000_000, 0),
         "level": _int(body.get("level"), 1, 99, 1),
@@ -113,6 +113,9 @@ def kept_save(body: Any) -> Optional[Dict[str, Any]]:
         "solved": _int(body.get("solved"), 0, 100_000, 0),
         "case": None,
         "clues": _ids(body.get("clues"), 12),
+        "lost": [{"kind": x["kind"], "id": x["id"]} for x in (body.get("lost") if isinstance(body.get("lost"), list) else [])
+                 if isinstance(x, dict) and x.get("kind") in ("item", "hat") and _id(x.get("id"))][:12],
+        "riddles": _ids(body.get("riddles"), 40),
         "t": float(_int(body.get("t"), 0, 4_102_444_800, 0)),
     }
     done = body.get("done")

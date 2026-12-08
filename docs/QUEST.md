@@ -29,10 +29,32 @@ along. Experience comes from challenges (more for one done at the first try), fr
 case; every level brings a hat. Each friend gives a keepsake. The finished case brings the detective's
 cap and a muffin, and the case can be solved again (a different culprit each time).
 
+A level is earned (level 2 at 60 experience, 3 at 180, 4 at 360, 5 at 600), and worth a hat. A
+challenge finished with too many misses (a score under 50) has a consequence: a cheeky raccoon pinches
+something from the backpack (a thing found on the way first, then a hat; never the field kit, a friend's
+keepsake, the hat being worn or the detective's cap). It waits in the Lost and Found on the map, and a
+riddle answered wins it back. A wise old tortoise sits on two of the roads with a riddle of his own (a
+little present for one answered at once); the riddles are for the player's level, a picture for each
+answer, and the answer shines after two misses.
+
+The agent is saved after every step (a green tick says so), and "Save and stop" on the map says so out
+loud. An agent made as a visitor can be saved to one of the household's players from the first page.
+
 A friend is won over by whatever kindness the child picks (wave, bow, sing, share a biscuit, dance,
 tell a joke) or says out loud with the microphone; each friend has a favourite, worth a little more,
 and nothing unkind is ever needed. Friends won over here are counted with those met in Cryptid Corner's
 photographs (its cabinet's friends drawer and the badges).
+
+## Who speaks
+
+The professor speaks in the house's recorded voice. When a line of his is not ready yet he waits a few
+seconds for it, and only then uses the screen's British voice (the one the house chose for him); his lines
+for the chapter are asked for ahead when the game opens, so after the first time they are ready. Everybody
+else speaks in the screen's own voices: a storyteller (a woman's voice) tells what happens (each kindness,
+the clues, the dice, a friend joining, the riddles, the raccoon), Nessie speaks in a woman's voice too,
+Bigfoot and Mothman lower, RoboDad as a robot, and on the clue board the culprit owns up in their own
+voice. Where a voice's name says whether it is a woman's or a man's, that decides; the wall tablet's do
+not, so hers is any voice but his British one, and a grown-up can choose hers by ear on the first page.
 
 ## How it is made
 

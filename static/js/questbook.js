@@ -54,6 +54,15 @@ const QuestBook = (function () {
     notebook: "Your notebook. Tap a clue to hear it again.",
     clubhouse: "The clubhouse wall: every field agent of the Society.",
     deed: "Or tap the microphone, and tell me what you do.",
+    saved: "All saved! Your agent will be right here, waiting, next time.",
+    savedFor: "Saved to {player}. Choose {player} on the games page to carry on.",
+    saveTo: "Whose agent is this? Tap their name, and I shall file it under it.",
+    taken: "{player} has an agent already. Tap again to put this one in its place.",
+    riddleRight: ["Correct! What a clever agent.", "Right first time! Brilliant.", "That is it! Splendid thinking."],
+    riddleWrong: ["Not quite. Have another think!", "Hmm, no. Try again!", "Close, but no. Think again!"],
+    riddleHint: "Here is a clue. The answer is shining.",
+    lostFound: "The cheeky raccoon is here with your things. Answer his riddle, and he will give one back.",
+    lostNone: "The Lost and Found is empty. Everything is safe in your backpack.",
     sample: "This is how I sound. Rather distinguished, I think.",
     herSample: "Hello! I am the storyteller. I tell you what happens on your adventure.",
   };
@@ -197,6 +206,53 @@ const QuestBook = (function () {
   ];
   const luckFor = roll => (LUCK.find(([lo, hi]) => roll >= lo && roll <= hi) || LUCK[0])[2];
 
+  // ---- too many misses in a challenge: a cheeky raccoon pinches something from the backpack. It waits in the
+  // Lost and Found, to be won back with a riddle. Never the field kit, a friend's keepsake, the hat being
+  // worn, or the detective's cap; a found thing first, then a hat. ----
+  const RACCOON = {
+    took: "Oh dear! While you were busy, a cheeky raccoon pinched your {thing}!",
+    where: "It is in the Lost and Found now. Answer a riddle to win it back.",
+    nothing: "Careful, Agent! A cheeky raccoon was sniffing round your backpack, but there was nothing he could pinch.",
+    back: "The raccoon gives back your {thing}, looking very sorry for himself.",
+  };
+
+  // ---- riddles: on the road (a wise old tortoise has one), and in the Lost and Found. Each is for a level and
+  // up: the answer, and two that are not, each with a picture (a small player answers from the pictures) ----
+  const RIDDLES = [
+    { id: 'sun', level: 3, q: 'I am yellow and hot, and I shine in the sky in the daytime. What am I?', a: ['☀️', 'The sun'], no: [['🌙', 'The moon'], ['🍎', 'An apple']] },
+    { id: 'dog', level: 3, q: 'I have four legs and a waggy tail, and I say woof. What am I?', a: ['🐶', 'A dog'], no: [['🐱', 'A cat'], ['🐟', 'A fish']] },
+    { id: 'snow', level: 3, q: 'I am cold and white, and I fall from the sky in winter. What am I?', a: ['❄️', 'Snow'], no: [['🌧️', 'Rain'], ['🍂', 'A leaf']] },
+    { id: 'elephant', level: 3, q: 'I have a long trunk and big flappy ears, and I am very, very big. What am I?', a: ['🐘', 'An elephant'], no: [['🐭', 'A mouse'], ['🦒', 'A giraffe']] },
+    { id: 'moon', level: 4, q: 'I come out at night, round and silvery. Sometimes I am thin, like a smile. What am I?', a: ['🌙', 'The moon'], no: [['☀️', 'The sun'], ['🍌', 'A banana']] },
+    { id: 'boots', level: 4, q: 'You wear us on your feet on rainy days, and we love to splash in puddles. What are we?', a: ['👢', 'Boots'], no: [['🎩', 'A hat'], ['🧤', 'Gloves']] },
+    { id: 'orange', level: 4, q: 'I am round and orange, I grow on a tree, and you peel me before you eat me. What am I?', a: ['🍊', 'An orange'], no: [['🥕', 'A carrot'], ['🍌', 'A banana']] },
+    { id: 'umbrella', level: 5, q: 'I go up when the rain comes down. What am I?', a: ['☂️', 'An umbrella'], no: [['🪁', 'A kite'], ['🎈', 'A balloon']] },
+    { id: 'clock', level: 6, q: 'I have hands, but I cannot clap. What am I?', a: ['🕰️', 'A clock'], no: [['🧤', 'A glove'], ['🌳', 'A tree']] },
+    { id: 'bottle', level: 6, q: 'I have a neck, but no head. What am I?', a: ['🍾', 'A bottle'], no: [['🐍', 'A snake'], ['🦒', 'A giraffe']] },
+    { id: 'sponge', level: 7, q: 'I am full of holes, but I can still hold water. What am I?', a: ['🧽', 'A sponge'], no: [['🥅', 'A net'], ['🧀', 'A cheese']] },
+    { id: 'age', level: 7, q: 'What goes up, but never ever comes down?', a: ['🎂', 'Your age'], no: [['⚽', 'A ball'], ['🎈', 'A balloon']] },
+    { id: 'cold', level: 7, q: 'What can you catch, but never throw?', a: ['🤧', 'A cold'], no: [['⚽', 'A ball'], ['🐟', 'A fish']] },
+    { id: 'legs', level: 8, q: 'What has its bottom at the top?', a: ['🦵', 'Your legs'], no: [['🌳', 'A tree'], ['🏠', 'A house']] },
+    { id: 'piano', level: 8, q: 'I have lots of keys, but I cannot open a single lock. What am I?', a: ['🎹', 'A piano'], no: [['🚪', 'A door'], ['🚗', 'A car']] },
+    { id: 'footsteps', level: 9, q: 'The more of us you take, the more of us you leave behind. What are we?', a: ['👣', 'Footsteps'], no: [['🍪', 'Biscuits'], ['📷', 'Photographs']] },
+    { id: 'towel', level: 9, q: 'What gets wetter and wetter, the more it dries?', a: ['🛁', 'A towel'], no: [['🧽', 'A sponge'], ['☀️', 'The sun']] },
+    { id: 'map', level: 10, q: 'I have cities with no houses, forests with no trees, and rivers with no fish. What am I?', a: ['🗺️', 'A map'], no: [['📖', 'A storybook'], ['🌍', 'The world']] },
+    { id: 'stamp', level: 10, q: 'What can travel all around the world, while staying in a corner?', a: ['✉️', 'A stamp'], no: [['🕷️', 'A spider'], ['🐌', 'A snail']] },
+    { id: 'name', level: 11, q: 'It belongs to you, but other people use it much more than you do. What is it?', a: ['📛', 'Your name'], no: [['🧸', 'Your toys'], ['🛏️', 'Your bed']] },
+    { id: 'echo', level: 12, q: 'I speak without a mouth, and hear without ears. I answer you from the hills. What am I?', a: ['⛰️', 'An echo'], no: [['📻', 'A radio'], ['🦜', 'A parrot']] },
+    { id: 'silence', level: 12, q: 'What breaks as soon as you say its name?', a: ['🤫', 'Silence'], no: [['🥚', 'An egg'], ['🍽️', 'A plate']] },
+  ];
+  /** A riddle for a player's level that has not been asked lately ('seen': the ids asked before, newest last). */
+  function riddleFor(level, seen, rng) {
+    const R = typeof rng === 'function' ? rng : Math.random;
+    const fits = RIDDLES.filter(r => r.level <= Math.max(3, level) && r.level >= Math.min(Math.max(3, level) - 4, 8));
+    const pool = fits.length ? fits : RIDDLES.filter(r => r.level <= Math.max(3, level));
+    const recent = new Set((seen || []).slice(-Math.max(0, pool.length - 2)));
+    const fresh = pool.filter(r => !recent.has(r.id));
+    const from = fresh.length ? fresh : pool;
+    return from[Math.floor(R() * from.length)] || RIDDLES[0];
+  }
+
   // ---- names for an agent: four at a time, made at random ----
   const NAMES = {
     title: ['Agent', 'Captain', 'Explorer', 'Ranger', 'Scout', 'Detective', 'Doctor', 'Admiral', 'Commander', 'Inspector'],
@@ -223,8 +279,19 @@ const QuestBook = (function () {
   }
 
   // ---- an agent's level, from experience: level 2 at 25, 3 at 75, 4 at 150, 5 at 250... ----
-  const xpFor = n => (n <= 1 ? 0 : 25 * (n - 1) * n / 2);
+  // A level is worth a hat, so it is earned: level 2 at 60, 3 at 180, 4 at 360, 5 at 600, 6 at 900.
+  const xpFor = n => (n <= 1 ? 0 : 30 * (n - 1) * n);
   const levelAt = xp => { let n = 1; while (n < 99 && xpFor(n + 1) <= (Number(xp) || 0)) n += 1; return n; };
+  /** The first agents were kept on an easier ladder (25, 75, 150, 250...): on this one they keep their level,
+   *  and are as far along it. */
+  function xpFromFirst(xp) {
+    const old = n => (n <= 1 ? 0 : 25 * (n - 1) * n / 2);
+    const had = Math.max(0, Number(xp) || 0);
+    let n = 1;
+    while (n < 99 && old(n + 1) <= had) n += 1;
+    const along = (had - old(n)) / Math.max(1, old(n + 1) - old(n));
+    return Math.round(xpFor(n) + along * (xpFor(n + 1) - xpFor(n)));
+  }
   // what is worth experience
   const XP = { first: 20, helped: 10, meet: 25, favourite: 10, clue: 5, solved: 50, solvedLater: 25 };
 
@@ -359,6 +426,8 @@ const QuestBook = (function () {
         },
       },
     },
+    // a wise old tortoise sits on two of the roads with a riddle (the first time each is walked)
+    riddles: { legs: ['lake', 'treehouse'], who: "A wise old tortoise is sitting in the middle of the path. He has a riddle for you!", gift: 'biscuit' },
     // RoboDad turns up on the way to the fair, boasts, and lets his clue slip
     robodad: {
       leg: 'fair',
@@ -393,7 +462,8 @@ const QuestBook = (function () {
   }
 
   return {
-    SAYS, HATS, STARTER_HATS, LEVEL_HATS, drawHat, ITEMS, STARTER_ITEMS, LUCK, luckFor, NAMES, nameIdeas, levelAt, xpFor, XP, DEEDS, VOICES,
+    SAYS, HATS, STARTER_HATS, LEVEL_HATS, drawHat, ITEMS, STARTER_ITEMS, LUCK, luckFor, NAMES, nameIdeas, levelAt, xpFor, xpFromFirst, XP, DEEDS, VOICES,
+    RACCOON, RIDDLES, riddleFor,
     CHAPTERS: { 1: C1 }, LAST: 1, challengesOf,
   };
 })();

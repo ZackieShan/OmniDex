@@ -60,19 +60,47 @@ const Cryptid = (function () {
   const HAND = { places: 12, times: 9, doings: 12 };
   /** A hand of cards: `most` of a list, picked at random and laid out in a new order each time. */
   const deal = (list, most, rng) => shuffle(list || [], rng).slice(0, most);
-  /** The cards for one word: some of the kind asked for (the harder words first at a high level), and some
-   *  of the other kinds, mixed. A small player gets four cards and one of the wrong kind; from level 7, six and two. */
+  // ---- red herrings: words of another kind that look like the kind asked for ----
+  /** The plain stems of a word: 'wobbly' -> wobble, 'muddy' -> mud, 'sleepy' -> sleep, 'shiny' -> shine. */
+  function stemsOf(word) {
+    const w = String(word || '').toLowerCase(), out = new Set([w]);
+    if (/ly$/.test(w)) out.add(w.slice(0, -2) + 'le');
+    if (/y$/.test(w)) { out.add(w.slice(0, -1)); out.add(w.slice(0, -1) + 'e'); }
+    if (/([b-df-hj-np-tv-z])\1y$/.test(w)) out.add(w.slice(0, -2));
+    return out;
+  }
+  /** Describing words with a thing inside them: a sneaky card when a thing is asked for. */
+  const THINGY = new Set(['muddy', 'hairy', 'furry', 'spiky', 'sticky', 'spotty', 'stripy', 'bumpy', 'lumpy', 'curly', 'prickly', 'puffy', 'slimy', 'sandy', 'rocky', 'snowy', 'leafy', 'woolly', 'golden', 'wooden']);
+  /** Describing words with a doing word inside them: sneaky when a doing word is asked for. */
+  const DOINGY = new Set(['giggly', 'wobbly', 'sleepy', 'bouncy', 'squeaky', 'cuddly', 'sparkly', 'stinky', 'shiny', 'speedy']);
+  /** Doing words that sound like describing words ('wiggle', for wiggly): sneaky when a describing word is asked for. */
+  const DESCRIBEY = new Set(['wiggle', 'giggle', 'sneeze', 'twirl', 'splash', 'buzz']);
+  /** Is this card of another kind sneaky when `kind` is asked for: does it look like one? */
+  function sneaky(word, ofKind, kind, words) {
+    if (ofKind === kind) return false;
+    const low = String(word).toLowerCase();
+    if (kind === 'noun' && ofKind === 'adjective' && THINGY.has(low)) return true;
+    if (kind === 'verb' && ofKind === 'adjective' && DOINGY.has(low)) return true;
+    if (kind === 'adjective' && ((ofKind === 'verb' && DESCRIBEY.has(low)) || (ofKind === 'noun' && /[^e]y$/.test(low) && low.length > 4))) return true;
+    const mine = stemsOf(word);
+    return (words[kind] || []).some(w => { if (w.word === word) return false; const theirs = stemsOf(w.word); for (const x of mine) if (x.length > 2 && theirs.has(x)) return true; return false; });
+  }
+  /** The cards for one word: some of the kind asked for (the harder words first at a high level), and red
+   *  herrings of the other kinds, the sneaky ones first, mixed in. A small player gets three of the kind and two
+   *  red herrings; from level 7, four and three. */
   function cardsFor(kind, level, words, used, rng) {
     rng = rng || Math.random;
     const top = tierFor(level), taken = used || new Set();
     const usable = k => (words[k] || []).filter(w => w.tier <= top && !taken.has(w.word));
     const mine = usable(kind), hardest = mine.filter(w => w.tier === top), rest = mine.filter(w => w.tier !== top);
-    const rightCount = level >= 7 ? 4 : 3, wrongCount = level >= 7 ? 2 : 1;
+    const rightCount = level >= 7 ? 4 : 3, wrongCount = level >= 7 ? 3 : 2, sneakyMost = level >= 7 ? 2 : 1;
     const right = shuffle(hardest, rng).slice(0, top > 1 ? 2 : rightCount);
     shuffle(rest.concat(hardest.filter(w => !right.includes(w))), rng).forEach(w => { if (right.length < rightCount) right.push(w); });
     const others = Object.keys(KINDS).filter(k => k !== kind);
-    const wrong = shuffle(others.flatMap(k => usable(k).filter(w => w.tier === 1).map(w => Object.assign({ kind: k }, w))), rng).slice(0, wrongCount);
-    return shuffle(right.map(w => Object.assign({ kind }, w)).concat(wrong), rng).map(w => ({ word: w.word, emoji: w.emoji, kind: w.kind, right: w.kind === kind }));
+    const pool = shuffle(others.flatMap(k => usable(k).filter(w => w.tier === 1).map(w => Object.assign({ kind: k }, w))), rng);
+    const tricky = pool.filter(w => sneaky(w.word, w.kind, kind, words)).slice(0, sneakyMost);
+    const wrong = tricky.concat(pool.filter(w => !tricky.includes(w))).slice(0, wrongCount);
+    return shuffle(right.map(w => Object.assign({ kind }, w)).concat(wrong), rng).map(w => ({ word: w.word, emoji: w.emoji, kind: w.kind, right: w.kind === kind, sneaky: w.kind !== kind && tricky.includes(w) }));
   }
   // ---- names: made at random from his lists and the child's own words, so there are always more ----
   const NAMES = {
@@ -1998,6 +2026,6 @@ const Cryptid = (function () {
     },
   });
 
-  return { scene: { W, H, GROUND, back: backdrop, front: foreground, INDOORS, NOSKY }, fitDrawing: fit, an, cap, capWords, KINDS, SAYS, EVIDENCE, NAMES, asksFor, tierFor, cardsFor, nameIdeas, heardName, deckOf, scoreOf, askFor, notThat, rightWord, voiceOf, fit, STYLES, stylesFor, SKIES, CLOCK, PLACES: Object.keys(PLACES).filter(k => !/Front$/.test(k)), EXTRAS: Object.keys(EXTRAS), cases, keepCase, plainCase, fileCase, fileWaiting, professor, KEEP, KEEP_MOST, REFUSED, deal, HAND, _film: film, visitFor, VISIT_ODDS, VISIT_MOST };
+  return { scene: { W, H, GROUND, back: backdrop, front: foreground, INDOORS, NOSKY }, fitDrawing: fit, sneaky, stemsOf, an, cap, capWords, KINDS, SAYS, EVIDENCE, NAMES, asksFor, tierFor, cardsFor, nameIdeas, heardName, deckOf, scoreOf, askFor, notThat, rightWord, voiceOf, fit, STYLES, stylesFor, SKIES, CLOCK, PLACES: Object.keys(PLACES).filter(k => !/Front$/.test(k)), EXTRAS: Object.keys(EXTRAS), cases, keepCase, plainCase, fileCase, fileWaiting, professor, KEEP, KEEP_MOST, REFUSED, deal, HAND, _film: film, visitFor, VISIT_ODDS, VISIT_MOST };
 })();
 window.Cryptid = Cryptid;
