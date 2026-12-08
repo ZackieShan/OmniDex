@@ -584,7 +584,61 @@ radio or music is playing, it is left alone and the player is told once.
 
 ### Mutant Maker
 
-(Mutant Maker is being built.)
+A gene lab: genetics with monsters and with real animals. Every creature carries two copies of
+every gene, one from each parent; a copy is a big bead (the dominant version, a capital letter)
+or a small bead (the recessive version, a small letter), and a big bead hides a small one. A
+baby takes one copy of each gene from each parent at random: the rules Mendel found with his
+pea plants, worked out in `static/js/genes.js` and drawn by `static/js/mutants.js` (game id
+`mutants`, shelf Science, levels 4 to 14, steps 4, 6, 8, 10 and 12). Every creature is drawn
+from its genes as original vector art.
+
+The first page offers three ways in. **Challenges** is eight gene puzzles, the part with a score
+(a first-try right answer is a star; the reason is said after every answer, as Science Lab does).
+**Monster Lab** and **Animal Lab** are free labs that pay nothing.
+
+- **The kinds.** Monsters are made up: body color (blue over pink), horns, two eyes or one,
+  spots, wings, a long or curly tail, and a glow that only the mutation ray brings. The Animal
+  Lab has real teaching examples: Mendel's pea plants (purple flowers over white, round seeds
+  over wrinkled, yellow seeds over green, tall over short), guinea pigs (black fur over brown,
+  short hair over long), Labradors (black over chocolate; from level 12 the second gene, E, that
+  makes a yellow Labrador whatever the other says) and fruit flies (normal wings over the tiny
+  "vestigial" ones, a tan body over a black one). Guinea pigs, Labradors and flies have a mom
+  and a dad; pea flowers have both parts, and monsters are made up.
+- **The mutation ray** changes one copy of one gene into a new recessive version: a monster that
+  glows in the dark, an albino guinea pig, a fly with brown eyes, yellow pods, a yellow Labrador.
+  One changed copy hides; a second one (zapped again, or from two carriers' baby) shows.
+
+| Level | The challenges |
+|---|---|
+| 4 and 5 | one gene, genes as beads, no letters: which look will the babies have, what color is a creature with these beads, pick two parents who can only make pink babies, hatch four eggs and count; a small player tries again until it is right |
+| 6 and 7 | hidden beads: "two blue monsters had a pink baby, how?", which parent must hide the gene, two genes at once, babies that could go either way |
+| 8 and 9 | letters (Bb), the Punnett square filled in square by square, chances in fourths, which parents could have such a baby or will only have such babies, what a gene is, Mendel, why fruit flies |
+| 10 and 11 | test crosses (is it BB or Bb?), the mutation ray, a family of three generations ("tap every blue one that must hide a pink gene"), two genes with one question, Mendel's 5,474 round and 1,850 wrinkled peas |
+| 12 and up | the square of sixteen (9 : 3 : 3 : 1, and Mendel's own 315, 108, 101 and 32), chances as percents, incomplete dominance (red and white snapdragons make pink) and codominance (a roan calf), one gene hiding another (a yellow Labrador, an albino guinea pig), and natural selection: twenty mice on a snowy hill, ten winters of an owl that sees brown on white more easily, the white ones becoming more common (a bar for each winter) |
+
+A game is eight challenges, mostly of the player's own band, a few of the band below first; one
+that this player got wrong before (`learned()`, skill `genes`) comes up more often. What each
+challenge calls right is worked out from the genes of everybody shown, never written in.
+
+**The labs.** Two parents are tapped (for animals, a mom and a dad), **Make babies!** hatches
+four into the row below the lower of the two, and a family tree grows four generations deep,
+eight to a row, its lines drawn from each couple to their babies. **Gene goggles** show every
+creature's genes (beads, then letters from level 8; with three genes or more, the letters stand
+in place of the names), and a tap on a creature says how it looks and which hidden genes it
+carries; the first time the goggles go on (from level 6) it is said that dominant does not mean
+better or more common. **Newcomer** brings a creature with genes of its own into the top row; **New tree**
+starts again (asked on the page first). Each player keeps a tree of every kind on the screen it
+was made on (`quiz_mutants`); what is kept is looked at before it is used (`Genes.plainTree()`).
+
+**Checks.** `tests/test_mutants.py` (with `tests/mutants_harness.js`): Mendel's ratios over
+forty thousand babies (3 : 1, 1 : 2 : 1, 1 : 1, 9 : 3 : 3 : 1, 1 : 2 : 1 for snapdragons), every
+challenge of sixty deals at every level with its answer worked out again in Python (a family
+tree by trying every way the family could be), every line short enough to be said, the trees,
+the ray, the mice, and every creature drawn. `omnidex-wall/mutantscheck.js` plays every level
+through on the stand-in at both wall sizes, with wrong taps first for a small player, and the
+labs (parents, babies, goggles, the ray twice, a newcomer, every animal, the trees kept after a
+reload). Not tried by anybody: real fingers, the recorded voice saying the lines, and whether
+a small child follows "a big bead hides a small one" without a grown-up.
 
 ### Field Guide
 
