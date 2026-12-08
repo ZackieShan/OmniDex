@@ -88,9 +88,11 @@ if (C3) {
   });
   // the songs, and the song-making challenge's own lines
   ['songbird', 'lullaby'].forEach(id => {
-    const tn = QB.TUNES[id];
-    if (!tn) { bad('a tune that is not there', id); return; }
-    said(`tune.${id}.intro`, tn.intro); tn.miss.forEach((m, i) => said(`tune.${id}.miss${i}`, m)); tn.done.forEach((m, i) => said(`tune.${id}.done${i}`, m));
+    const tn = QB.TUNES[id], own = (globalThis.QuestDreamSongs || {})[id];
+    if (!tn || !own) { bad('a tune that is not there', id); return; }
+    said(`tune.${id}.intro`, own.intro); own.miss.forEach((m, i) => said(`tune.${id}.miss${i}`, m)); own.done.forEach((m, i) => said(`tune.${id}.done${i}`, m));
+    // as the challenge reads them: one way each time, never a brace
+    out.tuneRead = (out.tuneRead || []).concat([tn.intro, ...tn.miss, ...tn.done].map(x => [id, x]));
   });
   Object.keys(Compose.LINES).forEach(k => {
     const v = Compose.LINES[k];

@@ -149,6 +149,13 @@ def test_the_dream_map_is_whole_svg_with_its_title(made):
     assert len(list(root.iter())) > 80
 
 
+def test_the_tune_challenge_is_given_each_song_line_said_one_way(made):
+    read = made["tuneRead"]
+    assert {tune for tune, _ in read} == {"songbird", "lullaby"} and len(read) == 2 * 6
+    for tune, line in read:
+        assert "{" not in line and "|" not in line and A_LINE.match(line) and len(line) <= MOST, (tune, line)
+
+
 def test_the_dream_songs_play_at_every_level(made):
     for tune in ("songbird", "lullaby"):
         rows = made["songs"][tune]

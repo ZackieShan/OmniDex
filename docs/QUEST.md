@@ -93,6 +93,46 @@ A closed case offers the next chapter on the first page, the map and the end. On
 a chapters page plays any of them again from its start (only when the case in hand is closed, so nothing
 half done is lost). An agent keeps everything from chapter to chapter: level, friends, hats and things.
 
+## Chapter 3: The Dream World
+
+`static/js/questch3.js`. After the party for the Little Green Men the agent falls asleep in the treehouse and
+wakes inside a dream. Dewdrop the Calm Fairy (Wellness) is the guide. The dream has lost its colors, its
+lullaby or its moonbeam: three crimes (`dreamcolors`, `lullaby`, `moonbeam`), a new one each time the chapter is
+played. The suspects are the dream's mischief-makers (the Snallygaster, the Ahool, the Van Meter Visitor), the
+cheeky raccoon and RoboDad; the witnesses are the four friends of the dream and RoboDad. It is the gentle chapter:
+color, music and calm, nothing hurried.
+
+| Place (opens) | Friend | First stage | Second stage |
+|---|---|---|---|
+| The gray meadow (at once) | the Loveland Frog | Dewdrop asks what to paint first (grass, flowers or sky): Color Lab mixes that color; the shy frog greeted gently, or loudly | (after the song clouds and the grove) the Snallygaster takes the paint pots; the rainbow bridge in order; a tint for the sky |
+| The calm grove (at once) | Mokele-mbembe, a gentle giant lost and worried | Dewdrop asks which calm tool will help (balloon breathing, the starfish hand, the calm jar): Wellness's practice with her; the blanket shared, a leafy bed, or kept | (after the sky and the meadow) the shy Yeren in the dark grass; the grove's lights counted |
+| The song clouds (after the meadow) | Caddy, swimming through the clouds | the dream songbird's tune (Copy Cat); the Sirians' game; a song for Caddy, soft, loud, or listened to first | (after the rainbow bridge) the Ahool cannot sleep; a song of the agent's own opens the cloud gate |
+| The starlit sky (after the grove) | the Pleiadians, the Seven Sisters | which two lights to shine (Color Lab's light box: yellow, cyan or magenta); the science of light; the Arcturians lost in the dim sky | (after the grove's second stage) the Van Meter Visitor's dazzling horn; the Andromedans' last stars |
+| The clubhouse | everybody | the dream lullaby (a tune) calls them; who did it? | a nightcap and a jar of dream colors; waking up in the treehouse, and a light in an old lab in the woods |
+
+Every encounter can be met with a friend's trait (Mothman flies after the Snallygaster, the Greys or Caddy
+calm the Ahool, the Little Green Men glow for the Yeren...), a thing from the backpack (each place's gift helps
+at the next one: the paintbrush, the dream song, the night-light, the jar of starlight), a learning challenge
+(a quiz, a light to mix, stars to count) or a kind way (asking what is wrong, breathing calmly together with the
+calm tools). A kind way makes a friend of a troublemaker, and the Ahool and the Yeren join the agent's friends.
+Three decisions at every place change something later: what the meadow, the sky and the grove remember when the
+agent comes back, the Snallygaster's ride along the rainbow, Caddy remembering the end of her lullaby, the Yeren
+lifting the agent over the trees, the Visitor lighting the way to the finale, Mokele-mbembe tucking the agent in
+at the end. An agent who made a friend of any troublemaker finds a thank-you picnic in the meadow (an optional
+stage: a lucky clover).
+
+`QuestMinis.compose` is the chapter's own challenge: a song of the agent's own on five cloud notes (seven from
+level 10), on the pentatonic notes C, D, E, G and A, so nothing ever clashes. Any song of four notes opens the gate
+for the youngest; from level 6 a song of six ends on the home note (the lowest cloud), so that it sounds finished;
+from level 10 a song of eight climbs like a hill and comes back down, ending at home. The gate sings the song back.
+`QuestCompose.plan(level)` and `.check(song, plan)` are its rules.
+
+The chapter brings its own places (`dreammeadow`, gray or in bloom; `songclouds`, the gate shut or open;
+`calmgrove`; `starsky`, dim or bright, with the Seven Sisters and the moon), its map (the Society's paper the
+color of a summer night), the nightcap, five things, two songs (`songbird`, `lullaby`) and three road happenings of
+its own (a sleepy flock of dream sheep to count, dream fog, a staircase of stars). Tests:
+`tests/test_questch3.py` with `tests/questch3_harness.js`; in a browser, `omnidex-wall/questch3check.js`.
+
 ## Who speaks
 
 The professor speaks in the house's recorded voice. When a line of his is not ready yet he waits a few

@@ -514,7 +514,15 @@
     },
   };
   const QB = root.QuestBuild;
-  if (QB && typeof QB.addTune === 'function') Object.keys(TUNES).forEach(id => QB.addTune(id, TUNES[id]));
+  /** One way of saying a line (the tune challenge shows its lines as they are given, so it is given them said). */
+  const oneWay = text => (root.Vary && root.Vary.pick ? root.Vary.pick(text) : String(text).replace(/\{([^{}]*\|[^{}]*)\}/g, (all, inner) => inner.split('|')[0]));
+  if (QB && typeof QB.addTune === 'function') Object.keys(TUNES).forEach(id => {
+    const tn = QB.addTune(id, TUNES[id]);
+    // each time the challenge reads a line, a different way of saying it
+    Object.defineProperty(tn, 'intro', { get: () => oneWay(TUNES[id].intro), enumerable: true, configurable: true });
+    ['miss', 'done'].forEach(k => Object.defineProperty(tn, k, { get: () => TUNES[id][k].map(oneWay), enumerable: true, configurable: true }));
+  });
+  root.QuestDreamSongs = TUNES;                         // (the songs' lines as written, for the tests)
 
   // QuestMinis.compose: the agent makes up a song on five cloud notes (seven for older players), in the challenge's
   // contract. Any song is a song for the youngest; from level 6 it ends on the home note so that it sounds
@@ -761,6 +769,13 @@
   // Lines used in more than one place
   // =========================================================================================
   const DEWDROP = { friend: 'dewdrop', look: 'portrait', peek: 1 };
+  // Dewdrop as the book has her, drawn from Wellness's own art, but with the SVG namespace a picture needs: an SVG
+  // without it does not load as an image, and the guide would be missing from every page she is on.
+  const withXmlns = svg => (typeof svg === 'string' && svg && !/xmlns=/.test(svg) ? svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"') : svg);
+  const FIGURES = {
+    dewdrop: Object.assign({}, (Book.FIGURES && Book.FIGURES.dewdrop) || { name: 'Dewdrop', short: 'Dewdrop', moves: 'fly', size: 0.45 },
+      { svg: size => withXmlns(root.CalmArt && root.CalmArt.fairy ? root.CalmArt.fairy(size) : '') }),
+  };
   const backToMap = start => `${start} {Back to the map, Agent!|To the map, Agent!|Off to the map!|Back to the dream map, Agent!}`;
   const helloHow = '{How will you say hello?|How shall we say hello?|What will you do to say hello?}';
   /** A place already done says how it is now, a different way each time. */
@@ -776,7 +791,7 @@
     tune: 'lullaby', tuneButton: '🎵 The dream lullaby ›',
     home: 'treehouse',
     mapArt: dreamMap,
-    places: PLACES, hats: HATS, items: ITEMS,
+    places: PLACES, hats: HATS, items: ITEMS, figures: FIGURES,
     suspects: SUSPECTS.slice(), sources: SOURCES.slice(), crimes: CRIMES.map(x => x.id),
     party: ['raccoon', 'robodad'],
     routes: {
