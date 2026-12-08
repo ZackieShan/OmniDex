@@ -78,4 +78,61 @@ out.kept = [
 ];
 out.scores = [[0, 3], [3, 3], [5, 3], [6, 3], [8, 4], [9, 3], [-1, 3]].map(([s, n]) => [s, n, B.score(s, n)]);
 out.fill = [B.fill('a {x} b {y}', { x: 1 }), B.cap('hello')];
+// ---- Cryptid Quest's calm challenge: every form a chapter can ask for, at every level, for one and for a group ----
+const FORMS = B.QUEST_TOOLS.map(tool => ({ tool })).concat([{ tool: 'auto' }, {}, { tool: 'nope' }, { task: 'feelings' }], B.MOODS.map(mood => ({ task: 'feelings', mood })),
+  B.MOODS.map(mood => ({ tool: 'balloon', mood })), ['dream', 'hike', 'lab', 'sign', 'moon'].map(theme => ({ tool: 'jar', theme })));
+const WHO = [{ who: 'the Yeti', plural: false }, { who: 'the Greys', plural: true }, { who: 'Nessie', plural: false }];
+out.quest = { forms: FORMS, plans: 0, tools: {}, moods: {}, faces: {}, ideas: {}, tasks: {}, themes: {}, lines: 0, longest: 0, problems: [], firstLines: {} };
+const Qo = out.quest;
+const problem = (what, detail) => { if (Qo.problems.length < 40) Qo.problems.push(what + ': ' + JSON.stringify(detail).slice(0, 300)); };
+FORMS.forEach((data, fi) => LEVELS.forEach(L => WHO.forEach((n, wi) => {
+  for (let k = 0; k < 6; k++) {
+    const plan = B.questPlan(data, L, seeded(fi * 1000 + L * 10 + wi * 3 + k), n);
+    Qo.plans += 1;
+    Qo.tasks[plan.task] = (Qo.tasks[plan.task] || 0) + 1;
+    if (plan.tool) Qo.tools[plan.tool] = (Qo.tools[plan.tool] || 0) + 1;
+    Qo.moods[plan.mood] = (Qo.moods[plan.mood] || 0) + 1;
+    Qo.themes[plan.theme || '-'] = (Qo.themes[plan.theme || '-'] || 0) + 1;
+    const lines = Object.values(plan.lines).flat().filter(x => typeof x === 'string').concat((plan.ideas || []).map(i => i.reply));
+    lines.forEach(x => { Qo.lines += 1; Qo.longest = Math.max(Qo.longest, x.length); if (x.length > 160 || /[{}]/.test(x)) problem('a line', x); });
+    if (n.plural && lines.some(x => x.includes(n.who + ' is '))) problem('"is" for a group', lines.find(x => x.includes(n.who + ' is ')));
+    if (!n.plural && lines.some(x => x.includes(n.who + ' are '))) problem('"are" for one', lines.find(x => x.includes(n.who + ' are ')));
+    if (plan.task === 'tool') {
+      if (!B.QUEST_TOOLS.includes(plan.tool)) problem('a tool', plan.tool);
+      if (B.QUEST_TOOLS.includes(data.tool) && plan.tool !== data.tool) problem('the tool asked for', [data.tool, plan.tool]);
+      if (!plan.lines.teach || !plan.breaths || !plan.boxes) problem('a tool plan', plan.lines);
+    } else {
+      const rights = plan.faces.filter(f => plan.rightFaces.includes(f));
+      if (plan.faces.length !== (L <= 5 ? 4 : 6) || new Set(plan.faces).size !== plan.faces.length || !rights.length || plan.faces.some(f => !B.feelingOf(f))) problem('the faces', plan.faces);
+      const good = plan.ideas.filter(i => i.ok).length, bad = plan.ideas.filter(i => !i.ok).length;
+      if (good !== (L <= 5 ? 2 : 3) || bad !== 1) problem('the ideas', plan.ideas.map(i => [i.id, i.ok]));
+      Qo.faces[plan.faces.length] = (Qo.faces[plan.faces.length] || 0) + 1;
+      Qo.ideas[plan.ideas.length] = (Qo.ideas[plan.ideas.length] || 0) + 1;
+      if (plan.lines.wrong.length !== 2 || !plan.lines.ask || !plan.lines.ideaAsk || !plan.lines.right) problem('a feelings plan', plan.lines);
+    }
+    if (data.mood && plan.mood !== data.mood) problem('the mood asked for', [data.mood, plan.mood]);
+    if (!data.mood && plan.task === 'tool' && plan.mood !== 'grumpy') problem('a tool\'s mood unasked', plan.mood);
+    if (fi === 0 && L === 7 && wi === 0) Qo.firstLines[k] = plan.lines.look;
+  }
+})));
+// with the Quest's own picker: what it hands back is what is said
+const handed = B.questPlan({ tool: 'balloon' }, 7, seeded(3), WHO[0], text => 'PICKED:' + text.length);
+Qo.picked = handed.lines.look;
+Qo.questLines = B.questLines().length;
+Qo.ways = 0; Qo.longestWay = 0;
+B.questLines().forEach(l => WHO.forEach(n => B.ways(B.fillQuest(l, n)).forEach(w => { Qo.ways += 1; Qo.longestWay = Math.max(Qo.longestWay, w.length); if (/[{}]/.test(w)) problem('a way left unfilled', w); })));
+const questOnly = []; (function add(x) { if (typeof x === 'string') questOnly.push(x); else if (Array.isArray(x)) x.forEach(add); else if (x && typeof x === 'object') Object.values(x).forEach(add); })(B.QUEST);
+Qo.questOnly = questOnly.length;
+Qo.allWays = [].concat(...B.questLines().map(l => B.ways(B.fillQuest(l, WHO[0]))));
+Qo.notHelpful = [].concat(...Object.values(B.MOOD_IDEAS).map(list => list.filter(i => !i.ok).map(i => i.says)));
+Qo.fewWays = questOnly.filter(l => B.ways(B.fillQuest(l, WHO[0])).length < 3);
+Qo.cueWays = ['balloon', 'starfish'].map(t => ['in', 'out'].map(k => B.ways(B.QUEST.steps[t][k]).length));
+Qo.scores = [[{ task: 'tool' }, B.questScore({ task: 'tool' })], [{ task: 'tool', helped: true }, B.questScore({ task: 'tool', helped: true })],
+  [{ task: 'feelings' }, B.questScore({ task: 'feelings' })], [{ task: 'feelings', faceMisses: 1 }, B.questScore({ task: 'feelings', faceMisses: 1 })],
+  [{ task: 'feelings', faceMisses: 3, ideaMisses: 1 }, B.questScore({ task: 'feelings', faceMisses: 3, ideaMisses: 1 })]];
+Qo.plural = [B.plural('greys', {}, []), B.plural('yeti', {}, []), B.plural('yeti', { plural: true }, []), B.plural('mantis', {}, []), B.plural('newgroup', {}, ['newgroup'])];
+Qo.vary = [B.vary('{a|b}{|c}', () => 0.99), B.vary('x {one|{two|three}} y', () => 0), B.vary('{who} left alone', () => 0)];
+Qo.mini = typeof (globalThis.QuestMinis || {}).calm;
+const art = globalThis.CalmArt || {};
+Qo.art = [typeof art.fairy === 'function' ? art.fairy(90) : null, typeof art.doctor === 'function' ? art.doctor(200) : null].map(x => (x ? [x.slice(0, 5), /height="90"|height="200"/.test(x), x.length] : null));
 process.stdout.write(JSON.stringify(out));

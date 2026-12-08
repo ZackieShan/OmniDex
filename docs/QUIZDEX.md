@@ -633,11 +633,27 @@ being hurt, or picked on again and again, is always for a grown-up to know.
 - **Kept** on the screen per player in `quiz_calm` (`CalmBook.keptOf`): hello heard, the calm kit, the
   stories heard and how often, the visits.
 
+**In Cryptid Quest**, the calm tools are a challenge too: `QuestMinis.calm(host, o)` (in `calm.js`,
+its lines and its plan in `calmbook.js`). A chapter asks Dewdrop to help somebody who is grumpy,
+frightened, sad or worried (`o.data`: `tool` one of balloon, starfish, lemons, jar, count, box, senses or
+auto; `who` a cast id; `mood`; `theme` dream, hike, lab or sign), and the child practises the tool with
+them; or `task: 'feelings'`: how might they feel (a face), and what could help (an idea; one would not).
+The storyteller says how they look, they speak in their own voice (`o.voice(who, ...)`), Dewdrop teaches
+(`o.voice('dewdrop', ...)`); their feelings show as weather over their head that clears into a sun as
+they calm. Every line is in the Quest's Vary grammar, settled at the start (`o.vary` where the Quest
+hands one), with the group words right ("the Greys are"). A challenge always ends: a practice nobody
+touches carries on with help (then `first` is false and the score 60); it answers `{ done, first,
+tries, score, calmed, mood }` with `tool`, or `feeling` and `idea`. Somebody with no drawing yet is drawn
+as a soft stand-in. `window.CalmArt = { fairy(size), doctor(size) }` gives Dewdrop and Dr. Sasquatch as
+SVG to other screens (the Dream World).
+
 `tests/test_calm.py` (with `tests/calm_harness.js`): every story at every level offers its helpful
 ideas and exactly one that is not (and so in 200 deals), every tool exists and is practised by the
 screen, every line is short enough for the voice, no name but the cast's, no unkind word anywhere
-but in the ideas that would not help, what is kept from junk, the score, and the emoji the tablet has.
-`omnidex-wall/calmcheck.js` plays it in a browser on the stand-in.
+but in the ideas that would not help, what is kept from junk, the score, and the emoji the tablet has;
+for the Quest's challenge, every form at every level for one and for a group (5,184 plans), every way
+of saying every line, the score, the group words and CalmArt. `omnidex-wall/calmcheck.js` plays the
+game in a browser on the stand-in, and `omnidex-wall/calmquestcheck.js` the challenge in every form.
 
 ### The board games
 

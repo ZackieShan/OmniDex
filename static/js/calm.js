@@ -11,6 +11,10 @@
  *
  * Kept on this screen, per player: localStorage 'quiz_calm' (see CalmBook.keptOf).
  * For the checks: window.CalmPace (0 < pace <= 1) makes every practice and pause shorter.
+ *
+ * Cryptid Quest uses it too: QuestMinis.calm(host, o) is the calm tools as a challenge (Dewdrop teaches a tool to calm
+ * somebody grumpy, frightened, sad or worried, or the child works out how they feel and what would help), and
+ * window.CalmArt = { fairy(size), doctor(size) } gives Dewdrop and Dr. Sasquatch as SVG to other screens.
  */
 /* global QuizDex, CalmBook, Speak, _esc */
 (function () {
@@ -567,7 +571,7 @@
   const PRACTICES = {
     /** Breathe in as the balloon grows, out as it shrinks (slower out). A finger held on it leads instead. */
     balloon(E, host, o) {
-      const T = CalmBook.toolOf('balloon'), n = o.breaths || (E.level <= 5 ? 3 : 4);
+      const T = E.tool('balloon'), n = o.breaths || (E.level <= 5 ? 3 : 4);
       const k = ++uid;
       host.innerHTML = `<div class="qg-calm-p qg-calm-bal">
         <svg viewBox="0 0 300 330" class="qg-calm-balsvg" role="img" aria-label="A balloon. Hold your finger on it to breathe in, and lift it to breathe out.">
@@ -590,7 +594,7 @@
           s = want > 0 ? Math.min(1, s + dt / IN) : Math.max(0, s - dt / OUT);
           if (!hand) { if (s >= 1 && dir > 0) dir = -1; else if (s <= 0 && dir < 0) dir = 1; }
           if (s > 0.8) peak = true;
-          if (peak && s < 0.12) { peak = false; if (marks[done]) marks[done].classList.add('on'); done += 1; if (done >= n) { phase.textContent = ''; resolve(true); return false; } }
+          if (peak && s < 0.12) { peak = false; if (marks[done]) marks[done].classList.add('on'); done += 1; E.progress(done / n); if (done >= n) { phase.textContent = ''; resolve(true); return false; } }
           const w = want > 0 ? 'in' : 'out';
           if (w !== word) { word = w; phase.textContent = w === 'in' ? 'Breathe in' : 'Breathe out'; E.cue(T.steps[w]); E.hum(w === 'in'); }
           bal.setAttribute('transform', `translate(150 250) scale(${(0.42 + 0.58 * s).toFixed(3)}) translate(-150 -250)`);
@@ -601,7 +605,7 @@
 
     /** Trace the hand: up a finger is a breath in, down the other side a breath out. */
     starfish(E, host) {
-      const T = CalmBook.toolOf('starfish');
+      const T = E.tool('starfish');
       const P0 = [200, 306], R = 84, GAP = 12;                              // the palm, and how far outside the hand the path runs
       // each finger: where it starts on the palm (across, up, in palms), its angle, length and width
       const fingers = [[-0.8, -0.05, -60, 78, 50], [-0.46, -0.78, -16, 112, 42], [-0.1, -0.94, -2, 124, 44], [0.27, -0.86, 12, 112, 42], [0.6, -0.64, 28, 86, 38]];
@@ -633,7 +637,7 @@
         </svg>
         <div class="qg-calm-phase" aria-live="polite"></div><div class="qg-calm-count">${dotsOf(5)}</div></div>`;
       const svg = host.querySelector('svg'), dot = host.querySelector('.qg-calm-dot'), done = host.querySelector('.qg-calm-done'), phase = host.querySelector('.qg-calm-phase'), marks = host.querySelectorAll('.qg-calm-count i');
-      let k = 0, idle = 0, down = false, word = '', fingersDone = 0;
+      let k = 0, idle = 0, down = false, word = '', fingersDone = 0, glided = 0;
       const toSvg = e => { const m = svg.getScreenCTM(); if (!m) return null; const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(m.inverse()); return [q.x, q.y]; };
       const follow = e => {
         if (!down) return;
@@ -648,13 +652,13 @@
       return new Promise(resolve => {
         E.P.loop((sec, dt) => {
           idle += dt;
-          if (idle > 4 * E.pace) k = Math.min(pts.length - 1, k + dt * 22 / E.pace);    // a finger that has stopped: the dot carries on, slowly
+          if (idle > 4 * E.pace) { const was = k; k = Math.min(pts.length - 1, k + dt * 22 / E.pace); glided += k - was; }    // a finger that has stopped: the dot carries on, slowly
           const i = Math.floor(k), p = pts[i];
           dot.setAttribute('cx', p[0].toFixed(1)); dot.setAttribute('cy', p[1].toFixed(1));
           done.setAttribute('points', pts.slice(0, i + 1).map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' '));
           if (p[2] !== word) { word = p[2]; phase.textContent = word === 'in' ? 'Breathe in' : 'Breathe out'; E.cue(T.steps[word]); E.hum(word === 'in'); }
-          while (fingersDone < parts.length && i >= parts[fingersDone] - 1) { if (marks[fingersDone]) marks[fingersDone].classList.add('on'); fingersDone += 1; }
-          if (i >= pts.length - 1) { phase.textContent = ''; resolve(true); return false; }
+          while (fingersDone < parts.length && i >= parts[fingersDone] - 1) { if (marks[fingersDone]) marks[fingersDone].classList.add('on'); fingersDone += 1; E.progress(fingersDone / parts.length); }
+          if (i >= pts.length - 1) { phase.textContent = ''; if (glided > pts.length * 0.5) E.helped(); resolve(true); return false; }
           return true;
         });
       });
@@ -662,7 +666,7 @@
 
     /** Hold a lemon until its circle is full (squeeze), then let go and feel the hand go soft. */
     lemons(E, host) {
-      const T = CalmBook.toolOf('lemons');
+      const T = E.tool('lemons');
       const lemon = side => `<button type="button" class="qg-calm-lemon" data-side="${side}" aria-label="${side === 'l' ? 'The lemon in your left hand' : 'The lemon in your right hand'}">
         <svg viewBox="0 0 160 160" aria-hidden="true"><circle class="ring-bg" cx="80" cy="80" r="70" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="10"/>
           <circle class="ring" cx="80" cy="80" r="70" fill="none" stroke="#ffe066" stroke-width="10" stroke-linecap="round" stroke-dasharray="440" stroke-dashoffset="440" transform="rotate(-90 80 80)"/>
@@ -677,20 +681,23 @@
           btns.forEach(x => x.classList.toggle('on', x === b));
           phase.textContent = 'Squeeze!';
           if (i) E.cue(T.steps.other); else E.cue(T.steps.squeeze);
-          let p = 0, held = false, told = false;
+          let p = 0, held = false, told = false, idle = 0, helping = false;
           E.P.on(b, 'pointerdown', e => { held = true; try { b.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } });
           ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => E.P.on(b, ev, () => {
             if (held && p > 0.08 && p < 1 && !told) { told = true; E.cue(T.steps.keep); }
             held = false;
           }));
           await new Promise(res => E.P.loop((sec, dt) => {
-            p = held ? Math.min(1, p + dt / (5 * E.pace)) : Math.max(0, p - dt / (3 * E.pace));
+            idle = held ? 0 : idle + dt;
+            if (E.quest && !helping && idle > 9 * E.pace) { helping = true; E.helped(); E.cue(T.steps.help); }
+            p = held || helping ? Math.min(1, p + dt / (5 * E.pace)) : Math.max(0, p - dt / (3 * E.pace));
             ring.setAttribute('stroke-dashoffset', (440 * (1 - p)).toFixed(1));
             fruit.setAttribute('transform', `translate(80 82) scale(${(1 - 0.16 * (held ? p : 0)).toFixed(3)} ${(1 - 0.08 * (held ? p : 0)).toFixed(3)}) translate(-80 -82)`);
             if (p >= 1) { res(true); return false; }
             return true;
           }));
           b.classList.add('done'); b.classList.remove('on'); fruit.removeAttribute('transform');
+          E.progress((i + 1) / btns.length);
           phase.textContent = 'Let go...';
           sparkle();
           await E.say(T.steps.go);
@@ -703,7 +710,7 @@
 
     /** Shake the calm jar, and watch the sparkles settle. */
     jar(E, host) {
-      const T = CalmBook.toolOf('jar');
+      const T = E.tool('jar');
       host.innerHTML = `<div class="qg-calm-p qg-calm-jarp"><canvas class="qg-calm-jar" role="img" aria-label="A calm jar full of sparkles. Tap it to shake it."></canvas><div class="qg-calm-phase" aria-live="polite"></div></div>`;
       const cv = host.querySelector('canvas'), phase = host.querySelector('.qg-calm-phase');
       const N = 160, cols = ['#ffd166', '#ff8fab', '#9be7d4', '#ffffff', '#c3b1ff'];
@@ -739,6 +746,7 @@
             if (q.v > 0.82 && Math.abs(q.vy) < 0.05) still += 1;
           });
           quiet = still >= N * 0.9 ? quiet + k : 0;
+          if (shaken && since > 1) E.progress(Math.min(1, 0.2 + 0.8 * still / N));
           if (shaken && since > 6 && quiet > 1.2) { phase.textContent = ''; resolve(true); return false; }
           return true;
         });
@@ -747,7 +755,7 @@
 
     /** Count to ten as each number lights, then blow out the candle. */
     count(E, host) {
-      const T = CalmBook.toolOf('count');
+      const T = E.tool('count');
       host.innerHTML = `<div class="qg-calm-p qg-calm-countp"><div class="qg-calm-nums">${CalmBook.NUMBERS.map((w, i) => `<button type="button" class="qg-calm-num" aria-label="${w}">${i + 1}</button>`).join('')}</div>
         <button type="button" class="qg-calm-candle" aria-label="The candle: tap the flame to blow it out"><svg viewBox="0 0 120 170" aria-hidden="true"><ellipse cx="60" cy="160" rx="44" ry="8" fill="rgba(0,0,0,0.2)"/><rect x="40" y="70" width="40" height="88" rx="8" fill="#ffb4c8"/><path d="M46 84 h28 M46 100 h28" stroke="rgba(255,255,255,0.5)" stroke-width="4"/><path d="M60 70 v-10" stroke="#3a2c3c" stroke-width="3"/>
           <g class="flame"><path d="M60 16 C 74 34 76 50 60 60 C 44 50 46 34 60 16 Z" fill="#ffb347"/><path d="M60 32 C 67 42 67 52 60 57 C 53 52 53 42 60 32 Z" fill="#fff1a8"/></g>
@@ -762,7 +770,7 @@
           E.cue(CalmBook.NUMBERS[i], true);
           const began = Date.now();
           await Promise.race([tapOne(E.P, [b]), E.P.sleep(2600 * E.pace)]);
-          b.classList.remove('on'); b.classList.add('done'); E.pop();
+          b.classList.remove('on'); b.classList.add('done'); E.pop(); E.progress((i + 1) / 11);
           const left = 1100 * E.pace - (Date.now() - began);
           if (left > 0) await E.P.sleep(left);
         }
@@ -770,7 +778,7 @@
         phase.textContent = 'Blow out the candle!';
         E.cue(T.steps.candle);
         await Promise.race([tapOne(E.P, [candle]), E.P.sleep(7000 * E.pace)]);
-        candle.classList.remove('lit'); candle.classList.add('out'); tone(520, 300, 0.6, 0.035);
+        candle.classList.remove('lit'); candle.classList.add('out'); tone(520, 300, 0.6, 0.035); E.progress(1);
         phase.textContent = '';
         await E.P.sleep(900 * E.pace);
         return true;
@@ -779,7 +787,7 @@
 
     /** Name the feeling, then say how big it is. */
     name(E, host) {
-      const T = CalmBook.toolOf('name'), little = E.level <= 5;
+      const T = E.tool('name'), little = E.level <= 5;
       const ids = little ? ['happy', 'sad', 'angry', 'worried', 'scared', 'calm'] : (E.level <= 8 ? ['happy', 'sad', 'angry', 'worried', 'scared', 'frustrated', 'jealous', 'leftout', 'calm']
         : ['happy', 'sad', 'angry', 'worried', 'scared', 'frustrated', 'jealous', 'leftout', 'disappointed', 'embarrassed', 'tired', 'calm']);
       host.innerHTML = `<div class="qg-calm-p qg-calm-namep"><div class="qg-calm-faces n${ids.length}">${ids.map(id => `<button type="button" class="qg-calm-face" data-feel="${id}">${face(id)}<b>${esc(CalmBook.feelingOf(id).word)}</b></button>`).join('')}</div>
@@ -806,7 +814,7 @@
 
     /** Calm words: the smallest players hear them and say them; readers build their "I feel" sentence first. */
     words(E, host, o) {
-      const T = CalmBook.toolOf('words'), P = CalmBook.PRACTICE;
+      const T = E.tool('words'), P = CalmBook.PRACTICE;
       const said = (o.choice && o.choice.words) || P.words;
       const calmFace = ['happy', 'calm', 'excited', 'proud'].includes(o.feeling);
       const feel = o.story && (calmFace || !o.feeling) ? o.story.likely[0] : (o.feeling || P.feeling);
@@ -849,7 +857,7 @@
 
     /** A break in the calm corner until the sand runs out; then back, when ready. */
     break(E, host) {
-      const T = CalmBook.toolOf('break'), secs = 15;
+      const T = E.tool('break'), secs = 15;
       host.innerHTML = `<div class="qg-calm-p qg-calm-breakp">
         <svg viewBox="0 0 400 260" class="qg-calm-corner" aria-hidden="true">
           <rect x="0" y="0" width="400" height="190" fill="#2e3566"/><rect x="0" y="190" width="400" height="70" fill="#3a3270"/>
@@ -889,7 +897,7 @@
 
     /** Who would you ask? Then the words to ask with, said out loud. */
     help(E, host, o) {
-      const T = CalmBook.toolOf('help');
+      const T = E.tool('help');
       const feel = CalmBook.feelingOf(o.feeling || '') ;
       const words = CalmBook.fill(CalmBook.SAYS.helpWords, { feeling: feel && !['happy', 'calm', 'excited', 'proud'].includes(feel.id) ? feel.word : 'upset' });
       host.innerHTML = `<div class="qg-calm-p qg-calm-helpp"><div class="qg-calm-helpers">${CalmBook.HELPERS.map(h => `<button type="button" class="qg-calm-helper" data-who="${h.id}"><span class="qg-calm-emo">${h.icon}</span><b>${esc(h.word)}</b></button>`).join('')}</div>
@@ -914,7 +922,7 @@
 
     /** A long hug for the cuddly bear: a finger held on it, five seconds in all. */
     hug(E, host) {
-      const T = CalmBook.toolOf('hug');
+      const T = E.tool('hug');
       host.innerHTML = `<div class="qg-calm-p qg-calm-hugp"><canvas class="qg-calm-bear" role="img" aria-label="A cuddly bear. Hold your finger on it to hug it."></canvas><div class="qg-calm-meter"><i></i></div><div class="qg-calm-phase" aria-live="polite"></div></div>`;
       const cv = host.querySelector('canvas'), bar = host.querySelector('.qg-calm-meter i'), phase = host.querySelector('.qg-calm-phase');
       let held = false, p = 0, said = false;
@@ -944,7 +952,7 @@
 
     /** Pick a happy place, then stay there a while: what there is to see, hear and feel. */
     place(E, host) {
-      const T = CalmBook.toolOf('place');
+      const T = E.tool('place');
       host.innerHTML = `<div class="qg-calm-p qg-calm-placep"><div class="qg-calm-places">${CalmBook.PLACES.map(p => `<button type="button" class="qg-calm-place" data-place="${p.id}"><canvas aria-hidden="true"></canvas><b>${esc(p.word)}</b></button>`).join('')}</div>
         <canvas class="qg-calm-there" hidden role="img" aria-label="Your happy place"></canvas><div class="qg-calm-phase" aria-live="polite"></div></div>`;
       const btns = [...host.querySelectorAll('.qg-calm-place')], big = host.querySelector('.qg-calm-there'), phase = host.querySelector('.qg-calm-phase');
@@ -965,7 +973,7 @@
 
     /** Little deal or big deal: a card at a time. */
     size(E, host, o) {
-      const T = CalmBook.toolOf('size');
+      const T = E.tool('size');
       const fit = CalmBook.DEALS.filter(d => CalmBook.fits(d, E.level));
       const own = o.story && o.story.deal ? fit.find(d => d.id === o.story.deal) : null;
       const little = CalmBook.shuffled(fit.filter(d => d.size === 'little' && d !== own)).slice(0, own ? 1 : 2);
@@ -994,8 +1002,8 @@
     },
 
     /** Box breathing: a dot round a square, four counts a side. */
-    box(E, host) {
-      const T = CalmBook.toolOf('box'), rounds = 3, side = 4 * E.pace;
+    box(E, host, o) {
+      const T = E.tool('box'), rounds = Math.max(1, Math.min(3, Math.round(Number(o && o.boxes) || 3))), side = 4 * E.pace;
       host.innerHTML = `<div class="qg-calm-p qg-calm-boxp"><svg viewBox="0 0 300 300" class="qg-calm-boxsvg" aria-hidden="true">
           <rect x="50" y="50" width="200" height="200" rx="14" fill="rgba(155,231,212,0.08)" stroke="rgba(255,255,255,0.35)" stroke-width="6"/>
           <text x="24" y="156" text-anchor="middle" class="lbl">in</text><text x="150" y="36" text-anchor="middle" class="lbl">hold</text><text x="278" y="156" text-anchor="middle" class="lbl">out</text><text x="150" y="284" text-anchor="middle" class="lbl">hold</text>
@@ -1004,7 +1012,7 @@
         <div class="qg-calm-phase" aria-live="polite"></div><div class="qg-calm-count">${dotsOf(rounds)}</div></div>`;
       const dot = host.querySelector('.dot'), phase = host.querySelector('.qg-calm-phase'), marks = host.querySelectorAll('.qg-calm-count i');
       const corners = [[50, 250], [50, 50], [250, 50], [250, 250], [50, 250]];      // up the left (in), across (hold), down (out), back (hold)
-      const words = [['Breathe in', T.steps.in], ['Hold', T.steps.hold], ['Breathe out', T.steps.out], ['Hold', T.steps.rest]];
+      const words = [['Breathe in', 'in'], ['Hold', 'hold'], ['Breathe out', 'out'], ['Hold', 'rest']];
       let t = 0, last = -1;
       return new Promise(resolve => {
         E.P.loop((sec, dt) => {
@@ -1013,7 +1021,7 @@
           if (s >= rounds * 4) { phase.textContent = ''; resolve(true); return false; }
           const k = s % 4, a = corners[k], b = corners[k + 1];
           dot.setAttribute('cx', (a[0] + (b[0] - a[0]) * u).toFixed(1)); dot.setAttribute('cy', (a[1] + (b[1] - a[1]) * u).toFixed(1));
-          if (s !== last) { last = s; phase.textContent = words[k][0]; E.cue(words[k][1]); if (k === 0) E.hum(true); if (k === 2) E.hum(false); if (k === 0 && s > 0 && marks[s / 4 - 1]) marks[s / 4 - 1].classList.add('on'); }
+          if (s !== last) { last = s; phase.textContent = words[k][0]; E.cue(T.steps[words[k][1]]); E.progress(s / (rounds * 4)); if (k === 0) E.hum(true); if (k === 2) E.hum(false); if (k === 0 && s > 0 && marks[s / 4 - 1]) marks[s / 4 - 1].classList.add('on'); }
           return true;
         });
       }).then(ok => { marks.forEach(m => m.classList.add('on')); return ok; });
@@ -1021,19 +1029,30 @@
 
     /** 5-4-3-2-1: an eye for each thing seen, an ear for each thing heard ... */
     senses(E, host) {
-      const T = CalmBook.toolOf('senses');
+      const T = E.tool('senses');
       host.innerHTML = `<div class="qg-calm-p qg-calm-sensesp">${CalmBook.SENSES.map(([k, icon, n]) => `<div class="qg-calm-sense" data-sense="${k}"><b>${n}</b>${Array.from({ length: n }, () => `<button type="button" class="qg-calm-senseb" disabled><span class="qg-calm-emo">${icon}</span></button>`).join('')}</div>`).join('')}
         <div class="qg-calm-phase" aria-live="polite"></div></div>`;
       const phase = host.querySelector('.qg-calm-phase');
+      let taps = 0;
       return (async () => {
         for (const [k] of CalmBook.SENSES) {
           const row = host.querySelector(`[data-sense="${k}"]`), btns = [...row.querySelectorAll('button')];
           row.classList.add('on'); btns.forEach(b => { b.disabled = false; });
-          phase.textContent = T.steps[k];
-          await E.say(T.steps[k]);
+          const line = T.steps[k];
+          phase.textContent = line;
+          await E.say(line);
           for (let i = 0; i < btns.length; i++) {
-            const b = await tapOne(E.P, btns.filter(x => !x.classList.contains('used')));
+            const left = btns.filter(x => !x.classList.contains('used'));
+            let b = null;
+            if (E.quest) {
+              const glow = E.P.later(() => { left[0].classList.add('glow'); E.cue(T.steps.help); }, 8000 * E.pace);
+              b = await Promise.race([tapOne(E.P, left), E.P.sleep(16000 * E.pace).then(() => null)]);
+              clearTimeout(glow);
+              left.forEach(x => x.classList.remove('glow'));
+              if (!b) { b = left[0]; E.helped(); }
+            } else b = await tapOne(E.P, left);
             b.classList.add('used'); b.disabled = true; E.pop();
+            taps += 1; E.progress(taps / 15);
           }
           row.classList.remove('on'); row.classList.add('done');
         }
@@ -1044,7 +1063,7 @@
 
     /** Catch the thinking trap: pick the kinder, truer thought (two traps). */
     traps(E, host, o) {
-      const T = CalmBook.toolOf('traps');
+      const T = E.tool('traps');
       const first = CalmBook.trapOf((o.choice && o.choice.trap) || CalmBook.PRACTICE.trap);
       const other = CalmBook.shuffled(CalmBook.TRAPS.filter(x => x !== first))[0];
       host.innerHTML = `<div class="qg-calm-p qg-calm-trapp"><div class="qg-calm-cloud" aria-live="polite"></div><div class="qg-calm-thoughts"></div><div class="qg-calm-count">${dotsOf(2)}</div></div>`;
@@ -1125,7 +1144,7 @@
   }
   const readTime = text => 700 + String(text || '').length * 38;
 
-  QuizDex.register({
+  if (typeof QuizDex !== 'undefined' && QuizDex && QuizDex.register) QuizDex.register({
     id: 'calm', title: 'Wellness', icon: '🧚', subject: 'world', min: 3, max: 14, steps: [3, 6, 9],
     blurb: 'Dr. Sasquatch and the Calm Fairy: ways to calm down, and what to do when things are hard.',
     start(ctx) {
@@ -1173,7 +1192,8 @@
         setTalking('fairy');
         Promise.resolve(ctx.say(text, fairyVoice())).catch(() => false).then(() => { if (alive(P)) setTalking(null); });
       }
-      const env = P => ({ P, ctx, level: L, pace: pace(), say: text => talk(P, 'fairy', text), cue: (text, word) => cue(P, text, word), hum: up => tone(up ? 196 : 262, up ? 262 : 196, (up ? 4 : 5) * pace(), 0.03), pop: () => { try { ctx.pop(); } catch (e) { /* quiet */ } } });
+      const env = P => ({ P, ctx, level: L, pace: pace(), say: text => talk(P, 'fairy', text), cue: (text, word) => cue(P, text, word), hum: up => tone(up ? 196 : 262, up ? 262 : 196, (up ? 4 : 5) * pace(), 0.03), pop: () => { try { ctx.pop(); } catch (e) { /* quiet */ } },
+        tool: id => B.toolOf(id), progress: () => {}, helped: () => {}, quest: false });
       /** "Again": the last line said once more. */
       function hookAgain(P) {
         const b = stage.querySelector('[data-do="again"]');
@@ -1415,6 +1435,340 @@
       office();
     },
   });
+
+  // ===========================================================================================
+  // Cryptid Quest: the calm tools as a challenge. QuestMinis.calm(host, o) answers once, when it is over:
+  //   { done: true, first, tries, score, calmed, mood, tool }  (the feelings task: feeling and idea instead of tool)
+  //   or { done: false } when the player has left.
+  // o.data: { tool: 'balloon'|'starfish'|'lemons'|'jar'|'count'|'box'|'senses'|'auto', who: a cast id (the one who
+  // is grumpy, frightened, sad or worried), mood: 'grumpy'|'scared'|'sad'|'worried', theme: 'dream'|'hike'|'lab'|'sign',
+  // name and plural (only where the cast has no entry) }, or { task: 'feelings', who, mood, theme }.
+  // The storyteller says how they look (o.narrate), they speak in their own voice (o.voice(who, ...)), and Dewdrop,
+  // the Calm Fairy, teaches the tool (o.voice('dewdrop', ...)); every line is settled at the start
+  // (CalmBook.questPlan) and handed to o.ahead. A challenge always ends: the practices carry on by themselves
+  // where a child is stuck (that counts as help: first false, a lower score), and a small player never loses.
+  // ===========================================================================================
+  const NAMED = { raccoon: 'the raccoon', robodad: 'RoboDad' };
+  const cap = text => String(text || '').charAt(0).toUpperCase() + String(text || '').slice(1);
+  function whoOf(id, data) {
+    if (data && typeof data.name === 'string' && data.name.trim()) return data.name.trim();
+    if (NAMED[id]) return NAMED[id];
+    try { const F = window.CryptidFriends, f = F && F.byId && id ? F.byId(id) : null; if (f) return f.short || String(f.name || '').split(',')[0] || 'our friend'; } catch (e) { /* no friends file */ }
+    return 'our friend';
+  }
+  function drawable(id) {
+    if (!id) return false;
+    if (id === 'raccoon') return !!(window.Whodunit && Whodunit.drawRaccoon);
+    if (id === 'robodad') return !!(window.Whodunit && Whodunit.drawRobo);
+    try { return !!(window.CryptidFriends && CryptidFriends.byId && CryptidFriends.byId(id)); } catch (e) { return false; }
+  }
+  const hueOf = id => { let h = 7; for (const ch of String(id || 'friend')) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+  const lerp = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
+
+  /** Somebody with no drawing of their own: a round, soft little creature whose face shows how they feel,
+   *  and softens into a smile as they calm. */
+  function drawBlob(c, x, feet, h, t, mood, calm, hue) {
+    const r = h * 0.4, bob = Math.sin(t * 2.2) * h * 0.012, cy = feet - r * 1.02 + bob;
+    const body = `hsl(${hue}, 52%, 70%)`, dark = `hsl(${hue}, 42%, 52%)`, ink = '#2e2440';
+    ell(c, x - r * 0.48, feet - r * 0.06, r * 0.3, r * 0.13, dark); ell(c, x + r * 0.48, feet - r * 0.06, r * 0.3, r * 0.13, dark);
+    circ(c, x - r * 0.62, cy - r * 0.78, r * 0.22, body); circ(c, x + r * 0.62, cy - r * 0.78, r * 0.22, body);
+    circ(c, x - r * 0.62, cy - r * 0.78, r * 0.1, 'rgba(255,255,255,0.35)'); circ(c, x + r * 0.62, cy - r * 0.78, r * 0.1, 'rgba(255,255,255,0.35)');
+    ell(c, x, cy, r, r * 1.02, body);
+    ell(c, x, cy + r * 0.3, r * 0.6, r * 0.52, 'rgba(255,255,255,0.28)');
+    ell(c, x - r * 0.95, cy + r * 0.2, r * 0.18, r * 0.3, dark, 0.4); ell(c, x + r * 0.95, cy + r * 0.2, r * 0.18, r * 0.3, dark, -0.4);
+    const ey = cy - r * 0.2, ex = r * 0.34, er = r * 0.12;
+    const wide = mood === 'scared' ? lerp(1.35, 1, calm) : 1;
+    circ(c, x - ex, ey, er * 1.5 * wide, '#fff'); circ(c, x + ex, ey, er * 1.5 * wide, '#fff');
+    circ(c, x - ex, ey + er * 0.2, er * 0.8, ink); circ(c, x + ex, ey + er * 0.2, er * 0.8, ink);
+    // brows: cross (in and down), frightened (up), sad and worried (in and up): all soften to calm
+    const tilt = { grumpy: 0.45, scared: -0.15, sad: -0.4, worried: -0.35 }[mood] || 0, lift = { scared: 0.12, worried: 0.04 }[mood] || 0;
+    const tl = lerp(tilt, 0, calm), bl = ey - er * 2.2 - lerp(lift, 0, calm) * r;
+    c.strokeStyle = ink; c.lineWidth = Math.max(2, r * 0.07); c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x - ex - er * 1.4, bl - tl * er * 2); c.lineTo(x - ex + er * 1.4, bl + tl * er * 2); c.stroke();
+    c.beginPath(); c.moveTo(x + ex + er * 1.4, bl - tl * er * 2); c.lineTo(x + ex - er * 1.4, bl + tl * er * 2); c.stroke();
+    // mouth: a frown (or a small "o" when frightened, a wobble when worried) that becomes a smile
+    const my = cy + r * 0.34, mw = r * 0.34;
+    if (mood === 'scared' && calm < 0.5) { ell(c, x, my, mw * 0.35, mw * 0.45, ink); }
+    else if (mood === 'worried' && calm < 0.5) { c.beginPath(); c.moveTo(x - mw, my); c.quadraticCurveTo(x - mw / 2, my - mw * 0.3, x, my); c.quadraticCurveTo(x + mw / 2, my + mw * 0.3, x + mw, my); c.stroke(); }
+    else { const bend = lerp(mood === 'scared' || mood === 'worried' ? 0 : -0.55, 0.6, calm) * mw; c.beginPath(); c.moveTo(x - mw, my); c.quadraticCurveTo(x, my + bend * 1.6, x + mw, my); c.stroke(); }
+    if (mood === 'sad' && calm < 0.6) { c.globalAlpha = 1 - calm / 0.6; ell(c, x - ex, ey + er * 2.6 + ((t * 30) % 14), er * 0.45, er * 0.7, '#5fb4ff'); c.globalAlpha = 1; }
+    if (calm > 0.7) { c.globalAlpha = (calm - 0.7) / 0.3 * 0.6; ell(c, x - r * 0.55, my - r * 0.08, r * 0.14, r * 0.08, '#ff6f91'); ell(c, x + r * 0.55, my - r * 0.08, r * 0.14, r * 0.08, '#ff6f91'); c.globalAlpha = 1; }
+  }
+
+  /** Above the head of the one being calmed, how they feel as weather (a thundercloud, a shiver, a rain cloud, a
+   *  whirl of question marks), clearing as they calm; a sun and sparkles once they are calm. */
+  function drawMood(c, x, y, s, t, mood, calm) {
+    const a = Math.max(0, 1 - calm * 1.15);
+    if (a > 0.02) {
+      c.save(); c.globalAlpha = a;
+      if (mood === 'grumpy') {
+        cloud(c, x - s * 0.55, y, s / 34, 1); c.fillStyle = 'rgba(70,74,92,0.92)';
+        c.beginPath(); [[0, 0, 15], [15, -9, 19], [34, -3, 15], [22, 5, 15], [8, 6, 13]].forEach(([dx, dy, r]) => { const k = s / 34; c.moveTo(x - s * 0.55 + (dx + r) * k, y + dy * k); c.arc(x - s * 0.55 + dx * k, y + dy * k, r * k, 0, TAU); }); c.fill();
+        if (Math.sin(t * 7) > 0.2) poly(c, [[x - s * 0.05, y + s * 0.2], [x + s * 0.1, y + s * 0.2], [x - s * 0.02, y + s * 0.42], [x + s * 0.16, y + s * 0.42], [x - s * 0.12, y + s * 0.8], [x, y + s * 0.5], [x - s * 0.16, y + s * 0.5]], '#ffd84d');
+      } else if (mood === 'scared') {
+        c.strokeStyle = 'rgba(220,235,255,0.95)'; c.lineWidth = Math.max(2, s * 0.06); c.lineCap = 'round';
+        for (const side of [-1, 1]) { c.beginPath(); for (let k = 0; k < 6; k++) { const yy = y + s * 0.15 + k * s * 0.12, xx = x + side * (s * 0.62 + Math.sin(t * 30 + k) * s * 0.05); if (k) c.lineTo(xx, yy); else c.moveTo(xx, yy); } c.stroke(); }
+        c.fillStyle = '#fff3a6'; c.font = `900 ${Math.round(s * 0.5)}px system-ui, sans-serif`; c.textAlign = 'center'; c.fillText('!', x + Math.sin(t * 25) * 2, y + s * 0.2);
+      } else if (mood === 'sad') {
+        c.fillStyle = 'rgba(120,140,170,0.92)';
+        c.beginPath(); [[0, 0, 15], [15, -9, 19], [34, -3, 15], [22, 5, 15], [8, 6, 13]].forEach(([dx, dy, r]) => { const k = s / 34; c.moveTo(x - s * 0.55 + (dx + r) * k, y + dy * k); c.arc(x - s * 0.55 + dx * k, y + dy * k, r * k, 0, TAU); }); c.fill();
+        for (let i = 0; i < 5; i++) { const dx = (i - 2) * s * 0.2, dy = ((t * 60 + i * 23) % (s * 0.7)); ell(c, x + dx, y + s * 0.3 + dy, s * 0.03, s * 0.06, '#7cc2ff'); }
+      } else {
+        c.strokeStyle = 'rgba(255,214,140,0.95)'; c.lineWidth = Math.max(2, s * 0.06);
+        c.beginPath(); for (let k = 0; k < 60; k++) { const a2 = k / 60 * TAU * 2.2 + t * 2, rr = s * 0.04 + k * s * 0.0065; const xx = x + Math.cos(a2) * rr, yy = y + Math.sin(a2) * rr * 0.7; if (k) c.lineTo(xx, yy); else c.moveTo(xx, yy); } c.stroke();
+        c.fillStyle = '#fff3a6'; c.font = `900 ${Math.round(s * 0.34)}px system-ui, sans-serif`; c.textAlign = 'center';
+        c.fillText('?', x - s * 0.62, y + Math.sin(t * 3) * 3); c.fillText('?', x + s * 0.62, y + Math.cos(t * 3) * 3);
+      }
+      c.restore();
+    }
+    if (calm > 0.85) {
+      const b = Math.min(1, (calm - 0.85) / 0.15);
+      c.save(); c.globalAlpha = b;
+      const g = c.createRadialGradient(x, y, s * 0.05, x, y, s * 0.6); g.addColorStop(0, 'rgba(255,236,150,0.9)'); g.addColorStop(1, 'rgba(255,236,150,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, s * 0.6, 0, TAU); c.fill(); circ(c, x, y, s * 0.2, '#ffe38a');
+      c.strokeStyle = '#ffe38a'; c.lineWidth = Math.max(2, s * 0.04); c.lineCap = 'round';
+      for (let i = 0; i < 8; i++) { const a2 = i / 8 * TAU + t * 0.6; c.beginPath(); c.moveTo(x + Math.cos(a2) * s * 0.28, y + Math.sin(a2) * s * 0.28); c.lineTo(x + Math.cos(a2) * s * 0.4, y + Math.sin(a2) * s * 0.4); c.stroke(); }
+      for (let i = 0; i < 6; i++) { const a2 = i / 6 * TAU - t; circ(c, x + Math.cos(a2) * s * 0.75, y + s * 0.3 + Math.sin(a2) * s * 0.35, 2 + Math.abs(Math.sin(t * 3 + i)) * 2.5, '#fff6c8'); }
+      c.restore();
+    }
+  }
+
+  /** The Dream World: a soft purple sky with a big moon and stars, drifting clouds, floating islands, glowing seeds. */
+  function dreamscape(c, W, H, t) {
+    c.fillStyle = lin(c, 0, 0, 0, H, [[0, '#241b55'], [0.55, '#5b3f8f'], [1, '#f2a7c9']]); c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 46; i++) circ(c, rnd(i + 3) * W, rnd(i + 70) * H * 0.6, 0.8 + rnd(i + 9) * 1.5, `rgba(255,250,225,${0.35 + 0.6 * Math.abs(Math.sin(t * (0.5 + rnd(i)) + i))})`);
+    const mg = c.createRadialGradient(W * 0.58, H * 0.17, H * 0.03, W * 0.58, H * 0.17, H * 0.24); mg.addColorStop(0, 'rgba(255,243,196,0.7)'); mg.addColorStop(1, 'rgba(255,243,196,0)');
+    c.fillStyle = mg; c.fillRect(0, 0, W, H); circ(c, W * 0.58, H * 0.17, H * 0.09, '#fff3c4'); circ(c, W * 0.565, H * 0.155, H * 0.018, 'rgba(230,214,170,0.7)'); circ(c, W * 0.595, H * 0.195, H * 0.012, 'rgba(230,214,170,0.7)');
+    for (let i = 0; i < 4; i++) { const x = ((rnd(i + 31) * W + t * (5 + i * 2)) % (W + 200)) - 100; c.globalAlpha = 0.7; cloud(c, x, H * (0.14 + i * 0.1), 0.7 + 0.25 * rnd(i), 0.85); c.globalAlpha = 1; }
+    [[0.12, 0.44, 0.1], [0.6, 0.58, 0.07]].forEach(([fx, fy, fr], i) => {
+      const x = W * fx, y = H * fy + Math.sin(t * 0.8 + i * 2) * H * 0.015, r = W * fr;
+      poly(c, [[x - r, y], [x + r, y], [x + r * 0.3, y + r * 0.8], [x - r * 0.2, y + r * 0.9]], '#8a6bb8');
+      ell(c, x, y, r, r * 0.22, '#9fe0c0'); circ(c, x + r * 0.35, y - r * 0.2, r * 0.18, '#ffb3c7');
+    });
+    hill(c, W, H * 0.86, H * 0.07, '#9fd9c0', 1.4); c.fillStyle = '#8fcfb5'; c.fillRect(0, H * 0.9, W, H);
+    for (let i = 0; i < 9; i++) { const y = H - ((t * 18 * (0.6 + rnd(i + 5)) + rnd(i) * H) % H), x = rnd(i + 44) * W + Math.sin(t + i) * 10; circ(c, x, y, 2.4, `rgba(255,246,200,${0.3 + 0.5 * rnd(i + 2)})`); }
+  }
+
+  /** The abandoned lab: dim walls, a pipe, a round window, shelves of glowing jars, blinking lights. */
+  function labscape(c, W, H, t) {
+    c.fillStyle = lin(c, 0, 0, 0, H, [[0, '#21404a'], [1, '#16303a']]); c.fillRect(0, 0, W, H * 0.8);
+    c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 2; for (let i = 1; i < 7; i++) { c.beginPath(); c.moveTo(i * W / 7, 0); c.lineTo(i * W / 7, H * 0.8); c.stroke(); }
+    fillRR(c, 0, H * 0.06, W, H * 0.05, 6, '#6c7a86'); for (let i = 0; i < 6; i++) fillRR(c, i * W / 5 + W * 0.04, H * 0.045, W * 0.03, H * 0.08, 3, '#56636e');
+    circ(c, W * 0.12, H * 0.32, H * 0.11, '#56636e'); circ(c, W * 0.12, H * 0.32, H * 0.085, '#0d1a24'); for (let i = 0; i < 5; i++) circ(c, W * 0.12 + (rnd(i) - 0.5) * H * 0.12, H * 0.32 + (rnd(i + 3) - 0.5) * H * 0.12, 1.4, 'rgba(255,255,230,0.7)');
+    fillRR(c, W * 0.58, H * 0.34, W * 0.38, 8, 3, '#7d6a58');
+    ['#7fe0a0', '#7fd3ff', '#c3b1ff', '#ffd166'].forEach((col, i) => {
+      const x = W * (0.62 + i * 0.085), y = H * 0.34;
+      fillRR(c, x, y - H * 0.13, W * 0.055, H * 0.13, 6, 'rgba(220,240,255,0.25)'); fillRR(c, x + 3, y - H * 0.08, W * 0.055 - 6, H * 0.075, 4, col);
+      c.globalAlpha = 0.4 + 0.3 * Math.abs(Math.sin(t * 1.5 + i)); circ(c, x + W * 0.0275, y - H * 0.05, H * 0.06, col); c.globalAlpha = 1;
+      circ(c, x + W * 0.02 + Math.sin(t * 2 + i) * 3, y - H * 0.03 - ((t * 20 + i * 9) % (H * 0.06)), 2, 'rgba(255,255,255,0.7)');
+    });
+    for (let i = 0; i < 5; i++) circ(c, W * (0.4 + i * 0.04), H * 0.18, 4, (Math.floor(t * 2 + i) % 3) ? '#ff6f61' : '#3dd68c');
+    c.fillStyle = '#0f2228'; c.fillRect(0, H * 0.8, W, H * 0.2); c.strokeStyle = 'rgba(255,255,255,0.07)'; for (let i = 1; i < 10; i++) { c.beginPath(); c.moveTo(i * W / 10, H * 0.8); c.lineTo(i * W / 10 - 30, H); c.stroke(); }
+  }
+
+  /** A tool as the Quest says it: the book's tool, each step line a fresh way of saying it every time it is read. */
+  function questTool(id, say) {
+    const base = window.CalmBook.toolOf(id) || { steps: {} }, mine = window.CalmBook.QUEST.steps[id] || {}, steps = {};
+    new Set(Object.keys(base.steps || {}).concat(Object.keys(mine))).forEach(k => Object.defineProperty(steps, k, { enumerable: true, get: () => say(mine[k] || base.steps[k]) }));
+    return Object.assign({}, base, { steps });
+  }
+
+  function questMini(host, o) {
+    o = o || {};
+    const CB = window.CalmBook;
+    const data = o.data && typeof o.data === 'object' ? o.data : {};
+    const rng = typeof o.rng === 'function' ? o.rng : Math.random;
+    const level = Math.max(3, Math.min(14, Math.round(Number(o.level) || 7)));
+    const whoId = typeof data.who === 'string' ? data.who : '';
+    const groups = window.QuestBook && Array.isArray(window.QuestBook.PLURAL) ? window.QuestBook.PLURAL : [];
+    const names = { who: whoOf(whoId, data), plural: CB.plural(whoId, data, groups) };
+    const plan = CB.questPlan(data, level, rng, names, typeof o.vary === 'function' ? text => o.vary(text) : null);
+    const L = plan.lines, little = level <= 5;
+    const P = scopeOf();
+    let over = false, settle = null, helped = false, calm = 0, shown = 0, last = '', lastBy = 'dewdrop';
+    const done = new Promise(resolve => { settle = resolve; });
+    const alive = () => !over && host.isConnected && (typeof o.alive !== 'function' || !!o.alive());
+    const watch = setInterval(() => { if (!over && !alive()) end({ done: false }); }, 250);
+    function end(result) { if (over) return; over = true; clearInterval(watch); P.kill(); settle(result); }
+    const tool = plan.tool ? CB.toolOf(plan.tool) : null;
+    host.innerHTML = `
+      <div class="qm-calm qg-calm ${plan.theme ? 'theme-' + plan.theme : ''}">
+        <div class="qm-calm-top"><span class="qm-calm-title">${tool ? iconOf(tool) : '<span class="qg-calm-emo">💭</span>'}<b>${esc(tool ? tool.name : 'How do they feel?')}</b></span>
+          <span class="qm-calm-dots" aria-hidden="true">${plan.task === 'feelings' ? '<i></i><i></i>' : '<i></i>'}</span>
+          <button type="button" class="qm-calm-again" aria-label="Say it again">🔊</button></div>
+        <div class="qm-calm-scene"><canvas role="img" aria-label="${esc(cap(names.who))}, and Dewdrop the Calm Fairy"></canvas>
+          <div class="qm-calm-fairy">${fairy('')}</div><div class="qm-calm-thought" hidden></div></div>
+        <div class="qm-calm-play qg-calm-host"></div>
+        <div class="qm-calm-say"><b class="qm-calm-by"></b><span aria-live="polite"></span></div>
+      </div>`;
+    const root = host.querySelector('.qm-calm'), play = root.querySelector('.qm-calm-play'), sayBox = root.querySelector('.qm-calm-say');
+    const dots = n => root.querySelectorAll('.qm-calm-dots i').forEach((d, i) => { d.className = i < n ? 'done' : (i === n ? 'here' : ''); });
+    const fairyTalking = on => { const f = root.querySelector('.qm-calm-fairy svg'); if (f) f.classList.toggle('talking', !!on); };
+    const byName = by => (by === 'dewdrop' ? 'Dewdrop' : (by === 'who' ? cap(names.who) : ''));
+    const caption = (by, text) => {
+      sayBox.querySelector('b').textContent = byName(by);
+      sayBox.querySelector('span').textContent = text;
+      sayBox.classList.toggle('by-fairy', by === 'dewdrop'); sayBox.classList.toggle('by-who', by === 'who');
+      last = text; lastBy = by;
+    };
+    const voice = (by, text) => {
+      try {
+        if (by === 'who' && whoId && typeof o.voice === 'function') return o.voice(whoId, text);
+        if (by === 'dewdrop' && typeof o.voice === 'function') return o.voice('dewdrop', text);
+        if (typeof o.narrate === 'function') return o.narrate(text);
+        if (typeof o.say === 'function') return o.say(text);
+      } catch (e) { /* said or not, the challenge goes on */ }
+      return Promise.resolve(false);
+    };
+    /** One of them says it, captioned; resolves once said (or once there was time to read it). */
+    async function speak(by, text, quiet) {
+      if (!alive()) return never;
+      if (!text) return true;
+      if (!quiet) caption(by, text);
+      fairyTalking(by === 'dewdrop');
+      const began = Date.now();
+      await Promise.race([Promise.resolve(voice(by, text)).catch(() => false), P.sleep(14000)]);
+      if (!alive()) return never;
+      const left = readTime(text) * pace() * (quiet ? 0.5 : 1) - (Date.now() - began);
+      if (left > 0) await P.sleep(left);
+      fairyTalking(false);
+      return true;
+    }
+    root.querySelector('.qm-calm-again').addEventListener('click', () => { if (alive() && last) { try { if (o.pop) o.pop(); } catch (e) { /* quiet */ } speak(lastBy, last); } });
+    try { if (typeof o.ahead === 'function') o.ahead(Object.values(L).flat().filter(x => typeof x === 'string' && x).concat((plan.ideas || []).map(i => i.reply))); } catch (e) { /* made when said */ }
+
+    // the scene: the place (or the dream, or the lab), the one being calmed with their feelings as weather, Dewdrop beside them
+    const placeArt = (() => {
+      if (plan.theme === 'dream' || plan.theme === 'lab') return null;
+      try {
+        const S = window.Cryptid && window.Cryptid.scene;
+        if (!S) return null;
+        const art = document.createElement('canvas'); art.width = S.W; art.height = S.H;
+        const k = art.getContext('2d'), where = plan.theme === 'hike' || plan.theme === 'sign' ? 'forest' : (o.place || 'forest');
+        S.back(k, where, o.when || 'afternoon'); S.front(k, where, o.when || 'afternoon', 0);
+        return art;
+      } catch (e) { return null; }
+    })();
+    const hue = hueOf(whoId), own = drawable(whoId);
+    painter(root.querySelector('.qm-calm-scene canvas'), (c, W, H, t) => {
+      shown += (calm - shown) * 0.05;
+      if (plan.theme === 'dream') dreamscape(c, W, H, t);
+      else if (plan.theme === 'lab') labscape(c, W, H, t);
+      else if (placeArt) { const k = Math.max(W / placeArt.width, H / placeArt.height); c.drawImage(placeArt, (W - placeArt.width * k) / 2, (H - placeArt.height * k) / 2, placeArt.width * k, placeArt.height * k); }
+      else meadowBase(c, W, H, t);
+      const wide = own && whoId !== 'raccoon' && whoId !== 'robodad' && window.CryptidFriends && CryptidFriends.wide ? CryptidFriends.wide(whoId) : 0.8;
+      const h = Math.min(H * 0.6, (W * 0.44) / Math.max(0.5, wide)), feet = H * 0.95;
+      const x = W * 0.36 + (plan.mood === 'scared' ? Math.sin(t * 38) * 2.2 * (1 - shown) : 0);
+      if (own) drawWho(c, whoId, x, feet, h, t); else drawBlob(c, x, feet, h, t, plan.mood, shown, hue);
+      const s = Math.min(H * 0.26, W * 0.16);
+      drawMood(c, x + h * 0.08, Math.max(s * 0.5, feet - h - s * 0.55), s, t, plan.mood, shown);
+    }, P);
+
+    const E = {
+      P, level, pace: pace(), quest: true,
+      say: text => speak('dewdrop', text),
+      cue: (text, word) => {
+        if (!alive()) return;
+        if (!word) caption('dewdrop', text);
+        fairyTalking(true);
+        Promise.resolve(voice('dewdrop', text)).catch(() => false).then(() => { if (alive()) fairyTalking(false); });
+      },
+      hum: up => tone(up ? 196 : 262, up ? 262 : 196, (up ? 4 : 5) * pace(), 0.03),
+      pop: () => { try { if (typeof o.pop === 'function') o.pop(); } catch (e) { /* quiet */ } },
+      tool: id => questTool(id, plan.say),
+      progress: k => { calm = Math.max(calm, Math.min(1, Number(k) || 0)); },
+      helped: () => { helped = true; },
+    };
+    const sound = right => { try { if (typeof o.sound === 'function') o.sound(right); } catch (e) { /* quiet */ } };
+    /** For a player who cannot read yet: each choice said in turn, lit while it is said, until one is tapped. */
+    async function readOut(buttons, textOf, tapped) {
+      let stop = false;
+      tapped.then(() => { stop = true; });
+      for (const b of buttons) {
+        if (stop || !alive() || b.disabled) break;
+        b.classList.add('qg-saying');
+        await Promise.race([speak('dewdrop', textOf(b), true), tapped]);
+        b.classList.remove('qg-saying');
+      }
+    }
+
+    (async () => {
+      dots(0);
+      await speak('story', L.look);
+      await speak('who', L.start);
+      if (L.theme) await speak('dewdrop', L.theme);
+      await speak('dewdrop', L.offer);
+      if (plan.task === 'tool') {
+        await speak('dewdrop', L.teach);
+        const Q = P.child();
+        const ok = await Promise.resolve(PRACTICES[plan.tool](Object.assign(E, { P: Q }), play, { breaths: plan.breaths, boxes: plan.boxes })).catch(() => false);
+        Q.kill();
+        if (!alive()) return;
+        if (ok !== true) helped = true;
+        calm = 1; dots(1);
+        await speak('dewdrop', L.calmer);
+        sound(true);
+        await speak('who', L.thanks);
+        await speak('dewdrop', L.praise);
+        end({ done: true, first: !helped, tries: 1, score: CB.questScore({ task: 'tool', helped }), calmed: whoId, mood: plan.mood, tool: plan.tool });
+        return;
+      }
+      // the feelings task: how might they feel (a face), then what could help (an idea)
+      play.innerHTML = `<div class="qg-calm-p qm-calm-feel"><div class="qg-calm-faces n${plan.faces.length}">${plan.faces.map(id => `<button type="button" class="qg-calm-face" data-feel="${id}" data-right="${plan.rightFaces.includes(id) ? 1 : 0}">${face(id)}<b>${esc(CB.feelingOf(id).word)}</b></button>`).join('')}</div></div>`;
+      const faces = [...play.querySelectorAll('.qg-calm-face')];
+      let faceMisses = 0, ideaMisses = 0;
+      let tap = tapOne(P, faces);
+      await speak('dewdrop', L.ask);
+      if (little) await readOut(faces, b => CB.feelingOf(b.dataset.feel).says, tap);
+      let picked = null;
+      for (;;) {
+        const b = await tap;
+        if (b.dataset.right === '1') { picked = b; break; }
+        faceMisses += 1;
+        b.classList.add('dim'); b.disabled = true;
+        await speak('dewdrop', L.wrong[(faceMisses - 1) % 2]);
+        if (faceMisses >= 2) faces.filter(x => x.dataset.right === '1').forEach(x => x.classList.add('glow'));
+        tap = tapOne(P, faces.filter(x => !x.disabled));
+      }
+      faces.forEach(x => { x.disabled = true; x.classList.remove('glow'); x.classList.toggle('picked', x === picked); if (x !== picked) x.classList.add('dim'); });
+      const thought = root.querySelector('.qm-calm-thought');
+      thought.innerHTML = face(picked.dataset.feel); thought.hidden = false;
+      sound(true);
+      await speak('dewdrop', L.right);
+      dots(1);
+      play.innerHTML = `<div class="qg-calm-p qm-calm-feel"><div class="qg-calm-ideas n${plan.ideas.length}">${plan.ideas.map((i, k) => `<button type="button" class="qg-calm-idea" data-i="${k}" data-right="${i.ok ? 1 : 0}"><span class="qg-calm-emo">${i.icon}</span><b>${esc(i.says)}</b></button>`).join('')}</div></div>`;
+      const ideas = [...play.querySelectorAll('.qg-calm-idea')];
+      tap = tapOne(P, ideas);
+      await speak('dewdrop', L.ideaAsk);
+      if (little) await readOut(ideas, b => plan.ideas[Number(b.dataset.i)].says, tap);
+      let idea = null;
+      for (;;) {
+        const b = await tap, it = plan.ideas[Number(b.dataset.i)];
+        if (it.ok) { idea = it; b.classList.add('picked'); break; }
+        ideaMisses += 1;
+        b.classList.add('dim'); b.disabled = true;
+        await speak('dewdrop', it.reply);
+        tap = tapOne(P, ideas.filter(x => !x.disabled));
+      }
+      ideas.forEach(x => { x.disabled = true; if (!x.classList.contains('picked')) x.classList.add('dim'); });
+      sound(true);
+      await speak('dewdrop', idea.reply);
+      dots(2);
+      calm = 1;
+      await P.sleep(1200 * pace());
+      await speak('dewdrop', L.calmer);
+      await speak('who', L.thanks);
+      await speak('dewdrop', L.praise);
+      end({ done: true, first: faceMisses === 0 && ideaMisses === 0, tries: 2 + faceMisses + ideaMisses, score: CB.questScore({ task: 'feelings', faceMisses, ideaMisses }),
+        calmed: whoId, mood: plan.mood, feeling: picked.dataset.feel, idea: idea.id });
+    })().catch(e => { if (window.console) console.error('Wellness: the calm challenge stopped', e); end(alive() ? { done: true, first: false, tries: 1, score: 50 } : { done: false }); });
+    return done;
+  }
+  window.QuestMinis = window.QuestMinis || {};
+  window.QuestMinis.calm = questMini;
+  /** The two of them for other screens (Dewdrop guides the Quest's Dream World): SVG text, so tall in pixels. */
+  const sized = (svg, size) => { const h = Math.max(16, Math.round(Number(size) || 120)); return svg.replace('<svg ', `<svg height="${h}" style="height:${h}px;width:auto" `); };
+  window.CalmArt = { fairy: size => sized(fairy(''), size), doctor: size => sized(doctor(''), size) };
 
   /** Dr. Sasquatch's office, drawn: a round window on a starry evening, books, a lamp, a rug, a plant. */
   function officeArt() {

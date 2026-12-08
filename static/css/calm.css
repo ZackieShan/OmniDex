@@ -252,3 +252,50 @@
 @media (prefers-reduced-motion: reduce) {
   .qg-calm-fairy, .qg-calm-fairy .qg-calm-wings, .qg-calm-fairy .qg-calm-aura, .qg-calm-tw, .qg-calm-doc .qg-calm-wave, .qg-calm-lamp, .qg-calm-fairy .qg-calm-wand { animation: none; }
 }
+
+/* ---- Cryptid Quest's calm challenge (QuestMinis.calm): it fills the box a challenge is given (.qm-host) and
+   sizes itself from it. A title row, the scene (the one being calmed, Dewdrop beside them), the practice, and
+   what is being said. The practices are the game's own, packed a little closer. ---- */
+.qm-calm { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 10px; border-radius: 18px;
+  background: linear-gradient(180deg, #252c56 0%, #2e2858 100%); color: #f4f1ff; -webkit-user-select: none; user-select: none; }
+.qm-calm-top { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; min-height: 56px; }
+.qm-calm-title { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; }
+.qm-calm-title b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qm-calm-title .qg-calm-emo { font-size: 30px; }
+.qm-calm-dots { flex: 0 0 auto; display: flex; gap: 7px; }
+.qm-calm-dots i { width: 13px; height: 13px; border-radius: 50%; background: #3a3f6a; }
+.qm-calm-dots i.done { background: #7fe0c8; }
+.qm-calm-dots i.here { background: transparent; box-shadow: inset 0 0 0 3px #ffd166; }
+.qm-calm .qm-calm-again { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.08); color: #f4f1ff; font-size: 22px; }
+.qm-calm-scene { position: relative; flex: 0 1 34%; min-height: 140px; border-radius: 16px; overflow: hidden; background: #1b2040; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.08); }
+.qm-calm-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.qm-calm-fairy { position: absolute; right: 5%; top: 10%; height: 64%; pointer-events: none; }
+.qm-calm-fairy .qg-calm-fairy { height: 100%; width: auto; }
+.qm-calm-thought { position: absolute; left: calc(36% + 30px); top: 6%; width: 74px; height: 74px; padding: 5px; border-radius: 50%; background: #fdf8ff; box-shadow: 0 4px 16px rgba(0,0,0,0.3); animation: calm-pop-plain 0.4s ease-out both; }
+.qm-calm-thought[hidden] { display: none; }
+.qm-calm-thought::after { content: ''; position: absolute; left: 4px; bottom: -6px; width: 14px; height: 14px; border-radius: 50%; background: #fdf8ff; }
+.qm-calm-thought svg { width: 100%; height: 100%; display: block; }
+.qm-calm-play { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.qm-calm-say { flex: 0 0 auto; min-height: 66px; display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 18px;
+  background: #fdf8ff; color: #2b2340; font-size: 18px; font-weight: 650; line-height: 1.3; box-shadow: 0 4px 14px rgba(0,0,0,0.25); }
+.qm-calm-say b { flex: 0 0 auto; padding: 3px 10px; border-radius: 12px; background: #e9e4ff; color: #4b3f8f; font-size: 14px; font-weight: 800; }
+.qm-calm-say b:empty { display: none; }
+.qm-calm-say.by-fairy b { background: #d9fbf2; color: #1f6b5c; }
+.qm-calm-say.by-who b { background: #ffe9c7; color: #7a4a12; }
+.qm-calm-say span { min-width: 0; text-wrap: pretty; }
+/* the practices in the challenge's smaller room */
+.qm-calm .qg-calm-p { gap: 8px; }
+.qm-calm .qg-calm-phase { font-size: 22px; min-height: 28px; }
+.qm-calm .qg-calm-count i { width: 15px; height: 15px; }
+.qm-calm .qg-calm-nums { gap: 8px; }
+.qm-calm .qg-calm-num { max-height: 72px; font-size: 26px; }
+.qm-calm .qg-calm-candle { width: 84px; height: 118px; }
+.qm-calm .qg-calm-lemon { padding: 6px; }
+.qm-calm .qg-calm-lemon svg { max-width: 170px; }
+.qm-calm .qg-calm-sensesp { gap: 5px; }
+.qm-calm .qg-calm-senseb { width: 56px; height: 56px; }
+.qm-calm .qg-calm-senseb .qg-calm-emo { font-size: 27px; }
+.qm-calm .qg-calm-sense b { font-size: 22px; width: 26px; }
+.qm-calm .qg-calm-faces.n4 .qg-calm-face { min-height: 150px; }
+.qm-calm .qg-calm-faces.n4 .qg-calm-faceart { width: 88px; height: 88px; }
+.qm-calm .qg-calm-face.glow, .qm-calm .qg-calm-senseb.glow { border-color: #ffe066; box-shadow: 0 0 0 3px #ffe066, 0 0 22px rgba(255,224,102,0.6); }

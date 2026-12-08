@@ -203,3 +203,49 @@ def test_every_emoji_is_one_the_tablet_has():
         text = (ROOT / "static" / "js" / name).read_text()
         newer = sorted({hex(ord(ch)) for ch in text if ord(ch) in NEWER})
         assert not newer, (name, newer)
+
+
+# ---- Cryptid Quest's calm challenge (QuestMinis.calm): the plan of every form, its lines, its score, its art ----
+
+QUEST_TOOLS = ["balloon", "starfish", "lemons", "jar", "count", "box", "senses"]
+
+
+def test_the_calm_challenge_is_planned_for_every_form_and_level(calm):
+    q = calm["quest"]
+    assert q["plans"] == len(q["forms"]) * 12 * 3 * 6 and q["problems"] == [], q["problems"][:5]
+    assert set(q["tools"]) == set(QUEST_TOOLS) and set(q["moods"]) == {"grumpy", "scared", "sad", "worried"}
+    assert set(q["tasks"]) == {"tool", "feelings"} and set(q["themes"]) == {"-", "dream", "hike", "lab", "sign"}       # (an unknown theme is no theme)
+    assert set(q["faces"]) == {"4", "6"} and set(q["ideas"]) == {"3", "4"}                 # four faces and two kind ideas for the smallest; six and three after
+    assert q["mini"] == "function"
+
+
+def test_every_line_of_the_challenge_fits_the_voice_and_has_ways_to_say_it(calm):
+    q = calm["quest"]
+    assert q["longest"] <= 160 and q["longestWay"] <= 160 and q["lines"] > 40000
+    assert q["questOnly"] >= 60 and q["fewWays"] == []                                    # every line: three ways to say it at least
+    assert all(n >= 5 for pair in q["cueWays"] for n in pair)                             # the breaths, said over and over: more ways still
+    assert len(set(q["firstLines"].values())) >= 2                                         # the same moment, said differently
+    assert q["picked"].startswith("PICKED:")                                                # the Quest's own picker, where it hands one
+
+
+def test_the_challenge_scores_and_knows_a_group(calm):
+    q = calm["quest"]
+    assert [s[1] for s in q["scores"]] == [100, 60, 100, 75, 38]
+    assert q["plural"] == [True, False, True, True, True]
+    assert q["vary"] == ["bc", "x one y", "{who} left alone"]
+
+
+def test_dewdrop_and_dr_sasquatch_are_drawn_for_the_quest(calm):
+    art = calm["quest"]["art"]
+    assert art[0] and art[1] and all(a[0] == "<svg " and a[1] and a[2] > 1000 for a in art)
+
+
+def test_the_challenge_names_nobody_but_the_cast_and_says_nothing_unkind(calm):
+    q = calm["quest"]
+    found = {re.sub(r"'s?$", "", w) for x in q["allWays"] for w in proper_words(x)}
+    assert found <= CAST | {"Dream", "World"}, sorted(found - CAST)            # (the Dream World is the chapter's place)
+    allowed = set(q["notHelpful"])
+    for x in q["allWays"]:
+        if x in allowed:
+            continue
+        assert not [u for u in UNKIND if re.search(r"\b" + re.escape(u) + r"\b", x.lower())], x

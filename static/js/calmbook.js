@@ -25,6 +25,8 @@
  *   CalmBook.pick(level, mine, rng)      the stories of a visit, those not heard yet first
  *   CalmBook.keptOf(raw, player)         a player's calm kit and stories heard, from what the screen kept
  *   CalmBook.lines()                     every line the game can say
+ *   CalmBook.questPlan(data, level, rng, names, pick)   Cryptid Quest's calm challenge (QuestMinis.calm, in calm.js):
+ *                                        the tool or the feelings task, the mood, and every line settled
  */
 (function () {
   'use strict';
@@ -587,10 +589,221 @@
     return out;
   }
 
+
+  // ==================================================================================================
+  // Cryptid Quest: the calm tools as a challenge (QuestMinis.calm in calm.js). A chapter asks Dewdrop to help
+  // somebody who is grumpy, frightened, sad or worried: the child practises a calm tool with them (data.tool),
+  // or works out how they feel and what would help (data.task 'feelings'). Every line is in the Quest's Vary
+  // grammar: {a|b|c} is a choice (one is picked each time it is said, nested choices too, {|x} is "x or
+  // nothing"); {Who}, {who}, {Whose}, {whose} and {is} are filled in first with the one being calmed (the
+  // Greys are, the Yeti is). The Quest hands a picker (o.vary); without one, vary() below picks.
+  // ==================================================================================================
+  const QUEST_TOOLS = ['balloon', 'starfish', 'lemons', 'jar', 'count', 'box', 'senses'];
+  const MOODS = ['grumpy', 'scared', 'sad', 'worried'];
+  /** The groups among the cast, spoken of as "they are" (the Quest's own list is used where it is on the page). */
+  const GROUPS = ['littlemen', 'martians', 'greys', 'nordics', 'melonheads', 'nightcrawlers', 'reptilians', 'mantis', 'pleiadians', 'arcturians', 'sirians', 'andromedans', 'anunnaki'];
+  const QUEST = {
+    look: {
+      grumpy: `{Who} {is} {stamping and huffing|huffing and puffing|stomping about}, {with a face like a thundercloud|in a great big grump|very cross indeed}.`,
+      scared: `{Who} {is} {trembling|shaking like a leaf|quivering all over}, {hiding and peeking out|wide-eyed and very still|curled up small}.`,
+      sad: `{Who} {is} {drooping|slumped down low|sitting all alone}, {with a tear rolling down|sniffing quietly|staring at the ground}.`,
+      worried: `{Who} {is} {pacing round and round|fidgeting and fretting|twisting about}, {muttering "what if, what if"|unable to sit still|with a wrinkled brow}.`,
+    },
+    start: {
+      grumpy: `{Hmph!|Grumble, grumble...|Harrumph!} {Everything is wrong today!|Not now!|I'm in a grump.}`,
+      scared: `{Eek!|Oh! Oh!|Who's there?} {I'm frightened.|Everything is so big and strange.|I don't like this.}`,
+      sad: `{Sniff...|Oh, sniff.|Boo hoo...} {Nothing is going right.|I feel so sad.|Nobody understands.}`,
+      worried: `{Oh dear, oh dear...|What if, what if...|Hmm, hmm, hmm...} {What if it all goes wrong?|I can't stop worrying.|My tummy feels wobbly.}`,
+    },
+    theme: {
+      dream: `{In the Dream World|In this dream|Here in dreamland}, big feelings {swirl like clouds|drift and whirl|can grow very big}.`,
+      hike: `{Out here in the deep woods|Here among the tall trees|On a long hike}, {anybody can get tired and cross|feelings can get big|a big feeling can sneak up}.`,
+      lab: `{This old lab|This dusty old lab|The empty lab} is {creaky and strange|full of odd noises|a puzzling place}{, and that can feel scary|}.`,
+      sign: `{Even in the friendly woods|Here by the old signpost|Out in the woods}, {big feelings happen|feelings can get big|a day can go wrong}.`,
+    },
+    offer: `{Let's help {who} {feel calm again|find some calm|feel better}.|Shall we help {who} {feel calm again|find some calm}?|Come on, let's help {who} feel better.}`,
+    teach: {
+      balloon: `{Let's|We can|Now let's} {breathe like a balloon|do balloon breathing}{ together|}. {In as it grows, and out as it shrinks.|Fill up slowly, then let it go.|Breathe in as it grows, out as it shrinks.}`,
+      starfish: `{Let's|We can} {trace a starfish hand|do starfish breathing}{ together|}. {Up a finger, breathe in. Down, breathe out.|Trace up and breathe in, trace down and breathe out.}`,
+      lemons: `{Let's|We can} {squeeze some lemons|do the lemon squeeze}{ together|}. {Hold on tight until the circle fills, then let go.|Squeeze tight, then let go and go floppy.}`,
+      jar: `{Let's|We can} {watch the calm jar|shake the calm jar}{ together|}. {Tap to shake it, then breathe while the sparkles settle.|Shake it, and watch the sparkles drift down.}`,
+      count: `{Let's|We can} count to ten{ together|}, {nice and slowly|slow as a snail|one number at a time}. {Tap each number as it lights up.|Tap each glowing number.}`,
+      box: `{Let's|We can} {draw a box with our breath|do box breathing}{ together|}. {In for four, hold for four, out for four, hold for four.|Up, across, down and back, four counts each.}`,
+      senses: `{Let's|We can} {play 5-4-3-2-1|use all five senses}{ together|}. {Notice things around you, and tap one for each.|Tap one each time you notice something.}`,
+    },
+    steps: {
+      balloon: { in: `{Breathe in...|And in...|In, nice and slow...|Fill up the balloon...|Slowly in...|In through your nose...}`,
+        out: `{And out...|Breathe out...|Slowly out...|Let it go...|All the way out...|Out, nice and slow...}` },
+      starfish: { in: `{Up, and breathe in...|Up we go, breathe in...|In, up the finger...|Up the finger, slowly in...|Breathe in, up we go...}`,
+        out: `{Down, and breathe out...|Down we go, breathe out...|Out, down the finger...|Down the finger, slowly out...|Breathe out, down we go...}`,
+        follow: `{Follow the glowing dot.|Trace along with the dot.|Let your finger follow the dot.}` },
+      lemons: { squeeze: `{Squeeze, squeeze, squeeze...|Squeeze tight!|Hold on and squeeze...}`, keep: `{Keep squeezing until the circle is full.|Hold on a little longer.|Nearly there, keep squeezing.}`,
+        go: `{Now let go. All soft and floppy.|And let go. Feel your hand go soft.|Let go now. Lovely and floppy.}`, other: `{Now the other hand!|And the other lemon!|Other hand, squeeze!}`,
+        help: `{I'll help you squeeze.|Let's squeeze it together.|Here, I'll help.}` },
+      jar: { shake: `{Tap the jar to shake it.|Give the jar a shake.|Shake it up!}`, watch: `{Now breathe slowly, and watch them settle.|Breathe, and watch the sparkles fall.|Slow breaths while they settle.}` },
+      count: { tap: `{Tap each number as it lights up.|Tap each glowing number.|Count with me, and tap.}`, candle: `{Now blow out the candle! Tap the flame.|Blow out the candle! Tap it.|And blow! Tap the flame.}` },
+      box: { in: `{Breathe in, two, three, four.|In, two, three, four.|In... two... three... four.}`, hold: `{Hold, two, three, four.|And hold, two, three, four.|Hold... two... three... four.}`,
+        out: `{Breathe out, two, three, four.|Out, two, three, four.|Out... two... three... four.}`, rest: `{Hold again, two, three, four.|Hold, two, three, four.|And rest, two, three, four.}` },
+      senses: { see: `{Five things you can see. Tap an eye for each.|Look around: five things you see!|Spot five things, and tap an eye for each.}`,
+        hear: `{Four things you can hear.|Listen: four sounds!|Four things to hear.}`, touch: `{Three things you can touch.|Three things to feel.|Touch three things.}`,
+        smell: `{Two things you can smell.|Two smells, sniff sniff!|Sniff out two things.}`, taste: `{And one thing you can taste.|One thing to taste.|And one taste.}`,
+        help: `{Tap the glowing one.|Try the one that glows.|This one, glowing!}` },
+    },
+    calmer: {
+      grumpy: `{Look|See|Oh look}, {whose} {frown|scowl|stormy face} is {softening|fading|melting away}.`,
+      scared: `{Look|See|Oh look}, {whose} {shaking|trembling|wobbling} is {slowing down|getting smaller|nearly gone}.`,
+      sad: `{Look|See|Oh look}, {whose} {face is brightening|sniffles are stopping|tears are drying}.`,
+      worried: `{Look|See|Oh look}, {whose} {brow is smoothing out|fidgeting is slowing|worries are shrinking}.`,
+    },
+    thanks: {
+      grumpy: `{Harrumph... oh.|Hmm.|Well!} {Thank you|Thanks}{, friend|, agent|}. {I feel much calmer now.|My grump has gone.|That really helped.}`,
+      scared: `{Oh! Oh.|Phew.|Oh my.} {Thank you|Thanks}{, friend|, agent|}. {I'm not so scared now.|I feel braver.|That helped me feel safe.}`,
+      sad: `{Sniff... oh.|Oh.|Ahh.} {Thank you|Thanks}{, friend|, agent|}. {I feel a bit better.|That was kind of you.|My heart feels lighter.}`,
+      worried: `{Phew.|Ahh.|Oh.} {Thank you|Thanks}{, friend|, agent|}. {My worries feel smaller.|I can think clearly now.|I feel steadier.}`,
+    },
+    praise: `{You did it!|Well done!|Beautiful!|Wonderful!} {A calm friend helps others feel calm.|Your calm was catching.|Calm is a gift we can share.}`,
+    feelings: {
+      ask: `{Look closely|Have a good look|Look carefully}. How might {who} feel?`,
+      right: `{Yes|That's right|Good noticing}! {I think so too.|That's what I think.|I agree.}`,
+      wrong: `{Hmm, not quite.|Let's look again.|Look closely again.} {Think about what {who} {is} doing.|Remember what {who} {is} doing.|Try another face.}`,
+      ideaAsk: `{What could help {who}?|How could we help {who}?|What would be kind to do?}`,
+      ideaGood: `{Yes|Good idea|Kind thinking}!`,
+      ideaNot: `{Hmm.|Oh, let's think.|Let's think about that.}`,
+      ideaAgain: `{What else could help?|What else could we try?|Try another idea.}`,
+    },
+  };
+  /** The faces that are right for each mood (the first is the one always shown), and the others shown with them. */
+  const MOOD_FACES = { grumpy: ['angry', 'frustrated'], scared: ['scared', 'worried'], sad: ['sad', 'disappointed'], worried: ['worried', 'scared'] };
+  const OTHER_FACES = ['happy', 'calm', 'excited', 'tired', 'proud', 'bored', 'jealous', 'embarrassed'];
+  /** What could help, for each mood: kind ways, and one that would not help (with why, said kindly). */
+  const MOOD_IDEAS = {
+    grumpy: [
+      { id: 'ask', ok: true, icon: '💬', says: `Ask what is wrong`, why: `Asking shows you care, and a grump often has a reason.` },
+      { id: 'breathe', ok: true, icon: '🎈', says: `Breathe slowly together`, why: `Slow breaths help a cross body calm down.` },
+      { id: 'soft', ok: true, icon: '💗', says: `Speak in a soft, kind voice`, why: `A soft voice helps a big feeling settle.` },
+      { id: 'space', ok: true, icon: '🌿', says: `Give some space, and wait nearby`, why: `Sometimes a little space helps a grump pass.` },
+      { id: 'laugh', ok: false, icon: '😂', says: `Laugh at the grumpy face`, why: `Being laughed at can make a grump much bigger.` },
+    ],
+    scared: [
+      { id: 'soft', ok: true, icon: '💗', says: `Speak in a soft, gentle voice`, why: `A gentle voice tells a frightened heart it is safe.` },
+      { id: 'breathe', ok: true, icon: '🎈', says: `Breathe slowly together`, why: `Slow breaths help a frightened body feel safe.` },
+      { id: 'close', ok: true, icon: '🤝', says: `Stay close and be calm`, why: `A calm friend nearby helps fear shrink.` },
+      { id: 'show', ok: true, icon: '🔦', says: `Show there is nothing to fear`, why: `Seeing what is really there can make fear smaller.` },
+      { id: 'boo', ok: false, icon: '💥', says: `Jump out and shout "Boo!"`, why: `A big surprise would make the fear much bigger.` },
+    ],
+    sad: [
+      { id: 'ask', ok: true, icon: '💬', says: `Ask what is wrong`, why: `Asking shows you care, and sharing a sad feeling helps.` },
+      { id: 'sit', ok: true, icon: '💞', says: `Sit together quietly`, why: `Just being there can make a sad heart feel less alone.` },
+      { id: 'hug', ok: true, icon: '🤗', says: `Offer a hug, if they want one`, why: `A hug can help, and asking first is kind.` },
+      { id: 'kind', ok: true, icon: '💗', says: `Say something kind`, why: `Kind words can warm a sad heart.` },
+      { id: 'stop', ok: false, icon: '🗯️', says: `Say "Stop being sad!"`, why: `Feelings can't be stopped on command. Kindness helps more.` },
+    ],
+    worried: [
+      { id: 'breathe', ok: true, icon: '🎈', says: `Breathe slowly together`, why: `Slow breaths help a worried mind slow down.` },
+      { id: 'together', ok: true, icon: '🤝', says: `Say "We'll work it out together"`, why: `Knowing a friend will help makes a worry smaller.` },
+      { id: 'plan', ok: true, icon: '📝', says: `Help make a plan`, why: `A plan turns a big worry into small steps.` },
+      { id: 'soft', ok: true, icon: '💗', says: `Speak in a soft, kind voice`, why: `A soft voice helps a worried heart settle.` },
+      { id: 'silly', ok: false, icon: '🗯️', says: `Say "Your worries are silly"`, why: `Calling a worry silly can leave someone alone with it.` },
+    ],
+  };
+  /** Which tools a level is offered when the chapter leaves the choice to the game ('auto'). */
+  const autoTools = level => (level <= 5 ? ['balloon', 'lemons', 'jar', 'count', 'starfish'] : (level <= 8 ? ['balloon', 'starfish', 'lemons', 'jar', 'count'] : QUEST_TOOLS.slice()));
+
+  /** The Vary grammar, picked here when the Quest hands no picker of its own: every {a|b|c} becomes one of its
+   *  choices (inner ones first); a {word} with no bar is a blank, left for fillQuest(). */
+  function vary(text, rng) {
+    const R = typeof rng === 'function' ? rng : Math.random;
+    let s = String(text), guard = 0;
+    for (;;) {
+      const m = s.match(/\{([^{}]*\|[^{}]*)\}/);                     // an innermost choice: no braces inside, at least one bar
+      if (!m || guard++ > 200) break;
+      const options = m[1].split('|');
+      s = s.slice(0, m.index) + options[Math.min(options.length - 1, Math.floor(R() * options.length))] + s.slice(m.index + m[0].length);
+    }
+    return s;
+  }
+  /** Every way a line can be said (for the tests: short enough, nothing left unfilled). */
+  function ways(text, cap) {
+    const most = cap || 5000, out = [];
+    const walk = s => {
+      if (out.length >= most) return;
+      const m = s.match(/\{([^{}]*\|[^{}]*)\}/);
+      if (!m) { out.push(s); return; }
+      m[1].split('|').forEach(o => walk(s.slice(0, m.index) + o + s.slice(m.index + m[0].length)));
+    };
+    walk(String(text));
+    return out;
+  }
+  /** The one being calmed, in a line: {Who}/{who} (the Yeti; the Greys), {Whose}/{whose} (the Yeti's; the Greys'), {is} (is; are). */
+  function fillQuest(text, n) {
+    const who = (n && n.who) || 'our friend', many = !!(n && n.plural);
+    const whose = /s$/.test(who) && many ? who + "'" : who + "'s";
+    const vals = { who, Who: cap(who), whose, Whose: cap(whose), is: many ? 'are' : 'is' };
+    return String(text).replace(/\{(who|Who|whose|Whose|is)\}/g, (m, k) => vals[k]);
+  }
+  /** Is this member of the cast a group ("the Greys are")? data.plural decides where the chapter says so. */
+  function plural(id, data, groups) {
+    if (data && typeof data.plural === 'boolean') return data.plural;
+    return (Array.isArray(groups) ? groups : []).concat(GROUPS).includes(id);
+  }
+
+  /** What a calm challenge will be, for a chapter's data at a level: the tool (or the feelings task), the mood,
+   *  and every line settled now (so ahead() makes ready exactly what is said). n: { who, plural } (names
+   *  filled in); pick: the Quest's picker (o.vary) or none. */
+  function questPlan(data, level, rng, n, pick) {
+    data = data && typeof data === 'object' ? data : {};
+    const R = typeof rng === 'function' ? rng : Math.random;
+    const L = Math.max(3, Math.min(14, Math.round(Number(level) || 7)));
+    const say = text => { const filled = fillQuest(text, n); let out = null; try { out = typeof pick === 'function' ? pick(filled) : null; } catch (e) { out = null; } return typeof out === 'string' && out ? out : vary(filled, R); };
+    const task = data.task === 'feelings' ? 'feelings' : 'tool';
+    const mood = MOODS.includes(data.mood) ? data.mood : (task === 'feelings' ? MOODS[Math.floor(R() * MOODS.length)] : 'grumpy');
+    const tool = task === 'tool' ? (QUEST_TOOLS.includes(data.tool) ? data.tool : autoTools(L)[Math.floor(R() * autoTools(L).length)]) : null;
+    const theme = QUEST.theme[data.theme] ? data.theme : '';
+    const lines = { look: say(QUEST.look[mood]), start: say(QUEST.start[mood]), theme: theme ? say(QUEST.theme[theme]) : '', offer: say(QUEST.offer),
+      calmer: say(QUEST.calmer[mood]), thanks: say(QUEST.thanks[mood]), praise: say(QUEST.praise) };
+    const plan = { task, mood, tool, theme, level: L, lines, say };
+    if (task === 'tool') {
+      lines.teach = say(QUEST.teach[tool]);
+      plan.breaths = L <= 5 ? 3 : 4;
+      plan.boxes = 2;
+      return plan;
+    }
+    const right = MOOD_FACES[mood];
+    const others = OTHER_FACES.filter(f => !right.includes(f));
+    const faces = L <= 5 ? [right[0]].concat(shuffled(others, R).slice(0, 3)) : right.concat(shuffled(others, R).slice(0, 4));
+    plan.faces = shuffled(faces, R);
+    plan.rightFaces = right.slice();
+    const ideas = MOOD_IDEAS[mood], good = shuffled(ideas.filter(i => i.ok), R).slice(0, L <= 5 ? 2 : 3);
+    plan.ideas = shuffled(good.concat(ideas.filter(i => !i.ok)), R).map(i => Object.assign({}, i, { reply: i.ok ? `${say(QUEST.feelings.ideaGood)} ${i.why}` : `${say(QUEST.feelings.ideaNot)} ${i.why} ${say(QUEST.feelings.ideaAgain)}` }));
+    lines.ask = say(QUEST.feelings.ask);
+    lines.right = say(QUEST.feelings.right);
+    lines.wrong = [say(QUEST.feelings.wrong), say(QUEST.feelings.wrong)];
+    lines.ideaAsk = say(QUEST.feelings.ideaAsk);
+    return plan;
+  }
+  /** The challenge's score: everything right at the first go is 100; a helping hand or a second go costs a little; never below 10. */
+  function questScore(r) {
+    r = r || {};
+    if (r.task === 'feelings') {
+      const got = (r.faceMisses ? (r.faceMisses > 1 ? 0.25 : 0.5) : 1) + (r.ideaMisses ? 0.5 : 1);
+      return Math.max(10, Math.min(100, Math.round(50 * got)));
+    }
+    return r.helped ? 60 : 100;
+  }
+  /** Every Quest line as written (for the tests: each way of saying it). */
+  function questLines() {
+    const out = [];
+    const add = x => { if (typeof x === 'string') out.push(x); else if (Array.isArray(x)) x.forEach(add); else if (x && typeof x === 'object') Object.values(x).forEach(add); };
+    add(QUEST);
+    Object.values(MOOD_IDEAS).forEach(list => list.forEach(i => { add(i.says); add(i.why); }));
+    return out;
+  }
+
   const CalmBook = {
     STORIES, TOOLS, FEELINGS, TRAPS, DEALS, HELPERS, PLACES, SENSES, NUMBERS, SAYS, SIZES, ANY_FEELING, FIRST, PRACTICE,
     band, perVisit, helpfulCount, faceCount, forLevel, fits, tellOf, offered, facesFor, feelLine, storiesFor, pick, keptOf, score,
     fill, cap, feelWords, toolOf, toolsFor, storyOf, trapOf, feelingOf, lines, shuffled,
+    QUEST, QUEST_TOOLS, MOODS, GROUPS, MOOD_FACES, MOOD_IDEAS, autoTools, vary, ways, fillQuest, plural, questPlan, questScore, questLines,
   };
   if (typeof window !== 'undefined') window.CalmBook = CalmBook;
   if (typeof module !== 'undefined' && module.exports) module.exports = CalmBook;
