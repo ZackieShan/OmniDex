@@ -75,7 +75,7 @@
                   { kind: true, label: 'Ask what is wrong', say: 'You ask kindly. He only wanted his lunch.', then: 'befriend' },
                 ],
                 outcomes: {
-                  befriend: { say: '{The Skunk Ape grins.|The Skunk Ape is happy now.} He waves you past.', sets: 'skunkFriend' },
+                  befriend: { say: '{The Skunk Ape grins.|The Skunk Ape is happy now.} He waves you past.', sets: 'skunkfriend' },
                   shoo: { say: 'The Skunk Ape grumbles off into the reeds.' },
                   outsmart: { say: 'Impressed, he tells you a secret.', clue: 'nessie' },
                 },

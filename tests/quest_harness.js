@@ -122,6 +122,8 @@ out.checks.broken = Q.checkChapter(B.shape({ id: 'c8', n: 8, home: 'treehouse', 
     { id: 'one', choice: { ask: 'Hm?', options: [{ id: 'x', label: 'X' }] } },
     { id: 'two', encounter: { who: 'skunkape', ways: [{ item: 'apple', label: 'Apple', then: 'nowhere' }], outcomes: {} } },
     { id: 'two', say: 'Again.' },
+    { id: 'three', sets: 'BadFlag', say: 'A flag the save cannot keep.' },
+    { id: 'a-step-with-a-name-far-too-long-to-keep', say: 'Too long.' },
   ] }, { needs: ['missing', 'b.s1', 'a.s9'], steps: [] }] },
   b: { stages: [{ steps: [] }] },
 } }));

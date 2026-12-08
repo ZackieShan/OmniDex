@@ -574,7 +574,8 @@ def test_a_broken_chapter_is_told_what_is_wrong(book):
     said = " | ".join(book["checks"]["broken"])
     for wanted in ("a choice has two to four options", "an encounter needs a way open to everybody", "a way leads to an outcome there is not: nowhere",
                    "two steps with the same id", "needs a flag nothing sets: missing", "needs a stage there is not: a.s9",
-                   "every site needs a place on the map (stops)"):
+                   "every site needs a place on the map (stops)", "a name the save cannot keep (small letters, digits, dashes, 32 at most): c8-BadFlag",
+                   "a name the save cannot keep (small letters, digits, dashes, 32 at most): c8-a-a-step-with-a-name-far-too-long-to-keep"):
         assert wanted in said, wanted
 
 

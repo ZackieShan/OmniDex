@@ -260,6 +260,20 @@ const Quest = (function () {
     });
     want('finaleNeeds', ch.finaleNeeds);
     wanted.forEach(([where, f]) => { if (!flags.has(f)) say(where, `needs a flag nothing sets: ${f}`); });
+    // every key the save will keep is one it can keep: small letters, digits and dashes, at most 32 characters
+    const KEY = /^[a-z0-9][a-z0-9_-]{0,31}$/, keyOk = (where, k) => { if (!KEY.test(k)) say(where, `a name the save cannot keep (small letters, digits, dashes, 32 at most): ${k}`); };
+    flags.forEach(f => keyOk('flags', KEYS.flag(ch, f)));
+    sites.forEach(site => stagesOf(ch, site).forEach(st => {
+      keyOk(`${site}.${st.id}`, KEYS.stage(ch, site, st));
+      if (st.meet) keyOk(`${site}.${st.id}`, KEYS.meet(ch, site, st));
+      st.steps.forEach(step => {
+        keyOk(`${site}.${st.id}.${step.id}`, KEYS.step(ch, site, st, step.id || ''));
+        ((step.choice && step.choice.options) || []).forEach(o => keyOk(`${site}.${st.id}.${step.id}`, String(o.id || '')));
+        Object.keys((step.encounter && step.encounter.outcomes) || {}).forEach(k => keyOk(`${site}.${st.id}.${step.id}`, k));
+        if (step.mini && step.encounter === undefined) return;
+        ((step.encounter && step.encounter.ways) || []).forEach(w => { if (w.mini) keyOk(`${site}.${st.id}.${step.id}`, `${KEYS.step(ch, site, st, step.id || '')}-${w.mini}`); });
+      });
+    }));
     return bad;
   }
   /** Names in a sentence: 'the forest', 'the forest and the lake', 'the forest, the lake and the fair'. */
