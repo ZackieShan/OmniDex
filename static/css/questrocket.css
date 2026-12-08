@@ -1,1 +1,130 @@
-/* Cryptid Quest: the rocket challenge (.qm-rocket-*). */
+/* Cryptid Quest: the rocket challenge (.qm-rocket-*), questrocket.js.
+   A column that fills the box quest.js gives it: what the professor is saying at the top, the launch pad (and the flight)
+   taking what room there is, the gauges, the crew's supplies, the parts, and the buttons at the foot. Nothing in it
+   scrolls: the picture shrinks to fit, keeping its shape. An idea's picture shows in the picture's corner while it is
+   taught, and after every flight a flight report sits over the sky. */
+
+.qm-rocket { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 7px; padding: 2px 0 4px; overflow: hidden; }
+.qm-rocket [hidden] { display: none !important; }        /* (a button's own display would show it) */
+.qm-rocket button:disabled { opacity: 0.4; cursor: default; }
+
+/* what the professor is saying, and a button to hear it again */
+.qm-rocket-say {
+  flex: none; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 5px 6px 5px 14px;
+  border-radius: 18px; border: 1px solid rgba(255,255,255,0.14); background: #1b2028;
+}
+.qm-rocket-say span { flex: 1 1 auto; min-width: 0; font-size: 16.5px; line-height: 1.28; font-weight: 700; color: var(--text-bright); }
+.qm-rocket-again {
+  flex: none; width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
+  background: #2a2f37; color: inherit; font-size: 20px; line-height: 1; cursor: pointer;
+}
+.qm-rocket-again:active { transform: scale(0.94); }
+
+/* the launch pad, and the flight: as big as the room left allows, at its own shape (questrocket.js works out its size) */
+.qm-rocket-sheet { flex: none; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.qm-rocket-frame {
+  position: relative; flex: none; overflow: hidden; border-radius: 18px; container-type: inline-size;
+  outline: 3px solid rgba(255,255,255,0.14); outline-offset: -3px; background: #050a24;
+}
+.qm-rocket-picture { display: block; touch-action: none; -webkit-user-select: none; user-select: none; }
+
+/* an idea being taught: its picture and its name, in the corner */
+.qm-rocket-idea {
+  position: absolute; top: 10px; right: 10px; width: min(44%, 190px); display: flex; flex-direction: column; gap: 4px; padding: 6px;
+  border-radius: 14px; border: 2px solid rgba(255,214,102,0.75); background: rgba(12,18,30,0.92); box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  pointer-events: none;
+}
+.qm-rocket-idea canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: 9px; }
+.qm-rocket-idea b { font-size: clamp(12px, 3cqw, 14px); line-height: 1.15; text-align: center; color: #ffd666; }
+
+/* the flight report: what made it work, or what it was missing */
+.qm-rocket-report {
+  position: absolute; left: 4%; right: 4%; top: 5%; padding: 8px 10px 10px;
+  border-radius: 18px; border: 2px solid rgba(124,199,255,0.7); background: rgba(12,18,30,0.95); box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+}
+.qm-rocket-report h3 { margin: 0 0 6px; font-size: clamp(14px, 3.6cqw, 17px); line-height: 1.1; color: #7cc7ff; }
+.qm-rocket-report > div { display: flex; align-items: center; gap: 10px; }
+.qm-rocket-report canvas { flex: none; display: block; width: 36%; max-width: 180px; height: auto; aspect-ratio: 16 / 10; border-radius: 10px; }
+.qm-rocket-report p { margin: 0; min-width: 0; font-size: clamp(13px, 3.3cqw, 16px); line-height: 1.3; font-weight: 700; color: var(--text-bright); }
+.qm-rocket-idea.pop, .qm-rocket-report.pop { animation: qm-rocket-pop 0.35s ease; }
+@keyframes qm-rocket-pop { from { transform: scale(0.82); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* the gauges: push against weight (and whether it can lift off), the fuel, the air's push back, the coins */
+.qm-rocket-gauges {
+  flex: none; display: flex; align-items: center; gap: 8px; padding: 5px 10px;
+  border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); background: #161b23;
+}
+.qm-rocket-bars { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.qm-rocket-bar { display: flex; align-items: center; gap: 5px; height: 17px; }
+.qm-rocket-bar b { flex: none; width: 20px; font-size: 14px; line-height: 1; text-align: center; }
+.qm-rocket-bar i { position: relative; flex: 1 1 auto; height: 10px; border-radius: 5px; background: #2a2f37; overflow: hidden; }
+.qm-rocket-bar s { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 5px; text-decoration: none; transition: width 0.25s; }
+.qm-rocket-bar.push s { background: #ff9f43; }
+.qm-rocket-bar.weight s { background: #aab4c0; }
+.qm-rocket-bar.fuel s { background: #5ee07a; }
+.qm-rocket-bar.drag s { background: #7cc7ff; }
+.qm-rocket-bar em { flex: none; min-width: 26px; font-style: normal; font-size: 12px; text-align: right; color: #c8d0da; font-variant-numeric: tabular-nums; }
+.qm-rocket-bar em:empty { display: none; }
+.qm-rocket-lift { flex: none; width: 28px; font-size: 21px; line-height: 1; text-align: center; }
+.qm-rocket-purse { position: relative; flex: 0 0 31%; height: 28px; border-radius: 14px; background: #2a2f37; overflow: hidden; }
+.qm-rocket-purse i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: #8a6d1c; transition: width 0.2s; }
+.qm-rocket-purse b { position: relative; display: block; text-align: center; font-size: 13px; line-height: 28px; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.qm-rocket-purse.out { animation: qm-rocket-shake 0.5s ease; }
+
+/* the crew's supplies: a day of each in every dot, three days wanted (and room for one spare) */
+.qm-rocket-supplies { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.qm-rocket-supply {
+  min-width: 0; min-height: 56px; display: flex; align-items: center; gap: 6px; padding: 4px 8px;
+  border-radius: 14px; border: 1px solid rgba(255,255,255,0.18); background: #1f2530; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation;
+}
+.qm-rocket-supply canvas { flex: none; width: 40px; height: 40px; }
+.qm-rocket-supply span { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.qm-rocket-supply b { font-size: 14px; line-height: 1; white-space: nowrap; text-align: left; }
+.qm-rocket-supply small { font-size: 11.5px; font-weight: 600; color: #e3c25a; }
+.qm-rocket-dots { display: flex; gap: 4px; font-style: normal; }
+.qm-rocket-dots u { width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 2px dashed rgba(255,255,255,0.5); text-decoration: none; }
+.qm-rocket-dots u.spare { border-style: dotted; border-color: rgba(255,255,255,0.25); }
+.qm-rocket-dots u.on { border: 2px solid #ffd23f; background: #ffd23f; }
+
+/* the parts, and the buttons */
+.qm-rocket-deck { position: relative; flex: none; display: flex; flex-direction: column; gap: 7px; }
+.qm-rocket-tray { display: flex; justify-content: center; gap: 6px; }
+.qm-rocket-part {
+  flex: 1 1 0; min-width: 0; max-width: 96px; min-height: 64px; padding: 3px 2px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border-radius: 14px; border: 1px solid rgba(255,255,255,0.18); background: #1f2530; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation;
+}
+.qm-rocket-part canvas { width: 56px; height: 42px; }
+.qm-rocket-part b { font-size: 11.5px; line-height: 1.1; text-align: center; }
+.qm-rocket-part small { font-size: 11px; font-weight: 600; color: #e3c25a; }
+.qm-rocket-tray.big .qm-rocket-part { max-width: 120px; min-height: 86px; }
+.qm-rocket-tray.big .qm-rocket-part canvas { width: 84px; height: 63px; }
+.qm-rocket-part.lunch .qm-rocket-dots { margin-top: 3px; }
+.qm-rocket-part:active, .qm-rocket-supply:active { transform: scale(0.95); }
+.qm-rocket-part.no, .qm-rocket-supply.no { animation: qm-rocket-shake 0.4s ease; }
+@keyframes qm-rocket-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+.qm-rocket-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; }
+.qm-rocket-tools .qg-again, .qm-rocket-tools .qg-watch { min-height: 52px; }
+.qm-rocket-tools .quiz-big { min-height: 56px; padding: 0 22px; }
+.qm-rocket-go { min-width: 140px; font-size: 20px; background: #ef4b3f; color: #fff; }
+.qm-rocket-wand { background: #b57bff; color: #fff; animation: qm-rocket-wand 1.6s ease-in-out infinite; }
+@keyframes qm-rocket-wand { 0%, 100% { box-shadow: 0 0 0 0 rgba(181,123,255,0.55); } 50% { box-shadow: 0 0 0 9px rgba(181,123,255,0); } }
+
+/* landing the rocket (the oldest players): one big button over the parts, held down to fire the engine */
+.qm-rocket-pilot { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }
+.qm-rocket-deck.piloting > .qm-rocket-tray, .qm-rocket-deck.piloting > .qm-rocket-tools { visibility: hidden; }
+.qm-rocket-deck.piloting .qm-rocket-pilot { display: flex; }
+.qm-rocket-burn {
+  width: min(440px, 92%); height: 100%; min-height: 64px; max-height: 124px; border-radius: 24px; font-size: 26px;
+  background: #ff7a2e; color: #fff; touch-action: none; -webkit-user-select: none; user-select: none;
+}
+.qm-rocket-burn.on { background: #ffb020; color: #14171c; transform: scale(0.97); box-shadow: 0 0 26px 8px rgba(255,160,40,0.55); }
+
+/* the smallest boxes the tablet makes */
+@container (max-width: 600px) {
+  .qm-rocket-say span { font-size: 15.5px; }
+  .qm-rocket-supply { padding: 4px 6px; gap: 4px; }
+  .qm-rocket-supply canvas { width: 34px; height: 34px; }
+  .qm-rocket-tools .qg-again, .qm-rocket-tools .qg-watch { padding: 0 12px; font-size: 14px; }
+  .qm-rocket-tools .quiz-big { padding: 0 16px; }
+}

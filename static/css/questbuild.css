@@ -76,6 +76,8 @@
 .qm-build-pipe.hint { animation: qm-build-hint 0.9s ease-in-out infinite; }
 @keyframes qm-build-hint { 0%, 100% { box-shadow: 0 0 0 3px #fff, 0 0 10px 2px var(--ink); } 50% { box-shadow: 0 0 0 6px #fff, 0 0 26px 10px var(--ink); } }
 .qm-build-tune .qm-build-tools .quiz-big.hear { min-height: 56px; }
+/* Chapter 2: the mothership's song, on pipes that glow like the stars it is sung to */
+.qm-build-tune.ship .qm-build-pipe:not(.lit):not(.hint) { box-shadow: 0 0 12px 1px var(--ink), inset 0 -6px 0 rgba(0,0,0,0.18); }
 
 /* the smallest boxes the tablet makes */
 @container (max-width: 600px) {

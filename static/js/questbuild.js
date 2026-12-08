@@ -2,6 +2,10 @@
  * creek (QuestMinis.bridge), the fair's lights for Mothman (QuestMinis.circuit), and the
  * Society's secret whistle (QuestMinis.tune).
  *
+ * Chapter 2 plays two of them again somewhere new: the circuit as the Greys' signal beacon on the Glowing
+ * Mountain (o.data.lights 'beacon'), and the tune as the alien song that calls the mothership
+ * (o.data.tune 'mothership'). Without those, each plays as Chapter 1 has it.
+ *
  * Each is one short challenge of the expedition. quest.js hands it a box to fill and what it
  * needs to know (`o`: the player's level for its subject, the professor's voice, the scene, the
  * agent's own drawing), and it answers once, when it is over:
@@ -539,6 +543,15 @@ const QuestBuild = (function () {
     fixed: 'That one is fixed to the board.',
     battery: 'That is the battery. It pushes the electricity round.',
   };
+  // Chapter 2: the same tasks, told as the Greys' signal beacon on the Glowing Mountain, to call home to their star
+  const BEACON = {
+    glow: { tell: 'The Greys\' signal beacon on the Glowing Mountain has gone dark, so they cannot call home to their star. Draw a wire across the gap, along the dashes.' },
+    switch: { tell: 'The Greys want to flash their beacon on and off. Put a switch in the gap, then tap the switch to turn the beacon on.' },
+    side: { tell: 'The beacon has two lamps, and both must shine brightly to reach the Greys\' star. Give the second lamp its own way to the battery and back.' },
+    sneak: { tell: 'The beacon is dark, and the battery is getting hot. A sneaky wire lets the electricity take the short way round. Find it, and rub it out.' },
+    lit: ['Hooray! The beacon is shining, and the Greys are waving at their star.', 'Blink, blink! The beacon flashes, and the Greys can call home at last.',
+      'What a glow! The whole mountain lights up, and the Greys are dancing.'],
+  };
   const PART_MARK = { wire: '〰️', switch: '🔘', bulb: '💡', cell: '🔋' };
   /** The task at a level, and when the help comes: the clue in dashes, then Show me (after so many ms, or
    *  so many changes that did not do it, whichever is sooner). Below level 6 the dashes are there from the start. */
@@ -583,22 +596,79 @@ const QuestBuild = (function () {
     else friend(c, o.friend, w * 0.86, h * 0.9, tall * 0.9, t);
   }
 
+  /** The Glowing Mountain at night, the Greys' signal beacon on its peak as bright as the board's lamps are (`lights`, 0 to 1),
+   *  sweeping a beam across the sky once it is done, and the Greys. */
+  function paintBeacon(c, size, back, o) {
+    const { w, h, k } = size, t = o.t || 0, on = clamp(0, 1, o.lights);
+    if (!(w > 0 && h > 0)) return;
+    c.setTransform(k, 0, 0, k, 0, 0);
+    cover(c, back, w, h, 0.3);
+    c.fillStyle = `rgba(6,10,28,${(0.4 * (1 - on)).toFixed(3)})`;
+    c.fillRect(0, 0, w, h);
+    const px = w * 0.64, py = h * 0.4, mast = Math.min(h * 0.26, 60), top = py - mast;
+    // the mountain the beacon stands on, glowing faintly green
+    c.save();
+    c.shadowColor = `rgba(120,255,170,${(0.25 + 0.5 * on).toFixed(3)})`; c.shadowBlur = 12 + 18 * on;
+    c.fillStyle = '#3b4656';
+    c.beginPath(); c.moveTo(w * 0.3, h); c.lineTo(px - 10, py + 4); c.lineTo(px + 10, py + 4); c.lineTo(w * 0.98, h); c.closePath(); c.fill();
+    c.restore();
+    c.fillStyle = 'rgba(160,255,200,0.18)';
+    c.beginPath(); c.moveTo(px - 10, py + 4); c.lineTo(px + 10, py + 4); c.lineTo(px + 34, py + 40); c.lineTo(px - 30, py + 36); c.closePath(); c.fill();
+    // the beam, sweeping the sky, once the beacon is going
+    if (o.won) {
+      const a = -Math.PI / 2 + 0.9 * Math.sin(t * 1.4), len = Math.max(w, h) * 1.2;
+      const g = c.createLinearGradient(px, top, px + Math.cos(a) * len, top + Math.sin(a) * len);
+      g.addColorStop(0, 'rgba(180,255,210,0.55)'); g.addColorStop(1, 'rgba(180,255,210,0)');
+      c.fillStyle = g;
+      c.beginPath(); c.moveTo(px, top); c.lineTo(px + Math.cos(a - 0.12) * len, top + Math.sin(a - 0.12) * len); c.lineTo(px + Math.cos(a + 0.12) * len, top + Math.sin(a + 0.12) * len); c.closePath(); c.fill();
+    }
+    // the mast, and its guy wires hung with little lamps
+    c.strokeStyle = '#aab4c0'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(px - 7, py); c.lineTo(px, top); c.lineTo(px + 7, py); c.stroke();
+    for (let y = py - 8; y > top + 6; y -= 9) { const f = (py - y) / mast, half = 7 * (1 - f); c.beginPath(); c.moveTo(px - half, y); c.lineTo(px + half, y - 9); c.stroke(); }
+    const inks = [[124, 255, 170], [255, 214, 102], [124, 199, 255], [255, 122, 198]];
+    [-1, 1].forEach(side => {
+      const fx = px + side * mast * 1.6, fy = py + mast * 0.9;
+      c.strokeStyle = 'rgba(200,210,220,0.6)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(px, top + mast * 0.3); c.lineTo(fx, fy); c.stroke();
+      for (let i = 1; i <= 4; i++) {
+        const f = i / 5, x = px + (fx - px) * f, y = top + mast * 0.3 + (fy - top - mast * 0.3) * f, ink = inks[(i + (side > 0 ? 1 : 0)) % inks.length];
+        const glow = o.won ? 0.7 + 0.3 * Math.sin(t * 5 + i + side) : on;
+        c.fillStyle = `rgba(${ink[0]},${ink[1]},${ink[2]},${(0.25 + 0.75 * glow).toFixed(3)})`;
+        c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill();
+      }
+    });
+    // the lamp at the top
+    const lamp = o.won ? 0.75 + 0.25 * Math.sin(t * 6) : on;
+    if (lamp > 0.05) {
+      const g = c.createRadialGradient(px, top, 1, px, top, 10 + 34 * lamp);
+      g.addColorStop(0, `rgba(210,255,225,${(0.9 * lamp).toFixed(3)})`); g.addColorStop(1, 'rgba(120,255,170,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(px, top, 10 + 34 * lamp, 0, 7); c.fill();
+    }
+    c.fillStyle = lamp > 0.05 ? '#eafff1' : '#5d6b62'; c.beginPath(); c.arc(px, top, 5, 0, 7); c.fill();
+    // the Greys: waiting in the dark, and dancing about once their beacon shines
+    const tall = h * 0.55;
+    if (on > 0.2) friend(c, o.friend, w * (0.22 + 0.06 * Math.sin(t * 0.9)), h * (0.98 - 0.04 * Math.abs(Math.sin(t * 3))), tall, t, 'portrait');
+    else friend(c, o.friend, w * 0.18, h * 0.98, tall * 0.92, t);
+  }
+
   function circuit(host, o) {
     o = o || {};
     const s = session(host, o, 'circuit');
     const Sim = window.CircuitSim, V = window.Circuit, how = circuitFor(o.level), mission = missionOf(how.id);
     const CW = V.W, CH = V.H;
-    const who = o.friend || 'mothman', praise = deck(CIRCUIT.lit, s.rng);
-    const back = backdrop(o.place || 'fair', o.when || 'sunset');
+    const beacon = !!(o.data && o.data.lights === 'beacon'), TELL = beacon ? BEACON : FAIR;     // (Chapter 2: the Greys' beacon)
+    const who = o.friend || (beacon ? 'greys' : 'mothman'), praise = deck(beacon ? BEACON.lit : CIRCUIT.lit, s.rng);
+    const back = beacon ? backdrop(o.place || 'mountain', o.when || 'midnight') : backdrop(o.place || 'fair', o.when || 'sunset');
     const tools = (mission.have || []).slice();
     let board = Sim.startOf(mission), undo = [], tool = mission.tool || tools[0] || 'rub', ghost = how.dashes ? Sim.idea(mission) : null;
     let path = null, finger = null, downAt = null, lastAt = null, moved = false;
     let won = false, help = 0, offered = false, moves = 0, dirty = true, lastCheck = 0, lastTime = 0, lights = 0, shownWords = '';
     Sim.settle(board, 1);                               // (what pops at the start has popped before anybody can mend it)
-    s.ahead(linesFor('circuit', how.level));
+    s.ahead(linesFor('circuit', how.level, o.data));
     s.root.innerHTML = s.SAY_BAR + `
       <div class="qm-build-strip"><canvas aria-hidden="true"></canvas></div>
-      <div class="qm-build-sheet board"><canvas width="1280" height="784" aria-label="The fair's circuit: build it here"></canvas></div>
+      <div class="qm-build-sheet board"><canvas width="1280" height="784" aria-label="${beacon ? 'The beacon\'s circuit' : 'The fair\'s circuit'}: build it here"></canvas></div>
       <div class="qm-build-tools">
         ${tools.map(kind => `<button type="button" class="qg-tool" data-tool="${kind}"><span aria-hidden="true">${PART_MARK[kind] || ''}</span>${Sim.KINDS[kind].name}</button>`).join('')}
         <button type="button" class="qg-tool" data-tool="rub">✖ Rub out</button>
@@ -744,7 +814,7 @@ const QuestBuild = (function () {
       const why = Sim.why(board);
       const words = typeof verdict === 'string' ? verdict : (['short', 'popped', 'switch'].includes(why) ? Sim.SAYS[why] : '');
       if (words && words !== shownWords) note(words);
-      if (!words && shownWords) { shownWords = ''; s.show(FAIR[how.id].tell); }
+      if (!words && shownWords) { shownWords = ''; s.show(TELL[how.id].tell); }
     };
     const act = {
       undo: () => { if (!won && undo.length) { board = undo.pop(); s.pop(); dirty = true; refresh(); } },
@@ -779,10 +849,10 @@ const QuestBuild = (function () {
       lights += (glow - lights) * Math.min(1, dt * 6);
       if (dirty || now - lastCheck > 250) { lastCheck = now; dirty = false; check(); s.root.dataset.state = JSON.stringify(state()); }
       V.paint(pen, canvas.width / CW, board, { t, ghost, path, tool });
-      paintFair(stripPen, stripSize, back, { t, lights: won ? 1 : lights, won, friend: who });
+      (beacon ? paintBeacon : paintFair)(stripPen, stripSize, back, { t, lights: won ? 1 : lights, won, friend: who });
     });
     refresh();
-    s.tell(FAIR[how.id].tell);
+    s.tell(TELL[how.id].tell);
     return s.done;
   }
 
@@ -800,6 +870,31 @@ const QuestBuild = (function () {
       'What a whistle! The treehouse is ringing with it.'],
     quiet: 'The sound is switched off, so watch the pipes light up instead.',
   };
+  // Chapter 2: the song that calls the mothership. Its notes are its own (a ladder that zig-zags upwards), laid on the
+  // pipes Copy Cat has at the level, as many and as far apart as Copy Cat's would be, in a rhythm of its own.
+  const SHIP = {
+    intro: 'This is the song the Little Green Men sing to call their mothership. Listen carefully!',
+    miss: ['Oops, that note floated off into space. Try another pipe.', 'Not quite. You can listen to the song again if you like.'],
+    done: ['Look up! The mothership heard the song, and here it comes!', 'Beep boop! The mothership is flashing its lights back at us.',
+      'What a song! The whole sky is twinkling, and the mothership is on its way.'],
+  };
+  const ALIEN = {        // for each length: where each note sits (which pipe, lowest first), and on which step
+    3: { rows: [2, 3, 4], steps: [0, 2, 4] },
+    4: { rows: [3, 4, 5, 4], steps: [0, 2, 3, 4] },
+    '4w': { rows: [3, 5, 4, 6], steps: [0, 2, 3, 4] },
+    5: { rows: [3, 5, 4, 6, 5], steps: [0, 2, 3, 4, 6] },
+    6: { rows: [2, 5, 3, 6, 4, 7], steps: [0, 2, 3, 4, 6, 7] },
+    7: { rows: [0, 4, 3, 6, 4, 7, 5], steps: [0, 2, 3, 4, 8, 10, 12] },
+    8: { rows: [0, 4, 3, 6, 4, 7, 5, 8], steps: [0, 2, 3, 4, 8, 10, 11, 12] },
+  };
+  /** The mothership's song at a level, shaped as Copy Cat's phrases are (tunes.js: copying and shape). */
+  function alienPhrase(level) {
+    const T = window.Tunes, how = T.copying(level), rows = T.shape(how.level).rows.slice(0, 10);
+    const pick = ALIEN[how.count === 4 && how.reach > 1 ? '4w' : how.count];
+    const notes = pick.rows.map((r, i) => [pick.steps[i], rows[r]]);
+    return { notes, rows, length: how.length, show: how.show, given: how.given ? notes[0].slice() : null, tempo: how.tempo, voice: 'box', small: how.small, count: how.count, alien: true };
+  }
+
   /** Playing a phrase back, note by note: { state, expect(), press(note) -> { right, done, hint } }.
    *  A wrong note is a miss and the same note is still wanted; two misses on one note light the pipe it wants. */
   function copier(ph) {
@@ -852,19 +947,71 @@ const QuestBuild = (function () {
     c.globalAlpha = 1;
   }
 
+  /** The clubhouse under the stars, the agent in front, and the mothership: nearer and brighter with each note played back
+   *  right (`got`, 0 to 1), beaming its light down once the song is done. */
+  function paintMothership(c, size, back, o) {
+    const { w, h, k } = size, t = o.t || 0;
+    if (!(w > 0 && h > 0)) return;
+    c.setTransform(k, 0, 0, k, 0, 0);
+    cover(c, back, w, h, 0.45);
+    const got = clamp(0, 1, o.got || 0), come = o.cheer ? 1 : got;
+    const sx = w * (0.66 + 0.04 * Math.sin(t * 0.7)), sy = h * (0.12 + 0.2 * come), r = Math.min(w * 0.2, h * 0.32) * (0.55 + 0.45 * come);
+    if (o.cheer) {                                  // its light, shining down
+      const g = c.createLinearGradient(0, sy, 0, h);
+      g.addColorStop(0, 'rgba(160,255,200,0.55)'); g.addColorStop(1, 'rgba(160,255,200,0.05)');
+      c.fillStyle = g; c.beginPath(); c.moveTo(sx - r * 0.3, sy); c.lineTo(sx + r * 0.3, sy); c.lineTo(sx + r * 1.1, h); c.lineTo(sx - r * 1.1, h); c.closePath(); c.fill();
+    }
+    c.save();
+    c.translate(sx, sy);
+    c.fillStyle = 'rgba(170,230,255,0.6)'; c.beginPath(); c.ellipse(0, -r * 0.18, r * 0.42, r * 0.36, 0, Math.PI, 0); c.fill();
+    const hull = c.createLinearGradient(0, -r * 0.3, 0, r * 0.3);
+    hull.addColorStop(0, '#d9e1ea'); hull.addColorStop(1, '#7d8a99');
+    c.fillStyle = hull; c.beginPath(); c.ellipse(0, 0, r, r * 0.26, 0, 0, 7); c.fill();
+    c.fillStyle = '#5b6675'; c.beginPath(); c.ellipse(0, r * 0.08, r * 0.7, r * 0.12, 0, 0, Math.PI); c.fill();
+    const n = 9, lit = o.cheer ? n : Math.round(got * n);
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * (0.08 + 0.84 * i / (n - 1)), x = -Math.cos(a) * r * 0.82, y = Math.sin(a) * r * 0.1;
+      const on = i < lit, ink = o.inks[i % o.inks.length];
+      c.globalAlpha = on ? (o.cheer ? 0.6 + 0.4 * Math.sin(t * 7 + i) : 1) : 0.25;
+      c.fillStyle = ink; c.beginPath(); c.arc(x, y, Math.max(2, r * 0.055), 0, 7); c.fill();
+    }
+    c.globalAlpha = 1;
+    c.restore();
+    // the agent, singing; and the notes rising while the song is played
+    const feet = h * 0.97, tall = Math.min(h * 0.6, w * 0.3), x = w * 0.2;
+    if (!agent(c, o.hero, x, feet, tall, t, o.playing || o.cheer ? 'sway' : 'float')) {
+      c.font = `${Math.round(tall * 0.6)}px system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      c.fillText('🧭', x, feet - tall * 0.15);
+    }
+    if (o.friend) friend(c, o.friend, w * 0.38, feet, tall * 0.62, t, 'portrait');
+    const many = o.cheer ? 14 : (o.playing ? 6 : 0);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let i = 0; i < many; i++) {
+      const life = (t * 0.55 + i / many) % 1;
+      const nx = x + tall * 0.25 + (sx - x) * life + 14 * Math.sin(t * 2 + i), ny = feet - tall * 0.7 - (feet - tall * 0.7 - sy) * life;
+      c.globalAlpha = 1 - life;
+      c.font = `${Math.round(16 + (i % 3) * 5)}px system-ui, sans-serif`;
+      c.fillStyle = o.inks[i % o.inks.length];
+      c.fillText(i % 2 ? '♪' : '♫', nx, ny);
+    }
+    c.globalAlpha = 1;
+  }
+
   function tune(host, o) {
     o = o || {};
     const s = session(host, o, 'tune');
     const T = window.Tunes, L = levelOf(o.level);
-    const ph = T.phrase(L, s.rng), track = copier(ph), pipes = ph.rows.slice(), tall = pipeHeights(pipes);
+    const ship = !!(o.data && o.data.tune === 'mothership');                                  // (Chapter 2: the mothership's song)
+    const ph = ship ? alienPhrase(L) : T.phrase(L, s.rng), track = copier(ph), pipes = ph.rows.slice(), tall = pipeHeights(pipes);
     const sound = window.TuneBuilder && window.TuneBuilder.sounds ? window.TuneBuilder.sounds() : null;
-    const long = T.stepSeconds(ph.tempo), letters = L >= 8;
-    const miss = deck(TUNE.miss, s.rng), cheerLine = deck(TUNE.done, s.rng);
-    const back = backdrop(o.place || 'treehouse', o.when || 'afternoon');
+    const long = T.stepSeconds(ph.tempo), letters = L >= 8, voice = ship ? 'box' : 'flute';
+    const miss = deck(ship ? SHIP.miss : TUNE.miss, s.rng), cheerLine = deck(ship ? SHIP.done : TUNE.done, s.rng);
+    const back = ship ? backdrop(o.place || 'treehouse', o.when || 'starry') : backdrop(o.place || 'treehouse', o.when || 'afternoon');
+    if (ship) s.root.classList.add('ship');
     let busy = false, finished = false, playingUntil = 0, cheerFrom = 0, missesSaid = 0;
     s.onStop(() => { try { if (sound) sound.hush(); } catch (e) { /* silent already */ } });
     const nowYou = ph.show === 'stay' ? TUNE.stay : (ph.given ? TUNE.ear : TUNE.while);
-    s.ahead(linesFor('tune', L));
+    s.ahead(linesFor('tune', L, o.data));
     s.root.innerHTML = s.SAY_BAR + `
       <div class="qm-build-strip"><canvas aria-hidden="true"></canvas></div>
       <div class="qm-build-slots ${ph.show === 'stay' ? 'show' : ''}" aria-label="The whistle, note by note">${ph.notes.map((n, i) =>
@@ -898,7 +1045,7 @@ const QuestBuild = (function () {
       const loud = !!sound && sound.ready();
       const from = loud ? sound.now() + 0.12 : 0, shown = all || ph.show !== 'ear' || !loud;
       ph.notes.forEach(([step, note]) => {
-        if (loud) sound.note('flute', note, from + step * long, long * 1.8);
+        if (loud) sound.note(voice, note, from + step * long, long * 1.8);
         if (shown) s.later((0.12 + step * long) * 1000, () => flash(note, 'lit', long * 1600));
       });
       const length = (0.12 + ph.length * long + 0.35) * 1000;
@@ -923,7 +1070,7 @@ const QuestBuild = (function () {
     };
     const press = note => {
       if (finished) return;
-      if (sound && sound.ready()) sound.note('flute', note, sound.now() + 0.005, long * 1.8);
+      if (sound && sound.ready()) sound.note(voice, note, sound.now() + 0.005, long * 1.8);
       flash(note, 'down', 220);
       if (busy) return;                                  // (while the whistle plays, a pipe only sounds)
       const got = track.press(note);
@@ -954,11 +1101,12 @@ const QuestBuild = (function () {
 
     const inks = pipes.map(m => T.colorOf(m));
     animate(s, (t, now) => {
-      paintTreehouse(stripPen, stripSize, back, { t, hero: o.hero, playing: now < playingUntil, cheer: !!cheerFrom && now - cheerFrom < 6000, inks });
+      if (ship) paintMothership(stripPen, stripSize, back, { t, hero: o.hero, friend: o.friend || '', playing: now < playingUntil, cheer: !!cheerFrom, got: track.state.at / track.state.want.length, inks });
+      else paintTreehouse(stripPen, stripSize, back, { t, hero: o.hero, playing: now < playingUntil, cheer: !!cheerFrom && now - cheerFrom < 6000, inks });
     });
     refresh();
     (async () => {
-      await s.tell(TUNE.intro, 7000);
+      await s.tell(ship ? SHIP.intro : TUNE.intro, 7000);
       if (!s.live()) return;
       const loud = await play(false);
       if (!s.live()) return;
@@ -967,23 +1115,26 @@ const QuestBuild = (function () {
     return s.done;
   }
 
-  /** Every line a challenge can say at a level (for the voice to make ahead, and for the tests). */
-  function linesFor(kind, level) {
+  /** Every line a challenge can say at a level (for the voice to make ahead, and for the tests); `data` as the challenge has it. */
+  function linesFor(kind, level, data) {
     if (kind === 'bridge') {
       const how = bridgeFor(level);
       return [BRIDGE[how.tip], BRIDGE.noroad, BRIDGE.here, BRIDGE.short, BRIDGE.stuck, BRIDGE.offer, BRIDGE.showing, BRIDGE.idea]
         .concat(BRIDGE.crossed, BRIDGE.broke, how.purse ? [BRIDGE.coins] : []);
     }
     if (kind === 'circuit') {
-      const how = circuitFor(level), m = window.CircuitSim ? missionOf(how.id) : null;
-      return [FAIR[how.id].tell, CIRCUIT.clue, CIRCUIT.offer, CIRCUIT.showing, CIRCUIT.fixed, CIRCUIT.battery].concat(CIRCUIT.lit, m ? [m.why] : []);
+      const how = circuitFor(level), m = window.CircuitSim ? missionOf(how.id) : null, beacon = !!(data && data.lights === 'beacon');
+      return [(beacon ? BEACON : FAIR)[how.id].tell, CIRCUIT.clue, CIRCUIT.offer, CIRCUIT.showing, CIRCUIT.fixed, CIRCUIT.battery].concat(beacon ? BEACON.lit : CIRCUIT.lit, m ? [m.why] : []);
     }
-    if (kind === 'tune') return [TUNE.intro, TUNE.stay, TUNE.while, TUNE.ear, TUNE.hint, TUNE.quiet].concat(TUNE.miss, TUNE.done);
+    if (kind === 'tune') {
+      const ship = !!(data && data.tune === 'mothership');
+      return [ship ? SHIP.intro : TUNE.intro, TUNE.stay, TUNE.while, TUNE.ear, TUNE.hint, TUNE.quiet].concat(ship ? SHIP.miss : TUNE.miss, ship ? SHIP.done : TUNE.done);
+    }
     return [];
   }
 
   return { bridge, circuit, tune, bridgeFor, circuitFor, shownBridge, bridgeScore, circuitScore, copier, tuneScore, pipeHeights, linesFor, deck, setPace,
-    BRIDGE, CIRCUIT, FAIR, TUNE };
+    alienPhrase, BRIDGE, CIRCUIT, FAIR, TUNE, BEACON, SHIP, ALIEN };
 })();
 
 window.QuestBuild = QuestBuild;
