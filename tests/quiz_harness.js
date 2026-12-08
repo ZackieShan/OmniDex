@@ -36,6 +36,7 @@ run(js('strokes.js'));
 run(js('quizgames.js'));
 run(js('duelgames.js'));
 run(js('doodle.js'));
+run(js('vary.js'));                                     // (Cryptid Corner's lines have their choices in them)
 run(js('cryptid.js'));
 run(js('cryptidfriends.js'));
 run(js('bridgephys.js'));
@@ -758,9 +759,10 @@ run(js('boardgames.js'));
       }
     }
     // every line he can say, his ways of praising a word and of beginning about a wrong one said whole
-    const said = Object.entries(CR.SAYS).filter(([k]) => k !== 'oops' && k !== 'praise').map(([, v]) => v).flat().concat(Object.values(CR.EVIDENCE),
+    const said = [].concat(Object.entries(CR.SAYS).filter(([k]) => k !== 'oops' && k !== 'praise').map(([, v]) => v).flat(), Object.values(CR.EVIDENCE),
       ['adjective', 'verb', 'noun'].flatMap(k => [CR.askFor(k, false), CR.askFor(k, true), CR.notThat('wiggle', 'verb', k === 'verb' ? 'adjective' : k)]
-        .concat(CR.SAYS.praise.map(how => CR.rightWord('fluffy', k, how)), CR.SAYS.oops.map(oops => CR.notThat('banana', 'noun', k === 'noun' ? 'verb' : k, oops)))));
+        .concat(CR.SAYS.praise.map(how => CR.rightWord('fluffy', k, how)), CR.SAYS.oops.map(oops => CR.notThat('banana', 'noun', k === 'noun' ? 'verb' : k, oops)))))
+      .flatMap(line => globalThis.Vary.expand(line));      // every way of saying each
     const drawing = { start: [], lines: [{ color: '#fff', width: 2.6, pts: [[5, 10], [30, 90], [95, 60]] }], eyes: [[20, 30]], parts: [{ kind: 'arm', at: [10, 50], to: [2, 70] }] };
     const fitted = CR.fit(drawing), pts = fitted.lines[0].pts.concat(fitted.eyes, [fitted.parts[0].at, fitted.parts[0].to]);
     const game = QD._games.find(g => g.id === 'cryptid');
@@ -772,7 +774,7 @@ run(js('boardgames.js'));
       manyNames: (() => { const all = []; for (let n = 0; n < 150; n++) all.push(...CR.nameIdeas(['fluffy', 'magnificent', 'tiny', 'bewildered'][n % 4], ['sock', 'rubber duck', 'accordion', 'umbrella'][n % 4], rng)); return all; })(),
       nameParts: Object.values(CR.NAMES).flat(),
       heard: ['the fluffy monster', 'Sparkle pants!', 'bob 2', '', 'a', 'sir    wobbles of the swamp and the hill', 'the', null].map(CR.heardName),
-      deck: (() => { const line = CR.deckOf(rng), got = []; for (let i = 0; i < CR.SAYS.praise.length * 3; i++) got.push(line('praise')); return { got, single: line('where'), size: CR.SAYS.praise.length }; })(),
+      deck: (() => { const line = CR.deckOf(rng), got = []; for (let i = 0; i < CR.SAYS.praise.length * 3; i++) got.push(line('praise')); return { got, single: line('where'), size: CR.SAYS.praise.length, whereWays: globalThis.Vary.expand(CR.SAYS.where), where: CR.SAYS.where }; })(),
       plain: CR.plainCase({ name: 'the A', n: 3, ready: {}, filed: {}, sentences: ['One.'], at: 5, friend: undefined, size: null, child: '' }),
       visits: (() => {                                  // his friends: about one discovery in five, never more than six without
         const F = globalThis.CryptidFriends;
@@ -781,11 +783,13 @@ run(js('boardgames.js'));
         const always = Array.from({ length: 50 }, () => CR.visitFor('lake', [], rng, CR.VISIT_MOST)).filter(Boolean).length;
         const lakers = [...new Set(Array.from({ length: 300 }, () => CR.visitFor('lake', [], rng, 99)))].sort();
         const unmet = Array.from({ length: 100 }, () => CR.visitFor('forest', ['bigfoot', 'mothman'], rng, 99)).filter(x => x === 'bigfoot' || x === 'mothman').length;
-        return { came, always, lakers, unmet, atLake: F.LIST.filter(f => f.habitats.includes('lake')).map(f => f.id).sort(), odds: CR.VISIT_ODDS, most: CR.VISIT_MOST };
+        return { came, always, lakers, unmet, atLake: F.active().filter(f => f.habitats.includes('lake')).map(f => f.id).sort(), odds: CR.VISIT_ODDS, most: CR.VISIT_MOST };
       })(),
       scores: [CR.scoreOf([]), CR.scoreOf([{ first: true }, { first: false }]), CR.scoreOf([{ first: false, counted: false }, { first: true }]), CR.scoreOf([{ first: true }, { first: true }, { first: false }])],
       styles: [CR.stylesFor(9, rng).map(x => x.id), CR.stylesFor(12, rng).map(x => x.id), CR.stylesFor(2, rng).map(x => x.id), CR.stylesFor(1, rng).map(x => x.id)],
-      lines: { count: said.length, long: said.filter(x => x.length > 220), unended: said.filter(x => !/[.!?]$/.test(x)), short: said.filter(x => x.split(' ').length < 3) },
+      lines: { count: said.length, long: said.filter(x => x.length > 160), unended: said.filter(x => !/[.!?]$/.test(x)), short: said.filter(x => x.split(' ').length < 3),
+        braces: said.filter(x => /[{}|]/.test(x.replace(/\{[xwk]\}/g, ''))) },
+      ways: Object.fromEntries(Object.entries(CR.SAYS).map(([k, v]) => [k, [].concat(v).reduce((n, t) => n + globalThis.Vary.count(t), 0)])),
       fitted: [Math.min(...pts.map(p => p[0])), Math.max(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[1]))].map(x => Math.round(x)),
       empty: CR.fit({ start: [], lines: [] }),
       voice: CR.voiceOf(), voiceBritish: (() => { localStorage.setItem('quiz_professor', 'british'); const v = CR.voiceOf({ patient: true }); localStorage.removeItem('quiz_professor'); return v; })(),

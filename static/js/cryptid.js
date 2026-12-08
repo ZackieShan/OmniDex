@@ -177,32 +177,35 @@ const Cryptid = (function () {
 
   // ---- what the professor says (every line a sentence: the recorded voice is at its best with sentences).
   // A list is many ways of saying one thing: a game takes them in a new order each time, and says
-  // none of them twice running (he used to say "splendid" a great deal). {x} is what was picked, {w} a
-  // word and {k} its kind.
+  // none of them twice running (he used to say "splendid" a great deal). A line has its own choices in it
+  // too ({a|b|c}, vary.js), and a player hears a way they have not heard lately. {x} is what was picked,
+  // {w} a word and {k} its kind (blanks, filled in afterwards).
   const SAYS = {
-    hello: ['Good day! I am Professor Sasquatch. No relation. Welcome to Cryptid Corner, where we study creatures nobody has ever proved are real. Yet.',
-      'Ah, there you are! Professor Sasquatch, at your service. No relation. Welcome back to Cryptid Corner.',
-      'What ho! Professor Sasquatch here. No relation, before you ask. Shall we discover something marvellous today?',
+    hello: ['{Good day|Hello there|Good morning}! I am Professor Sasquatch. No relation. Welcome to Cryptid Corner, where we study creatures nobody has ever proved are real. Yet.',
+      'Ah, there you are! Professor Sasquatch, at your service. No relation. Welcome {back |}to Cryptid Corner.',
+      '{What ho|Hello hello}! Professor Sasquatch here. No relation, before you ask. Shall we discover something {marvellous|extraordinary|astonishing} today?',
       'Good heavens, a visitor! Professor Sasquatch. No relation. Do come in, and mind my feet. They are perfectly normal feet.',
-      'Greetings, my young assistant! Professor Sasquatch, no relation. The creatures of the world are waiting to be discovered.',
-      'Tally-ho! Welcome to Cryptid Corner. I am Professor Sasquatch. No relation whatsoever.'],
-    draw: ['Have you discovered a new creature? How thrilling! Draw it for me, please. Every whisker.',
+      'Greetings, my young assistant! Professor Sasquatch, no relation. The creatures of the world are waiting to be {discovered|found}.',
+      '{Tally-ho|Hooray}! Welcome to Cryptid Corner. I am Professor Sasquatch. No relation whatsoever.'],
+    draw: ['Have you discovered a new creature? How {thrilling|exciting}! Draw it for me, please. Every whisker.',
       'Quickly, before it wanders off! Draw it for me, please. Every whisker and every toe.',
       'My pencil is sharpened and my spectacles are polished. Draw your creature for me, please.',
-      'A new discovery? By Jove! Draw it for me, please, exactly as you saw it.',
+      'A new discovery? {By Jove|Goodness}! Draw it for me, please, exactly as you saw it.',
       'Paper at the ready! Draw me your creature, please. Spots, stripes, the lot.',
-      'I say, what did you find? Draw it for me, please. Do not leave out a single nostril.'],
-    empty: 'Hmm. I cannot see anything at all. Is it invisible? Draw it for me, please.',
-    eyes: 'Where do its eyes go? Tap two times.',
+      'I say, what did you find? Draw it for me, please. Do not leave out a single {nostril|eyebrow|toenail}.',
+      'Out with the drawing pad! What does your creature look like? Draw it for me, please.',
+      '{Excellent|Perfect} timing. My notebook is open. Draw me your creature, please, from nose to tail.'],
+    empty: '{Hmm|Goodness|Dear me}. I cannot see {anything at all|a single line}. Is it invisible? Draw it for me, please.',
+    eyes: '{Where do its eyes go|Now, where are its eyes|And its eyes, where are they}? Tap two times{| on your drawing}.',
     drawn: ['Extraordinary! Science has never seen anything like it.', 'Good heavens! What a magnificent specimen.',
       'Remarkable! I must sit down. On a perfectly normal-sized chair.', 'By Jove! It is the find of the century.',
       'Great Scott! I have goosebumps under my tweed.', 'Gadzooks! What a peculiar little beastie.', 'I say! Even my eyebrows are astonished.',
       'Bless my bow tie! Look at it go.', 'Crumbs! The Royal Society will be green with envy.', 'Goodness gracious me. It is simply marvellous.',
       'Oh, how utterly spiffing! I must write to my mother at once.', 'What ho! A brand new creature. How perfectly thrilling.',
       'Jumping jellyfish! That is a first for science.', 'Golly! I have never been so excited. Not even at the library.'],
-    where: 'Now then. Where did you discover it?',
-    when: 'And when, precisely?',
-    doing: 'What was it doing when you spotted it?',
+    where: '{Now then|Right then|So}. {Where did you discover it|Where was it when you found it|Where did you spot it}?',
+    when: '{|Do tell. }{And when, precisely|And when was this, exactly|What time was it}?',
+    doing: '{What was it doing|What was it up to} when you {spotted|saw|found} it?',
     heard: ['{x}! Capital, capital.', '{x}. How perfectly curious.', '{x}! I knew it all along.', '{x}. Jolly good show.', '{x}! Marvellous. I shall write that down.',
       '{x}? Good heavens. Do go on.', '{x}! Just as my cousin said.', '{x}. Most unusual, and most excellent.', '{x}! Simply ripping.',
       '{x}. Noted, in my very best handwriting.', '{x}! Oh, how thrilling.', '{x}. Indubitably, my dear assistant.', '{x}! Top hole, top hole.',
@@ -214,42 +217,46 @@ const Cryptid = (function () {
       '{w}! Bang on. A {k} it is.', '{w}. Oh, I say! What a lovely {k}.'],
     oops: ['Hmm.', 'Fiddlesticks.', 'Oh dear.', 'Not quite, old bean.', 'Balderdash! Well, nearly.', 'Close, but no crumpet.', 'Goodness, no.',
       'Ah. Not that one.', 'Oh, bother.', 'Poppycock! A good try, though.', 'Dear me, no.', 'Hold your horses.'],
-    name: ['Every discovery needs a name. What shall we call it?', 'Now then, it needs a proper name. Something distinguished. Which one shall it be?',
-      'A creature without a name is like a teapot without tea. What shall we call it?'],
+    name: ['Every discovery needs a name. What shall we call it?', 'Now then, it needs a proper name. Something {distinguished|dignified|grand}. Which one shall it be?',
+      'A creature without a name is like a teapot without tea. What shall we call it?',
+      '{Next|And now}, the most important part: its name! Which one {shall it be|do you like}?',
+      'What a creature! It deserves a fine name. Which one shall we give it?'],
     moreNames: ['Hmm, let me think. How about one of these?', 'Oh, I have more. Plenty more.', 'Righto. Some fresh names, hot from my notebook.',
-      'Not those? Then perhaps one of these.', 'My notebook is bursting with names. Try these.'],
+      'Not those? Then perhaps one of these.', 'My notebook is bursting with names. Try these.', '{Fussy|Choosy}, are we? Quite right. Try these.'],
     named: ['{x}! Magnificent. I shall write it up for the Journal of Extremely Real Creatures.', '{x}! What a name. The Royal Society will be speechless.',
       '{x}. Oh, I do like that. Very distinguished.', '{x}! Capital. I shall have it engraved on a small brass plaque.', '{x}. A noble name for a noble beast.',
       '{x}! Bravo. My cousin will be ever so jealous. No relation.', '{x}. Splendiferous! That is a posh word for splendid.',
-      '{x}! I shall tell the newspapers at once.'],
+      '{x}! I shall tell the newspapers at once.', '{x}! {Marvellous|Wonderful}. It suits it perfectly.', '{x}. I shall {paint it on the door of my study|stitch it on a cushion}.'],
     develop: ['Now I shall develop the photographs. In my darkroom. Which is definitely not a cave.',
       'To the darkroom! Which is definitely not a cave. Caves are for Bigfoot. No relation.',
       'Now for the photographs. Do not mind the smell of wet fur in my darkroom. It is my tweed.',
-      'Into the darkroom we go. Lights off, please. Not that I can see in the dark. Ahem.'],
+      'Into the darkroom we go. Lights off, please. Not that I can see in the dark. Ahem.',
+      '{Photographs next|Now, the photographs}! {Hold still|Wait right here} while I develop them.'],
     notes: ['Here is my case file. And now, story time! Tap the book, and I shall read you the story.',
       'My case file, all typed up. Now, would you like a story? Tap the book.', 'There. The case file, signed and stamped. Story time next! Tap the book.',
-      'Case file complete. Now settle down, it is story time. Tap the book.'],
-    notesAgain: 'Here is my case file. Would you like the story again? Tap the book.',
-    notReady: 'I am still writing the story. Nearly there.',
+      'Case file complete. Now settle down, it is story time. Tap the book.', '{Done|Finished}! My case file is ready, and so is the story. Tap the book.'],
+    notesAgain: ['{Here is my case file|My case file, as promised}. {Would you like the story again|Shall I read you the story again}? Tap the book.',
+      'The book is ready when you are. Tap it, and I shall read the story again.', 'Story time again? Splendid idea. Tap the book.'],
+    notReady: '{I am still writing the story|The story is nearly written|Just a moment, I am still writing}. {Nearly there|Almost done}.',
     begin: ['Sit comfortably, and I shall begin.', 'Ahem. Are you sitting comfortably? Then I shall begin.', 'Spectacles on. Tea poured. Here we go.',
-      'Gather round, gather round. Our story begins.', 'Once upon a time, which is how all the best case files begin.'],
+      'Gather round, gather round. Our story begins.', 'Once upon a time, which is how all the best case files begin.', '{Ready|Comfy}? Then here is our story.'],
     end: ['And that is the end of the story.', 'The end. What a tale!', 'And that, my dear assistant, is the end.', 'The end. Bravo, my young assistant!',
-      'And so ends another true story. Mostly true.'],
-    cabinet: 'My filing cabinet. Every case file ever written at Cryptid Corner, each in its proper drawer.',
-    cabinetEmpty: 'My filing cabinet is empty. Shocking! Let us discover something.',
-    cabinetStuck: 'Drat. My filing cabinet is stuck. Try again in a moment, please.',
-    drawer: 'Ah, this drawer. Pick a case file, and we shall read it again.',
-    friends: 'My dear old friends. Every one of them perfectly real. Tap one, and I shall tell you all about them.',
-    sample: 'Good day. Professor Sasquatch. No relation.',
-    own: 'Say your own word, nice and clear.',
-    ownNo: 'Hmm. I do not know that word. Try another one, please.',
-    listening: 'I am all ears. Tell me its name!',
-    heardName: '{x}! Did I hear that right?',
-    heardNone: 'I did not quite catch that. Tap the microphone and say its name again.',
-    micOff: 'My ear trumpet does not work on this screen. Pick a name instead, please.',
-    heardNoWord: 'I did not quite catch that. Tap the microphone and say your word again.',
-    micOffWord: 'My ear trumpet does not work on this screen. Pick a card instead, please.',
-    nameNo: 'Hmm. That name is not quite right for my cabinet. Try another one, please.',
+      'And so ends another true story. Mostly true.', 'The end. {I shall file it at once|Into the cabinet it goes}.'],
+    cabinet: ['{|Ahem. }{My filing cabinet|Behold, my filing cabinet}. Every case file ever written at Cryptid Corner, {each in its proper drawer|filed in its proper place}.',
+      'Here it is, my trusty filing cabinet. Pick a drawer, any drawer.'],
+    cabinetEmpty: '{My filing cabinet is empty|Not a single case file in my cabinet}. {Shocking|Goodness}! Let us discover something.',
+    cabinetStuck: '{Drat|Bother|Oh dear}. My filing cabinet is stuck. Try again in a moment, please.',
+    drawer: '{Ah, this drawer|Ah yes, this one}. Pick a case file, and we shall {read it again|have another look}.',
+    friends: '{My dear old friends|My friends, my dear friends}. Every one of them {perfectly real|absolutely real}. Tap one, and I shall tell you all about them.',
+    own: '{Say your own word|Tell me your own word}, {nice and clear|loud and clear}.',
+    ownNo: '{Hmm|Oh dear}. I do not know that word. Try another one, please.',
+    listening: '{I am all ears|My ear trumpet is ready}. Tell me its name!',
+    heardName: '{x}! {Did I hear that right|Is that right}?',
+    heardNone: '{I did not quite catch that.|Pardon?} Tap the microphone and say its name again.',
+    micOff: 'My ear trumpet does not work on this screen. Pick a name instead, {please|if you would}.',
+    heardNoWord: '{I did not quite catch that.|Pardon?} Tap the microphone and say your word again.',
+    micOffWord: 'My ear trumpet does not work on this screen. Pick a card instead, {please|if you would}.',
+    nameNo: '{Hmm|Oh dear}. That name is not quite right for my cabinet. Try another one, please.',
   };
   /** His lines for one game: each kind in a new order, none again until all have been said, and never the same one twice running. */
   function deckOf(rng) {
@@ -265,15 +272,34 @@ const Cryptid = (function () {
       return last[kind];
     };
   }
-  /** What he asks for a word of this kind: the first time with what the kind is, the second time shorter. */
+  /** What he asks for a word of this kind: the first time with what the kind is, the second time shorter (with its choices). */
   function askFor(kind, again) {
     const k = KINDS[kind];
-    return again ? `Another ${k.word}, please. ${k.hint}` : `Now I need a ${k.word}. ${cap(k.also)}: ${k.what}.`;
+    return again ? `{Another|One more} ${k.word}, please. ${k.hint}` : `{Now|Next} I need a ${k.word}. ${cap(k.also)}: ${k.what}.`;
   }
-  /** What he says when a word of the wrong kind is picked (`oops` is how he begins). */
+  /** What he says when a word of the wrong kind is picked (`oops` is how he begins; with its choices). */
   function notThat(word, got, want, oops) {
-    return `${oops || 'Hmm.'} ${cap(word)} is a ${KINDS[got].word}, ${KINDS[got].also}. I need a ${KINDS[want].word}. ${KINDS[want].hint}`;
+    return `${oops || 'Hmm.'} ${cap(word)} is a ${KINDS[got].word}, ${KINDS[got].also}. I {need|am looking for} a ${KINDS[want].word}. ${KINDS[want].hint}`;
   }
+
+  // ---- never quite the same twice: what each player has heard lately, kept on this screen ----
+  const HEARD = 'quiz_cryptids_heard', HEARD_MOST = 300;
+  function heardOf(who) {
+    try { const all = JSON.parse(localStorage.getItem(HEARD) || '{}'); const m = all && typeof all === 'object' ? all[who] : null; return Array.isArray(m) ? m.filter(x => typeof x === 'string').slice(-HEARD_MOST) : []; } catch (e) { return []; }
+  }
+  function keepHeard(who, memory) {
+    try { const all = JSON.parse(localStorage.getItem(HEARD) || '{}'); const kept = all && typeof all === 'object' && !Array.isArray(all) ? all : {}; kept[who] = memory.slice(-HEARD_MOST); localStorage.setItem(HEARD, JSON.stringify(kept)); } catch (e) { /* this time only */ }
+  }
+  /** One way of saying a line, one this memory has not heard lately (vary.js); with no vary.js, its first way. */
+  function wayOf(text, memory, values) {
+    const V = (typeof window !== 'undefined' && window.Vary) || null;
+    if (V && V.fresh) return V.fresh(text, memory, Math.random, values);
+    let out = String(text == null ? '' : text), was = '';
+    while (out !== was) { was = out; out = out.replace(/\{([^{}|]*)\|[^{}]*\}/, '$1'); }
+    return out;
+  }
+  /** Every way a line can be said (for a cameo already in a story, whichever way it was said). */
+  const waysOf = text => { const V = (typeof window !== 'undefined' && window.Vary) || null; return V && V.expand ? V.expand(text, 500) : [String(text)]; };
   /** What he says when a word of the right kind is picked (`how`, one of his ways of praising it). */
   const rightWord = (word, kind, how) => (how || SAYS.praise[0]).replace('{w}', cap(word)).replace('{k}', KINDS[kind].word);
   const fill = (line, x) => line.replace('{x}', x);
@@ -958,15 +984,15 @@ const Cryptid = (function () {
 
   // what he says about each photograph
   const EVIDENCE = {
-    trailcam: 'My trail camera caught it in the act. Definitely real.',
-    blurry: 'This one is a little blurry. I was very excited.',
-    polaroid: 'An instant photograph. I shall have it framed.',
-    shaky: 'A little shaky, I am afraid. My hands are a perfectly normal size.',
-    faraway: 'From very far away. It is there, I promise.',
-    newspaper: 'It made the front page of the newspaper!',
-    thumb: 'That is my thumb. A perfectly normal-sized thumb.',
-    selfie: 'A selfie. That is not me in it. No relation.',
-    sketch: 'And my field sketch. Every whisker, exactly as you drew it.',
+    trailcam: 'My trail camera caught it {in the act|red-handed}. Definitely real.',
+    blurry: 'This one is a little blurry. I was {very excited|terribly excited}.',
+    polaroid: 'An instant photograph. I shall have it {framed|put on my mantelpiece}.',
+    shaky: 'A little shaky, {I am sorry to say|I must admit}. My hands are a perfectly normal size.',
+    faraway: '{From very far away|Taken from rather a long way off}. It is there, I promise.',
+    newspaper: 'It made the front page of {the newspaper|the morning paper}!',
+    thumb: '{That is my thumb|Oops, my thumb}. A perfectly normal-sized thumb.',
+    selfie: '{A selfie|My selfie}. That is not me in it. No relation.',
+    sketch: 'And my field sketch. Every whisker, {exactly as you drew it|just as you drew it}.',
   };
   // the styles a photograph comes in
   const STYLES = [
@@ -1294,10 +1320,20 @@ const Cryptid = (function () {
       const asks = asksFor(level);
       const answers = { place: '', when: '', doing: '', words: { adjective: [], verb: [], noun: [] }, name: '' };
       const picks = [];                                   // every word picked: { kind, word, first, counted }
-      const line = deckOf();                              // his lines, never the same twice running
+      const deck = deckOf();                              // his lines, never the same one twice running
+      const heardLately = heardOf(child || 'Guest');       // and each said a way this player has not heard lately
+      /** A line said one of its ways (the blanks filled from `values`), remembered as heard. */
+      const way = (text, values) => { const said = wayOf(text, heardLately, values); keepHeard(child || 'Guest', heardLately); return said; };
+      const line = (kind, values) => way(deck(kind), values);
       let metNow = Promise.resolve([]);                   // the friends of his this player has met (asked when a discovery begins)
       // what he will say at each step of this game, chosen now so that the voice can make it ahead
-      const plan = { hello: line('hello'), draw: line('draw'), drawn: line('drawn'), name: line('name'), develop: line('develop'), notes: line('notes'), begin: line('begin'), end: line('end') };
+      const plan = {
+        hello: line('hello'), draw: line('draw'), drawn: line('drawn'), name: line('name'), develop: line('develop'), notes: line('notes'), begin: line('begin'), end: line('end'),
+        empty: line('empty'), eyes: line('eyes'), where: line('where'), when: line('when'), doing: line('doing'),
+        evidence: Object.fromEntries(Object.keys(EVIDENCE).map(k => [k, way(EVIDENCE[k])])),
+        asks: Object.fromEntries(Object.keys(KINDS).map(k => [k, [way(askFor(k, false)), way(askFor(k, true))]])),
+      };
+      let cabLine = '', drawLine = '', notesLine = '', friendsLine = '';      // what a page of the cabinet said when it opened
       let menu = null, sheetTool = null, reel = null, drawing = null, gone = false, talkN = 0, story = null, timers = [];
       const later = (fn, ms) => { const id = setTimeout(() => { if (!gone && ctx.alive()) fn(); }, ms); timers.push(id); return id; };
       this.stop = () => {
@@ -1318,8 +1354,7 @@ const Cryptid = (function () {
       const bubble = text => { const b = ctx.stage.querySelector('.qg-cc-bubble span'); if (b) b.textContent = text; };
       const steps = 1 + 3 + asks.length + 1;
       const head = n => ctx.head(n, steps, picks.filter(p => p.first && p.counted !== false).length);
-      ctx.ahead(Object.values(plan).concat([SAYS.eyes, SAYS.where, SAYS.when, SAYS.doing, SAYS.empty], Object.values(EVIDENCE),
-        Object.keys(KINDS).flatMap(k => [askFor(k, false), askFor(k, true)])));
+      ctx.ahead(Object.values(plan).filter(v => typeof v === 'string').concat(Object.values(plan.evidence), Object.values(plan.asks).flat()));
 
       const getMenu = () => (menu ? Promise.resolve(menu) : fetch('/api/cryptid/menu').then(r => r.json()).then(m => { menu = m; return m; }));
 
@@ -1397,7 +1432,7 @@ const Cryptid = (function () {
         root.querySelector('[data-do="done"]').addEventListener('click', () => {
           if (done || gone) return;
           const count = tool.count();
-          if (!(count.lines + count.parts)) { bubble(SAYS.empty); talk(SAYS.empty); return; }
+          if (!(count.lines + count.parts)) { bubble(plan.empty); talk(plan.empty); return; }
           done = true;
           tool.lock();
           root.querySelector('.qg-doodle-tools').hidden = true;
@@ -1405,8 +1440,8 @@ const Cryptid = (function () {
           if (tool.drawing().eyes.length) return alive();
           // its eyes: two taps anywhere on the sheet (nothing is put over it), or none
           root.querySelector('.qg-foot').innerHTML = '<span class="qg-cc-eyes-tip">👀 Tap two times on the sheet</span><button type="button" class="qg-skip" data-do="noeyes">No eyes</button>';
-          bubble(SAYS.eyes);
-          talk(SAYS.eyes);
+          bubble(plan.eyes);
+          talk(plan.eyes);
           tool.eyes(alive);
           root.querySelector('[data-do="noeyes"]').addEventListener('click', () => tool.noEyes());
         });
@@ -1438,10 +1473,10 @@ const Cryptid = (function () {
         }));
         talk(ask);
       };
-      const where = () => getMenu().then(m => cards(1, SAYS.where, deal(m.places, HAND.places), item => { answers.place = item.key; }, when))
+      const where = () => getMenu().then(m => cards(1, plan.where, deal(m.places, HAND.places), item => { answers.place = item.key; }, when))
         .catch(() => { ctx.stage.innerHTML = '<div class="qg-round qg-cc"><div class="qg-cc-bubble"><span>My notebook is not here just now. Try again in a moment.</span></div></div>'; });
-      const when = () => cards(2, SAYS.when, deal(menu.times, HAND.times), item => { answers.when = item.key; }, doing);
-      const doing = () => cards(3, SAYS.doing, deal(menu.doings, HAND.doings), item => { answers.doing = item.key; }, () => word(0));
+      const when = () => cards(2, plan.when, deal(menu.times, HAND.times), item => { answers.when = item.key; }, doing);
+      const doing = () => cards(3, plan.doing, deal(menu.doings, HAND.doings), item => { answers.doing = item.key; }, () => word(0));
 
       // ---- the words: a card of the right kind, or the professor says why that one will not do ----
       const word = i => {
@@ -1450,7 +1485,7 @@ const Cryptid = (function () {
         const kind = asks[i], again = asks.indexOf(kind) < i;
         const used = new Set(Object.values(answers.words).flat());
         const deck = cardsFor(kind, level, menu.words, used);
-        const ask = askFor(kind, again);
+        const ask = plan.asks[kind][again ? 1 : 0];
         const own = level >= 8 && !!Hearing && !deaf;       // a reader may say a word of their own (there is no typing)
         const how = line('praise');                     // how he will praise the right one, and begin about a wrong one
         ctx.stage.innerHTML = head(4 + i) + `
@@ -1477,7 +1512,7 @@ const Cryptid = (function () {
           missed = true;
           b.classList.add('wrong');
           ctx.sound(false);
-          const said = notThat(card.word, card.kind, kind, line('oops'));
+          const said = way(notThat(card.word, card.kind, kind, line('oops')));
           bubble(said);
           talk(said);
         }));
@@ -1488,17 +1523,17 @@ const Cryptid = (function () {
           hearing = true;
           if (window.Speak) Speak.stop();
           ownCard.classList.add('listening');
-          bubble('🎤 ' + SAYS.own);
+          bubble('🎤 ' + line('own'));
           const heard = await listen(text => bubble('🎤 ' + text + '…'));
           ownCard.classList.remove('listening');
           hearing = false;
           if (gone || taken) return;
-          if (heard === null) { deaf = true; ownCard.remove(); bubble(SAYS.micOffWord); talk(SAYS.micOffWord); return; }
+          if (heard === null) { deaf = true; ownCard.remove(); const why = line('micOffWord'); bubble(why); talk(why); return; }
           const one = String(heard || '').replace(/[^\p{L}\s'’-]/gu, ' ').split(/\s+/).filter(Boolean)[0] || '';
           let said = null;
           if (one) { try { said = await (await fetch('/api/cryptid/word', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ word: one }) })).json(); } catch (e) { said = null; } }
           if (gone || taken) return;
-          if (!said || !said.ok || !said.word) { const why = one ? SAYS.ownNo : SAYS.heardNoWord; bubble(why); talk(why); return; }
+          if (!said || !said.ok || !said.word) { const why = line(one ? 'ownNo' : 'heardNoWord'); bubble(why); talk(why); return; }
           ownCard.classList.add('right');
           take(said.word, false);
         });
@@ -1539,7 +1574,9 @@ const Cryptid = (function () {
           noteVisit(!!answers.friend);
           const friend = friendOf(answers.friend);
           answers.friendAgain = !!friend && met.includes(friend.id);      // met before: he says less
-          if (friend) ctx.ahead(Friends().says(friend.id, answers.friendAgain).concat([friend.cameo]));
+          answers.friendLines = friend ? friendLines(friend.id, answers.friendAgain) : null;
+          answers.cameo = friend ? way(friend.cameo) : '';
+          if (friend) ctx.ahead(answers.friendLines.concat([answers.cameo]));
           const asked = write();
           await talk(said);
           if (!gone && ctx.alive()) darkroom(asked);
@@ -1566,20 +1603,20 @@ const Cryptid = (function () {
           listening = true;
           Speak.stop();
           mic.classList.add('listening');
-          bubble('🎤 ' + SAYS.listening);
+          bubble('🎤 ' + line('listening'));
           const heard = await listen(text => bubble('🎤 ' + text + '…'));
           mic.classList.remove('listening');
           listening = false;
           if (taken || gone || !ctx.alive()) return;
-          if (heard === null) { deaf = true; mic.remove(); bubble(SAYS.micOff); talk(SAYS.micOff); return; }
+          if (heard === null) { deaf = true; mic.remove(); const why = line('micOff'); bubble(why); talk(why); return; }
           const name = heardName(heard) ? await theirs(heardName(heard)) : '';
           if (taken || gone) return;
-          if (!name) { const why = heard ? SAYS.nameNo : SAYS.heardNone; bubble(why); talk(why); return; }
+          if (!name) { const why = line(heard ? 'nameNo' : 'heardNone'); bubble(why); talk(why); return; }
           list.innerHTML = `<div class="qg-cc-heard"><b>${esc(cap(name))}</b>
             <span><button type="button" class="quiz-big" data-do="yes">✓ Yes!</button><button type="button" class="qg-again" data-do="again">🎤 Say it again</button></span></div>`;
           list.querySelector('[data-do="yes"]').addEventListener('click', () => { if (!taken && !gone) named(name); });
           list.querySelector('[data-do="again"]').addEventListener('click', () => { if (!taken && !gone) { deal(); mic.click(); } });
-          const ask = fill(SAYS.heardName, cap(name));
+          const ask = fill(line('heardName'), cap(name));
           bubble(ask);
           talk(ask);
         });
@@ -1634,7 +1671,8 @@ const Cryptid = (function () {
         reel = film(ctx.stage.querySelector('.qg-cc-tray canvas'), { place: answers.place, when: answers.when, doing: answers.doing, move: doingOf.move || 'float', drawing: fit(drawing || { start: [], lines: [] }), name: answers.name });
         reel.show('sketch');
         // the case file, as far as it is known; the story is added when it comes, and the case kept then
-        const entry = { at: Date.now(), child, place: answers.place, when: answers.when, doing: answers.doing, words: answers.words, name: answers.name, drawing, sentences: null, friend: answers.friend || '', friendAgain: !!answers.friendAgain };
+        const entry = { at: Date.now(), child, place: answers.place, when: answers.when, doing: answers.doing, words: answers.words, name: answers.name, drawing, sentences: null, friend: answers.friend || '', friendAgain: !!answers.friendAgain,
+          friendLines: answers.friendLines || null, cameo: answers.cameo || '' };
         entry.ready = asked.then(story => {
           if (gone) return entry;
           Object.assign(entry, {
@@ -1643,7 +1681,9 @@ const Cryptid = (function () {
             size: story.size || '', smell: story.smell || '', call: story.call || '', danger: story.danger || '',
           });
           const friend = friendOf(entry.friend);             // it waves in the story too, just before the end
-          if (friend && friend.cameo && entry.sentences.length && !entry.sentences.includes(friend.cameo)) entry.sentences.splice(Math.max(1, entry.sentences.length - 1), 0, friend.cameo);
+          const already = !!friend && waysOf(friend.cameo).some(w => entry.sentences.includes(w));
+          const cameo = friend && !already ? (entry.cameo || (entry.cameo = way(friend.cameo))) : '';
+          if (cameo && entry.sentences.length) entry.sentences.splice(Math.max(1, entry.sentences.length - 1), 0, cameo);
           entry.filed = fileCase(entry).then(n => { if (n) entry.n = n; return n; });         // into the cabinet
           ctx.ahead([entry.intro].concat(entry.sentences, [entry.outro]).filter(Boolean));     // the voice makes his story's lines while the evidence is shown
           return entry;
@@ -1687,22 +1727,23 @@ const Cryptid = (function () {
           reel.show(look.id);
           reel.calledIn(i === visitAt ? friend.id : '');
           tag.textContent = `📷 ${look.label} · ${i + 1} of ${looks.length}`;
-          caption.textContent = EVIDENCE[look.id];
+          caption.textContent = plan.evidence[look.id];
         };
         const run = async () => {
           const mine = ++round;
           while (!gone && ctx.alive() && !paused && mine === round && at < looks.length) {
             shown(at);
-            await talk(EVIDENCE[looks[at].id]);
+            await talk(plan.evidence[looks[at].id]);
             if (gone || paused || mine !== round) return;
             if (at === visitAt && !visited) {           // who is that in the background?
               visited = true;
-              const again = !fromBook && !!entry.friendAgain, gasp = Friends().says(friend.id, again)[0] || friend.gasp;
+              const again = !fromBook && !!entry.friendAgain;
+              const said = (!fromBook && entry.friendLines) || friendLines(friend.id, again), gasp = said[0] || way(friend.gasp);
               caption.textContent = gasp;
               ctx.sound(true);
               await talk(gasp);
               if (gone || paused || mine !== round) return;
-              await meet(friend, ctx.stage.querySelector('.qg-cc-show'), '', again);
+              await meet(friend, ctx.stage.querySelector('.qg-cc-show'), '', again, said);
               if (gone || mine !== round) return;
               reel.calledIn('');
             }
@@ -1724,17 +1765,22 @@ const Cryptid = (function () {
       };
 
       // ---- one of his friends: its card, read out by him ----
+      /** His lines for meeting a friend, each said a way this player has not heard lately: a reader (level 7 and up) hears its story too. */
+      const friendLines = (id, again) => Friends().says(id, !!again, { reader: level >= 7, say: text => way(text) });
       /** Show a friend's card over `where` and read it out; resolves when the player goes on (or, nobody tapping, a little after the end). */
-      const meet = (friend, where, back, again) => new Promise(resolve => {
+      const meet = (friend, where, back, again, said) => new Promise(resolve => {
         if (!where || !friend) return resolve();
-        const lines = Friends().says(friend.id, !!again).slice(1);      // (his gasp has been said)
+        const lines = (Array.isArray(said) && said.length ? said : friendLines(friend.id, !!again)).slice(1);      // (his gasp has been said)
+        // the first time: his hello (0), who it is, where and when (the child's few lines), its story (a reader's), a fact (the last)
+        const info = Friends().card ? Friends().card(friend.id) : null, few = again || !info ? 0 : info.about.length;
+        const kindOf = k => (k === lines.length - 1 ? 'fact' : (k >= 1 && k <= few ? 'about' : ''));
         const card = document.createElement('div');
         card.className = 'qg-cc-visit';
         card.setAttribute('role', 'dialog');
         card.innerHTML = `<div class="qg-cc-visit-card">
             <div class="qg-cc-visit-head"><canvas class="qg-cc-visit-pic" width="280" height="280" aria-hidden="true"></canvas>
               <div><small>A friend of the professor's</small><b>${esc(friend.name)}</b><span>${esc([friend.where, friend.first ? 'first seen ' + (/^[A-Z][a-z]/.test(friend.first) ? friend.first.charAt(0).toLowerCase() + friend.first.slice(1) : friend.first) : ''].filter(Boolean).join(' · '))}</span></div></div>
-            <div class="qg-cc-visit-text">${lines.map((l, k) => `<span data-line="${k}" class="${k === lines.length - 1 ? 'fact' : ''}">${esc(l)}</span>`).join(' ')}</div>
+            <div class="qg-cc-visit-text">${lines.map((l, k) => `<span data-line="${k}" class="${kindOf(k)}"${kindOf(k) === 'about' ? ' style="display:block;font-weight:700"' : ''}>${esc(l)}</span>`).join(' ')}</div>
           </div>
           <button type="button" class="quiz-big" data-do="onward">${esc(back || '📷 Back to the evidence ›')}</button>`;
         where.appendChild(card);
@@ -1794,7 +1840,7 @@ const Cryptid = (function () {
         const shown = (i, line) => {
           const pg = pages[i];
           reel.show('storybook', i, pg.title ? cap(entry.name) : (pg.end ? 'The End' : ''));
-          reel.calledIn(visitor && pg.lines.includes(visitor.cameo) ? visitor.id : '', 'portrait');
+          reel.calledIn(visitor && ((entry.cameo && pg.lines.includes(entry.cameo)) || waysOf(visitor.cameo).some(w => pg.lines.includes(w))) ? visitor.id : '', 'portrait');
           if (text.dataset.page !== String(i)) {          // a new page: it turns
             text.dataset.page = String(i);
             pageBox.classList.remove('turn'); void pageBox.offsetWidth; pageBox.classList.add('turn');
@@ -1844,9 +1890,10 @@ const Cryptid = (function () {
         clear();
         const label = (list, key) => (((menu && menu[list]) || []).find(x => x.key === key) || {}).label || '';
         const row = (what, value) => (value ? `<div><dt>${esc(what)}</dt><dd>${esc(value)}</dd></div>` : '');
+        notesLine = fromBook ? line('notesAgain') : plan.notes;
         ctx.stage.innerHTML = `
           <div class="qg-round qg-cc qg-cc-notes-page">
-            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(fromBook ? SAYS.notesAgain : plan.notes)}</span></div></div>
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(notesLine)}</span></div></div>
             <div class="qg-cc-notes">
               <div class="qg-cc-notes-head"><b>Case file No. ${esc(entry.n || '')}</b><span>Cryptid Corner</span></div>
               <div class="qg-cc-notes-body">
@@ -1873,8 +1920,9 @@ const Cryptid = (function () {
         ctx.stage.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => { if (b.disabled) return; moved = true; ctx.pop(); act[b.dataset.do](); }));
         const box = ctx.stage.querySelector('.qg-cc-notes');
         if (!entry.sentences) {                          // the story is still being written: he says so, and the book opens when it comes
-          bubble(SAYS.notReady);
-          talk(SAYS.notReady);
+          const notYet = line('notReady');
+          bubble(notYet);
+          talk(notYet);
           await entry.ready;
           if (gone || !ctx.alive() || !document.body.contains(box)) return;
           const rows = [...box.querySelectorAll('dl div')];
@@ -1890,7 +1938,7 @@ const Cryptid = (function () {
           const button = ctx.stage.querySelector('[data-do="story"]');
           if (button) button.disabled = false;
         }
-        const said = fromBook ? SAYS.notesAgain : plan.notes;
+        const said = notesLine;
         bubble(said);
         await talk(said);
         if (!fromBook) later(() => { if (!moved && document.body.contains(box)) { moved = true; storyTime(entry, fromBook); } }, 9000);    // nobody tapped the book: he begins
@@ -1901,9 +1949,10 @@ const Cryptid = (function () {
       const drawerName = who => (who === '*' ? 'Everybody' : (who || 'Young assistants'));
       const cabinet = async () => {
         clear();
+        cabLine = line('cabinet');
         ctx.stage.innerHTML = `
           <div class="qg-round qg-cc qg-cc-cabinet">
-            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(SAYS.cabinet)}</span></div></div>
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(cabLine)}</span></div></div>
             <div class="qg-cc-drawers" aria-live="polite"><div class="qg-cc-wait">Opening the cabinet…</div></div>
             <div class="qg-foot"><button type="button" class="qg-again" data-do="back">‹ Back</button><button type="button" class="quiz-big" data-do="new">🔍 I found a new one!</button></div>
           </div>`;
@@ -1917,7 +1966,7 @@ const Cryptid = (function () {
           if (Friends()) friends = ((await (await fetch('/api/cryptid/friends')).json()).friends || []).filter(f => friendOf(f.friend));
         } catch (e) { got = got || null; }
         if (gone || !document.body.contains(box)) return;
-        if (!got || !Array.isArray(got.drawers)) { box.innerHTML = ''; bubble(SAYS.cabinetStuck); talk(SAYS.cabinetStuck); return; }
+        if (!got || !Array.isArray(got.drawers)) { box.innerHTML = ''; const stuck = line('cabinetStuck'); bubble(stuck); talk(stuck); return; }
         const drawers = got.total ? [{ who: '*', count: got.total }].concat(got.drawers.map(d => ({ who: d.name, count: d.count }))) : [];
         if (friends.length) drawers.push({ who: '★', count: friends.length, friends });
         const many = d => (d.friends ? `${d.count} of ${Friends().LIST.length} met` : (d.count === 1 ? '1 case file' : d.count + ' case files'));
@@ -1925,16 +1974,17 @@ const Cryptid = (function () {
             <span class="qg-cc-label"><b>${esc(d.friends ? '⭐ His friends' : drawerName(d.who))}</b><small>${esc(many(d))}</small></span><i class="qg-cc-handle" aria-hidden="true"></i></button>`).join('')
           : '<div class="qg-cc-drawer empty"><span class="qg-cc-label"><b>Empty</b><small>Not a single case file</small></span><i class="qg-cc-handle" aria-hidden="true"></i></div>';
         box.querySelectorAll('[data-drawer]').forEach(b => b.addEventListener('click', () => { ctx.pop(); const d = drawers[Number(b.dataset.drawer)]; if (d.friends) friendsDrawer(d.friends, 0); else drawer(d.who, 0); }));
-        const said = got.total ? SAYS.cabinet : SAYS.cabinetEmpty;
+        const said = got.total ? cabLine : line('cabinetEmpty');
         bubble(said);
         talk(said);
       };
       const drawer = async (who, page) => {
         clear();
         lastDrawer = { who, page };
+        drawLine = line('drawer');
         ctx.stage.innerHTML = `
           <div class="qg-round qg-cc qg-cc-book">
-            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(SAYS.drawer)}</span></div></div>
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(drawLine)}</span></div></div>
             <div class="qg-cc-drawer-name"><b>🗂️ ${esc(drawerName(who))}</b><small></small></div>
             <div class="qg-cc-cases"></div>
             <div class="qg-foot"><button type="button" class="qg-again" data-do="cabinet">‹ The cabinet</button><button type="button" class="qg-again" data-do="prev" disabled>‹ Newer</button><button type="button" class="qg-again" data-do="next" disabled>Older ›</button></div>
@@ -1944,7 +1994,7 @@ const Cryptid = (function () {
         let got = null;
         try { got = await (await fetch(`/api/cryptid/cases?who=${encodeURIComponent(who)}&page=${page}&per=${PER}`)).json(); } catch (e) { got = null; }
         if (gone || !document.body.contains(shelf)) return;
-        if (!got || !Array.isArray(got.cases)) { bubble(SAYS.cabinetStuck); talk(SAYS.cabinetStuck); return; }
+        if (!got || !Array.isArray(got.cases)) { const stuck = line('cabinetStuck'); bubble(stuck); talk(stuck); return; }
         const pages = Math.max(1, Math.ceil(got.total / got.per));
         lastDrawer.page = got.page;
         ctx.stage.querySelector('.qg-cc-drawer-name small').textContent = pages > 1 ? `Page ${got.page + 1} of ${pages}` : '';
@@ -1963,21 +2013,24 @@ const Cryptid = (function () {
         next.disabled = got.page >= pages - 1;
         prev.addEventListener('click', () => { if (!prev.disabled) { ctx.pop(); drawer(who, got.page - 1); } });
         next.addEventListener('click', () => { if (!next.disabled) { ctx.pop(); drawer(who, got.page + 1); } });
-        talk(SAYS.drawer);
+        talk(drawLine);
       };
       const drawerAgain = () => drawer(lastDrawer.who, lastDrawer.page);
       /** The drawer of his friends: every one of them, those met in colour with who met them first, the rest a secret. */
       const friendsDrawer = (met, page) => {
         clear();
-        const F = Friends(), all = F ? F.LIST : [], per = 12, pages = Math.max(1, Math.ceil(all.length / per));
+        const F = Friends(), per = 12;
+        const all = F ? F.LIST.filter(f => (F.isActive ? F.isActive(f.id) : true) || met.some(m => m.friend === f.id)) : [];      // (a retired friend: only where it was met)
+        const pages = Math.max(1, Math.ceil(all.length / per));
         page = Math.max(0, Math.min(page, pages - 1));
         const seen = {};
         met.forEach(f => { seen[f.friend] = f; });
         const day = at => { try { return new Date(at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); } catch (e) { return ''; } };
         const shown = all.slice(page * per, page * per + per);
+        friendsLine = line('friends');
         ctx.stage.innerHTML = `
           <div class="qg-round qg-cc qg-cc-friends">
-            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(SAYS.friends)}</span></div></div>
+            <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(friendsLine)}</span></div></div>
             <div class="qg-cc-drawer-name"><b>⭐ His friends</b><small>${met.length} of ${all.length} met${pages > 1 ? ` · page ${page + 1} of ${pages}` : ''}</small></div>
             <div class="qg-cc-friend-grid">${shown.map(f => (seen[f.id]
               ? `<button type="button" class="qg-cc-friend met" data-friend="${esc(f.id)}"><canvas width="140" height="140"></canvas><b>${esc(f.name)}</b><small>${esc(seen[f.id].by || 'A young assistant')} · ${esc(day(seen[f.id].first))}</small></button>`
@@ -1996,7 +2049,7 @@ const Cryptid = (function () {
         const prev = ctx.stage.querySelector('[data-do="prev"]'), next = ctx.stage.querySelector('[data-do="next"]');
         if (prev) prev.addEventListener('click', () => { if (!prev.disabled) { ctx.pop(); friendsDrawer(met, page - 1); } });
         if (next) next.addEventListener('click', () => { if (!next.disabled) { ctx.pop(); friendsDrawer(met, page + 1); } });
-        talk(SAYS.friends);
+        talk(friendsLine);
       };
 
       getMenu().catch(() => null);

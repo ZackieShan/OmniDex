@@ -250,7 +250,9 @@ _TOKEN = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*", re.UNICODE)
 
 
 # innocent as they stand, though a word in them is on the list ("we laughed until our tummies hurt")
-INNOCENT = re.compile(r"\b(?:tumm(?:y|ies)|sides|bell(?:y|ies)|cheeks|faces)\s+hurt\b")
+INNOCENT = re.compile(r"\b(?:tumm(?:y|ies)|sides|bell(?:y|ies)|cheeks|faces)\s+hurt\b"
+                      # three of the professor's friends are called by their real names (cryptidfriends.js)
+                      r"|\b(?:jersey\s+devil|dover\s+demon|mongolian\s+death\s+worm)s?\b")
 
 
 def _blocked(text: str, inside: bool = True) -> bool:

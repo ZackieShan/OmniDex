@@ -39,7 +39,7 @@ const CryptidFriends = (function () {
     {
       id: 'bigfoot', name: 'Bigfoot', short: 'Bigfoot', where: 'The forests of North America', first: '1958',
       habitats: ['forest', 'mountain', 'lake', 'backyard', 'northpole'], size: 1.45, moves: 'walk',
-      gasp: 'Great Scott! Something very big and very hairy is strolling along behind your creature!',
+      gasp: '{Great Scott|Good heavens|By Jove}! Something very big and very hairy is strolling along behind your creature!',
       relation: "That is Bigfoot, a dear friend of my cousin's. We are not related in the slightest. No relation!",
       history: [
         'In 1958, a man called Jerry Crew found enormous footprints near his work at Bluff Creek, in the forests of California.',
@@ -49,12 +49,18 @@ const CryptidFriends = (function () {
       ],
       fact: 'In 1969, one county in Washington State made a real law to keep Bigfoot safe.',
       cameo: 'Just then, Bigfoot strolled past behind us and gave a great big friendly wave.',
-      again: 'Bigfoot again! Do give my regards to my cousin, old chap.',
+      again: '{Bigfoot again|Ah, Bigfoot|Bigfoot, old friend}! Do give my regards to my cousin, old chap.',
+      about: [
+        'Bigfoot is said to be a very tall, hairy giant who walks on two legs, with enormous feet.',
+        'People say he lives in the forests of North America, most of all in the Pacific Northwest.',
+        'He has been famous since 1958, when giant footprints were found in California.',
+      ],
+      plural: false, traits: ['strong', 'track', 'hide'], temper: 'kind', voice: { who: 'he', pitch: 0.62, rate: 0.84 },
     },
     {
       id: 'yeti', name: 'The Yeti', short: 'the Yeti', where: 'The Himalaya mountains of Nepal and Tibet', first: '1921',
       habitats: ['mountain', 'northpole'], size: 1.35, moves: 'walk',
-      gasp: 'By Jove! A great white shaggy shape is waving at us from the snow!',
+      gasp: '{By Jove|Gosh|Good gracious}! A great white shaggy shape is waving at us from the snow!',
       relation: 'Why, that is the Yeti! Some call him abominable, but he is quite adorable. A pen pal of mine for forty years. No relation.',
       history: [
         'The Sherpa people of Nepal have told stories of the yeti, a shaggy creature of the high mountains, for hundreds of years.',
@@ -64,12 +70,18 @@ const CryptidFriends = (function () {
       ],
       fact: 'In 1960, Sir Edmund Hillary, who climbed Mount Everest with Tenzing Norgay, went looking for the Yeti too.',
       cameo: 'Just then, the Yeti popped by to say hello, and left one very large footprint behind.',
-      again: 'The Yeti! How lovely to see you again. Do mind the snow on my tweed, old fellow.',
+      again: '{The Yeti|Why, the Yeti}! How lovely to see you again. Do mind the snow on my tweed, old fellow.',
+      about: [
+        'The Yeti is said to be a big, shaggy, white giant of the snowy mountains.',
+        'People say he lives high in the Himalaya mountains of Nepal and Tibet.',
+        'The Sherpa people have told stories of the yeti for hundreds of years.',
+      ],
+      plural: false, traits: ['cold', 'strong', 'hide'], temper: 'kind', voice: { who: 'he', pitch: 0.66, rate: 0.84 },
     },
     {
       id: 'nessie', name: 'Nessie, the Loch Ness Monster', short: 'Nessie', where: 'Loch Ness, in Scotland', first: 'The year 565',
       habitats: ['lake', 'beach', 'bathtub', 'sea', 'ship'], size: 0.95, moves: 'swim',
-      gasp: 'Goodness gracious! A long neck is popping up out of the water, right behind your creature!',
+      gasp: '{Goodness gracious|Bless my bow tie|Oh my}! A long neck is popping up out of the water, right behind your creature!',
       relation: 'That is Nessie! We were at school together in Scotland. She was head girl, and a marvellous swimmer.',
       history: [
         'Nessie lives in Loch Ness, a long, deep lake in Scotland.',
@@ -79,12 +91,18 @@ const CryptidFriends = (function () {
       ],
       fact: 'Loch Ness holds more water than all the lakes in England and Wales put together.',
       cameo: 'Just then, Nessie popped her head up out of the water, said how do you do, and popped back down again.',
-      again: 'Nessie again! Do send my very best to your mother in the loch.',
+      again: '{Nessie again|Dear Nessie|Nessie, my old school friend}! Do send my very best to your mother in the loch.',
+      about: [
+        'Nessie is said to be a big water creature with a long neck and humps on her back.',
+        'People say she lives in Loch Ness, a long, deep lake in Scotland.',
+        'Her oldest story is from the year 565, and she became famous in 1933.',
+      ],
+      plural: false, traits: ['swim', 'tall', 'sing'], temper: 'kind', voice: { who: 'she', pitch: 1.12, rate: 0.97 },
     },
     {
       id: 'champ', name: 'Champ', short: 'Champ', where: 'Lake Champlain, between New York and Vermont', first: '1883',
       habitats: ['lake', 'beach', 'bathtub', 'sea', 'ship'], size: 0.9, moves: 'swim',
-      gasp: 'I say! Look at those humps in the water! Three of them, all in a row!',
+      gasp: '{I say|Gracious|My word}! Look at those humps in the water! Three of them, all in a row!',
       relation: 'Why, it is Champ, the lake monster of Lake Champlain! He taught me to skip stones, though mine always sink. Big hands. I mean, sensible hands.',
       history: [
         'Champ lives in Lake Champlain, a long lake between New York and Vermont, with a little bit of it in Canada.',
@@ -94,12 +112,18 @@ const CryptidFriends = (function () {
       ],
       fact: 'A baseball team in Vermont, the Lake Monsters, has Champ as its mascot.',
       cameo: 'Just then, Champ swam by with three humps in a row, and splashed us ever so gently.',
-      again: 'Champ, old friend! Still skipping stones, I hope?',
+      again: '{Champ, old friend|Champ again|Ahoy, Champ}! Still skipping stones, I hope?',
+      about: [
+        'Champ is said to be a big lake creature with a long neck and humps, rather like Nessie.',
+        'People say he lives in Lake Champlain, between New York and Vermont.',
+        'He was first reported in 1883.',
+      ],
+      plural: false, traits: ['swim', 'strong'], temper: 'kind', voice: { who: 'he', pitch: 0.85, rate: 0.9 },
     },
     {
       id: 'mothman', name: 'Mothman', short: 'Mothman', where: 'Point Pleasant, West Virginia', first: '1966',
       habitats: ['forest', 'backyard', 'school', 'library', 'fair', 'treehouse', 'airport'], size: 1.25, moves: 'fly',
-      gasp: 'Gadzooks! Two glowing red eyes, and the biggest wings I have ever seen!',
+      gasp: '{Gadzooks|Crikey|Good heavens}! Two glowing red eyes, and the biggest wings I have ever seen!',
       relation: 'That is Mothman, an old friend of mine. Like every moth, he simply adores a porch light. He borrowed my reading lamp once, and I never saw it again.',
       history: [
         'In November 1966, people in Point Pleasant, West Virginia, said they saw a very tall fellow with great big wings.',
@@ -109,7 +133,13 @@ const CryptidFriends = (function () {
       ],
       fact: 'There is a whole museum about Mothman in Point Pleasant, just along from his statue.',
       cameo: 'Just then, Mothman fluttered past looking for a porch light, and gave us a polite little bow.',
-      again: 'Mothman! Have you finished with my reading lamp yet, old chap?',
+      again: '{Mothman|Ah, Mothman|Mothman again}! Have you finished with my reading lamp yet, old chap?',
+      about: [
+        'Mothman is said to be a very tall fellow with great big wings and glowing red eyes.',
+        'People say he was seen around Point Pleasant, a town in West Virginia.',
+        'He was first seen in November 1966.',
+      ],
+      plural: false, traits: ['fly', 'dark'], temper: 'kind', voice: { who: 'he', pitch: 0.95, rate: 0.9 },
     },
     {
       id: 'melonheads', name: 'The Melon Heads', short: 'the Melon Heads', where: 'The woods of Connecticut', first: 'Long ago',
@@ -125,11 +155,17 @@ const CryptidFriends = (function () {
       fact: 'Their heads are said to be as big and round as melons, which is how they got their name.',
       cameo: 'Just then, two little Melon Heads peeked out from behind a bush, waved shyly, and tiptoed away.',
       again: 'The Melon Heads again! Same time on Tuesday for chess, my friends?',
+      about: [
+        'The Melon Heads are said to be little folk with great round heads.',
+        'People say they live in the woods of Connecticut, and in Ohio and Michigan too.',
+        'People have told stories about them for a long time.',
+      ],
+      plural: true, traits: ['tiny', 'hide'], temper: 'shy', voice: { who: 'squeak', pitch: 1.4, rate: 1.0 },
     },
     {
       id: 'greys', name: 'The Greys', short: 'the Greys', where: 'Outer space, and Roswell, New Mexico', first: '1947',
       habitats: ['backyard', 'moon', 'beach', 'mountain', 'forest', 'desert', 'farm', 'spaceship', 'airport'], size: 0.75, moves: 'walk',
-      gasp: 'Heavens to Betsy! A flying saucer, and a little grey visitor with enormous black eyes!',
+      gasp: '{Heavens above|Great galaxies|Good gracious}! A flying saucer, and a little grey visitor with enormous black eyes!',
       relation: 'Those are the Greys, old friends from outer space. They borrowed my lawnmower to make a crop circle, and brought it back with a thank-you note.',
       history: [
         'In July 1947, something fell out of the sky onto a ranch near Roswell, in New Mexico.',
@@ -139,12 +175,18 @@ const CryptidFriends = (function () {
       ],
       fact: 'Many crop circles in England were made by two gentlemen with a plank and some rope, who owned up in 1991.',
       cameo: 'Just then, one of the Greys waved from a little flying saucer, and zoomed off into the sky.',
-      again: 'The Greys, back again! I do hope you have not come for the lawnmower.',
+      again: '{The Greys, back again|Look, the Greys are back|The Greys again}! I do hope you have not come for the lawnmower.',
+      about: [
+        'The Greys are visitors from UFO stories: small and thin, with grey skin, big heads and big black eyes.',
+        'People say they come from outer space, and their most famous story is from Roswell, in New Mexico.',
+        'The Roswell story began in the summer of 1947.',
+      ],
+      plural: true, traits: ['beam', 'fix', 'calm'], temper: 'kind', voice: { who: 'squeak', pitch: 1.3, rate: 0.82 },
     },
     {
       id: 'littlemen', name: 'The Little Green Men', short: 'the Little Green Men', where: 'Kelly, near Hopkinsville, Kentucky', first: '1955',
-      habitats: ['backyard', 'forest', 'moon', 'farm', 'fair', 'spaceship'], size: 0.6, moves: 'hover',
-      gasp: 'Bless my bow tie! Little silvery fellows, with great big pointed ears!',
+      habitats: ['backyard', 'forest', 'moon', 'farm', 'fair', 'spaceship', 'kitchen'], size: 0.6, moves: 'hover',
+      gasp: '{Bless my bow tie|Gosh|Well I never}! Little silvery fellows, with great big pointed ears!',
       relation: 'Those are the Little Green Men. We had a picnic once, and their ears are even bigger than my feet. Not that my feet are big.',
       history: [
         'In the summer of 1955, a family on a farm near Hopkinsville, Kentucky, said some little visitors came to their farmhouse in the night.',
@@ -154,12 +196,18 @@ const CryptidFriends = (function () {
       ],
       fact: 'The family said the little visitors seemed to float along, rather than walk.',
       cameo: 'Just then, one of the Little Green Men floated past, silver from head to toe, and wiggled his great big ears at us.',
-      again: 'The Little Green Men again! Your ears are looking very well, I must say.',
+      again: '{The Little Green Men again|Ah, the Little Green Men}! Your ears are looking very well, I must say.',
+      about: [
+        'The Little Green Men are little visitors from UFO stories, about as tall as a small child, with big ears.',
+        'Their most famous story is from a farm near Kelly, in Kentucky.',
+        'That story happened on a summer night in 1955.',
+      ],
+      plural: true, traits: ['glow', 'tiny'], temper: 'kind', voice: { who: 'squeak', pitch: 1.75, rate: 1.15 },
     },
     {
       id: 'flatwoods', name: 'The Flatwoods Monster', short: 'the Flatwoods Monster', where: 'Flatwoods, West Virginia', first: '1952',
       habitats: ['forest', 'mountain', 'backyard', 'desert', 'spaceship'], size: 1.7, moves: 'hover',
-      gasp: 'Good gracious! A tall visitor with a pointed hood, shaped like the ace of spades!',
+      gasp: '{Good gracious|My word|Great Scott}! A tall visitor with a pointed hood, shaped like the ace of spades!',
       relation: 'That is the Flatwoods Monster, a very tall and very polite visitor. He floats instead of walking, which he says saves a fortune on shoes.',
       history: [
         'In September 1952, some boys in Flatwoods, West Virginia, saw a bright light come down on a hill.',
@@ -169,7 +217,13 @@ const CryptidFriends = (function () {
       ],
       fact: 'He is also called the Braxton County Monster, after the county where he was seen.',
       cameo: 'Just then, the Flatwoods Monster floated by in his tall pointed hood, and gave us a very polite nod.',
-      again: 'The Flatwoods Monster! Still floating, I see. Very sensible.',
+      again: '{The Flatwoods Monster|Why, the Flatwoods Monster}! Still floating, I see. Very sensible.',
+      about: [
+        'The Flatwoods Monster is said to be a very tall visitor with a round red face, glowing eyes and a pointed hood.',
+        'It was seen on a hill in Flatwoods, a little town in West Virginia.',
+        'It was seen one evening in September 1952.',
+      ],
+      plural: false, traits: ['glow', 'tall', 'smell'], temper: 'shy', voice: { who: 'robot', pitch: 0.7, rate: 0.85 },
     },
     {
       id: 'martians', name: 'The Martians', short: 'the Martians', where: 'The planet Mars', first: '1895',
@@ -185,6 +239,12 @@ const CryptidFriends = (function () {
       fact: 'Mars looks red because its dust is a little bit rusty, like an old bicycle left out in the rain.',
       cameo: 'Just then, one of the Martians hopped past in a round glass helmet, and offered us a very small flag.',
       again: 'The Martians again! How are the canals? Lovely, I am sure.',
+      about: [
+        'The Martians are little visitors from stories about the planet Mars.',
+        'People once said they lived on Mars, our red neighbour in space.',
+        'Their stories began in 1895, when an astronomer thought he saw canals on Mars.',
+      ],
+      plural: true, traits: ['tiny', 'fix'], temper: 'kind', voice: { who: 'squeak', pitch: 1.5, rate: 1.1 },
     },
     {
       id: 'moonrabbit', name: 'The Moon Rabbit', short: 'the Moon Rabbit', where: 'The moon, in stories from China, Japan and Korea', first: 'Over two thousand years ago',
@@ -200,6 +260,12 @@ const CryptidFriends = (function () {
       fact: 'In 2013, China sent a little rover to drive about on the moon, and named it Yutu, after the Moon Rabbit.',
       cameo: 'Just then, the Moon Rabbit hopped by with her little mallet, and gave everybody a warm rice cake.',
       again: 'The Moon Rabbit! Is that a rice cake? You really are too kind.',
+      about: [
+        'The Moon Rabbit is a rabbit that people see in the patterns on the full moon.',
+        'Her stories are told in China, Japan and Korea.',
+        'They are over two thousand years old.',
+      ],
+      plural: false, traits: ['tiny'], temper: 'kind', voice: { who: 'she', pitch: 1.2, rate: 1.0 },
     },
     {
       id: 'jackalope', name: 'The Jackalope', short: 'the jackalope', where: 'Douglas, Wyoming, and the Wild West', first: 'The 1930s',
@@ -215,11 +281,17 @@ const CryptidFriends = (function () {
       fact: 'The jackalope is said to sing best on stormy nights.',
       cameo: 'Just then, a jackalope hopped past with its little antlers, and sang us a song in a lovely high voice.',
       again: 'The jackalope! Have you been practising your singing, my friend?',
+      about: [
+        'The jackalope is said to be a jackrabbit with antlers like a deer.',
+        'People say it lives in the Wild West, and most of all in Douglas, Wyoming.',
+        'Its famous story began in the 1930s.',
+      ],
+      plural: false, traits: ['tiny', 'sing'], temper: 'shy', voice: { who: 'squeak', pitch: 1.3, rate: 1.1 },
     },
     {
       id: 'skunkape', name: 'The Skunk Ape', short: 'the Skunk Ape', where: 'The swamps of Florida', first: 'The 1970s',
       habitats: ['swamp', 'forest', 'backyard', 'beach', 'store', 'jungle', 'kitchen'], size: 1.25, moves: 'walk',
-      gasp: 'Goodness! What is that smell? And who is that large, hairy fellow behind your creature?',
+      gasp: '{Goodness|Phew|Oh dear}! What is that smell? And who is that large, hairy fellow behind your creature?',
       relation: "That is the Skunk Ape, Bigfoot's cousin from Florida. No relation to me. None at all. I smell of buttered crumpets, and he smells of old cheese.",
       history: [
         'In the warm, wet swamps of Florida, people tell of the Skunk Ape, a big hairy creature a lot like Bigfoot.',
@@ -229,12 +301,18 @@ const CryptidFriends = (function () {
       ],
       fact: 'Florida has a Skunk Ape Research Headquarters, where visitors can learn all about it.',
       cameo: 'Just then, the Skunk Ape ambled past, smelling ever so strongly of old cheese, and waved hello.',
-      again: 'The Skunk Ape again! I knew you were coming by the smell, old chap. Only joking.',
+      again: '{The Skunk Ape again|Ah, the Skunk Ape}! I knew you were coming by the smell, old chap. Only joking.',
+      about: [
+        'The Skunk Ape is said to be a big, hairy creature a lot like Bigfoot, with a very strong smell.',
+        'People say it lives in the warm, wet swamps of Florida.',
+        'People have told stories about it since the 1970s.',
+      ],
+      plural: false, traits: ['smell', 'strong', 'hide'], temper: 'grumpy', voice: { who: 'he', pitch: 0.68, rate: 0.88 },
     },
     {
       id: 'lovelandfrog', name: 'The Loveland Frog', short: 'the Loveland Frog', where: 'Loveland, Ohio', first: '1955',
       habitats: ['lake', 'swamp', 'backyard', 'jungle', 'fair'], size: 0.7, moves: 'hop',
-      gasp: 'I say! A frog, standing up on two legs, as tall as a child!',
+      gasp: '{I say|Goodness|Well I never}! A frog, standing up on two legs, as tall as a child!',
       relation: 'That is the Loveland Frog. We do our morning exercises together, hopping along the river. Very good for the knees, especially big-boned knees.',
       history: [
         'In 1955, a man driving near Loveland, Ohio, said he saw three little frog-like people by the side of the road.',
@@ -244,7 +322,13 @@ const CryptidFriends = (function () {
       ],
       fact: 'Real frogs cannot walk about on two legs, which makes the Loveland Frog very special indeed.',
       cameo: 'Just then, the Loveland Frog hopped past on two legs, gave a cheerful croak, and waved its little wand.',
-      again: 'The Loveland Frog! Shall we do our hopping exercises, old friend?',
+      again: '{The Loveland Frog|Ah, the Loveland Frog}! Shall we do our hopping exercises, old friend?',
+      about: [
+        'The Loveland Frog is said to be a frog as tall as a child, standing up on two legs.',
+        'People say it was seen near Loveland, a town in Ohio, by the Little Miami River.',
+        'It was first reported in 1955.',
+      ],
+      plural: false, traits: ['swim', 'hide'], temper: 'shy', voice: { who: 'squeak', pitch: 1.2, rate: 1.0 },
     },
     {
       id: 'hodag', name: 'The Hodag', short: 'the Hodag', where: 'Rhinelander, Wisconsin', first: '1893',
@@ -260,11 +344,17 @@ const CryptidFriends = (function () {
       fact: 'When scientists said they would come and look at it, Eugene Shepard owned up that the Hodag was a joke.',
       cameo: 'Just then, the Hodag trundled by with its horns and its spikes, and gave us its very biggest grin.',
       again: 'The Hodag! Have you been brushing those teeth twice a day, old fellow?',
+      about: [
+        'The Hodag is said to have horns, spikes all along its back and a great big grin.',
+        'People say it lives near Rhinelander, a town in Wisconsin.',
+        'It was first reported in 1893.',
+      ],
+      plural: false, traits: ['strong', 'smell'], temper: 'mischief', voice: { who: 'he', pitch: 0.9, rate: 1.0 },
     },
     {
       id: 'nightcrawlers', name: 'The Fresno Nightcrawlers', short: 'the Fresno Nightcrawlers', where: 'Fresno, California', first: '2007',
       habitats: ['backyard', 'forest', 'school', 'store', 'farm', 'airport'], size: 0.85, moves: 'walk',
-      gasp: 'Well I never! Two little white figures, walking along like a pair of trousers out for a stroll!',
+      gasp: '{Well I never|Goodness me|I say}! Two little white figures, walking along like a pair of trousers out for a stroll!',
       relation: 'Those are the Fresno Nightcrawlers. We go for long walks at night. They do all the walking, and I do all the talking.',
       history: [
         'In 2007, a security camera in Fresno, California, filmed two small white figures walking across a lawn at night.',
@@ -274,7 +364,13 @@ const CryptidFriends = (function () {
       ],
       fact: 'They are called Nightcrawlers because they have only ever been seen at night.',
       cameo: 'Just then, two Fresno Nightcrawlers walked past on their long white legs, like a pair of trousers out for a stroll.',
-      again: 'The Fresno Nightcrawlers again! Out for another stroll, I see.',
+      again: '{The Fresno Nightcrawlers again|Look, the Fresno Nightcrawlers}! Out for another stroll, I see.',
+      about: [
+        'The Fresno Nightcrawlers are said to be small white figures that are nearly all legs.',
+        'They were filmed in Fresno and in Yosemite National Park, in California.',
+        'The first film of them was made in 2007.',
+      ],
+      plural: true, traits: ['tall', 'hide'], temper: 'shy', voice: { who: 'squeak', pitch: 1.35, rate: 0.9 },
     },
     {
       id: 'kappa', name: 'The Kappa', short: 'the kappa', where: 'The rivers and ponds of Japan', first: 'Long ago',
@@ -290,11 +386,17 @@ const CryptidFriends = (function () {
       fact: 'In Japan, a sushi roll with cucumber inside is called a kappa roll, after the kappa.',
       cameo: 'Just then, a kappa waddled by, bowed politely, and spilled a little water from the dish on his head.',
       again: 'A kappa! Do bow carefully, my friend, or you will spill your dish.',
+      about: [
+        'The kappa is a little river creature from stories in Japan, with a shell, a beak and a dish of water on its head.',
+        'People say it lives in the rivers and ponds of Japan.',
+        'Its stories are hundreds of years old.',
+      ],
+      plural: false, traits: ['swim', 'tiny'], temper: 'mischief', voice: { who: 'squeak', pitch: 1.25, rate: 1.05 },
     },
     {
       id: 'tsuchinoko', name: 'The Tsuchinoko', short: 'the tsuchinoko', where: 'The hills and fields of Japan', first: 'Long ago',
       habitats: ['forest', 'mountain', 'backyard', 'jungle'], size: 0.3, moves: 'hop',
-      gasp: 'Heavens! A little round snake, bouncing along like a ball!',
+      gasp: '{Heavens|Gosh|My word}! A little round snake, bouncing along like a ball!',
       relation: 'That is the tsuchinoko, from Japan. We play leapfrog together, and it always wins. It can jump much further than I can.',
       history: [
         'In Japan, people tell of the tsuchinoko, a short snake that is wide in the middle, like a bottle.',
@@ -304,12 +406,18 @@ const CryptidFriends = (function () {
       ],
       fact: 'Its name means child of the mallet, because it is shaped like a little wooden mallet.',
       cameo: 'Just then, a tsuchinoko bounced past, as round as a bottle, and hopped clean over a puddle.',
-      again: 'The tsuchinoko! Shall we have another game of leapfrog? You will win, of course.',
+      again: '{The tsuchinoko|Why, the tsuchinoko}! Shall we have another game of leapfrog? You will win, of course.',
+      about: [
+        'The tsuchinoko is said to be a short, round snake, wide in the middle like a bottle.',
+        'People say it lives in the hills and fields of Japan.',
+        'Its stories are very old, and people still look for it today.',
+      ],
+      plural: false, traits: ['hide', 'tiny'], temper: 'shy', voice: { who: 'squeak', pitch: 1.3, rate: 1.05 },
     },
     {
       id: 'bodmin', name: 'The Beast of Bodmin Moor', short: 'the Beast of Bodmin', where: 'Bodmin Moor, in Cornwall, England', first: 'The 1970s',
       habitats: ['forest', 'mountain', 'zoo', 'backyard', 'farm', 'castle'], size: 0.55, moves: 'walk',
-      gasp: 'By Jove! A great big black cat, with glowing green eyes!',
+      gasp: '{By Jove|Gracious|My word}! A great big black cat, with glowing green eyes!',
       relation: 'That is the Beast of Bodmin, though really she is a great big shy cat. We take tea on the moor. She likes her milk without the tea.',
       history: [
         'On Bodmin Moor, in Cornwall, England, people have said for many years that they have seen a big black cat, like a panther.',
@@ -319,7 +427,13 @@ const CryptidFriends = (function () {
       ],
       fact: 'In Britain, a big cat seen where no big cats should live is sometimes called an alien big cat.',
       cameo: 'Just then, the Beast of Bodmin padded past, a great big shy black cat, and purred hello.',
-      again: 'The Beast of Bodmin! More milk, my dear? No tea, I know.',
+      again: '{The Beast of Bodmin|Why, the Beast of Bodmin}! More milk, my dear? No tea, I know.',
+      about: [
+        'The Beast of Bodmin is said to be a big black cat, like a panther.',
+        'People say it roams Bodmin Moor, a wild open moor in Cornwall, in England.',
+        'People have reported it since the 1970s.',
+      ],
+      plural: false, traits: ['hide', 'track'], temper: 'shy', voice: { who: 'she', pitch: 0.85, rate: 0.9 },
     },
     {
       id: 'gouger', name: 'The Sidehill Gouger', short: 'the sidehill gouger', where: 'The hills of North America, in lumberjack tales', first: 'Over a hundred years ago',
@@ -335,6 +449,12 @@ const CryptidFriends = (function () {
       fact: 'Some people say the little paths that run round steep hills were made by sidehill gougers.',
       cameo: 'Just then, a sidehill gouger trotted by, with short legs on one side and long legs on the other.',
       again: 'The sidehill gouger! Still going round the same way, I see.',
+      about: [
+        'The sidehill gouger is a creature of tall tales, with legs shorter on one side than the other.',
+        'Lumberjacks said it lived on the steep hills of North America.',
+        'Its tall tales are over a hundred years old.',
+      ],
+      plural: false, traits: ['dig'], temper: 'shy', voice: { who: 'he', pitch: 0.95, rate: 1.0 },
     },
     {
       id: 'hoopsnake', name: 'The Hoop Snake', short: 'the hoop snake', where: 'The farms and forests of America, and Australia', first: 'Pioneer days',
@@ -350,6 +470,12 @@ const CryptidFriends = (function () {
       fact: 'Real snakes cannot roll along like hoops, which makes the hoop snake a very clever snake indeed.',
       cameo: 'Just then, a hoop snake came rolling past like a wheel, with its tail in its mouth, and rolled away down the path.',
       again: 'The hoop snake again! And where are you rolling to today, old thing?',
+      about: [
+        'The hoop snake is a snake of tall tales that rolls along like a hoop.',
+        'Farmers said it lived on the farms and in the forests of America, and in Australia.',
+        'Its tall tales go back to pioneer days.',
+      ],
+      plural: false, traits: ['hide'], temper: 'mischief', voice: { who: 'squeak', pitch: 1.1, rate: 1.15 },
     },
     {
       id: 'furtrout', name: 'The Fur-Bearing Trout', short: 'the fur-bearing trout', where: 'The cold lakes of Canada and Montana', first: 'Long ago',
@@ -364,6 +490,12 @@ const CryptidFriends = (function () {
       fact: 'One old story says the trout grew their fur after a bottle of hair tonic fell into the lake.',
       cameo: 'Just then, a fur-bearing trout leapt out of the water in its fluffy coat, and splashed back in.',
       again: 'The fur-bearing trout! Your coat is looking very fine this year.',
+      about: [
+        'The fur-bearing trout is a fish of tall tales with a thick coat of fur.',
+        'Fishermen said it lived in the cold lakes of Canada and Montana.',
+        'Its tall tales are very old.',
+      ],
+      plural: false, traits: ['swim', 'cold'], temper: 'shy', voice: { who: 'squeak', pitch: 1.2, rate: 1.0 },
     },
     {
       id: 'teakettler', name: 'The Teakettler', short: 'the teakettler', where: 'The north woods of America, in lumberjack tales', first: 'The 1930s',
@@ -379,6 +511,12 @@ const CryptidFriends = (function () {
       fact: 'Its whistle is said to sound just like a teakettle, which is how it got its name.',
       cameo: 'Just then, a teakettler trotted past backwards, whistling like a kettle, with little puffs of steam coming out of its nose.',
       again: 'The teakettler! Is the tea ready? It always is, when you are about.',
+      about: [
+        'The teakettler is a little creature of tall tales that whistles like a kettle.',
+        'Lumberjacks said it lived in the north woods of America.',
+        'Its story was written down in 1939.',
+      ],
+      plural: false, traits: ['loud', 'tiny'], temper: 'shy', voice: { who: 'squeak', pitch: 1.5, rate: 1.05 },
     },
     {
       id: 'dropbear', name: 'The Drop Bear', short: 'the drop bear', where: 'The gum trees of Australia', first: 'The 1980s',
@@ -394,6 +532,12 @@ const CryptidFriends = (function () {
       fact: 'Real koalas sleep for up to twenty hours a day, so they hardly ever drop anything.',
       cameo: 'Just then, a drop bear dropped out of a tree, landed on its feet, and gave everybody a cuddle.',
       again: 'The drop bear! Do try to land a little more softly this time, old thing.',
+      about: [
+        'The drop bear is a pretend cousin of the koala that drops out of gum trees.',
+        'Australians say it lives in the gum trees of Australia, mostly to tease visitors.',
+        'It has been a favourite joke since the 1980s.',
+      ],
+      plural: false, traits: ['hide'], temper: 'mischief', voice: { who: 'he', pitch: 0.9, rate: 1.0 },
     },
     {
       id: 'batsquatch', name: 'Batsquatch', short: 'Batsquatch', where: 'Mount St Helens, Washington', first: '1994',
@@ -409,11 +553,17 @@ const CryptidFriends = (function () {
       fact: 'Mount St Helens is a volcano, and it is said to be one of the places Batsquatch likes best.',
       cameo: 'Just then, Batsquatch flapped overhead on his great bat wings, and gave us a friendly wave.',
       again: 'Batsquatch again! Still no relation, I am pleased to say.',
+      about: [
+        'Batsquatch is said to be a big, hairy creature with wings like a bat.',
+        'People say it flies near Mount St Helens, a volcano in Washington State.',
+        'It was first reported in 1994.',
+      ],
+      plural: false, traits: ['fly', 'strong'], temper: 'kind', voice: { who: 'he', pitch: 0.7, rate: 0.9 },
     },
     {
       id: 'nordics', name: 'The Nordics', short: 'the Nordics', where: 'Outer space, and the California desert', first: '1952',
       habitats: ['desert', 'moon', 'spaceship', 'mountain', 'backyard', 'beach'], size: 1.3, moves: 'walk',
-      gasp: 'Great galaxies! A very tall visitor in a shiny silver suit, with long golden hair!',
+      gasp: '{Great galaxies|My stars|Good heavens}! A very tall visitor in a shiny silver suit, with long golden hair!',
       relation: 'Those are the Nordics, visitors from the stars. They are terribly polite, and they always wipe their space boots before coming in.',
       history: [
         'In 1952, a man called George Adamski said he met a visitor with long golden hair in the California desert.',
@@ -423,33 +573,588 @@ const CryptidFriends = (function () {
       ],
       fact: 'Nobody could live on Venus: under its thick clouds it is hotter than any oven in a kitchen, hot enough to melt lead.',
       cameo: 'Just then, one of the Nordics strolled past in a shiny silver suit, and gave us a very polite wave.',
-      again: 'The Nordics again! Do come in, and mind your heads on the door frame.',
+      again: '{The Nordics again|Ah, the Nordics}! Do come in, and mind your heads on the door frame.',
+      about: [
+        'The Nordics are visitors from UFO stories, said to be very tall people with long golden hair.',
+        'In the stories they come from outer space, and their first story is from the California desert.',
+        'That first story was told in 1952.',
+      ],
+      plural: true, traits: ['calm', 'talk'], temper: 'kind', voice: { who: 'she', pitch: 0.96, rate: 0.88 },
+    },
+    // ---- cryptids of the user's list, new in 2026-12 ----
+    {
+      id: 'chupacabra', name: 'The Chupacabra', short: 'the Chupacabra', plural: false, where: 'Puerto Rico, and the farms of the Americas', first: '1995',
+      habitats: ['farm', 'desert', 'jungle', 'backyard', 'zoo', 'kitchen'], size: 0.7, moves: 'hop',
+      about: [
+        'The Chupacabra is said to be a small, spiny creature with big dark eyes that sneaks round farms at night.',
+        'People say it lives in Puerto Rico, and on farms all over the Americas.',
+        'The first stories about it were told in 1995.',
+      ],
+      gasp: '{Good heavens|Gracious me|I say}! Something spiny is creeping past the goat pen, behind your creature!',
+      relation: 'That is the Chupacabra! A terrible sneak, but he means well. He once hid in my wellies for a whole afternoon.',
+      history: [
+        'In 1995, farmers in Puerto Rico said a strange little creature had been sneaking into their goat pens at night.',
+        'A lady called Madelyne Tolentino said it stood on two legs, had spikes down its back, and hopped like a kangaroo.',
+        'Its name is Spanish, and cabra is the Spanish word for a goat.',
+        'Later, stories about it spread to farms in Mexico, in Texas and all over the Americas.',
+      ],
+      fact: 'Some of the chupacabras found in Texas turned out to be coyotes that had lost their fur to an itchy skin illness, poor things.',
+      cameo: 'Just then, the Chupacabra hopped past on tiptoe, trying very hard not to be noticed.',
+      again: '{The Chupacabra again|Ah, the Chupacabra}! Do keep out of my wellies, old fellow.',
+      traits: ['hide', 'track'], temper: 'mischief', voice: { who: 'squeak', pitch: 1.25, rate: 1.08 },
+    },
+    {
+      id: 'jerseydevil', name: 'The Jersey Devil', short: 'the Jersey Devil', plural: false, where: 'The Pine Barrens of New Jersey', first: 'The 1700s',
+      habitats: ['forest', 'swamp', 'fair', 'castle', 'backyard', 'treehouse'], size: 1.1, moves: 'fly',
+      about: [
+        'The Jersey Devil is said to have a head like a horse, wings like a bat, hooves, and a long forked tail.',
+        'People say it flies over the Pine Barrens, a great pine forest in New Jersey.',
+        'People there have told its story for nearly three hundred years.',
+      ],
+      gasp: '{Crikey|Great Scott|Goodness}! Hooves, a forked tail and bat wings, flapping over the pines!',
+      relation: 'Why, it is the Jersey Devil! A terrible show-off, and he screeches like a kettle. We play draughts by moonlight. He cheats.',
+      history: [
+        'The Pine Barrens of New Jersey are a huge forest of pine trees, sandy paths and cedar swamps.',
+        'People there have told stories for nearly three hundred years about a winged creature that screeches in the night.',
+        'In one week in January 1909, people all over New Jersey said they found strange hoof prints in the snow, even on rooftops.',
+        'Some schools and shops closed for the day, because everybody was out looking for it.',
+      ],
+      fact: 'The Pine Barrens cover more than a million acres, which is about a fifth of the whole of New Jersey.',
+      cameo: 'Just then, the Jersey Devil swooped over the trees with a great big screech, and waved a hoof.',
+      again: '{The Jersey Devil again|Oh, it is the Jersey Devil}! Have you stopped cheating at draughts yet?',
+      traits: ['fly', 'loud'], temper: 'mischief', voice: { who: 'he', pitch: 1.2, rate: 1.12 },
+    },
+    {
+      id: 'deathworm', name: 'The Mongolian Death Worm', short: 'the Mongolian Death Worm', plural: false, where: 'The Gobi Desert, in Mongolia', first: 'Hundreds of years ago',
+      habitats: ['desert', 'beach', 'zoo'], size: 0.45, moves: 'roll',
+      about: [
+        'The Mongolian Death Worm is said to be a big, plump, bright red worm, as long as a grown-up is tall.',
+        'People say it lives under the sand of the Gobi Desert, in Mongolia.',
+        'Herders in the Gobi have told stories about it for hundreds of years.',
+      ],
+      gasp: '{Jumping jellyfish|Heavens above|My word}! A great red worm is poking out of the sand!',
+      relation: 'That is the Mongolian Death Worm. Quite grumpy in the heat, and he gives a little zap if you tickle him. We are on polite nodding terms.',
+      history: [
+        'Herders in Mongolia call it the olgoi-khorkhoi, a name that describes its long, plump shape.',
+        'They say it sleeps under the sand, and comes out after the summer rain.',
+        'Stories say it can give a zap from a distance, like an electric eel.',
+        'Explorers have gone looking for it many times, but nobody has ever found one.',
+      ],
+      fact: 'The Gobi is a cold desert: in winter it gets colder than a freezer, and snow falls on the sand.',
+      cameo: 'Just then, the Mongolian Death Worm wriggled out of the sand, gave a tiny zap, and wriggled back in.',
+      again: '{The Mongolian Death Worm|Our wriggly friend, the Mongolian Death Worm}! No zapping, please. I have just combed my fur.',
+      traits: ['dig', 'zap'], temper: 'grumpy', voice: { who: 'he', pitch: 0.72, rate: 0.86 },
+    },
+    {
+      id: 'mokele', name: 'Mokele-mbembe', short: 'Mokele-mbembe', plural: false, where: 'The rivers and swamps of the Congo Basin, in Central Africa', first: 'Long ago',
+      habitats: ['jungle', 'lake', 'swamp'], size: 1.4, moves: 'swim',
+      about: [
+        'Mokele-mbembe is said to be a huge river animal with a very long neck and a long tail, a bit like a dinosaur.',
+        'People say it lives in the rivers and swamps of the Congo Basin, in Central Africa.',
+        'People there have told of it for a very long time, and visitors began writing it down about a hundred years ago.',
+      ],
+      gasp: '{Good gracious|Great galloping galoshes|I say}! A long, long neck is rising out of the river!',
+      relation: 'That is Mokele-mbembe, the gentle giant of the Congo rivers. Very shy, and she only eats plants. I once lent her my umbrella. It was rather small for her.',
+      history: [
+        'Its name comes from the Lingala language, and it is said to mean one who stops the flow of rivers.',
+        'People say it is so big that it can block a whole river, and that it eats only plants.',
+        'Explorers have searched for it since the early 1900s, deep in the swamps around Lake Tele.',
+        'Nobody has found one yet, but the swamps are so huge that new animals are still being discovered there.',
+      ],
+      fact: 'The Congo River is the deepest river in the world: in places it is more than seven hundred feet deep.',
+      cameo: 'Just then, Mokele-mbembe raised her long neck out of the river, blinked, and sank slowly back down.',
+      again: '{Mokele-mbembe|My dear Mokele-mbembe}! Still keeping the river all to yourself, I see.',
+      traits: ['swim', 'tall', 'strong'], temper: 'shy', voice: { who: 'she', pitch: 0.82, rate: 0.82 },
+    },
+    {
+      id: 'bunyip', name: 'The Bunyip', short: 'the Bunyip', plural: false, where: 'The billabongs, swamps and rivers of Australia', first: 'Thousands of years ago',
+      habitats: ['swamp', 'lake', 'beach'], size: 0.85, moves: 'swim',
+      about: [
+        'The Bunyip is a great water creature from the stories of Aboriginal Australian peoples.',
+        'People say it lives in billabongs, the quiet pools beside rivers, and in swamps and creeks across Australia.',
+        'Its stories are very old: they have been told in Australia for thousands of years.',
+      ],
+      gasp: '{Hush|Listen|Oh my}! A great booming call, from the reeds by the water.',
+      relation: 'That is the Bunyip. In the stories of Aboriginal Australian peoples, it guards the deep water holes. I always greet it with great respect.',
+      history: [
+        'Different Aboriginal peoples tell different stories of the Bunyip, and they describe it in different ways.',
+        'Many of the stories say it lives in deep water holes, and they teach children to stay safe and keep away from deep water.',
+        'People say its great booming call can be heard at night, from the reeds.',
+        'Some think the booming may be the call of the bittern, a shy bird that booms in Australian swamps.',
+      ],
+      fact: 'A billabong is a pool left behind when a river changes its course, and the word comes from an Aboriginal language.',
+      cameo: 'Just then, the Bunyip gave a great booming call from the reeds, and the water rippled ever so gently.',
+      again: 'The Bunyip! {We greet you with respect|Good day to you, guardian of the water holes}, and we shall stay well back from the deep water.',
+      traits: ['swim', 'loud'], temper: 'shy', voice: { who: 'he', pitch: 0.66, rate: 0.82 },
+    },
+    {
+      id: 'yowie', name: 'The Yowie', short: 'the Yowie', plural: false, where: 'The forests and mountains of eastern Australia', first: 'The 1800s',
+      habitats: ['forest', 'mountain', 'jungle', 'backyard'], size: 1.4, moves: 'walk',
+      about: [
+        'The Yowie is said to be a tall, hairy giant who walks on two legs, rather like Bigfoot.',
+        'People say it lives in the forests and mountains of eastern Australia, along the Great Dividing Range.',
+        'People in Australia have told stories about it since the 1800s.',
+      ],
+      gasp: '{Strewth|My stars|By Jove}! A tall, hairy fellow is peeking out from behind a gum tree!',
+      relation: 'That is the Yowie, Bigfoot\'s pen pal from Australia. No relation of mine either. Lovely chap. Calls everybody mate.',
+      history: [
+        'The Yowie is a tall, hairy creature of the forests of eastern Australia, said to have long arms and big feet.',
+        'Settlers wrote about it in Australian newspapers in the 1800s, and people still say they see it today.',
+        'Many sightings come from the Blue Mountains near Sydney, where the forest goes on for miles and miles.',
+        'People say yowies are shy, and slip behind the gum trees whenever anybody comes near.',
+      ],
+      fact: 'The Blue Mountains look blue from far away because of a fine mist given off by their gum trees.',
+      cameo: 'Just then, the Yowie strolled out from behind a gum tree, said g\'day, and strolled back again.',
+      again: '{The Yowie|Our friend from Australia, the Yowie}! G\'day to you too, old mate.',
+      traits: ['strong', 'hide', 'track'], temper: 'shy', voice: { who: 'he', pitch: 0.7, rate: 0.9 },
+    },
+    {
+      id: 'mapinguari', name: 'The Mapinguari', short: 'the Mapinguari', plural: false, where: 'The Amazon rainforest of Brazil and Bolivia', first: 'Long ago',
+      habitats: ['jungle', 'forest', 'swamp'], size: 1.5, moves: 'walk',
+      about: [
+        'The Mapinguari is said to be a huge, shaggy creature with long claws and a very strong smell.',
+        'People say it lives deep in the Amazon rainforest, in Brazil and Bolivia.',
+        'Peoples of the Amazon have told its stories for a very long time.',
+      ],
+      gasp: '{Phew|Goodness gracious|Oh my}! What a smell! And a huge shaggy shape among the trees!',
+      relation: 'That is the Mapinguari, the great guardian of the Amazon forest in the stories of its peoples. It can be grumpy, so we are always very polite.',
+      history: [
+        'In the stories of peoples of the Amazon, the Mapinguari guards the deep forest.',
+        'People say it is huge and shaggy, with long claws, and some say it has only one eye.',
+        'They say you smell it long before you see it, because its smell is so strong.',
+        'Some scientists wonder if the stories remember giant ground sloths, which lived in South America long ago.',
+      ],
+      fact: 'Giant ground sloths were as big as elephants, and they disappeared about ten thousand years ago.',
+      cameo: 'Just then, the Mapinguari pushed through the leaves, sniffed the air, and gave a long, low grumble.',
+      again: 'The Mapinguari! {Good day to you, guardian of the forest|We shall tread softly in your forest}, I promise.',
+      traits: ['strong', 'smell'], temper: 'grumpy', voice: { who: 'he', pitch: 0.58, rate: 0.8 },
+    },
+    {
+      id: 'ogopogo', name: 'Ogopogo', short: 'Ogopogo', plural: false, where: 'Okanagan Lake, in British Columbia, Canada', first: 'Long ago',
+      habitats: ['lake', 'sea', 'beach', 'ship'], size: 0.85, moves: 'swim',
+      about: [
+        'Ogopogo is said to be a long, snake-like lake creature with humps along its back.',
+        'People say it lives in Okanagan Lake, a long, deep lake in British Columbia, in Canada.',
+        'The Syilx people have long told of a spirit of the lake, and the name Ogopogo was first used in the 1920s.',
+      ],
+      gasp: '{I say|Goodness|Look there}! A long row of humps is gliding along the lake!',
+      relation: 'That is Ogopogo. The Syilx people of the Okanagan tell of a powerful spirit of this lake, so I always greet the water with respect.',
+      history: [
+        'The Syilx people of the Okanagan Valley have long told stories of a powerful spirit that lives in the lake.',
+        'Long ago, people crossing the lake by canoe would offer a small gift to the water, for a safe crossing.',
+        'In the 1920s, people began calling a long creature seen in the lake Ogopogo, a name taken from a funny song.',
+        'People still say they see its humps gliding across the water on calm summer days.',
+      ],
+      fact: 'Okanagan Lake is about eighty miles long, and in places it is more than seven hundred feet deep.',
+      cameo: 'Just then, Ogopogo glided past with a long row of humps, and was gone again under the water.',
+      again: '{Ogopogo|Ah, Ogopogo}! {What a calm, bright day for the lake|The water is sparkling for you today}.',
+      traits: ['swim', 'hide'], temper: 'shy', voice: { who: '', pitch: 0.8, rate: 0.85 },
+    },
+    {
+      id: 'dover', name: 'The Dover Demon', short: 'the Dover Demon', plural: false, where: 'Dover, Massachusetts', first: '1977',
+      habitats: ['backyard', 'forest', 'farm', 'school', 'library'], size: 0.6, moves: 'walk',
+      about: [
+        'The Dover Demon is said to be a small, thin creature with a big round head and huge glowing orange eyes.',
+        'People say it was seen in Dover, a little town in Massachusetts.',
+        'It was seen on two spring nights in 1977, and never again.',
+      ],
+      gasp: '{Oh my|Gosh|Well I never}! Two huge orange eyes, peeping over the stone wall!',
+      relation: 'That is the Dover Demon. Dreadfully shy, and very polite. He once helped me look for my spectacles. They were on my head.',
+      history: [
+        'On a spring night in 1977, a young man called Bill Bartlett was driving home through Dover.',
+        'He said he saw a little creature with a big head and glowing orange eyes, creeping along an old stone wall.',
+        'Two more young people said they saw it too, before the week was out.',
+        'Bill drew a picture of what he saw, and his drawing is how everybody knows what it looks like.',
+      ],
+      fact: 'Some people think the Dover visitor may have been a baby moose, seen by the light of a car at night.',
+      cameo: 'Just then, the Dover Demon tiptoed along the stone wall, blinked his big orange eyes, and vanished.',
+      again: '{The Dover Demon|Ah, our shy little friend, the Dover Demon}! Do sit down on the wall, old chap.',
+      traits: ['tiny', 'dark', 'hide'], temper: 'shy', voice: { who: 'squeak', pitch: 1.5, rate: 0.95 },
+    },
+    {
+      id: 'ahool', name: 'The Ahool', short: 'the Ahool', plural: false, where: 'The rainforests of Java, in Indonesia', first: '1925',
+      habitats: ['jungle', 'forest', 'castle', 'treehouse', 'zoo'], size: 1.0, moves: 'fly',
+      about: [
+        'The Ahool is said to be a giant bat, with wings wider than a grown-up can stretch, and a face like a monkey.',
+        'People say it lives in the rainforests of Java, an island of Indonesia.',
+        'A naturalist first wrote about it in 1925.',
+      ],
+      gasp: '{Listen|Did you hear that|Goodness}! A great flapping, and a big ahool, ahool, from the trees!',
+      relation: 'That is the Ahool! His name is the sound of his call. He is a little grumpy before supper. So am I.',
+      history: [
+        'In 1925, a naturalist called Ernst Bartels was exploring a waterfall in the mountains of Java.',
+        'He said a huge bat flew right over his head, calling ahool, ahool, ahool.',
+        'People say the Ahool lives near waterfalls, and comes out at night to look for fish in the rivers.',
+        'Some think people may have seen a very big owl, or one of the giant fruit bats that live in Java.',
+      ],
+      fact: 'The biggest fruit bats of Java have wings that stretch about five feet from tip to tip.',
+      cameo: 'Just then, the Ahool flapped over the treetops, calling ahool, ahool, and was gone.',
+      again: '{The Ahool again|Why, the Ahool}! Have you had your supper, old fellow? You seem in a better mood.',
+      traits: ['fly', 'loud', 'dark'], temper: 'grumpy', voice: { who: 'squeak', pitch: 1.15, rate: 1.0 },
+    },
+    {
+      id: 'kongamato', name: 'The Kongamato', short: 'the Kongamato', plural: false, where: 'The rivers and swamps of Zambia, Angola and the Congo', first: '1923',
+      habitats: ['swamp', 'jungle', 'lake', 'zoo'], size: 0.95, moves: 'fly',
+      about: [
+        'The Kongamato is said to be a big flying creature with leathery wings and a long, toothy beak.',
+        'People say it flies over the rivers and swamps of Zambia, Angola and the Congo, in Africa.',
+        'A traveller wrote about it in a book in 1923.',
+      ],
+      gasp: '{Look out|Good gracious|I say}! Something with leathery wings is swooping low over the river!',
+      relation: 'That is the Kongamato! Its name is said to mean breaker of boats, so I never take my canoe out when it is about.',
+      history: [
+        'In 1923, a traveller called Frank Melland wrote a book about his time in Zambia.',
+        'He said people there told him about the Kongamato, a flying creature that swooped over the swamps.',
+        'When he showed them a picture of a pterosaur, a flying reptile from the time of the dinosaurs, they said that was it.',
+        'Pterosaurs disappeared millions of years ago, so most scientists think people saw a big bird.',
+      ],
+      fact: 'The shoebill is a real bird of African swamps, as tall as a child, with a huge beak shaped like a shoe.',
+      cameo: 'Just then, the Kongamato swooped low over the water, clacked its long beak, and flapped away.',
+      again: '{The Kongamato|Our swooping friend, the Kongamato}! My canoe is safely in the shed, I promise.',
+      traits: ['fly', 'loud'], temper: 'grumpy', voice: { who: 'he', pitch: 1.05, rate: 1.05 },
+    },
+    {
+      id: 'nandibear', name: 'The Nandi Bear', short: 'the Nandi Bear', plural: false, where: 'The forests and grasslands of western Kenya', first: 'The early 1900s',
+      habitats: ['jungle', 'forest', 'mountain', 'zoo'], size: 1.0, moves: 'walk',
+      about: [
+        'The Nandi Bear is said to be a big, shaggy animal with a sloping back, a bit like a bear and a bit like a hyena.',
+        'People say it roams the forests and grasslands of western Kenya, in Africa.',
+        'Visitors first wrote about it in the early 1900s.',
+      ],
+      gasp: '{Steady now|Careful|Gracious}! A big shaggy animal with a sloping back, far off in the grass!',
+      relation: 'That is the Nandi Bear. A wild animal, not a pet, so we admire it from very far away. Respect, my dear assistant.',
+      history: [
+        'The Nandi people of western Kenya, and the visitors who came later, told of a big, shaggy animal in the forests.',
+        'People said it was very strong and fierce, and best left well alone.',
+        'No bears live in Africa today, so it has puzzled people for more than a hundred years.',
+        'Some think people saw a big spotted hyena or a honey badger, or remember giant hyenas from long ago.',
+      ],
+      fact: 'A spotted hyena has a sloping back because its front legs are longer than its back legs.',
+      cameo: 'Just then, the Nandi Bear lumbered across the far-off grass, and we kept very still until it had gone.',
+      again: '{The Nandi Bear|Look, the Nandi Bear}, far away. We shall stay right here and let it go on its way.',
+      traits: ['strong', 'track'], temper: 'wild', voice: { who: 'he', pitch: 0.6, rate: 0.85 },
+    },
+    {
+      id: 'tatzelwurm', name: 'The Tatzelwurm', short: 'the Tatzelwurm', plural: false, where: 'The Alps of Switzerland, Austria, Germany and Italy', first: 'Hundreds of years ago',
+      habitats: ['mountain', 'castle', 'northpole', 'forest'], size: 0.45, moves: 'walk',
+      about: [
+        'The Tatzelwurm is said to be a short, chubby lizard with a face like a cat and two little front legs.',
+        'People say it lives among the rocks of the Alps, the great mountains of Switzerland, Austria, Germany and Italy.',
+        'Mountain people have told stories about it for hundreds of years.',
+      ],
+      gasp: '{Hiss|Goodness|Great Scott}! A chubby little lizard with a cat\'s face, sunning itself on the rocks!',
+      relation: 'That is the Tatzelwurm! A grumpy little fellow who hisses at everybody. He likes a sunny rock, a good nap, and nothing else.',
+      history: [
+        'Its name is German, and it means worm with paws.',
+        'For hundreds of years, people in the Alps have said they saw it sunning itself on a rock, or hissing from a crack.',
+        'Some say it has two legs and some say four, but everybody agrees it has a face like a cat.',
+        'In 1934, a photographer in Switzerland said he had taken its picture, but nobody is sure it was real.',
+      ],
+      fact: 'The Alps stretch across eight countries, all the way from France to Slovenia.',
+      cameo: 'Just then, the Tatzelwurm hissed at us from a sunny rock, then went straight back to sleep.',
+      again: '{The Tatzelwurm|Oh, it is the Tatzelwurm}! Sorry to wake you, old chap. Do carry on napping.',
+      traits: ['dig', 'hide'], temper: 'grumpy', voice: { who: 'squeak', pitch: 1.05, rate: 1.1 },
+    },
+    {
+      id: 'thunderbird', name: 'The Thunderbird', short: 'the Thunderbird', plural: false, where: 'The skies over North America, in the stories of many First Nations', first: 'Thousands of years ago',
+      habitats: ['mountain', 'sea', 'forest', 'lake'], size: 1.35, moves: 'fly',
+      about: [
+        'The Thunderbird is a mighty bird, bigger than any other, in the stories of many First Nations of North America.',
+        'People say it lives high in the mountains, and in the skies above them.',
+        'Its stories are very old, and they are still told today.',
+      ],
+      gasp: '{Listen|Hark|Oh my}! A rumble of thunder, and a mighty bird high above the mountains!',
+      relation: 'That is the Thunderbird. In the stories of many First Nations it is a great and powerful being, so we watch it with wonder and respect.',
+      history: [
+        'Many First Nations of North America tell stories of the Thunderbird, and each nation tells them in its own way.',
+        'In many of the stories, the beat of its great wings makes the thunder, and lightning flashes from its eyes.',
+        'Peoples of the Pacific Northwest carve thunderbirds at the top of some of their totem poles.',
+        'These stories belong to the peoples who tell them, and they are told with great respect.',
+      ],
+      fact: 'The biggest flying bird of North America today is the California condor: its wings stretch nearly ten feet.',
+      cameo: 'Just then, thunder rumbled far away, and the Thunderbird soared high above the mountains.',
+      again: 'The Thunderbird! {We watch it with wonder|What a sight}, soaring high above the mountains.',
+      traits: ['fly', 'strong', 'loud'], temper: 'shy', voice: { who: 'he', pitch: 0.7, rate: 0.78 },
+    },
+    {
+      id: 'orangpendek', name: 'Orang Pendek', short: 'Orang Pendek', plural: false, where: 'The rainforests of Sumatra, in Indonesia', first: 'The early 1900s',
+      habitats: ['jungle', 'forest', 'zoo', 'treehouse'], size: 0.8, moves: 'walk',
+      about: [
+        'Orang Pendek is said to be a short, strong, hairy creature who walks on two legs, about as tall as a child.',
+        'People say it lives in the rainforests of Sumatra, an island of Indonesia.',
+        'People have told of it for at least a hundred years.',
+      ],
+      gasp: '{Gracious|My word|Shh}! Somebody short and hairy just walked across the path on two legs!',
+      relation: 'That is Orang Pendek! Terribly shy, and quick on his feet. He beat me in a race once. I tripped over my own feet. They are very large.',
+      history: [
+        'Orang Pendek means short person in the Indonesian language.',
+        'People who live near the Kerinci Seblat forest of Sumatra have long said they see a short, hairy creature walking upright.',
+        'Visitors wrote about it in the early 1900s, and scientists have searched the forest with hidden cameras.',
+        'Some think it may be a kind of ape that nobody has found yet, because the forest is so big.',
+      ],
+      fact: 'Sumatra is the only place in the world where tigers, elephants, rhinos and orangutans live in the same forests.',
+      cameo: 'Just then, Orang Pendek dashed across the path on two legs, and vanished into the leaves.',
+      again: '{Orang Pendek|Our speedy friend, Orang Pendek}! No racing today, please. My feet are still sore.',
+      traits: ['tiny', 'hide', 'track'], temper: 'shy', voice: { who: 'squeak', pitch: 1.2, rate: 1.0 },
+    },
+    {
+      id: 'almas', name: 'The Almas', short: 'the Almas', plural: true, where: 'The mountains of Central Asia, from the Caucasus to Mongolia', first: 'Hundreds of years ago',
+      habitats: ['mountain', 'desert', 'northpole', 'forest'], size: 1.2, moves: 'walk',
+      about: [
+        'The Almas are said to be wild, hairy people who walk on two legs and live far away from towns.',
+        'People say they live in the mountains of Central Asia, all the way from the Caucasus to Mongolia.',
+        'Travellers have written about them for hundreds of years.',
+      ],
+      gasp: '{By Jove|Goodness|Look}! Hairy wild folk are watching us from the rocks!',
+      relation: 'Those are the Almas! Shy mountain folk with long, shaggy hair. They taught me to climb. I still prefer the stairs.',
+      history: [
+        'Almas is a Mongolian word, and it is said to mean wild person.',
+        'Travellers in the mountains of Mongolia and the Caucasus have written about wild, hairy folk for hundreds of years.',
+        'An old Mongolian book of medicine has a picture of a wild, hairy person among its drawings of animals.',
+        'People say the Almas are shy and gentle, and very good at keeping out of sight.',
+      ],
+      fact: 'The Caucasus mountains hold Mount Elbrus, which many people count as the highest mountain in Europe.',
+      cameo: 'Just then, the Almas peeked down at us from the rocks, then quietly climbed away.',
+      again: '{The Almas|Our mountain friends, the Almas}! Do come down for tea. I have the kettle on.',
+      traits: ['cold', 'hide', 'track'], temper: 'shy', voice: { who: 'he', pitch: 0.85, rate: 0.9 },
+    },
+    {
+      id: 'lizardman', name: 'The Lizard Man', short: 'the Lizard Man', plural: false, where: 'Scape Ore Swamp, near Bishopville, South Carolina', first: '1988',
+      habitats: ['swamp', 'lake', 'forest', 'backyard', 'store'], size: 1.3, moves: 'walk',
+      about: [
+        'The Lizard Man is said to be a tall, green, scaly creature with red eyes and three fingers on each hand.',
+        'People say he lives in Scape Ore Swamp, near the town of Bishopville, in South Carolina.',
+        'He was first reported in the summer of 1988.',
+      ],
+      gasp: '{Goodness|My word|Great Scott}! A tall green fellow with red eyes, by the swamp!',
+      relation: 'That is the Lizard Man! Rather grumpy, I am told, because people keep dropping litter in his swamp. Quite right too.',
+      history: [
+        'In the summer of 1988, a young man called Christopher Davis said he saw a tall green creature near Scape Ore Swamp.',
+        'He said it was taller than a grown-up, with scaly skin, glowing red eyes and three fingers on each hand.',
+        'Lots of people came to look for the Lizard Man that summer, and the swamp became famous.',
+        'People bought Lizard Man T-shirts, and visitors still come to see the swamp where he was seen.',
+      ],
+      fact: 'The swamps of South Carolina are home to real frogs, turtles and snakes, and even alligators.',
+      cameo: 'Just then, the Lizard Man waded out of the swamp, picked up a bit of litter, and gave us a nod.',
+      again: '{The Lizard Man|Ah, the Lizard Man}! I have brought a bin bag. Shall we tidy your swamp together?',
+      traits: ['swim', 'strong', 'dark'], temper: 'grumpy', voice: { who: 'he', pitch: 0.8, rate: 0.92 },
+    },
+    // ---- visitors of UFO stories, new in 2026-12 ----
+    {
+      id: 'reptilians', name: 'The Reptilians', short: 'the Reptilians', plural: true, where: 'Outer space, in UFO stories', first: 'The 1960s',
+      habitats: ['spaceship', 'moon', 'desert', 'fair', 'castle'], size: 1.25, moves: 'walk',
+      about: [
+        'The Reptilians are visitors from UFO stories, said to look like tall, scaly lizards that walk on two legs.',
+        'In the stories they come from outer space, and some say they can change their shape.',
+        'People have told stories about them since the 1960s.',
+      ],
+      gasp: '{Goodness|I say|Well I never}! A tall, scaly visitor, and he keeps changing colour!',
+      relation: 'Those are the Reptilians, the great tricksters of UFO stories. They love dressing up as other people. I am never quite sure who I am talking to.',
+      history: [
+        'In UFO stories from the 1960s onwards, some visitors from space are said to look like tall, scaly lizards.',
+        'Storytellers say the Reptilians can change their shape and dress up as anybody at all, which makes them great tricksters.',
+        'Nobody has ever found any real proof of them, so they are just stories.',
+      ],
+      fact: 'Real chameleons can change their colour, to warm up, to cool down, and to show how they feel.',
+      cameo: 'Just then, one of the Reptilians tiptoed past pretending to be a hat stand, and gave us a wink.',
+      again: '{The Reptilians|Is that one of the Reptilians}? Or is it my cousin? Oh, I can never tell.',
+      traits: ['change', 'hide'], temper: 'mischief', voice: { who: 'he', pitch: 0.9, rate: 1.05 },
+    },
+    {
+      id: 'mantis', name: 'The Mantis Beings', short: 'the Mantis Beings', plural: true, where: 'Outer space, in UFO stories', first: 'The 1980s',
+      habitats: ['spaceship', 'moon', 'desert', 'farm', 'airport'], size: 1.5, moves: 'walk',
+      about: [
+        'The Mantis Beings are visitors from UFO stories, said to look like very tall praying mantises.',
+        'In the stories they come from outer space on great ships, and nobody knows their home.',
+        'People began telling stories about them in the 1980s.',
+      ],
+      gasp: '{Good heavens|My word|I say}! A very tall green visitor, with arms folded like a praying mantis!',
+      relation: 'Those are the Mantis Beings. Ever so clever, and a little bossy. They like everything just so. My messy desk makes them twitch.',
+      history: [
+        'In some UFO stories, people say they met very tall visitors that looked like praying mantises.',
+        'The stories say they are clever and serious, and that they are in charge of the little Greys.',
+        'Nobody agrees where they come from, and there is no proof of them at all, so they are just stories.',
+      ],
+      fact: 'A real praying mantis can turn its head to look over its shoulder, which most insects cannot do.',
+      cameo: 'Just then, one of the Mantis Beings stalked past on long thin legs, tidying everything as it went.',
+      again: '{The Mantis Beings|Ah, the Mantis Beings}! Do not mind my desk. I am getting round to it.',
+      traits: ['tall', 'fix'], temper: 'grumpy', voice: { who: '', pitch: 0.8, rate: 0.82 },
+    },
+    {
+      id: 'pleiadians', name: 'The Pleiadians', short: 'the Pleiadians', plural: true, where: 'The Pleiades, a cluster of stars, in New Age stories', first: 'The 1970s',
+      habitats: ['spaceship', 'moon', 'mountain', 'beach', 'library', 'sea'], size: 1.25, moves: 'hover',
+      about: [
+        'The Pleiadians are kind, glowing visitors from stories, said to look very like people.',
+        'People say they come from the Pleiades, a little cluster of stars you can see in the winter sky.',
+        'Stories about them began in the 1970s.',
+      ],
+      gasp: '{Twinkle twinkle|Good gracious|Oh my}! A gentle visitor, glowing softly like starlight!',
+      relation: 'Those are the Pleiadians, gentle visitors from the stories. They are terribly kind, and they always bring a little starlight with them.',
+      history: [
+        'In the 1970s, a man in Switzerland said he had met visitors from the Pleiades, a cluster of stars.',
+        'Since then, many people have told stories of the Pleiadians as kind, wise visitors who want everybody to get along.',
+        'There is no proof that anybody lives near the Pleiades, so these are stories, but the stars themselves are real.',
+      ],
+      fact: 'The Pleiades are real young, hot, blue stars, and on a dark night you can count six or seven of them.',
+      cameo: 'Just then, one of the Pleiadians floated past in a soft cloud of starlight, and smiled.',
+      again: '{The Pleiadians|Our starlit friends, the Pleiadians}! How lovely. You always brighten up the room.',
+      traits: ['calm', 'glow'], temper: 'kind', voice: { who: 'she', pitch: 1.05, rate: 0.86 },
+    },
+    {
+      id: 'arcturians', name: 'The Arcturians', short: 'the Arcturians', plural: true, where: 'The star Arcturus, in New Age stories', first: 'The 1990s',
+      habitats: ['spaceship', 'moon', 'mountain', 'school', 'library'], size: 0.9, moves: 'hover',
+      about: [
+        'The Arcturians are gentle visitors from stories, said to be small and slender, with big, kind eyes.',
+        'People say they come from near Arcturus, one of the brightest stars in the night sky.',
+        'Most stories about them have been told since the 1990s.',
+      ],
+      gasp: '{Goodness|My stars|Oh my}! A small, gentle visitor with big kind eyes and a soft blue glow!',
+      relation: 'Those are the Arcturians! In the stories they are healers. They once mended my sore paw with a little hum. At least, it felt better.',
+      history: [
+        'In some modern stories, people say that gentle visitors called the Arcturians come from near the star Arcturus.',
+        'The stories say they are healers and teachers, who are kind to everybody.',
+        'There is no proof that anybody lives near Arcturus, but the star is real, and you can see it on a clear night.',
+      ],
+      fact: 'Arcturus is a giant orange star, about twenty-five times wider than our Sun.',
+      cameo: 'Just then, one of the Arcturians floated by, humming a gentle tune, and everybody felt a little calmer.',
+      again: '{The Arcturians|Our gentle friends, the Arcturians}! My paw is much better, thank you.',
+      traits: ['calm', 'talk'], temper: 'kind', voice: { who: 'squeak', pitch: 1.12, rate: 0.82 },
+    },
+    {
+      id: 'sirians', name: 'The Sirians', short: 'the Sirians', plural: true, where: 'The star Sirius, in New Age stories', first: 'The twentieth century',
+      habitats: ['sea', 'ship', 'beach', 'spaceship', 'bathtub'], size: 1.0, moves: 'swim',
+      about: [
+        'The Sirians are visitors from stories, told of in many ways: like people, like cats, or as swimmers.',
+        'People say they come from near Sirius, the brightest star in the whole night sky.',
+        'People have told stories about them since the twentieth century.',
+      ],
+      gasp: '{Splish splash|Good gracious|I say}! A shining blue visitor, swimming through the waves!',
+      relation: 'Those are the Sirians! Some stories say they look like cats, and some say they love the sea. These ones do both. They purr under water.',
+      history: [
+        'Sirius is the brightest star in the night sky, and in some modern stories, visitors called the Sirians come from near it.',
+        'Different stories describe them in different ways: some like people, some like cats, and some as swimmers of great oceans.',
+        'There is no proof of anybody living near Sirius, so these are stories, but Sirius really does shine brightly every winter.',
+      ],
+      fact: 'Sirius is also called the Dog Star, because it belongs to a group of stars called the Great Dog.',
+      cameo: 'Just then, one of the Sirians swam past through the waves, purring like a happy cat.',
+      again: '{The Sirians|Our swimming friends, the Sirians}! Did you bring your towel this time?',
+      traits: ['swim', 'talk'], temper: 'kind', voice: { who: 'she', pitch: 1.0, rate: 0.9 },
+    },
+    {
+      id: 'andromedans', name: 'The Andromedans', short: 'the Andromedans', plural: true, where: 'The Andromeda Galaxy, in New Age stories', first: 'The twentieth century',
+      habitats: ['spaceship', 'moon', 'mountain', 'library', 'castle'], size: 1.35, moves: 'hover',
+      about: [
+        'The Andromedans are visitors from stories, said to be tall, wise and very, very old.',
+        'People say they come from the Andromeda Galaxy, the nearest big galaxy to our own.',
+        'People have told stories about them since the twentieth century.',
+      ],
+      gasp: '{My stars|Great galaxies|Goodness}! A very tall visitor, robed in a swirl of stars!',
+      relation: 'Those are the Andromedans. Ancient and wise, and they speak ever so slowly. One of them began a sentence last Tuesday. I am still waiting for the end.',
+      history: [
+        'In some stories, people say very old, wise visitors come from the Andromeda Galaxy.',
+        'Different stories describe them differently, but they are always said to be gentle and kind.',
+        'There is no proof of any visitors, but the Andromeda Galaxy is real, and it is full of stars.',
+      ],
+      fact: 'The Andromeda Galaxy is the farthest thing you can see with just your eyes: its light set off over two million years ago.',
+      cameo: 'Just then, one of the Andromedans drifted past, said hello very slowly, and smiled.',
+      again: '{The Andromedans|Our wise friends, the Andromedans}! Do finish your sentence from last time. I am all ears.',
+      traits: ['calm', 'beam'], temper: 'kind', voice: { who: 'he', pitch: 0.85, rate: 0.78 },
+    },
+    {
+      id: 'anunnaki', name: 'The Anunnaki', short: 'the Anunnaki', plural: true, where: 'Ancient Mesopotamia, mostly in what is now Iraq', first: 'Over four thousand years ago',
+      habitats: ['desert', 'castle', 'library', 'mountain', 'spaceship'], size: 1.4, moves: 'walk',
+      about: [
+        'The Anunnaki were gods in the stories of the people of ancient Mesopotamia.',
+        'Their stories come from Mesopotamia, the land between two rivers, mostly in what is now Iraq.',
+        'Their stories were written down on tablets of clay over four thousand years ago.',
+      ],
+      gasp: '{Goodness|My word|Good gracious}! Tall visitors in long robes, holding tablets of clay!',
+      relation: 'Those are the Anunnaki, from the very oldest stories in my library. I always ask them to read me a clay tablet. Rather heavy books.',
+      history: [
+        'The people of ancient Mesopotamia wrote stories about the Anunnaki on tablets of clay.',
+        'In 1976, a writer imagined that the Anunnaki were really visitors from a planet he called Nibiru.',
+        'Astronomers have looked very carefully, and there is no planet Nibiru, so that part is only a story.',
+        'The people of Mesopotamia were brilliant: they built great cities, and invented one of the first kinds of writing.',
+      ],
+      fact: 'The people of Mesopotamia counted in sixties, and that is why an hour has sixty minutes.',
+      cameo: 'Just then, the Anunnaki strolled past carrying a great clay tablet, and nodded very grandly.',
+      again: '{The Anunnaki|Ah, the Anunnaki}! Have you brought another clay tablet for my library?',
+      traits: ['tall', 'talk'], temper: 'kind', voice: { who: 'he', pitch: 0.78, rate: 0.8 },
     },
   ];
 
-  const byId = id => LIST.find(f => f.id === id) || null;
+  // Their list is the cast. These were here before it and are no longer dealt anywhere (not in a photograph, not
+  // to the Quest); they stay so that an old casebook, a cabinet or a save that met one still shows it.
+  const RETIRED = ['melonheads', 'martians', 'moonrabbit', 'jackalope', 'hodag', 'kappa', 'gouger', 'hoopsnake', 'furtrout', 'teakettler', 'dropbear', 'batsquatch'];
+  /** What a friend can do to calm a situation or solve a problem: the Quest's encounters use these. */
+  const TRAITS = {
+    fly: 'carries over gaps, and looks from above', swim: 'crosses water, and dives', strong: 'lifts, pushes and holds firm',
+    dark: 'sees in the dark', glow: 'lights the way', tiny: 'squeezes through small gaps', tall: 'reaches high places',
+    hide: 'sneaks about unseen', track: 'follows footprints and sniffs things out', cold: 'is fine in snow and ice', dig: 'burrows',
+    zap: 'is electric', calm: 'has a soothing voice and a gentle mind', talk: 'understands animals and visitors', beam: 'lifts heavy things from afar',
+    sing: 'has a song that charms', paws: 'has clever hands for latches, knots and locks', fix: 'mends machines',
+    loud: 'has a great call that carries far', smell: 'has a stink that clears the path, or a nose that finds', change: 'changes shape',
+  };
+  /** How each one meets a child: kind (a friend from the start), shy (needs a gentle approach), grumpy (needs a way to
+   *  calm it), mischief (a troublemaker who can be won over), wild (an animal to respect and get past safely, never a helper). */
+  const TEMPERS = ['kind', 'shy', 'grumpy', 'mischief', 'wild'];
+  /** The Quest's two helpers who are not cryptids, with their traits too. */
+  const OTHERS = {
+    robodad: { traits: ['fix', 'strong', 'glow', 'zap'], temper: 'kind', voice: { who: 'robot', pitch: 0.2, rate: 1.05 } },
+    raccoon: { traits: ['paws', 'tiny', 'hide'], temper: 'mischief', voice: { who: 'squeak', pitch: 1.4, rate: 1.1 } },
+  };
 
-  /** A friend for a discovery made at a place: one that lives there, one not met yet first. */
+  const byId = id => LIST.find(f => f.id === id) || null;
+  /** Whether a friend is dealt today: on the list, and drawn. */
+  const dealt = f => !!f && !RETIRED.includes(f.id) && !!ART[f.id];
+  /** The cast as it is dealt (every friend on the list that has its drawing), in order. */
+  const active = () => LIST.filter(dealt);
+
+  /** A friend for a discovery made at a place: one that lives there, one not met yet first. Only the cast is dealt. */
   function pick(rng, placeKey, met) {
     const roll = typeof rng === 'function' ? rng : Math.random;
     const seen = new Set(met instanceof Set ? [...met] : (Array.isArray(met) ? met : []));
-    const here = LIST.filter(f => f.habitats.includes(placeKey));
-    const pool = here.length ? here : LIST.filter(f => f.habitats.includes('backyard'));      // a place none of them lives: one that visits backyards
+    const cast = active();
+    const here = cast.filter(f => f.habitats.includes(placeKey));
+    const pool = here.length ? here : cast.filter(f => f.habitats.includes('backyard'));      // a place none of them lives: one that visits backyards
     const fresh = pool.filter(f => !seen.has(f.id));
     const from = fresh.length ? fresh : pool;
     return from[Math.min(from.length - 1, Math.floor(roll() * from.length))] || null;
   }
 
-  /** His lines for a meeting, in order: the first time (who it is, its story), or again. */
-  function says(id, again) {
+  /** One way of saying a line that has its choices in it ({a|b}): by chance, or the first way where vary.js is not loaded. */
+  function oneWay(text) {
+    const V = (typeof window !== 'undefined' && window.Vary) || null;
+    if (V && V.pick) return V.pick(text);
+    let out = String(text == null ? '' : text), was = '';
+    while (out !== was) { was = out; out = out.replace(/\{([^{}|]*)\|[^{}]*\}/, '$1'); }
+    return out;
+  }
+  /** A few sentences written as one string, one by one. */
+  const sentencesOf = text => String(text || '').split(/(?<=[.!?])\s+(?=[A-Z])/).map(x => x.trim()).filter(Boolean);
+  /** Who it is, where it is said to be found, and when (three short lines for a small child): a list of lines, or one
+   *  string of them. */
+  const aboutOf = f => (Array.isArray(f.about) ? f.about.filter(x => typeof x === 'string') : sentencesOf(f.about));
+  /** His lines for a meeting, in order. The first time: his greeting, who it is to him, who it is, where and when (for
+   *  a small child), its story (for a reader), and a fact; again: his greeting, his hello, and the fact.
+   *  opts: { reader: false } leaves the story out; { say(line) } says each line one of its ways (a player's own memory
+   *  of what was heard, Vary.fresh), else each is said a way picked by chance. */
+  function says(id, again, opts) {
     const f = byId(id);
     if (!f) return [];
-    return again ? [f.gasp, f.again, f.fact] : [f.gasp, f.relation].concat(f.history, [f.fact]);
+    const o = opts || {}, way = typeof o.say === 'function' ? o.say : oneWay;
+    const all = again ? [f.gasp, f.again, f.fact] : [f.gasp, f.relation].concat(aboutOf(f), o.reader === false ? [] : f.history, [f.fact]);
+    return all.map(line => way(line));
   }
-  /** Every line a friend can be given. */
+  /** Every line a friend can be given, as written (with its choices): for making ahead, and for the tests. */
   function lines(id) {
     const f = byId(id);
-    return f ? [f.gasp, f.relation].concat(f.history, [f.fact, f.cameo, f.again]) : [];
+    return f ? [f.gasp, f.relation].concat(aboutOf(f), f.history, [f.fact, f.cameo, f.again]) : [];
+  }
+  /** A friend's card: its name; where and when; who it is, where and when for a small child (about); and more for a reader. */
+  function card(id) {
+    const f = byId(id);
+    return f ? { id: f.id, name: f.name, where: f.where, first: f.first, about: aboutOf(f).slice(), more: f.history.concat([f.fact]) } : null;
   }
 
   // ---- how they are drawn ------------------------------------------------------------------------
@@ -1184,7 +1889,675 @@ const CryptidFriends = (function () {
         }
       },
     },
+    chupacabra: {
+      w: 84, bg: ['#f6dcb4', '#a8743f'],
+      draw(c, t, S, K) {
+        const skin = K('#7d8a72'), dark = K('#5d6a55'), spine = K('#8e3b4a'), hop = Math.abs(Math.sin(t * 3.2)) * 5;
+        c.translate(0, -hop);
+        line(c, dark, 3.2, [[-10, -26], [-24, -18], [-36, -8 - Math.sin(t * 3) * 3]]);
+        oval(c, dark, -6, -22, 10, 15, -0.2);
+        oval(c, skin, 6, -24, 10, 15, 0.2);
+        oval(c, dark, -8, -3, 9, 3.2); oval(c, skin, 10, -3, 9, 3.2);
+        oval(c, skin, 2, -46, 14, 22, 0.25);
+        for (let i = 0; i < 7; i++) {
+          const a = i / 6, x = -10 + a * 2 - Math.sin(a * 3) * 2, y = -66 + a * 38;
+          poly(c, spine, [[x + 2, y - 3], [x - 9 + Math.sin(t * 4 + i) * 0.6, y + 1], [x + 1, y + 4]]);
+        }
+        line(c, skin, 3.4, [[12, -54], [20, -46], [24, -48]]);
+        line(c, skin, 1.2, [[24, -48], [27, -50]]); line(c, skin, 1.2, [[24, -48], [27, -46]]);
+        oval(c, skin, 10, -70, 11, 10);
+        poly(c, skin, [[2, -77], [0, -88], [7, -79]]); poly(c, skin, [[14, -78], [18, -89], [19, -77]]);
+        if (S) { glow(c, '#ff5252', 7, -71, 2.6, 2); glow(c, '#ff5252', 15, -71, 2.6, 2); }
+        else {
+          oval(c, '#1b1414', 7, -71, 3.4, 4.2, -0.3); oval(c, '#1b1414', 15, -71, 3.4, 4.2, 0.3);
+          oval(c, '#ff8a80', 7.8, -72.5, 1, 1); oval(c, '#ff8a80', 15.8, -72.5, 1, 1);
+          oval(c, '#55624d', 11, -64.5, 1.2, 0.8);
+          smile(c, '#3a4235', 11, -62.6, 5, 1.6, 0.9);
+        }
+      },
+    },
+    jerseydevil: {
+      w: 140, bg: ['#c9d6e8', '#2c3a52'],
+      draw(c, t, S, K) {
+        const hide = K('#6b4a35'), wing = K('#4a3226'), hoof = K('#2b1d16'), flap = Math.sin(t * 5.5), swish = Math.sin(t * 3) * 3;
+        c.translate(0, -10 + Math.sin(t * 2.1) * 3);
+        [-1, 1].forEach(side => {
+          c.save(); c.scale(side, 1);
+          const tip = -86 - flap * 9;
+          c.beginPath(); c.moveTo(6, -66); c.lineTo(30, tip + 6); c.lineTo(64, tip);
+          c.quadraticCurveTo(58, -64, 56, -52); c.quadraticCurveTo(46, -58, 40, -50);
+          c.quadraticCurveTo(30, -56, 24, -46); c.quadraticCurveTo(16, -52, 8, -48);
+          c.closePath(); c.fillStyle = wing; c.fill();
+          if (!S) { c.strokeStyle = '#2e1f17'; c.lineWidth = 1.1; [[64, tip], [56, -52], [40, -50], [24, -46]].forEach(([x, y]) => { c.beginPath(); c.moveTo(6, -66); c.lineTo(x, y); c.stroke(); }); }
+          c.restore();
+        });
+        c.beginPath(); c.moveTo(2, -34); c.bezierCurveTo(14, -22, 18, -10, 30 + swish, -12); c.strokeStyle = hide; c.lineWidth = 2.6; c.lineCap = 'round'; c.stroke();
+        poly(c, hide, [[29 + swish, -12], [36 + swish, -17], [34 + swish, -10]]); poly(c, hide, [[29 + swish, -12], [37 + swish, -9], [32 + swish, -6]]);
+        line(c, hide, 4, [[-4, -36], [-6, -22], [-4, -14]]); line(c, hide, 4, [[4, -36], [7, -22], [5, -14]]);
+        oval(c, hoof, -4, -12, 3, 2); oval(c, hoof, 5, -12, 3, 2);
+        oval(c, hide, 0, -50, 10, 17);
+        line(c, hide, 7, [[0, -62], [2, -72]]);
+        oval(c, hide, 3, -79, 7.5, 9, 0.15);
+        oval(c, hide, 6, -70.5, 5.2, 4.6, 0.25);
+        poly(c, hoof, [[-1, -86], [-3, -95], [1.5, -87]]); poly(c, hoof, [[6, -87], [8, -96], [9, -86]]);
+        poly(c, hide, [[-4, -83], [-9, -88], [-3, -80]]); poly(c, hide, [[9, -83], [14, -87], [9, -80]]);
+        if (S) { glow(c, '#ff3d3d', 0.5, -80, 1.8, 1.4); glow(c, '#ff3d3d', 6, -80, 1.8, 1.4); }
+        else {
+          oval(c, '#ffd54f', 0.5, -80, 2, 1.6); oval(c, '#ffd54f', 6, -80, 2, 1.6);
+          oval(c, '#2b1d16', 0.8, -80, 0.8, 1.2); oval(c, '#2b1d16', 6.2, -80, 0.8, 1.2);
+          oval(c, '#3a271c', 5, -68.5, 0.9, 0.7); oval(c, '#3a271c', 8.4, -69.5, 0.9, 0.7);
+          smile(c, '#2b1d16', 6, -67, 4, 1.4, 0.8);
+        }
+      },
+    },
+    deathworm: {
+      w: 130, bg: ['#f8e6b4', '#c99a52'],
+      draw(c, t, S, K) {
+        const red = K('#d84a3a'), deep = K('#a8322a'), sand = K('#e0bf7a'), sway = Math.sin(t * 1.8) * 4;
+        c.beginPath(); c.moveTo(-62, 0); c.quadraticCurveTo(-30, -16, 0, -10); c.quadraticCurveTo(30, -6, 62, 0); c.closePath(); c.fillStyle = sand; c.fill();
+        const pts = [[-44, -6], [-38, -34], [-20, -56], [2 + sway * 0.4, -62], [18 + sway, -52]];
+        line(c, deep, 19, pts);
+        line(c, red, 15, pts);
+        if (!S) {
+          c.strokeStyle = 'rgba(120,30,25,0.5)'; c.lineWidth = 1.2;
+          [[-42, -16], [-38, -30], [-31, -42], [-22, -52], [-12, -58], [-1, -61], [9, -59]].forEach(([x, y], i) => { c.beginPath(); c.ellipse(x, y, 7, 2.2, -0.9 + i * 0.32, 0, Math.PI); c.stroke(); });
+        }
+        oval(c, red, 22 + sway, -48, 11, 10);
+        oval(c, deep, 30 + sway, -45, 3.4, 3.8);
+        if (!S) {
+          eye(c, 20 + sway, -52, 2.2, 1); eye(c, 26 + sway, -52, 2.2, 1);
+          smile(c, '#6d1f1a', 23 + sway, -45.5, 4, 1.4, 0.9);
+        }
+        if ((Math.sin(t * 2.3) + 1) / 2 > 0.6) {          // a little zap, now and then (it gives off light)
+          c.save(); c.strokeStyle = '#ffeb3b'; c.lineWidth = 1.6; c.lineCap = 'round'; c.lineJoin = 'round'; c.shadowColor = '#ffeb3b'; c.shadowBlur = 6 * SCALE;
+          c.beginPath(); c.moveTo(34 + sway, -58); c.lineTo(40 + sway, -64); c.lineTo(37 + sway, -66); c.lineTo(44 + sway, -73); c.stroke();
+          c.beginPath(); c.moveTo(36 + sway, -48); c.lineTo(44 + sway, -48); c.lineTo(42 + sway, -51); c.lineTo(50 + sway, -52); c.stroke();
+          c.restore();
+        }
+      },
+    },
+    mokele: {
+      w: 150, bg: ['#d3ead0', '#3e7a57'],
+      draw(c, t, S, K) {
+        const hide = K('#7a5b3e'), back = K('#634830'), bob = Math.sin(t * 1.2) * 2.2;
+        c.beginPath(); c.ellipse(-14, 0, 34, Math.max(1, 15 + bob * 0.5), 0, Math.PI, TAU); c.closePath(); c.fillStyle = back; c.fill();
+        c.beginPath(); c.ellipse(-56, 0, 14, Math.max(1, 5 - bob * 0.3), 0, Math.PI, TAU); c.closePath(); c.fillStyle = hide; c.fill();
+        c.beginPath(); c.moveTo(6, 0);
+        c.bezierCurveTo(10, -30, 22, -62, 40, -84 + bob);
+        c.lineTo(49, -80 + bob);
+        c.bezierCurveTo(34, -60, 22, -30, 22, 0);
+        c.closePath(); c.fillStyle = hide; c.fill();
+        oval(c, hide, 50, -86 + bob, 11, 6.5, 0.15);
+        if (!S) {
+          c.strokeStyle = 'rgba(70,48,30,0.55)'; c.lineWidth = 1.3;
+          for (let i = 0; i < 6; i++) { const y = -10 - i * 12, x = 14 + i * 4.4; c.beginPath(); c.moveTo(x - 4, y); c.lineTo(x + 4, y - 2); c.stroke(); }
+          eye(c, 52, -88 + bob, 1.9, 1);
+          oval(c, '#3b2a1c', 60, -85.5 + bob, 0.8, 0.6);
+          smile(c, '#3b2a1c', 56, -83 + bob, 4, 1.2, 0.8);
+        }
+        c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 1.5;
+        [[-14, 36], [-56, 16], [14, 12]].forEach(([x, r]) => { c.beginPath(); c.ellipse(x, 0.5, r, 2.2, 0, 0, Math.PI); c.stroke(); });
+      },
+    },
+    bunyip: {
+      w: 120, bg: ['#dbe6c6', '#56714a'],
+      draw(c, t, S, K) {
+        const fur = K('#5b4636'), dark = K('#45352a'), reed = K('#6f8f4a'), head = K('#4f3c2e'), seed = K('#7a5432'), bob = Math.sin(t * 1.4) * 1.8;
+        [[-52, -58, -0.05], [-46, -70, 0.04], [-40, -50, -0.08], [-34, -62, 0.06]].forEach(([x, top, lean], i) => {
+          const sw = Math.sin(t * 1.6 + i) * 2;
+          line(c, reed, 1.8, [[x, 0], [x + lean * 40 + sw, top]]);
+          oval(c, seed, x + lean * 40 + sw, top + 6, 2.2, 6);
+        });
+        c.beginPath(); c.ellipse(4, 0, 32, Math.max(1, 16 + bob), 0, Math.PI, TAU); c.closePath(); c.fillStyle = fur; c.fill();
+        oval(c, dark, 30, -4 + bob * 0.5, 10, 3.4, -0.5);
+        oval(c, fur, 30, -26 + bob, 9, 11);
+        oval(c, head, 36, -38 + bob, 11, 9.5);
+        oval(c, head, 45, -35 + bob, 6.5, 5);
+        poly(c, dark, [[30, -45 + bob], [28, -53 + bob], [34, -47 + bob]]);
+        if (!S) {
+          c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 1;
+          [[-14, -8], [-4, -12], [8, -10], [18, -8]].forEach(([x, y]) => { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 3, y - 4); c.stroke(); });
+          eye(c, 38, -41 + bob, 2, 1);
+          oval(c, '#1f1712', 50.5, -36 + bob, 1.4, 1.1);
+          c.strokeStyle = '#2b211a'; c.lineWidth = 0.6;
+          [0, 1.5, 3].forEach(d => { c.beginPath(); c.moveTo(47, -34 + bob + d * 0.6); c.lineTo(55 + d, -35 + bob + d * 1.2); c.stroke(); });
+        }
+        c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 1.4;
+        [[4, 34], [32, 12]].forEach(([x, r]) => { c.beginPath(); c.ellipse(x, 0.6, r, 2, 0, 0, Math.PI); c.stroke(); });
+      },
+    },
+    yowie: {
+      w: 74, bg: ['#ece0c2', '#8a6a3e'],
+      draw(c, t, S, K) {
+        const p = t * 2.2, sw = Math.sin(p), bob = Math.abs(Math.cos(p)) * 1.4;
+        const fur = K('#9a5a2c'), far = K('#7d4620'), leaf = K('#8aa476'), bark = K('#b8a68e');
+        line(c, bark, 4, [[-36, -96], [-14, -84]]);
+        [[-34, -92, -0.6], [-28, -88, 0.5], [-22, -86, -0.4], [-17, -82, 0.6]].forEach(([x, y, r]) => oval(c, leaf, x, y, 6, 1.8, r));
+        c.translate(0, -bob);
+        line(c, far, 12, [[-7, -46], [-9 - sw * 2, -25], [-9 - sw * 4, -6]]);
+        oval(c, far, -11 - sw * 4, -4, 8.5, 4.2);
+        line(c, fur, 12, [[7, -46], [9 + sw * 2, -25], [9 + sw * 4, -6]]);
+        oval(c, fur, 11 + sw * 4, -4, 8.5, 4.2);
+        c.save(); c.translate(0, -62); c.rotate(0.08);
+        fuzz(c, fur, 0, 0, 22, 25, 30, 0.1);
+        c.restore();
+        [-1, 1].forEach(side => {
+          line(c, fur, 8.5, [[side * 19, -76], [side * 25 + sw * side * -2, -54], [side * 24 - sw * side * 3, -30]]);
+          oval(c, far, side * 24 - sw * side * 3, -27, 4.6, 5.4);
+        });
+        fuzz(c, fur, 4, -88, 11, 10, 20, 0.12);
+        if (!S) {
+          c.strokeStyle = '#b97a45'; c.lineWidth = 1.1;
+          [[-10, -70], [-2, -60], [8, -72], [12, -56], [-12, -54]].forEach(([x, y]) => { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 2, y + 5); c.stroke(); });
+          oval(c, '#c89466', 5, -87, 7, 6.6);
+          eye(c, 2.5, -89, 1.8, 0.5); eye(c, 7.8, -89, 1.8, 0.5);
+          oval(c, '#4a2a14', 5.5, -85.6, 1.5, 1);
+          smile(c, '#4a2a14', 5.5, -83, 4.4, 1.8, 0.9);
+        }
+      },
+    },
+    mapinguari: {
+      w: 116, bg: ['#d2e6bc', '#2f5a33'],
+      draw(c, t, S, K) {
+        const fur = K('#6b5a45'), far = K('#56473a'), claw = K('#e8dcc4'), sway = Math.sin(t * 1.3) * 1.5;
+        c.save(); c.strokeStyle = S ? 'rgba(150,190,90,0.35)' : 'rgba(140,190,70,0.7)'; c.lineWidth = 2; c.lineCap = 'round';
+        [[-34, -70], [34, -80], [-40, -40]].forEach(([x, y], i) => {               // a whiff of its famous smell
+          const up = (t * 8 + i * 9) % 18;
+          c.beginPath(); c.moveTo(x, y - up);
+          for (let k = 1; k <= 4; k++) c.lineTo(x + (k % 2 ? 3 : -3), y - up - k * 4);
+          c.stroke();
+        });
+        c.restore();
+        line(c, far, 14, [[-12, -36], [-13, -6]]); line(c, fur, 14, [[12, -36], [13, -6]]);
+        oval(c, far, -14, -3, 10, 4.4); oval(c, fur, 14, -3, 10, 4.4);
+        fuzz(c, fur, sway, -52, 30, 34, 36, 0.1);
+        [-1, 1].forEach(side => {
+          line(c, fur, 10, [[side * 26, -66], [side * 34, -48], [side * 32, -32]]);
+          [-3, 0, 3].forEach(d => { c.beginPath(); c.moveTo(side * 32 + d, -30); c.quadraticCurveTo(side * 34 + d, -22, side * 29 + d, -19); c.strokeStyle = claw; c.lineWidth = 1.6; c.lineCap = 'round'; c.stroke(); });
+        });
+        fuzz(c, fur, sway, -86, 13, 11, 22, 0.14);
+        if (!S) {
+          c.strokeStyle = '#8a7558'; c.lineWidth = 1.2;
+          [[-16, -60], [-6, -46], [8, -62], [16, -44], [0, -34], [-20, -40]].forEach(([x, y]) => { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 2, y + 6); c.stroke(); });
+          oval(c, '#9c8466', sway, -84, 7.4, 6);
+          eye(c, sway - 3, -86, 1.6, 0); eye(c, sway + 3, -86, 1.6, 0);
+          oval(c, '#3a2c1f', sway, -82.6, 1.6, 1.1);
+          line(c, '#3a2c1f', 0.9, [[sway - 3, -79.6], [sway + 3, -79.6]]);
+        }
+      },
+    },
+    ogopogo: {
+      w: 150, bg: ['#d8eef6', '#3a7397'],
+      draw(c, t, S, K) {
+        const skin = K('#3f5a4a'), back = K('#334a3c'), crest = K('#7a9a5a'), roll = t * 1.6;
+        for (let i = 0; i < 5; i++) {
+          const x = -58 + i * 22, h = 13 + Math.sin(roll - i * 0.9) * 3.5;
+          c.beginPath(); c.ellipse(x, 0, 10, Math.max(1, h), 0, Math.PI, TAU); c.closePath(); c.fillStyle = i % 2 ? back : skin; c.fill();
+          poly(c, crest, [[x - 2, -h + 0.5], [x + 1, -h - 4], [x + 3, -h + 1]]);
+        }
+        c.beginPath(); c.moveTo(44, 0);
+        c.bezierCurveTo(44, -22, 50, -40, 60, -48);
+        c.lineTo(66, -42);
+        c.bezierCurveTo(58, -34, 54, -16, 56, 0);
+        c.closePath(); c.fillStyle = skin; c.fill();
+        oval(c, skin, 66, -48, 11, 6.5, -0.12);
+        [0, 1, 2].forEach(k => poly(c, crest, [[56 + k * 3, -52], [54 + k * 3, -60 + k], [60 + k * 3, -53]]));
+        if (!S) {
+          eye(c, 67, -50, 2, 1);
+          oval(c, '#1f2d24', 75.5, -48, 0.8, 0.6);
+          smile(c, '#1f2d24', 71, -45, 4, 1.2, 0.8);
+        }
+        c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 1.4;
+        [-58, -36, -14, 8, 30, 50].forEach(x => { c.beginPath(); c.ellipse(x, 0.5, 10, 1.8, 0, 0, Math.PI); c.stroke(); });
+      },
+    },
+    dover: {
+      w: 62, bg: ['#dcd6c4', '#6b6a5c'],
+      draw(c, t, S, K) {
+        const skin = K('#e3b49a'), dark = K('#c9957a'), stone = K('#9a958a'), stone2 = K('#86817a'), peek = Math.sin(t * 1.5) * 1.2;
+        [[-24, -6, 9, 6], [-8, -6, 8, 6], [8, -6, 9, 6], [24, -6, 7, 6], [-16, -17, 9, 5.5], [0, -17, 8, 5.5], [16, -17, 9, 5.5]].forEach(([x, y, rx, ry], i) => oval(c, i % 2 ? stone2 : stone, x, y, rx, ry));
+        line(c, dark, 2.4, [[-3, -44], [-5, -32], [-6, -23]]); line(c, dark, 2.4, [[3, -44], [5, -32], [6, -23]]);
+        [-1, 1].forEach(side => [0, 1, 2].forEach(k => line(c, dark, 1, [[side * 6, -23], [side * (5 + k * 2.4), -20]])));
+        oval(c, skin, 0, -50, 6, 11);
+        line(c, skin, 2, [[-5, -56], [-12, -46], [-14, -34]]); line(c, skin, 2, [[5, -56], [12, -46], [14, -34]]);
+        [-1, 1].forEach(side => [-1, 0, 1].forEach(k => line(c, skin, 0.9, [[side * 14, -34], [side * 14 + k * 2, -29]])));
+        c.translate(0, peek);
+        c.beginPath(); c.moveTo(0, -60);
+        c.bezierCurveTo(-9, -60, -16, -70, -15, -82);
+        c.bezierCurveTo(-14, -96, 14, -96, 15, -82);
+        c.bezierCurveTo(16, -70, 9, -60, 0, -60);
+        c.closePath(); c.fillStyle = skin; c.fill();
+        if (S) { glow(c, '#ff9d2e', -6, -79, 4, 3.4); glow(c, '#ff9d2e', 6, -79, 4, 3.4); }
+        else {
+          oval(c, '#ff8f1f', -6, -79, 4.4, 3.8); oval(c, '#ff8f1f', 6, -79, 4.4, 3.8);
+          oval(c, '#ffd28a', -7.2, -80.5, 1.4, 1.1); oval(c, '#ffd28a', 4.8, -80.5, 1.4, 1.1);
+          smile(c, '#a06a50', 0, -67, 3, 0.8, 0.8);
+        }
+      },
+    },
+    ahool: {
+      w: 150, bg: ['#c8dfc8', '#2c5340'],
+      draw(c, t, S, K) {
+        const fur = K('#6e5a48'), wing = K('#4b3c31'), face = K('#a88a6e'), flap = Math.sin(t * 4.6);
+        c.translate(0, -12 + Math.sin(t * 1.8) * 3);
+        [-1, 1].forEach(side => {
+          c.save(); c.scale(side, 1);
+          const tip = -78 - flap * 10;
+          c.beginPath(); c.moveTo(6, -56);
+          c.quadraticCurveTo(30, tip - 4, 72, tip + 8);
+          c.quadraticCurveTo(64, -44, 66, -32);
+          c.quadraticCurveTo(54, -40, 46, -30);
+          c.quadraticCurveTo(36, -40, 26, -30);
+          c.quadraticCurveTo(16, -40, 8, -36);
+          c.closePath(); c.fillStyle = wing; c.fill();
+          if (!S) { c.strokeStyle = '#33281f'; c.lineWidth = 1.1; [[72, tip + 8], [66, -32], [46, -30], [26, -30]].forEach(([x, y]) => { c.beginPath(); c.moveTo(6, -56); c.lineTo(x, y); c.stroke(); }); }
+          c.restore();
+        });
+        line(c, fur, 3, [[-4, -34], [-5, -24]]); line(c, fur, 3, [[4, -34], [5, -24]]);
+        fuzz(c, fur, 0, -46, 10, 15, 20, 0.12);
+        fuzz(c, fur, 0, -66, 10, 9, 18, 0.1);
+        oval(c, fur, -9, -72, 4, 4.6); oval(c, fur, 9, -72, 4, 4.6);
+        if (!S) {
+          oval(c, '#c9a688', -9, -72, 2, 2.6); oval(c, '#c9a688', 9, -72, 2, 2.6);
+          oval(c, face, 0, -64, 7, 5.6);
+          eye(c, -3, -66, 2.1, 0); eye(c, 3, -66, 2.1, 0);
+          oval(c, '#3a2b20', 0, -62.4, 1.2, 0.8);
+          smile(c, '#3a2b20', 0, -60.4, 3.4, 1.2, 0.8);
+        }
+      },
+    },
+    kongamato: {
+      w: 150, bg: ['#ecd6b8', '#7a5a3e'],
+      draw(c, t, S, K) {
+        const skin = K('#9a4a32'), wing = K('#7c3826'), beak = K('#c9a27a'), flap = Math.sin(t * 4.2);
+        c.translate(0, -14 + Math.sin(t * 1.7) * 3);
+        [-1, 1].forEach(side => {
+          c.save(); c.scale(side, 1);
+          const tip = -70 - flap * 12;
+          c.beginPath(); c.moveTo(4, -50);
+          c.lineTo(36, tip); c.lineTo(72, tip + 14);
+          c.quadraticCurveTo(46, -46, 8, -40);
+          c.closePath(); c.fillStyle = wing; c.fill();
+          if (!S) { c.strokeStyle = '#5a271a'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(4, -50); c.lineTo(36, tip); c.lineTo(72, tip + 14); c.stroke(); }
+          c.restore();
+        });
+        oval(c, skin, 0, -44, 7, 12);
+        line(c, skin, 2, [[0, -34], [-4, -22], [-2, -16]]);
+        line(c, skin, 2, [[-2, -36], [-4, -30]]); line(c, skin, 2, [[2, -36], [4, -30]]);
+        oval(c, skin, 4, -62, 6.5, 5.5);
+        poly(c, skin, [[0, -64], [-14, -72], [1, -59]]);
+        poly(c, beak, [[8, -64], [34, -60], [8, -59]]);
+        if (!S) {
+          c.fillStyle = '#ffffff';
+          for (let i = 0; i < 6; i++) { const x = 12 + i * 3.6; c.beginPath(); c.moveTo(x, -59.6); c.lineTo(x + 0.9, -58); c.lineTo(x + 1.8, -59.4); c.closePath(); c.fill(); }
+          eye(c, 4.5, -63.5, 1.7, 1);
+          line(c, '#7a5a3e', 0.7, [[9, -61.4], [32, -60.2]]);
+        }
+      },
+    },
+    nandibear: {
+      w: 116, bg: ['#f0e2ba', '#9b7b46'],
+      draw(c, t, S, K) {
+        const fur = K('#6a5642'), dark = K('#4a3b2e'), mane = K('#3b2f25'), sw = Math.sin(t * 2);
+        line(c, dark, 8, [[-26, -36], [-28 - sw * 3, -4]]); line(c, dark, 9, [[20, -52], [22 + sw * 3, -4]]);
+        line(c, fur, 8, [[-18, -38], [-17 + sw * 3, -4]]); line(c, fur, 9, [[28, -50], [29 - sw * 3, -4]]);
+        [-28 - sw * 3, 22 + sw * 3, -17 + sw * 3, 29 - sw * 3].forEach(x => oval(c, dark, x, -3, 5, 2.6));
+        c.beginPath(); c.moveTo(-34, -40);
+        c.bezierCurveTo(-34, -54, -10, -60, 14, -70);
+        c.bezierCurveTo(32, -76, 40, -62, 36, -48);
+        c.bezierCurveTo(30, -38, -10, -30, -30, -32);
+        c.closePath(); c.fillStyle = fur; c.fill();
+        fuzz(c, mane, 18, -68, 14, 9, 18, 0.24, -0.3);
+        line(c, dark, 4, [[-34, -40], [-40, -32]]);
+        oval(c, fur, 40, -62, 11, 10);
+        oval(c, fur, 49, -58, 8, 6.4);
+        oval(c, dark, 35, -71, 3.6, 3.6); oval(c, dark, 44, -71.5, 3.4, 3.4);
+        if (!S) {
+          c.fillStyle = 'rgba(60,45,30,0.45)';
+          [[-20, -44], [-8, -48], [4, -52], [-14, -38], [2, -42], [14, -46]].forEach(([x, y]) => { c.beginPath(); c.ellipse(x, y, 2.4, 1.8, 0, 0, TAU); c.fill(); });
+          eye(c, 42, -64, 1.8, 1);
+          oval(c, '#1e1712', 56, -59, 1.6, 1.3);
+          line(c, '#2b2019', 0.9, [[48, -54.5], [55, -55]]);
+        }
+      },
+    },
+    tatzelwurm: {
+      w: 100, bg: ['#e1eaf3', '#7c8fa3'],
+      draw(c, t, S, K) {
+        const hide = K('#8a7a4a'), belly = K('#c9b886'), rock = K('#8d8f94'), rock2 = K('#a3a5aa'), breathe = Math.sin(t * 1.4) * 0.8;
+        c.beginPath(); c.moveTo(-46, 0); c.quadraticCurveTo(-40, -22, -10, -24); c.quadraticCurveTo(24, -26, 40, -14); c.quadraticCurveTo(48, -6, 46, 0); c.closePath(); c.fillStyle = rock; c.fill();
+        oval(c, rock2, -18, -18, 10, 3, -0.1);
+        oval(c, hide, -4, -34 - breathe, 26, 12 + breathe);
+        c.beginPath(); c.moveTo(-26, -36); c.quadraticCurveTo(-40, -32, -44, -24); c.quadraticCurveTo(-36, -28, -24, -28); c.closePath(); c.fillStyle = hide; c.fill();
+        if (!S) {
+          c.strokeStyle = 'rgba(80,66,30,0.5)'; c.lineWidth = 1;
+          for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(-20 + i * 7, -40, 3.2, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+          oval(c, belly, -2, -27, 18, 4);
+        }
+        line(c, hide, 4.6, [[12, -30], [16, -22]]); line(c, hide, 4.6, [[20, -30], [26, -22]]);
+        oval(c, hide, 16.5, -21.5, 3.6, 2.2); oval(c, hide, 26.5, -21.5, 3.6, 2.2);
+        const y = -breathe;
+        oval(c, hide, 26, -44 + y, 11, 10);
+        poly(c, hide, [[17, -50 + y], [17, -61 + y], [23, -53 + y]]); poly(c, hide, [[29, -53 + y], [35, -61 + y], [35, -50 + y]]);
+        if (!S) {
+          poly(c, '#d4a7a0', [[18.8, -52 + y], [18.8, -58 + y], [22, -53.5 + y]]);
+          oval(c, '#c9d65a', 22, -46 + y, 2.6, 2.2); oval(c, '#c9d65a', 30, -46 + y, 2.6, 2.2);
+          oval(c, '#1d1a10', 22, -46 + y, 0.7, 1.9); oval(c, '#1d1a10', 30, -46 + y, 0.7, 1.9);
+          oval(c, '#7a4a3a', 26, -41.5 + y, 1.4, 1);
+          smile(c, '#4a3a20', 26, -38.6 + y, 4, -0.9, 0.8);
+          c.strokeStyle = '#4a3a20'; c.lineWidth = 0.6;
+          [-1, 1].forEach(side => [0, 1].forEach(k => { c.beginPath(); c.moveTo(26 + side * 3, -41 + y + k); c.lineTo(26 + side * 10, -42 + y + k * 2.4); c.stroke(); }));
+        }
+      },
+    },
+    thunderbird: {
+      w: 160, bg: ['#9fadc8', '#2b3452'],
+      draw(c, t, S, K) {
+        const body = K('#3b2e26'), wing = K('#2e241e'), white = K('#e9e4da'), beak = K('#e0a33a'), beat = Math.sin(t * 1.6);
+        if (Math.sin(t * 0.9) > 0.86) {                    // lightning far away, now and then (it gives off light)
+          c.save(); c.strokeStyle = '#fff59d'; c.lineWidth = 2; c.lineJoin = 'round'; c.shadowColor = '#fff59d'; c.shadowBlur = 8 * SCALE;
+          c.beginPath(); c.moveTo(-60, -98); c.lineTo(-54, -84); c.lineTo(-59, -82); c.lineTo(-50, -66); c.stroke();
+          c.restore();
+        }
+        c.translate(0, -18 + Math.sin(t * 1.2) * 2);
+        [-1, 1].forEach(side => {
+          c.save(); c.scale(side, 1);
+          const lift = beat * 7;
+          c.beginPath(); c.moveTo(6, -56);
+          c.quadraticCurveTo(30, -74 - lift, 58, -70 - lift);
+          c.lineTo(78, -66 - lift);
+          [[74, -58], [70, -52], [64, -48], [56, -46], [46, -44], [34, -44]].forEach(([x, y], i) => c.lineTo(x, y - lift * (1 - i / 6) + (i % 2 ? 2 : 0)));
+          c.quadraticCurveTo(18, -42, 6, -46);
+          c.closePath(); c.fillStyle = wing; c.fill();
+          if (!S) {
+            c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 1.2;
+            [[60, -66], [66, -58], [56, -52], [44, -48]].forEach(([x, y]) => { c.beginPath(); c.moveTo(14, -52); c.lineTo(x, y - lift * 0.7); c.stroke(); });
+          }
+          c.restore();
+        });
+        oval(c, body, 0, -46, 11, 16);
+        poly(c, body, [[-8, -34], [0, -22], [8, -34]]);
+        [-6, -2, 2, 6].forEach(x => oval(c, body, x * 1.3, -24, 3, 6));
+        line(c, beak, 1.6, [[-3, -32], [-4, -27]]); line(c, beak, 1.6, [[3, -32], [4, -27]]);
+        oval(c, white, 0, -66, 8.5, 8);
+        poly(c, beak, [[4, -68], [14, -66], [11, -61], [5, -62]]);
+        if (!S) {
+          oval(c, '#2b211c', 2.4, -68.5, 1.4, 1.4);
+          oval(c, '#ffffff', 2, -69, 0.5, 0.5);
+        }
+      },
+    },
+    orangpendek: {
+      w: 66, bg: ['#d6e8c4', '#4d7a3e'],
+      draw(c, t, S, K) {
+        const p = t * 3, sw = Math.sin(p), bob = Math.abs(Math.cos(p)) * 1.4;
+        const fur = K('#4b3626'), mane = K('#6b4a2e'), skin = K('#a07856'), leaf = K('#5e8f4a');
+        [[-28, -40, -0.8], [26, -30, 0.7], [-24, -18, -0.4]].forEach(([x, y, r]) => oval(c, leaf, x, y, 10, 4, r));
+        c.translate(0, -bob);
+        line(c, fur, 7, [[-5, -30], [-6 - sw * 3, -5]]); line(c, fur, 7, [[5, -30], [6 + sw * 3, -5]]);
+        oval(c, fur, -7 - sw * 3, -3, 5.4, 2.8); oval(c, fur, 7 + sw * 3, -3, 5.4, 2.8);
+        fuzz(c, fur, 0, -44, 14, 17, 22, 0.1);
+        [-1, 1].forEach(side => line(c, fur, 5, [[side * 11, -54], [side * 15, -42 + sw * side * 3], [side * 14, -30 + sw * side * 4]]));
+        fuzz(c, mane, 0, -66, 14, 12, 22, 0.2);
+        oval(c, fur, 0, -70, 9, 9);
+        if (!S) {
+          oval(c, skin, 0, -68.5, 6.6, 6.4);
+          eye(c, -2.6, -70.5, 1.6, 0.6); eye(c, 2.6, -70.5, 1.6, 0.6);
+          oval(c, '#4a3020', 0, -67.4, 1.2, 0.8);
+          smile(c, '#4a3020', 0, -65.4, 3.4, 1.4, 0.8);
+        }
+      },
+    },
+    almas: {
+      w: 70, bg: ['#e2e7ee', '#7d8796'],
+      draw(c, t, S, K) {
+        const hair = K('#8a4f2e'), dark = K('#6e3d22'), skin = K('#c79a78'), rock = K('#8c8f96'), breeze = Math.sin(t * 1.7) * 1.5;
+        c.beginPath(); c.moveTo(-30, 0); c.lineTo(-22, -12); c.lineTo(18, -14); c.lineTo(30, 0); c.closePath(); c.fillStyle = rock; c.fill();
+        line(c, dark, 6, [[-5, -44], [-6, -14]]); line(c, hair, 6, [[5, -44], [6, -14]]);
+        oval(c, skin, -7, -13, 4.6, 2.2); oval(c, skin, 7, -13, 4.6, 2.2);
+        fuzz(c, hair, 0, -58, 13, 20, 24, 0.12);
+        line(c, hair, 5, [[-11, -70], [-15, -56], [-14, -44]]); line(c, hair, 5, [[11, -70], [15, -56], [14, -44]]);
+        oval(c, skin, -14, -42, 2.6, 3); oval(c, skin, 14, -42, 2.6, 3);
+        c.beginPath(); c.moveTo(-9, -86); c.quadraticCurveTo(-16, -74, -14 + breeze, -62); c.lineTo(14 + breeze, -62); c.quadraticCurveTo(16, -74, 9, -86); c.closePath(); c.fillStyle = hair; c.fill();
+        fuzz(c, hair, 0, -84, 10, 9, 18, 0.12);
+        oval(c, skin, 0, -80, 6.4, 7);
+        if (!S) {
+          line(c, '#6e3d22', 1.6, [[-5, -83.5], [5, -83.5]]);
+          eye(c, -2.4, -81.5, 1.5, 0); eye(c, 2.4, -81.5, 1.5, 0);
+          oval(c, '#8a5a3e', 0, -78.4, 1.1, 0.9);
+          smile(c, '#6e3d22', 0, -75.6, 3.2, 1.2, 0.8);
+        }
+      },
+    },
+    lizardman: {
+      w: 76, bg: ['#cddcba', '#3c5a3a'],
+      draw(c, t, S, K) {
+        const hide = K('#4f8a4a'), dark = K('#3c6e38'), belly = K('#a9c98a'), p = t * 2.4, sw = Math.sin(p), bob = Math.abs(Math.cos(p)) * 1.2;
+        c.translate(0, -bob);
+        line(c, dark, 8, [[-6, -40], [-8 - sw * 2, -20], [-8 - sw * 3, -5]]); line(c, hide, 8, [[6, -40], [8 + sw * 2, -20], [8 + sw * 3, -5]]);
+        oval(c, dark, -10 - sw * 3, -3, 7, 2.8); oval(c, hide, 10 + sw * 3, -3, 7, 2.8);
+        c.beginPath(); c.moveTo(-6, -40); c.quadraticCurveTo(-20, -30, -26, -14); c.quadraticCurveTo(-16, -26, -2, -34); c.closePath(); c.fillStyle = dark; c.fill();
+        oval(c, hide, 0, -58, 15, 22);
+        if (!S) {
+          oval(c, belly, 1, -54, 9, 15);
+          c.strokeStyle = 'rgba(40,80,36,0.55)'; c.lineWidth = 0.9;
+          [[-10, -66], [-6, -72], [8, -70], [12, -62], [-12, -54]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 2.2, Math.PI, TAU); c.stroke(); });
+        }
+        [-1, 1].forEach(side => {
+          line(c, hide, 6, [[side * 13, -72], [side * 19, -58 + sw * side * 2], [side * 18, -46 + sw * side * 3]]);
+          [-1, 0, 1].forEach(k => line(c, hide, 1.6, [[side * 18, -46 + sw * side * 3], [side * 18 + k * 2.6, -40 + sw * side * 3]]));
+        });
+        oval(c, hide, 0, -86, 10, 10);
+        oval(c, hide, 4, -82, 9, 5.5, 0.1);
+        [-4, 0, 4].forEach(x => poly(c, dark, [[x - 2, -95], [x, -100], [x + 2, -95]]));
+        if (S) { glow(c, '#ff3b30', -3.6, -88, 2, 1.6); glow(c, '#ff3b30', 4.4, -88, 2, 1.6); }
+        else {
+          oval(c, '#e53935', -3.6, -88, 2.4, 2); oval(c, '#e53935', 4.4, -88, 2.4, 2);
+          oval(c, '#1b1b1b', -3.4, -88, 0.6, 1.6); oval(c, '#1b1b1b', 4.6, -88, 0.6, 1.6);
+          line(c, '#2a4a26', 0.9, [[-1, -80], [9, -80.6]]);
+        }
+      },
+    },
+    reptilians: {
+      w: 74, bg: ['#2b2f5a', '#5b4a8a'],
+      draw(c, t, S, K) {
+        const tint = Math.round(150 + Math.sin(t * 0.8) * 50);          // it keeps changing colour
+        const skin = S ? SIL : `hsl(${tint}, 45%, 45%)`, dark = S ? SIL : `hsl(${tint}, 45%, 33%)`;
+        const suit = K('#3a3f6b'), shoe = K('#1f2240'), stick = K('#8d6e63'), mask = K('#f06292'), sw = Math.sin(t * 2) * 0.5;
+        line(c, suit, 7, [[-5, -40], [-6, -5]]); line(c, suit, 7, [[5, -40], [6, -5]]);
+        oval(c, shoe, -7, -3, 5.6, 2.6); oval(c, shoe, 7, -3, 5.6, 2.6);
+        oval(c, suit, 0, -56, 13, 20);
+        c.beginPath(); c.moveTo(-8, -40); c.quadraticCurveTo(-22, -34, -24, -18 + sw * 4); c.quadraticCurveTo(-16, -30, -4, -36); c.closePath(); c.fillStyle = dark; c.fill();
+        line(c, skin, 4.4, [[-11, -66], [-18, -58], [-20, -70]]);
+        line(c, stick, 1.2, [[-20, -70], [-21, -78]]);
+        c.save(); c.translate(-21, -82); c.rotate(-0.2);
+        oval(c, mask, 0, 0, 8, 4);
+        if (!S) { oval(c, '#2b2f5a', -3.2, 0, 2, 1.4); oval(c, '#2b2f5a', 3.2, 0, 2, 1.4); }
+        c.restore();
+        c.save(); c.translate(11, -66); c.rotate(-2.6 + Math.sin(t * 3) * 0.3); line(c, skin, 4.4, [[0, 0], [0, 12], [1, 20]]); c.restore();
+        oval(c, skin, 0, -84, 10, 11);
+        oval(c, skin, 4, -79, 8, 5);
+        [-6, -2, 2].forEach((x, i) => poly(c, dark, [[x - 2.4, -93 + i], [x, -100 + i], [x + 2.4, -93 + i]]));
+        if (!S) {
+          oval(c, '#ffeb3b', -3, -86, 2.6, 2.2); oval(c, '#ffeb3b', 5, -86, 2.6, 2.2);
+          oval(c, '#1b1b1b', -3, -86, 0.6, 1.8); oval(c, '#1b1b1b', 5, -86, 0.6, 1.8);
+          smile(c, '#1b3a2b', 4, -79, 7, 2.2, 1);
+        }
+      },
+    },
+    mantis: {
+      w: 72, bg: ['#26304f', '#4f6a8f'],
+      draw(c, t, S, K) {
+        const green = K('#7cb342'), dark = K('#558b2f'), eyes = S ? SIL : '#2e3d14', tilt = Math.sin(t * 1.3) * 0.12;
+        line(c, dark, 2.6, [[-4, -46], [-10, -24], [-8, -2]]); line(c, dark, 2.6, [[4, -46], [10, -24], [8, -2]]);
+        line(c, dark, 2, [[-2, -48], [-16, -34], [-20, -4]]); line(c, dark, 2, [[2, -48], [16, -34], [20, -4]]);
+        oval(c, green, 0, -44, 5, 14);
+        oval(c, green, 0, -66, 4, 12);
+        [-1, 1].forEach(side => {
+          line(c, green, 3, [[side * 3, -72], [side * 12, -62], [side * 6, -60]]);
+          line(c, green, 2.4, [[side * 6, -60], [side * 9, -70]]);
+        });
+        line(c, green, 2.4, [[0, -76], [0, -82]]);
+        c.save(); c.translate(0, -86); c.rotate(tilt);
+        poly(c, green, [[-11, -4], [11, -4], [0, 9]]);
+        oval(c, eyes, -7, -3.4, 4.2, 3.2, -0.5); oval(c, eyes, 7, -3.4, 4.2, 3.2, 0.5);
+        if (!S) { oval(c, '#ffffff', -8, -4.2, 1, 0.8); oval(c, '#ffffff', 6, -4.2, 1, 0.8); smile(c, '#33691e', 0, 4, 3, 0.6, 0.8); }
+        line(c, dark, 1, [[-3, -6], [-8, -12], [-12, -13]]); line(c, dark, 1, [[3, -6], [8, -12], [12, -13]]);
+        c.restore();
+      },
+    },
+    pleiadians: {
+      w: 74, bg: ['#1f2a5a', '#7a6fb8'],
+      draw(c, t, S, K) {
+        const robe = K('#e3e6f8'), fold = K('#c5cbef'), hair = K('#f4f1e6'), skin = K('#f2d8c4'), hover = Math.sin(t * 1.8) * 2.5;
+        glow(c, 'rgba(255,255,230,0.6)', 0, -3, 16, 3);
+        c.translate(0, -8 + hover);
+        c.beginPath(); c.moveTo(-6, -72); c.bezierCurveTo(-20, -50, -22, -20, -18 + Math.sin(t * 2) * 2, 0); c.lineTo(18 + Math.sin(t * 2 + 1) * 2, 0); c.bezierCurveTo(22, -20, 20, -50, 6, -72); c.closePath(); c.fillStyle = robe; c.fill();
+        if (!S) { line(c, '#c5cbef', 1.4, [[-4, -58], [-8, -6]]); line(c, '#c5cbef', 1.4, [[4, -58], [8, -6]]); }
+        line(c, fold, 4, [[-7, -64], [-16, -54], [-22, -58]]); line(c, fold, 4, [[7, -64], [16, -54], [22, -58]]);
+        oval(c, skin, -22, -58, 2.2, 2.2); oval(c, skin, 22, -58, 2.2, 2.2);
+        c.beginPath(); c.moveTo(-8, -86); c.quadraticCurveTo(-12, -72, -9, -62); c.lineTo(9, -62); c.quadraticCurveTo(12, -72, 8, -86); c.closePath(); c.fillStyle = hair; c.fill();
+        oval(c, hair, 0, -84, 8.6, 7.4);
+        oval(c, skin, 0, -79, 6, 7);
+        if (!S) {
+          eye(c, -2.4, -80, 1.5, 0); eye(c, 2.4, -80, 1.5, 0);
+          smile(c, '#b07a62', 0, -75, 3.2, 1.4, 0.8);
+        }
+        [[-26, -84, 0], [26, -74, 1.3], [-20, -30, 2.1], [24, -40, 3.4]].forEach(([x, y, ph]) => star(c, S ? 'rgba(255,255,230,0.85)' : '#fff6c8', x, y, 2.4 + Math.sin(t * 3 + ph) * 0.9));
+      },
+    },
+    arcturians: {
+      w: 64, bg: ['#1c3450', '#3f8aa0'],
+      draw(c, t, S, K) {
+        const skin = K('#7fc7c0'), dark = K('#5fa8a2'), hover = Math.sin(t * 2) * 2.2, hum = ((Math.sin(t * 3) + 1) / 2 * 0.45 + 0.45).toFixed(2);
+        glow(c, 'rgba(160,240,255,0.55)', 0, -3, 12, 2.6);
+        c.translate(0, -10 + hover);
+        line(c, dark, 2.6, [[-3, -24], [-4, -2]]); line(c, dark, 2.6, [[3, -24], [4, -2]]);
+        oval(c, skin, 0, -34, 7, 13);
+        line(c, skin, 2.4, [[-5, -42], [-13, -36], [-16, -40]]); line(c, skin, 2.4, [[5, -42], [13, -36], [16, -40]]);
+        glow(c, `rgba(150,255,240,${hum})`, -16, -41, 3.2, 3.2); glow(c, `rgba(150,255,240,${hum})`, 16, -41, 3.2, 3.2);
+        line(c, skin, 3, [[0, -46], [0, -52]]);
+        c.beginPath(); c.moveTo(0, -50); c.bezierCurveTo(-9, -51, -15, -62, -14, -72); c.bezierCurveTo(-13, -84, 13, -84, 14, -72); c.bezierCurveTo(15, -62, 9, -51, 0, -50); c.closePath(); c.fillStyle = skin; c.fill();
+        const black = S ? 'rgba(0,0,0,0.7)' : '#10303a';
+        c.save(); c.translate(-6, -68); c.rotate(0.35); oval(c, black, 0, 0, 5, 3.4); c.restore();
+        c.save(); c.translate(6, -68); c.rotate(-0.35); oval(c, black, 0, 0, 5, 3.4); c.restore();
+        if (!S) {
+          oval(c, '#8ee9e0', -6, -67.4, 2, 1.4); oval(c, '#8ee9e0', 6, -67.4, 2, 1.4);
+          oval(c, '#ffffff', -7, -69, 1.3, 1); oval(c, '#ffffff', 5, -69, 1.3, 1);
+          smile(c, '#3f7f7a', 0, -57, 3.4, 1.4, 0.8);
+        }
+      },
+    },
+    sirians: {
+      w: 96, bg: ['#c2e7f3', '#2a6f9a'],
+      draw(c, t, S, K) {
+        const skin = K('#3d8fd1'), deep = K('#2c6ea6'), fin = K('#7fd0f0'), bob = Math.sin(t * 1.6) * 2;
+        c.save(); c.translate(-34, -2 + bob * 0.5); c.rotate(Math.sin(t * 2.2) * 0.25);
+        poly(c, deep, [[0, 0], [-10, -14], [-2, -6], [6, -16], [4, 0]]);
+        c.restore();
+        c.beginPath(); c.ellipse(-6, 0, 26, Math.max(1, 12 + bob * 0.4), 0, Math.PI, TAU); c.closePath(); c.fillStyle = skin; c.fill();
+        c.beginPath(); c.moveTo(8, 0); c.quadraticCurveTo(12, -26, 20, -40 + bob); c.lineTo(30, -38 + bob); c.quadraticCurveTo(24, -24, 24, 0); c.closePath(); c.fillStyle = skin; c.fill();
+        oval(c, skin, 26, -46 + bob, 12, 10.5);
+        poly(c, fin, [[16, -52 + bob], [14, -66 + bob], [23, -55 + bob]]); poly(c, fin, [[29, -55 + bob], [36, -66 + bob], [36, -50 + bob]]);
+        if (!S) {
+          [[-16, -6], [-6, -9], [4, -6]].forEach(([x, y]) => oval(c, 'rgba(255,255,255,0.35)', x, y, 2.2, 1.2));
+          oval(c, '#c8f4ff', 22, -48 + bob, 2.6, 2.3); oval(c, '#c8f4ff', 31, -48 + bob, 2.6, 2.3);
+          oval(c, '#103a5a', 22, -48 + bob, 0.8, 2); oval(c, '#103a5a', 31, -48 + bob, 0.8, 2);
+          oval(c, '#1d5a8a', 26.5, -43 + bob, 1.3, 0.9);
+          smile(c, '#174a74', 26.5, -41 + bob, 4, 1.3, 0.8);
+          c.strokeStyle = '#d7f3ff'; c.lineWidth = 0.6;
+          [-1, 1].forEach(side => [0, 1].forEach(k => { c.beginPath(); c.moveTo(26.5 + side * 3, -42.5 + bob + k); c.lineTo(26.5 + side * 10, -43.5 + bob + k * 2.4); c.stroke(); }));
+        }
+        c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 1.4;
+        [[-6, 28], [24, 10]].forEach(([x, r]) => { c.beginPath(); c.ellipse(x, 0.5, r, 2, 0, 0, Math.PI); c.stroke(); });
+      },
+    },
+    andromedans: {
+      w: 70, bg: ['#141838', '#3d2f6e'],
+      draw(c, t, S, K) {
+        const robe = K('#3b3a8a'), skin = K('#b9c8ee'), trim = K('#d7c8ff'), hover = Math.sin(t * 1.2) * 2;
+        glow(c, 'rgba(200,190,255,0.5)', 0, -3, 14, 2.6);
+        c.translate(0, -6 + hover);
+        c.beginPath(); c.moveTo(-5, -76); c.bezierCurveTo(-16, -52, -20, -22, -16, 0); c.lineTo(16, 0); c.bezierCurveTo(20, -22, 16, -52, 5, -76); c.closePath(); c.fillStyle = robe; c.fill();
+        if (!S) {
+          c.save(); c.translate(0, -34); c.rotate(t * 0.3);
+          for (let arm = 0; arm < 2; arm++) {
+            c.beginPath();
+            for (let k = 0; k <= 24; k++) { const a = k / 24 * Math.PI * 1.6 + arm * Math.PI, r = 1 + k * 0.42; const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.8; if (k) c.lineTo(x, y); else c.moveTo(x, y); }
+            c.strokeStyle = 'rgba(230,220,255,0.75)'; c.lineWidth = 1.4; c.stroke();
+          }
+          oval(c, '#fff8e1', 0, 0, 1.8, 1.4);
+          c.restore();
+          line(c, '#d7c8ff', 1.2, [[-15, -2], [15, -2]]);
+        }
+        line(c, robe, 5, [[-6, -70], [-10, -54], [-2, -48]]); line(c, robe, 5, [[6, -70], [10, -54], [2, -48]]);
+        oval(c, skin, 0, -48, 3, 2.4);
+        oval(c, skin, 0, -84, 6.4, 9.6);
+        glow(c, S ? 'rgba(220,210,255,0.9)' : 'rgba(255,250,220,0.9)', 0, -96, 3, 3);
+        if (!S) {
+          oval(c, trim, 0, -91, 6, 1.4);
+          eye(c, -2.3, -84, 1.4, 0); eye(c, 2.3, -84, 1.4, 0);
+          smile(c, '#7a6fae', 0, -79, 3, 1.2, 0.8);
+        }
+      },
+    },
+    anunnaki: {
+      w: 74, bg: ['#f2dfb4', '#b3864a'],
+      draw(c, t, S, K) {
+        const robe = K('#8a5a8a'), gold = K('#d4a640'), skin = K('#c68e62'), hair = K('#2e2018'), clay = K('#b98a5a'), sandal = K('#7a4a2a'), sw = Math.sin(t * 1.6) * 0.6;
+        c.beginPath(); c.moveTo(-9, -70); c.lineTo(-16, -4); c.lineTo(16, -4); c.lineTo(9, -70); c.closePath(); c.fillStyle = robe; c.fill();
+        for (let i = -15; i <= 15; i += 3) line(c, gold, 1.2, [[i, -4], [i, 0]]);
+        line(c, gold, 2, [[-14, -20], [14, -18]]);
+        oval(c, sandal, -6, -1, 4, 1.6); oval(c, sandal, 6, -1, 4, 1.6);
+        line(c, skin, 4, [[-8, -64], [-12, -52], [-4, -46]]); line(c, skin, 4, [[8, -64], [12, -52], [4, -46]]);
+        c.save(); c.translate(0, -50 + sw); c.rotate(-0.05);
+        c.fillStyle = clay; c.fillRect(-9, -9, 18, 14);
+        if (!S) {
+          c.fillStyle = '#7a5434';                          // the wedge-shaped writing of Mesopotamia
+          for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { const x = -6 + k * 4, y = -6 + r * 4; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 2.4, y + 0.6); c.lineTo(x, y + 1.6); c.closePath(); c.fill(); }
+        }
+        c.restore();
+        oval(c, skin, 0, -80, 7, 8);
+        oval(c, hair, 0, -86, 7.6, 3.6);
+        c.beginPath(); c.moveTo(-6, -79); c.quadraticCurveTo(-6, -66, 0, -64); c.quadraticCurveTo(6, -66, 6, -79); c.closePath(); c.fillStyle = hair; c.fill();
+        oval(c, gold, 0, -89.5, 7.4, 2.6);
+        if (!S) {
+          eye(c, -2.4, -82, 1.4, 0); eye(c, 2.4, -82, 1.4, 0);
+          oval(c, '#8a5a3e', 0, -79, 1.1, 0.9);
+          smile(c, '#f2dfb4', 0, -75.6, 3.2, 1.2, 0.8);
+          c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 0.6;
+          for (let y = -73; y <= -67; y += 2.6) { c.beginPath(); c.moveTo(-4, y); c.lineTo(4, y); c.stroke(); }
+        }
+      },
+    },
   };
+
+  /** The drawing helpers, as a drawing from another file is handed them. */
+  const KIT = { oval, line, poly, fuzz, smile, glow, eye, star, SIL, TAU };
+
+  /** Friends from another file (window.CryptidFriendsMore = { list, art }, loaded before this one): each one not here yet
+   *  is added, with its drawing ({ w, bg: [top, bottom], draw(c, t, S, K, kit) }, or a bare draw function). Returns how
+   *  many were added. Called when this file loads, before anything is dealt; a friend without a drawing is never dealt. */
+  function fold(more) {
+    if (!more || typeof more !== 'object') return 0;
+    let added = 0;
+    (Array.isArray(more.list) ? more.list : []).forEach(f => {
+      if (!f || typeof f !== 'object' || typeof f.id !== 'string' || !/^[a-z]+$/.test(f.id) || byId(f.id)) return;
+      if (!Array.isArray(f.habitats) || !Array.isArray(f.history) || typeof f.name !== 'string') return;
+      LIST.push(Object.assign({}, f, { about: aboutOf(f) }));        // (who, where and when as this file keeps them: a list of lines)
+      added += 1;
+    });
+    const art = more.art && typeof more.art === 'object' ? more.art : {};
+    Object.keys(art).forEach(id => {
+      if (ART[id] || !byId(id)) return;
+      const a = art[id], fn = typeof a === 'function' ? a : (a && typeof a.draw === 'function' ? a.draw : null);
+      if (!fn) return;
+      const bg = a && Array.isArray(a.bg) && a.bg.length === 2 ? a.bg : ['#e8eef3', '#8fa3b3'];
+      ART[id] = { w: Math.max(30, Math.min(160, Number(a && a.w) || 80)), bg, draw: fn };
+    });
+    return added;
+  }
+  if (typeof window !== 'undefined' && window.CryptidFriendsMore) { try { fold(window.CryptidFriendsMore); } catch (e) { /* this file's own friends, all the same */ } }
 
   /** How wide its drawing is, for each unit of height. */
   const wide = id => (ART[id] ? ART[id].w / 100 : 1);
@@ -1200,7 +2573,7 @@ const CryptidFriends = (function () {
       c.translate(x, y); c.scale(k, k);
       SCALE = k;
       if (S) { c.shadowColor = 'rgba(24,19,15,0.55)'; c.shadowBlur = Math.max(1, h * 0.025); }
-      art.draw(c, Number(t) || 0, S, K);
+      art.draw(c, Number(t) || 0, S, K, KIT);
     } finally { c.restore(); }
     const w = art.w * k;
     return { x: x - w / 2, y: y - h, w, h };
@@ -1223,6 +2596,9 @@ const CryptidFriends = (function () {
     } finally { c.restore(); }
   }
 
-  return { LIST, byId, pick, says, lines, draw, portrait, wide, ids: () => LIST.map(f => f.id) };
+  return {
+    LIST, byId, pick, says, lines, card, draw, portrait, wide, ids: () => LIST.map(f => f.id),
+    active, isActive: id => dealt(byId(id)), RETIRED, TRAITS, TEMPERS, OTHERS, fold, kit: KIT, oneWay,
+  };
 })();
 if (typeof window !== 'undefined') window.CryptidFriends = CryptidFriends;
