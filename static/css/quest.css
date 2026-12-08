@@ -264,3 +264,6 @@
 .qm-quiz-tiles button { width: 72px; }
 .qm-quiz-say { min-height: 52px; max-width: 620px; font-size: 20px; text-align: center; }
 .qm-quiz-play { width: min(620px, 100%); display: flex; flex-direction: column; align-items: center; }
+
+/* the professor has nothing to say on this page yet (someone else is asking): no empty bubble, and nothing moves */
+.qx-talk .qg-cc-bubble.quiet { visibility: hidden; }

@@ -763,7 +763,7 @@ const Quest = (function () {
         text = vary(text);
         const mine = ++talkN;
         const bubble = ctx.stage.querySelector('.qx-talk .qg-cc-bubble span');
-        if (bubble && text) { bubble.textContent = shown(text); bubble.parentElement.classList.remove('told'); }
+        if (bubble && text) { bubble.textContent = shown(text); bubble.parentElement.classList.remove('told', 'quiet'); }
         const prof = ctx.stage.querySelector('.qx-talk .qg-cc-prof');
         if (prof) prof.classList.add('talking');
         const began = Date.now();
@@ -810,7 +810,7 @@ const Quest = (function () {
         text = vary(text);
         ++talkN;
         const bubble = ctx.stage.querySelector('.qx-talk .qg-cc-bubble');
-        if (bubble && text) { bubble.classList.add('told'); bubble.querySelector('span').textContent = shown(text); }
+        if (bubble && text) { bubble.classList.add('told'); bubble.classList.remove('quiet'); bubble.querySelector('span').textContent = shown(text); }
         const prof = ctx.stage.querySelector('.qx-talk .qg-cc-prof');
         if (prof) prof.classList.remove('talking');
         const began = Date.now();
@@ -1055,7 +1055,7 @@ const Quest = (function () {
           <div class="qx-who"><b>${esc(name())}</b><span><i class="qx-lv">Level ${S.level}</i><i class="qx-xp"><s></s></i></span></div>
           ${nav ? `<button type="button" class="qx-nav" data-nav="map" aria-label="The map">🗺️</button><button type="button" class="qx-nav" data-nav="pack" aria-label="The backpack">🎒</button>` : ''}
         </div>`;
-      const talkHtml = (text, small) => `<div class="qx-talk ${small ? 'small' : ''}">${Cry() ? Cry().professor(small ? 'tiny' : 'small') : ''}<span class="qx-radio" aria-hidden="true">📻</span><div class="qg-cc-bubble"><span>${esc(shown(vary(text || '')))}</span></div></div>`;
+      const talkHtml = (text, small) => `<div class="qx-talk ${small ? 'small' : ''}">${Cry() ? Cry().professor(small ? 'tiny' : 'small') : ''}<span class="qx-radio" aria-hidden="true">📻</span><div class="qg-cc-bubble${text ? '' : ' quiet'}"><span>${esc(shown(vary(text || '')))}</span></div></div>`;      // (nothing to say yet: no empty bubble)
       /** The agent's little picture and their progress, at the top of the page. */
       function head() {
         const box = ctx.stage.querySelector('.qx-head');
