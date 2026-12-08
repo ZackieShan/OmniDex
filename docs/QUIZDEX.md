@@ -580,7 +580,39 @@ radio or music is playing, it is left alone and the player is told once.
 
 ### Color Lab
 
-(Color Lab is being built.)
+A paper bench with paint pots and a mixing bowl, and a dark light box. **Start** deals eight rounds
+for the player's level; **Free mixing** opens a corner with no score, where drops of red, yellow,
+blue, white and black are mixed and named, a color can be kept (up to twelve for each player, on
+this screen, in `quiz_colorlab`), and the light box has a dial for each light. What is mixed, asked
+and said is plain data from `static/js/colormix.js`; `static/js/colorlab.js` draws it and takes the taps.
+
+- **Paint** is mixed in the RYB cube of Gossett and Chen (2004): the red, yellow and blue in the bowl
+  are scaled so the strongest is 1, a little of a second paint is bent up to show more than its share,
+  and the cube's eight corners are blended. Red and yellow make orange, yellow and blue green, red and
+  blue purple, all three brown (that corner is a little lighter than in the paper, so it reads as brown
+  on the tablet). White and black go in by their share of the drops: white makes a tint, black a shade,
+  both a tone. **Light** is added (red, green and blue make white), **printer inks** take light away.
+  How alike two colors look is the OKLab distance times 100.
+- **A color's name** is the nearest of a list made from the twelve colors of the painters' wheel with
+  white, black or both in them (light, pale, deep, dark, very dark, grayish), the browns and the grays.
+  The tertiaries are two drops of a primary to one of the other, so a primary and the secondary beside
+  it, poured together, make exactly the color between them on the wheel.
+
+| Level | Rounds |
+|---|---|
+| 3 and 4 | hear a color and tap it; pour two pots (or three) and say what was made; tap two pots to make the color asked for |
+| 5 and 6 | the same with white and black; add white (a tint) or black (a shade) a drop at a time to match a card; tap the same color from lightest to darkest; warm or cool |
+| 7 and 8 | the color wheel with a gap; the color opposite; a primary and a secondary make a tertiary; match a card with counted drops (a hint after a miss, the recipe after three) |
+| 9 and 10 | which lights make yellow, cyan, magenta or white; what two lights make on one spot (and what paint would have made); why a leaf looks green, white light, the rainbow's order; paint gets darker, light lighter |
+| 11 and up | hue, saturation and value; tint, shade or tone; triads, analogous, complementary and split-complementary sets; printer inks; the eye's cones and rods, red-green color blindness; the afterimage (stare at a shape for 15 seconds, then a white card); from 13, dials to mix any light |
+
+A small player (level 5 and under) is spoken to, never has to read, and never loses a round: a wrong
+tap is named and they try again. Only a first try earns a star. A bigger player has one go at a
+question and three at anything hands-on; after a miss the reason, or the recipe, is shown. A card is
+matched when the bowl is within 3.5 of it, and every card is chosen so that a bowl one drop off is at
+least 4.5 away. A hint after a miss is worked out from the card's recipe (the smallest batch of it
+that holds every drop already in the bowl, and the drop it lacks most), so following the hints always
+gets there; a paint the card has none of is told, and the bowl emptied.
 
 ### Mutant Maker
 
@@ -714,6 +746,10 @@ passes before it is heard, the professor's book (every story with every kind of 
 with a model that answers, fails, is late or writes what is not allowed, and the routes. Its
 word cards at every level, what the professor says, and the photographs are in
 `tests/test_quizdex.py`.
+
+`tests/test_colorlab.py` (with `tests/colorlab_harness.js`): Color Lab's paint, light and inks,
+its color names, 300 games at every level with every line each round could say, and a child who
+follows the hints to every card.
 
 `tests/test_quizdex.py`: the level rules, the database, the routes, the page, and (under Node)
 every sum, pattern, picture and question the games can produce, 280 Name That! boards for
