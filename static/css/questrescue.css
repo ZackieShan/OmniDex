@@ -52,6 +52,8 @@
 .qm-rescue-thing.other { background: #222a35; border-style: dashed; }
 .qm-rescue-grid.hows .qm-rescue-thing i { font-size: 60px; }
 .qm-rescue-grid.hows .qm-rescue-thing b { font-size: 20px; }
+/* a picture drawn where the older emoji have none (a ladder, a slide, a trampoline): as big as an emoji beside it */
+.qm-rescue-svg { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: top; }
 
 /* the professor's own, offered again and again: it asks to be tapped */
 .qm-rescue .qg-again.nudge { border-color: var(--accent-yellow, #FFCB05); animation: qm-rescue-nudge 1.2s ease-in-out infinite; }
