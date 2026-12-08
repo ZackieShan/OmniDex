@@ -187,6 +187,12 @@ const said = (where, text) => {
   out.ways.push([where, V.count(text), text.length]);
   all.forEach(t => out.lines.push([where, fillIn(t)]));
 };
+/** A line as a chapter may write it: a string, a list of them, or a list of { if, say } (every one of them). */
+const sayAll = (where, v) => {
+  if (typeof v === 'string') said(where, v);
+  else if (Array.isArray(v)) v.forEach(x => sayAll(where, x));
+  else if (v && typeof v === 'object' && (v.say !== undefined || v.text !== undefined)) sayAll(where, v.say !== undefined ? v.say : v.text);
+};
 Object.keys(B.SAYS).forEach(k => {
   const v = B.SAYS[k];
   if (Array.isArray(v)) v.forEach(t => said('SAYS.' + k, t));
@@ -215,25 +221,41 @@ Object.keys(B.LOSE).forEach(k => ['took', 'where', 'nothing'].forEach(f => said(
 const P = C1.prologue;
 Object.values(B.CHAPTERS).forEach(CH => {                     // every chapter's lines (Chapter 1's under their old names)
   const pre = CH.n === 1 ? '' : CH.id + '.', PR = CH.prologue;
-  [PR.first, PR.again, PR.look, PR.off].concat(PR.brief).forEach(t => said(pre + 'prologue', t));
-  Object.keys(CH.quests).forEach(stop => {
-    const q = CH.quests[stop];
-    said(pre + stop + '.arrive', q.arrive);
-    said(pre + stop + '.arriveLater', q.arriveLater);
-    q.steps.forEach(s => { said(pre + stop + '.' + s.id, s.before); said(pre + stop + '.' + s.id, s.after); });
-    ['peek', 'again', 'tell', 'token', 'bye'].forEach(k => said(pre + stop + '.meet.' + k, q.meet[k]));
-    Object.keys(q.meet.deeds).forEach(d => said(pre + stop + '.deed.' + d, q.meet.deeds[d][0]));       // (the friend's own reply is said in the screen's voice)
+  [PR.first, PR.again, PR.look, PR.off].concat(PR.brief).forEach(t => sayAll(pre + 'prologue', t));
+  Object.keys(CH.sites).forEach(stop => {                     // every site, every stage (a stage s1 under the stop's own name)
+    const site = CH.sites[stop];
+    sayAll(pre + stop + '.visit', site.visit);
+    site.stages.forEach(st => {
+      const at = pre + stop + (st.id === 's1' ? '' : '.' + st.id);
+      ['arrive', 'arriveLater', 'locked', 'bye'].forEach(k => sayAll(at + '.' + k, st[k]));
+      st.steps.forEach(x => {
+        ['before', 'after', 'say', 'narrate'].forEach(k => sayAll(at + '.' + x.id, x[k]));
+        if (x.choice) { sayAll(at + '.' + x.id + '.ask', x.choice.ask); (x.choice.options || []).forEach(o => sayAll(at + '.' + x.id + '.' + o.id, o.say)); }
+        if (x.encounter) {
+          const E = x.encounter;
+          sayAll(at + '.' + x.id + '.intro', E.intro); sayAll(at + '.' + x.id + '.says', E.says);
+          (E.ways || []).forEach((w, i) => sayAll(at + '.' + x.id + '.way' + i, w.say));
+          Object.keys(E.outcomes || {}).forEach(k => sayAll(at + '.' + x.id + '.' + k, E.outcomes[k].say));
+        }
+      });
+      if (st.meet) {
+        ['peek', 'again', 'tell', 'token', 'bye'].forEach(k => sayAll(at + '.meet.' + k, st.meet[k]));
+        Object.keys(st.meet.deeds || {}).forEach(d => sayAll(at + '.deed.' + d, st.meet.deeds[d][0]));       // (the friend's own reply is said in the screen's voice)
+      }
+    });
   });
-  said(pre + 'robodad', CH.robodad.prof);
-  Object.keys(CH.finale).forEach(k => said(pre + 'finale.' + k, CH.finale[k]));
-  said(pre + 'mapFirst', CH.mapFirst);
-  Object.keys(CH.mapNext || {}).forEach(k => said(pre + 'mapNext.' + k, CH.mapNext[k]));
+  sayAll(pre + 'robodad', CH.robodad.prof);
+  Object.keys(CH.finale).forEach(k => sayAll(pre + 'finale.' + k, CH.finale[k]));
+  sayAll(pre + 'mapFirst', CH.mapFirst);
+  Object.keys(CH.mapNext || {}).forEach(k => sayAll(pre + 'mapNext.' + k, CH.mapNext[k]));
+  Object.keys(CH.says || {}).forEach(k => sayAll(pre + 'says.' + k, CH.says[k]));
 });
 
 // ---- meeting the friends ----
-out.meet = Object.keys(C1.quests).map(stop => {
-  const m = C1.quests[stop].meet;
-  return { stop, friend: C1.stops[stop].friend, favourite: m.favourite, deeds: Object.keys(m.deeds), pairs: Object.values(m.deeds).every(p => Array.isArray(p) && p.length === 2 && p.every(x => typeof x === 'string' && x.length > 3)) };
+const meetsOf = CH => CH.order.flatMap(stop => CH.sites[stop].stages.filter(st => st.meet).map(st => [stop, st]));
+out.meet = meetsOf(C1).map(([stop, st]) => {
+  const m = st.meet;
+  return { stop, friend: st.friend || C1.stops[stop].friend, favourite: m.favourite, deeds: Object.keys(m.deeds), pairs: Object.values(m.deeds).every(p => Array.isArray(p) && p.length === 2 && p.every(x => typeof x === 'string' && x.length > 3)) };
 });
 out.deeds = Object.keys(B.DEEDS);
 out.deedWords = Object.keys(B.DEEDS).map(k => [k, B.DEEDS[k].words]);
@@ -266,7 +288,7 @@ out.stops = Object.keys(C1.stops);
 out.order = C1.order;
 out.home = C1.home;
 const legs = [[C1.home, C1.order[0]]].concat(C1.order.slice(1).map((s, i) => [C1.order[i], s]), [[C1.order[C1.order.length - 1], C1.home]]);
-out.routes = legs.map(([a, b]) => [a, b, !!Q.routeOf(a, b), !!Q.routeOf(b, a)]);
+out.routes = legs.map(([a, b]) => [a, b, !!Q.routeOf(a, b, C1.routes), !!Q.routeOf(b, a, C1.routes)]);      // (Chapter 1's own paths)
 out.robodadLeg = C1.robodad.leg;
 out.suspects = C1.suspects;
 
@@ -314,11 +336,11 @@ out.chapters = Object.values(B.CHAPTERS).map(CH => {
     id: CH.id, n: CH.n, title: CH.title, icon: CH.icon || '', order: CH.order, home: CH.home, stops: Object.keys(CH.stops),
     routes: legs2.map(([a, b]) => [a, b, !!Q.routeOf(a, b, CH.routes), !!Q.routeOf(b, a, CH.routes)]),
     friends: CH.order.map(s => CH.stops[s].friend), known: CH.order.map(s => !!(FR && FR.byId(CH.stops[s].friend))),
-    tokens: CH.order.map(s => CH.stops[s].token), endHat: CH.end.hat, endItem: CH.end.item,
+    tokens: CH.order.map(s => CH.stops[s].token).filter(Boolean), endHat: CH.end.hat, endItem: CH.end.item,
     suspects: CH.suspects, sources: CH.sources || null, crime: CH.crime || null, party: CH.party || null,
     challenges: B.challengesOf(CH).map(c => ({ key: c.key, mini: c.mini, subject: c.subject, stop: c.stop, data: c.data || null })),
-    robodadLeg: CH.robodad.leg, riddleLegs: CH.riddles.legs, favourites: CH.order.map(s => CH.quests[s].meet.favourite),
-    deeds: CH.order.map(s => Object.keys(CH.quests[s].meet.deeds)), tune: CH.tune || 'whistle',
+    robodadLeg: CH.robodad.leg, riddleLegs: CH.riddles.legs, favourites: meetsOf(CH).map(([, st]) => st.meet.favourite),
+    deeds: meetsOf(CH).map(([, st]) => Object.keys(st.meet.deeds)), tune: CH.tune || 'whistle',
   };
 });
 out.plural = B.PLURAL;

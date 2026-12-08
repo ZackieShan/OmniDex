@@ -47,7 +47,7 @@
               { id: 'thanks', if: 'goats=help', say: 'A goat gives you a lucky clover to say thank you.', give: 'clover' },
               { id: 'read', mini: 'read', subject: 'letters', data: { sign: 'forest' }, before: 'Read the signposts to find the way.', after: 'Well read!' },
             ],
-            meet: C1.quests.forest.meet,
+            meet: (C1.quests ? C1.quests.forest : C1.sites.forest.stages[0]).meet,      // (Bigfoot's meeting, however Chapter 1 is written)
           },
           {
             needs: ['pond.s1'],
