@@ -199,3 +199,39 @@ def test_the_tune_challenge_knows_its_tunes_by_name_and_a_chapter_adds_its_own(m
         assert t["lines"][0] == "Listen to the dream songbird." and "Sweet dreams." in t["lines"]
         assert t["whistle"] == ["Every field agent must know the Society's secret whistle. Listen carefully!"]
 
+# ---- Chapter 2's new boards: the saucer's radio, the rocket's ignition, the Death Worm's lamp ----
+BOARD_TASKS = {
+    "saucer": {3: "gap", 5: "gap", 6: "against", 7: "against", 8: "push", 9: "push", 10: "toomuch", 14: "toomuch"},
+    "ignition": {3: "switch", 5: "switch", 6: "both", 9: "both", 14: "both"},
+    "worm": {3: "glow", 5: "glow", 6: "loop", 7: "loop", 8: "row", 9: "row", 10: "side", 14: "side"},
+}
+
+
+def test_chapter_two_has_three_more_boards_and_the_fair_and_beacon_are_as_they_were(made):
+    assert made["boardsKnown"] == ["beacon", "fair", "ignition", "saucer", "worm"]
+    assert made["chapterOneSame"] is True
+
+
+@pytest.mark.parametrize("board", sorted(BOARD_TASKS))
+def test_every_new_board_s_task_starts_undone_and_its_own_answer_does_it(made, board):
+    by = {b["level"]: b for b in made["boards"][board]}
+    assert sorted(by) == list(LEVELS)
+    for level, task in BOARD_TASKS[board].items():
+        assert by[level]["id"] == task, (board, level, by[level]["id"])
+    for level, b in by.items():
+        assert not b["before"] and b["after"], (board, b)
+        assert b["dashes"] == (level <= 5), b                                # the smallest see the answer in dashes
+        assert b["tellWays"] >= 2, b                                         # its telling is said more than one way
+    radio = [b for b in made["boards"]["saucer"] if b["id"] == "against"]
+    assert radio and all(b["turned"] is True for b in radio)                 # a tap turns the battery round, and it works
+
+
+def test_the_ignition_needs_both_the_key_and_the_button(made):
+    assert {b["id"] for b in made["boards"]["ignition"] if b["level"] >= 6} == {"both"}
+
+
+def test_the_new_boards_belong_to_their_own_stories(made):
+    for board, words in (("saucer", "radio"), ("ignition", "rocket"), ("worm", "worm")):
+        for level, said in made["lines"][board].items():
+            assert any(words in line for line in said), (board, level)
+            assert not any("Martian" in line for line in said), (board, level)

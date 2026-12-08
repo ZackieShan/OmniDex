@@ -79,9 +79,18 @@ const QuestBuild = (function () {
     const root = document.createElement('div');
     root.className = 'qm-build qm-build-' + kind;
     host.appendChild(root);
-    const show = text => { said = text || ''; const el = root.querySelector('.qm-build-say span'); if (el) el.textContent = said; };
+    /** A line written with its choices in it ({a|b}), as it is said now: the Quest's own way (o.vary, so it matches what
+     *  the voice made ahead), else one picked here. A line without choices is itself. */
+    const realize = text => {
+      if (typeof text !== 'string' || text.indexOf('{') < 0) return text;
+      try { if (typeof o.vary === 'function') return o.vary(text); } catch (e) { /* picked here */ }
+      try { if (window.Vary && window.Vary.pick) return window.Vary.pick(text, rng); } catch (e) { /* the first way */ }
+      return text.replace(/\{([^{}|]*)(?:\|[^{}]*)?\}/g, '$1');
+    };
+    const show = text => { said = realize(text) || ''; const el = root.querySelector('.qm-build-say span'); if (el) el.textContent = said; };
     /** Shown, and said in the professor's voice: resolves when it has been said, or after `most` ms at the latest. */
     const tell = (text, most) => {
+      text = realize(text);
       show(text);
       if (!text || typeof o.say !== 'function') return Promise.resolve(true);
       let saying;
@@ -552,15 +561,56 @@ const QuestBuild = (function () {
     lit: ['Hooray! The beacon is shining, and the Greys are waving at their star.', 'Blink, blink! The beacon flashes, and the Greys can call home at last.',
       'What a glow! The whole mountain lights up, and the Greys are dancing.'],
   };
+  // Chapter 2: the Little Green Men's saucer radio, at the crash site (a broken wire, a battery the wrong way round,
+  // more push for two lamps, then too much push for one)
+  const SAUCER = {
+    gap: { tell: '{The saucer\'s radio has gone quiet|Not a crackle from the saucer\'s radio|The saucer\'s radio has stopped working}, so the Little Green Men cannot call home. A wire is broken somewhere. Find the gap and close it.' },
+    against: { tell: '{The radio is still silent|Still not a crackle}. One of its batteries is in the wrong way round. Tap a battery to turn it round{| and see}.' },
+    push: { tell: '{The radio has two lamps|Two lamps light the radio}, and they need more push to reach the mothership. Put a second battery in the gap.' },
+    toomuch: { tell: '{Pop!|Oh dear, pop!} Three batteries were too much for the radio\'s lamp. Make it glow without popping it{| this time}.' },
+    lit: ['Bleep bloop! The radio crackles, and the Little Green Men can hear their mothership again.', 'The saucer\'s lamps are blinking. The Little Green Men are dancing in the sand.',
+      'Contact! The radio hums, and every little green ear wiggles with joy.'],
+  };
+  // Chapter 2: the rocket's ignition on the Moon, for the trip home (the key; then the key and the button, in a row)
+  const IGNITION = {
+    switch: { tell: '{The rocket will not start|The engine will not start}: its ignition has no key switch. Put a switch in the gap, then tap it to turn the key.' },
+    both: { tell: '{For safety|To be safe}, the rocket only starts when the key and the button are both on. Join the two switches in a row, then turn both on.' },
+    lit: ['Ignition! The rocket\'s engine lights glow, ready for the trip home.', 'Key on, button on, and the engine roars! What a sound.',
+      'Both switches on, and the rocket rumbles awake. Mission Control is cheering.'],
+  };
+  // Chapter 2: the Mongolian Death Worm in the dunes, its zap wired to a lamp so that it has somewhere to go
+  const WORM = {
+    glow: { tell: '{A grumpy Mongolian Death Worm zaps|The Mongolian Death Worm zaps when it is grumpy}, and its zap has nowhere to go. Draw a wire across the gap, so its zap can light the lamp.' },
+    loop: { tell: '{Help the worm share its zap|Let us give the worm\'s zap somewhere to go}. Join its battery to the lamp with wires: one way there, and one way back.' },
+    row: { tell: '{The worm wants two lamps lit|Two lamps for the worm}. Put a second lamp in the gap, and see how they share its zap.' },
+    side: { tell: '{The worm wants both lamps bright|Both lamps must be bright for the worm}. Give the second lamp its own way to the battery and back.' },
+    lit: ['The lamp glows, and the worm wiggles happily in the sand.', 'Its zap lights the lamp! The worm has never been so pleased.',
+      'Glow time! The worm curls up in the warm light and hums.'],
+  };
+  CIRCUIT.turned = 'Round it goes! That battery faces the other way now.';
   const PART_MARK = { wire: '〰️', switch: '🔘', bulb: '💡', cell: '🔋' };
   /** The task at a level, and when the help comes: the clue in dashes, then Show me (after so many ms, or
    *  so many changes that did not do it, whichever is sooner). Below level 6 the dashes are there from the start. */
-  function circuitFor(level) {
-    const L = levelOf(level);
-    const id = L <= 5 ? 'glow' : (L <= 7 ? 'switch' : (L <= 9 ? 'side' : 'sneak'));
+  function circuitFor(level, lights) {
+    const L = levelOf(level), board = BOARDS[lights];
+    const id = board && board.tasks ? board.tasks(L) : (L <= 5 ? 'glow' : (L <= 7 ? 'switch' : (L <= 9 ? 'side' : 'sneak')));
     return { level: L, id, dashes: L <= 5, clueAfter: 30000, wandAfter: 60000, clueMoves: 4, wandMoves: 8 };
   }
   const circuitScore = help => [100, 75, 35][clamp(0, 2, help)];
+  /** Every board a circuit challenge can be (`o.data.lights`): its tellings, its praise, its picture (painted over the
+   *  borrowed place), its place and time, whose it is, and its task for each band of levels (the fair's when none).
+   *  `turn`: a tap on a battery turns it round (the saucer's radio); `own`: always its own friend in the picture. */
+  const BOARDS = {
+    fair: { TELL: FAIR, lit: CIRCUIT.lit, paint: (c, size, back, o) => paintFair(c, size, back, o), place: 'fair', when: 'sunset', who: 'mothman', label: 'The fair\'s circuit' },
+    beacon: { TELL: BEACON, lit: BEACON.lit, paint: (c, size, back, o) => paintBeacon(c, size, back, o), place: 'mountain', when: 'midnight', who: 'greys', label: 'The beacon\'s circuit' },
+    saucer: { TELL: SAUCER, lit: SAUCER.lit, paint: (c, size, back, o) => paintSaucer(c, size, back, o), place: 'desert', when: 'sunset', who: 'littlemen', label: 'The saucer radio\'s circuit',
+      tasks: L => (L <= 5 ? 'gap' : (L <= 7 ? 'against' : (L <= 9 ? 'push' : 'toomuch'))), turn: true },
+    ignition: { TELL: IGNITION, lit: IGNITION.lit, paint: (c, size, back, o) => paintIgnition(c, size, back, o), place: 'moon', when: 'midnight', who: 'nordics', label: 'The rocket\'s ignition circuit',
+      tasks: L => (L <= 5 ? 'switch' : 'both') },
+    worm: { TELL: WORM, lit: WORM.lit, paint: (c, size, back, o) => paintWorm(c, size, back, o), place: 'desert', when: 'afternoon', who: 'deathworm', label: 'The worm\'s lamp',
+      tasks: L => (L <= 5 ? 'glow' : (L <= 7 ? 'loop' : (L <= 9 ? 'row' : 'side'))), own: true },
+  };
+  const boardOf = data => BOARDS[data && data.lights] || BOARDS.fair;
   const missionOf = id => window.CircuitSim.MISSIONS.find(m => m.id === id);
 
   /** The fair, its string of lights as bright as the board's lamps are (`lights`, 0 to 1), and Mothman. */
@@ -652,14 +702,113 @@ const QuestBuild = (function () {
     else friend(c, o.friend, w * 0.18, h * 0.98, tall * 0.92, t);
   }
 
+  /** A soft round glow of light: [r, g, b] at strength `on` (0 to 1). */
+  function glowAt(c, x, y, r, ink, on) {
+    if (on <= 0.03) return;
+    const g = c.createRadialGradient(x, y, 1, x, y, r);
+    g.addColorStop(0, `rgba(${ink[0]},${ink[1]},${ink[2]},${(0.8 * on).toFixed(3)})`);
+    g.addColorStop(1, `rgba(${ink[0]},${ink[1]},${ink[2]},0)`);
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  }
+  /** The crash site at sunset: the saucer nose first in the sand, its rim lamps as bright as the board's are, radio
+   *  rings from its aerial once it is mended, and the Little Green Men waiting, then dancing. */
+  function paintSaucer(c, size, back, o) {
+    const { w, h, k } = size, t = o.t || 0, on = clamp(0, 1, o.lights);
+    if (!(w > 0 && h > 0)) return;
+    c.setTransform(k, 0, 0, k, 0, 0);
+    cover(c, back, w, h, 0.55);
+    c.fillStyle = `rgba(20,10,30,${(0.35 * (1 - on)).toFixed(3)})`;
+    c.fillRect(0, 0, w, h);
+    const cx = w * 0.64, cy = h * 0.72, rx = Math.min(w * 0.2, h * 0.62), ry = rx * 0.3;
+    c.save(); c.translate(cx, cy); c.rotate(-0.28);
+    c.fillStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(0, ry * 0.9, rx * 1.05, ry * 0.5, 0, 0, 7); c.fill();
+    c.fillStyle = '#b9c4cf'; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, 7); c.fill();
+    c.fillStyle = '#8e9aa6'; c.beginPath(); c.ellipse(0, ry * 0.25, rx * 0.92, ry * 0.55, 0, 0, Math.PI); c.fill();
+    c.fillStyle = 'rgba(170,230,255,0.85)'; c.beginPath(); c.ellipse(0, -ry * 0.55, rx * 0.42, ry * 1.1, 0, Math.PI, 0); c.fill();
+    c.strokeStyle = '#6d7782'; c.lineWidth = 2; c.beginPath(); c.moveTo(rx * 0.2, -ry * 1.5); c.lineTo(rx * 0.32, -ry * 2.6); c.stroke();
+    const tip = [rx * 0.32, -ry * 2.6];
+    const inks = [[124, 255, 140], [255, 214, 102], [124, 199, 255], [255, 122, 198], [181, 123, 255]];
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * (0.12 + 0.76 * i / 6), x = -Math.cos(a) * rx * 0.86, y = Math.sin(a) * ry * 0.5;
+      const lamp = o.won ? 0.7 + 0.3 * Math.sin(t * 5 + i) : on, ink = inks[i % inks.length];
+      glowAt(c, x, y, 8 + 10 * lamp, ink, lamp);
+      c.fillStyle = `rgba(${ink[0]},${ink[1]},${ink[2]},${(0.3 + 0.7 * lamp).toFixed(3)})`; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill();
+    }
+    if (o.won) {
+      for (let n = 0; n < 3; n++) {
+        const f = ((t * 0.8 + n / 3) % 1), r = 6 + f * rx * 0.9;
+        c.strokeStyle = `rgba(160,255,190,${(0.7 * (1 - f)).toFixed(3)})`; c.lineWidth = 2;
+        c.beginPath(); c.arc(tip[0], tip[1], r, -Math.PI * 0.9, -Math.PI * 0.1); c.stroke();
+      }
+    }
+    c.fillStyle = on > 0.2 ? '#bfffc9' : '#55605a'; c.beginPath(); c.arc(tip[0], tip[1], 3, 0, 7); c.fill();
+    c.restore();
+    const tall = h * 0.5;
+    if (on > 0.2) friend(c, o.friend, w * (0.22 + 0.05 * Math.sin(t * 1.1)), h * (0.98 - 0.05 * Math.abs(Math.sin(t * 3.2))), tall, t, 'portrait');
+    else friend(c, o.friend, w * 0.2, h * 0.98, tall * 0.92, t);
+  }
+  /** The rocket on the Moon, ready for home: a control post at its foot with the key's lamp and the button's lamp, the
+   *  engine glowing once both are on, and a friend waiting to wave it off. */
+  function paintIgnition(c, size, back, o) {
+    const { w, h, k } = size, t = o.t || 0, on = clamp(0, 1, o.lights);
+    if (!(w > 0 && h > 0)) return;
+    c.setTransform(k, 0, 0, k, 0, 0);
+    cover(c, back, w, h, 0.6);
+    c.fillStyle = `rgba(4,6,20,${(0.3 * (1 - on)).toFixed(3)})`;
+    c.fillRect(0, 0, w, h);
+    const bx = w * 0.66, base = h * 0.9, tall = Math.min(h * 0.78, w * 0.5), half = tall * 0.13;
+    if (o.won || on > 0.5) {                                 // the engine: a flickering glow below it (it waits for the go)
+      const f = o.won ? 0.75 + 0.25 * Math.sin(t * 22) : on * 0.5;
+      glowAt(c, bx, base, half * 3.4, [255, 170, 60], f);
+      c.fillStyle = `rgba(255,${Math.round(190 + 50 * Math.sin(t * 30))},90,${(0.85 * f).toFixed(3)})`;
+      c.beginPath(); c.moveTo(bx - half * 0.6, base - 2); c.quadraticCurveTo(bx, base + half * (1.2 + 0.4 * Math.sin(t * 25)), bx + half * 0.6, base - 2); c.fill();
+    }
+    c.fillStyle = '#f3f4f7'; c.beginPath(); c.moveTo(bx - half, base - 4); c.lineTo(bx - half, base - tall * 0.72); c.quadraticCurveTo(bx, base - tall * 1.02, bx + half, base - tall * 0.72); c.lineTo(bx + half, base - 4); c.closePath(); c.fill();
+    c.fillStyle = '#e2534b';
+    c.beginPath(); c.moveTo(bx - half, base - tall * 0.25); c.lineTo(bx - half * 2, base); c.lineTo(bx - half, base - 4); c.fill();
+    c.beginPath(); c.moveTo(bx + half, base - tall * 0.25); c.lineTo(bx + half * 2, base); c.lineTo(bx + half, base - 4); c.fill();
+    c.fillStyle = '#6cc4ff'; c.beginPath(); c.arc(bx, base - tall * 0.55, half * 0.45, 0, 7); c.fill();
+    const px = bx - half * 4, py = base - tall * 0.3;
+    c.fillStyle = '#58606c'; c.fillRect(px - 3, py, 6, base - py);
+    c.fillStyle = '#353b45'; c.fillRect(px - half * 1.1, py - half * 0.9, half * 2.2, half * 1.1);
+    [[px - half * 0.5, [255, 214, 102]], [px + half * 0.5, [124, 255, 140]]].forEach(([x, ink], i) => {
+      const lamp = o.won ? 0.8 + 0.2 * Math.sin(t * 4 + i) : on;
+      glowAt(c, x, py - half * 0.35, half * 1.1, ink, lamp);
+      c.fillStyle = `rgba(${ink[0]},${ink[1]},${ink[2]},${(0.3 + 0.7 * lamp).toFixed(3)})`; c.beginPath(); c.arc(x, py - half * 0.35, half * 0.22, 0, 7); c.fill();
+    });
+    friend(c, o.friend, w * (0.2 + (o.won ? 0.02 * Math.sin(t * 3) : 0)), h * 0.98, h * 0.55, t, on > 0.2 ? 'portrait' : undefined);
+  }
+  /** The dunes in the afternoon: a lamp on a post as bright as the board's lamps are, and the Death Worm risen out of
+   *  the sand beside it, crackling while its zap has nowhere to go, and swaying happily once the lamp is lit. */
+  function paintWorm(c, size, back, o) {
+    const { w, h, k } = size, t = o.t || 0, on = clamp(0, 1, o.lights);
+    if (!(w > 0 && h > 0)) return;
+    c.setTransform(k, 0, 0, k, 0, 0);
+    cover(c, back, w, h, 0.6);
+    const lx = w * 0.7, ly = h * 0.42;
+    c.strokeStyle = '#6b5b45'; c.lineWidth = 3; c.beginPath(); c.moveTo(lx, h * 0.95); c.lineTo(lx, ly + 6); c.stroke();
+    const lamp = o.won ? 0.8 + 0.2 * Math.sin(t * 3) : on;
+    glowAt(c, lx, ly, 14 + 30 * lamp, [255, 226, 120], lamp);
+    c.fillStyle = lamp > 0.05 ? '#fff3c4' : '#8a8577'; c.beginPath(); c.arc(lx, ly, 7, 0, 7); c.fill();
+    const wx = w * 0.32 + (o.won ? 6 * Math.sin(t * 2) : 0);
+    friend(c, o.friend, wx, h * 0.98, h * 0.62, t, 'portrait');
+    if (!o.won && on < 0.5) {                               // little sparks, while it is grumpy
+      c.strokeStyle = 'rgba(255,240,120,0.9)'; c.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const a = t * 3 + i * 1.7, r = h * 0.28 + 8 * Math.sin(t * 9 + i), x = wx + Math.cos(a) * r * 0.6, y = h * 0.5 + Math.sin(a) * r * 0.4;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + 5, y + 4); c.lineTo(x + 1, y + 7); c.lineTo(x + 7, y + 12); c.stroke();
+      }
+    }
+  }
+
   function circuit(host, o) {
     o = o || {};
     const s = session(host, o, 'circuit');
-    const Sim = window.CircuitSim, V = window.Circuit, how = circuitFor(o.level), mission = missionOf(how.id);
+    const plate = boardOf(o.data), Sim = window.CircuitSim, V = window.Circuit, how = circuitFor(o.level, o.data && o.data.lights), mission = missionOf(how.id);
     const CW = V.W, CH = V.H;
-    const beacon = !!(o.data && o.data.lights === 'beacon'), TELL = beacon ? BEACON : FAIR;     // (Chapter 2: the Greys' beacon)
-    const who = o.friend || (beacon ? 'greys' : 'mothman'), praise = deck(beacon ? BEACON.lit : CIRCUIT.lit, s.rng);
-    const back = beacon ? backdrop(o.place || 'mountain', o.when || 'midnight') : backdrop(o.place || 'fair', o.when || 'sunset');
+    const TELL = plate.TELL;                                          // (the fair's; or Chapter 2's beacon, saucer radio, ignition or worm)
+    const who = plate.own ? plate.who : (o.friend || plate.who), praise = deck(plate.lit, s.rng);
+    const back = backdrop(plate.own ? plate.place : (o.place || plate.place), plate.own ? plate.when : (o.when || plate.when));
     const tools = (mission.have || []).slice();
     let board = Sim.startOf(mission), undo = [], tool = mission.tool || tools[0] || 'rub', ghost = how.dashes ? Sim.idea(mission) : null;
     let path = null, finger = null, downAt = null, lastAt = null, moved = false;
@@ -668,7 +817,7 @@ const QuestBuild = (function () {
     s.ahead(linesFor('circuit', how.level, o.data));
     s.root.innerHTML = s.SAY_BAR + `
       <div class="qm-build-strip"><canvas aria-hidden="true"></canvas></div>
-      <div class="qm-build-sheet board"><canvas width="1280" height="784" aria-label="${beacon ? 'The beacon\'s circuit' : 'The fair\'s circuit'}: build it here"></canvas></div>
+      <div class="qm-build-sheet board"><canvas width="1280" height="784" aria-label="${plate.label}: build it here"></canvas></div>
       <div class="qm-build-tools">
         ${tools.map(kind => `<button type="button" class="qg-tool" data-tool="${kind}"><span aria-hidden="true">${PART_MARK[kind] || ''}</span>${Sim.KINDS[kind].name}</button>`).join('')}
         <button type="button" class="qg-tool" data-tool="rub">✖ Rub out</button>
@@ -753,7 +902,10 @@ const QuestBuild = (function () {
       const part = Sim.at(board, gap.a, gap.b);
       if (part && part.blown) { remember(); Sim.mend(part); s.pop(); bump(); return; }          // a new bulb
       if (part && part.kind === 'switch') { part.on = !part.on; s.pop(); bump(); return; }
-      if (part && part.kind === 'cell') { refuse(CIRCUIT.battery); return; }
+      if (part && part.kind === 'cell') {
+        if (plate.turn) { remember(); Sim.turn(part); s.pop(); s.show(CIRCUIT.turned); bump(); return; }      // (the saucer's radio: a battery the wrong way round)
+        refuse(CIRCUIT.battery); return;
+      }
       if (part && !(part.kind === 'wire' && !part.fixed && Sim.KINDS[tool] && tool !== 'wire')) { if (part.fixed) refuse(CIRCUIT.fixed); return; }
       if (!Sim.KINDS[tool]) return;
       const ends = V.tapped(tool, gap);
@@ -849,7 +1001,7 @@ const QuestBuild = (function () {
       lights += (glow - lights) * Math.min(1, dt * 6);
       if (dirty || now - lastCheck > 250) { lastCheck = now; dirty = false; check(); s.root.dataset.state = JSON.stringify(state()); }
       V.paint(pen, canvas.width / CW, board, { t, ghost, path, tool });
-      (beacon ? paintBeacon : paintFair)(stripPen, stripSize, back, { t, lights: won ? 1 : lights, won, friend: who });
+      plate.paint(stripPen, stripSize, back, { t, lights: won ? 1 : lights, won, friend: who });
     });
     refresh();
     s.tell(TELL[how.id].tell);
@@ -1152,8 +1304,8 @@ const QuestBuild = (function () {
         .concat(BRIDGE.crossed, BRIDGE.broke, how.purse ? [BRIDGE.coins] : []);
     }
     if (kind === 'circuit') {
-      const how = circuitFor(level), m = window.CircuitSim ? missionOf(how.id) : null, beacon = !!(data && data.lights === 'beacon');
-      return [(beacon ? BEACON : FAIR)[how.id].tell, CIRCUIT.clue, CIRCUIT.offer, CIRCUIT.showing, CIRCUIT.fixed, CIRCUIT.battery].concat(beacon ? BEACON.lit : CIRCUIT.lit, m ? [m.why] : []);
+      const board = boardOf(data), how = circuitFor(level, data && data.lights), m = window.CircuitSim ? missionOf(how.id) : null;
+      return [board.TELL[how.id].tell, CIRCUIT.clue, CIRCUIT.offer, CIRCUIT.showing, CIRCUIT.fixed, CIRCUIT.battery].concat(board.turn ? [CIRCUIT.turned] : [], board.lit, m ? [m.why] : []);
     }
     if (kind === 'tune') {
       const tn = TUNES[data && data.tune] || TUNES.whistle;
@@ -1163,7 +1315,7 @@ const QuestBuild = (function () {
   }
 
   return { bridge, circuit, tune, bridgeFor, circuitFor, shownBridge, bridgeScore, circuitScore, copier, tuneScore, pipeHeights, linesFor, deck, setPace,
-    alienPhrase, BRIDGE, CIRCUIT, FAIR, TUNE, BEACON, SHIP, ALIEN, TUNES, addTune, tunePhrase };
+    alienPhrase, BRIDGE, CIRCUIT, FAIR, TUNE, BEACON, SAUCER, IGNITION, WORM, BOARDS, SHIP, ALIEN, TUNES, addTune, tunePhrase };
 })();
 
 window.QuestBuild = QuestBuild;

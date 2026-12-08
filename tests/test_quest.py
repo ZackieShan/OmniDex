@@ -511,7 +511,7 @@ def test_the_first_chapters_are_one_stage_at_each_stop_opening_one_after_another
     assert c1["sites"]["fair"][0] == {"id": "s1", "needs": ["lake.s1"], "steps": ["science", "circuit"], "meet": True}
     assert [len(c1["sites"][site]) for site in c1["order"]] == [2, 2, 2, 2]
     assert c2["sites"]["moon"][0]["steps"] == ["countdown", "rocket", "planets"] and c2["sites"]["moon"][0]["needs"] == ["mountain.s1"]
-    assert c1["crimes"] == ["muffins"] and c2["crimes"] == ["battery"]
+    assert c1["crimes"] == ["muffins"] and c2["crimes"][0] == "battery"            # (Chapter 2 has more crimes since; the Glow Battery is still its first)
 
 
 def test_every_save_of_the_first_chapters_finds_its_place(book):

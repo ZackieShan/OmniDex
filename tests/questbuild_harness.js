@@ -10,7 +10,8 @@ const vm = require('vm');
 
 Object.defineProperty(globalThis, 'window', { value: globalThis, configurable: true, writable: true });
 const js = name => vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'static', 'js', name), 'utf8'), { filename: name });
-['bridgephys.js', 'circuitsim.js', 'tunes.js', 'questbuild.js'].forEach(js);
+['vary.js', 'bridgephys.js', 'circuitsim.js', 'tunes.js', 'questbuild.js'].forEach(js);
+const V = globalThis.Vary;
 const P = globalThis.BridgePhys, C = globalThis.CircuitSim, T = globalThis.Tunes, Q = globalThis.QuestBuild;
 
 /** The same random numbers every run, so that a failure can be had again. */
@@ -105,6 +106,37 @@ LEVELS.forEach(L => {
     clean: { done: !!(last && last.done), misses: clean.state.misses, score: Q.tuneScore(clean.state) },
   });
 });
+// ---- Chapter 2's new boards: the saucer's radio, the rocket's ignition, the Death Worm's lamp ----
+// Every way of every line (a line can be written with its choices in it, vary.js); every task at every level starts
+// undone and its own answer does it; the radio's battery the wrong way round is put right by turning it.
+out.boards = {};
+['saucer', 'ignition', 'worm'].forEach(board => {
+  out.lines[board] = {};
+  out.boards[board] = [];
+  LEVELS.forEach(L => {
+    out.lines[board][L] = [].concat(...Q.linesFor('circuit', L, { lights: board }).map(t => V.expand(t, 500)));
+    const how = Q.circuitFor(L, board), m = C.MISSIONS.find(x => x.id === how.id);
+    if (!m) { out.errors.push(board + ': no task ' + how.id); return; }
+    const start = C.startOf(m);
+    C.settle(start, 1);
+    const before = m.goal(start);
+    const done = C.solved(m);
+    C.settle(done, 0.5);
+    C.perform(done, m);
+    let turned = null;
+    if ((m.answer || []).some(a => a[0] === 'turn')) {            // a child turns the battery that is the wrong way round
+      const b = C.startOf(m);
+      const [, a1, b1, a2, b2] = m.answer.find(a => a[0] === 'turn');
+      const part = C.at(b, C.peg(a1, b1), C.peg(a2, b2));
+      if (part) C.turn(part);
+      C.settle(b, 0.5);
+      turned = m.goal(b) === true;
+    }
+    out.boards[board].push({ level: L, id: how.id, dashes: how.dashes, before: before === true, after: m.goal(done) === true, turned,
+      tellWays: V.count(Q.BOARDS[board].TELL[how.id].tell), have: m.have });
+  });
+});
+out.boardsKnown = Object.keys(Q.BOARDS).sort();
 // with 'fair' and 'whistle' (or no data at all), Chapter 1's lines exactly
 out.chapterOneSame = LEVELS.every(L => JSON.stringify(Q.linesFor('circuit', L)) === JSON.stringify(Q.linesFor('circuit', L, { lights: 'fair' }))
   && JSON.stringify(Q.linesFor('tune', L)) === JSON.stringify(Q.linesFor('tune', L, { tune: 'whistle' }))

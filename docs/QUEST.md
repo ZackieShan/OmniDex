@@ -90,27 +90,47 @@ photographs (its cabinet's friends drawer and the badges).
 ## Chapter 2: The Lights Over the Mountains
 
 The glow teased at the end of Chapter 1 was a flying saucer: the Little Green Men have crash-landed in
-the desert, and somebody has taken their saucer's Glow Battery, so they cannot fly home. The suspects are
-the Greys, the Nordics, the cheeky raccoon (who loves shiny things) and RoboDad. Every alien in it is one
-from real UFO stories: the Little Green Men (Kelly, Kentucky, 1955), the Greys (Roswell, 1947, and the
-pictures of visitors since), the Nordics (the 1950s desert stories of tall visitors, later said to come from
-the Pleiades). The professor tells the stories as stories ("people said") and the science as fact.
+the desert, and somebody has been at their saucer in the night. The case is one of three, a new one each
+time the chapter is played: who took the Glow Battery (so the saucer cannot fly), who took the star chart
+(so they cannot find the way home), who ate the space snacks. The suspects are the same four, who were all
+about that night: the Greys, the Nordics, the cheeky raccoon (who loves shiny things) and RoboDad. Every alien
+in it is one from real UFO stories: the Little Green Men (Kelly, Kentucky, 1955), the Greys (Roswell, 1947, and
+the pictures of visitors since), the Nordics (the 1950s desert stories of tall visitors, later said to come from
+the Pleiades), the Mantis beings and the Reptilians (of later UFO stories). The Mongolian Death Worm is a cryptid
+of the Gobi Desert. The professor tells the stories as stories ("people said") and the science as fact.
 
 | Where | Who | Challenges | Then |
 |---|---|---|---|
 | The clubhouse | the professor | (the new case) | its first clue |
-| The crash site (desert, sunset) | the Little Green Men | read the signposts; draw something to get one of them down from a tall rock | won over, a toy flying saucer, a clue |
+| The crash site (desert, sunset) | the Little Green Men | read the signposts; draw something to get one of them down from a tall rock; mend the saucer's radio (a circuit) | won over, a toy flying saucer, a clue |
+| The dunes (opened by the radio) | the Mongolian Death Worm, grumpy | which way into the dunes; its zap has nowhere to go (wire it to a lamp, a quiz, a friend's beam or calm, the star translator, or asking what is wrong); a thank-you from the Little Green Men | a gold star, a clover or space food |
 | The Glowing Mountain (a starry night) | the Greys | the stars (science); light their signal beacon (a circuit) | won over, a tractor beam, a clue |
+| The mountain again (opened by the beacon) | the Mantis beings, bossing the Greys about | calm words, the Nordics, the translator, their star quiz, or asking them to be kind; invite them to the party or not; a gift from the Greys | a gold star or a compass |
 | On the way to the mountain | RoboDad | (he boasts about his shiny batteries) | a clue all the same |
 | To the Moon (the launch pad, then the Moon) | the Nordics | the launch countdown (three quick questions against the clock: math, or spelling for readers, at the player's level); build a rocket and fly it to the Moon (the physics of rocketry); the planets (science) | won over, a star translator, a clue |
-| The clubhouse | everybody | the alien song (a tune) to call the mothership; who took it? | the case closed: a space helmet and a spare glow battery |
+| The Moon again (opened by landing) | a second Nordic, who is a Reptilian in disguise | watch the Earth rise or hurry on; find out the impostor (a friend's eyes or question, the translator, the space quiz) or say you like it as it is; teach it a Nordic bow or let it come as itself; mend the rocket's ignition for home (a circuit: the key and the button in a row) | a clover |
+| The clubhouse | everybody | the alien song (a tune) to call the mothership; who did it? | the case closed: a space helmet and a spare glow battery |
+
+The electrical game is played four times on four boards of the Circuit Builder's own tasks (QuestBuild.BOARDS):
+the saucer's radio (a broken wire for the smallest, a battery the wrong way round, more push for two lamps, too
+much push for one), the Greys' beacon, the Mongolian Death Worm's lamp (its zap wired to a bulb), and the rocket's
+ignition (a key switch; from level 6, the key and the button in a row, both on). A tap on a battery turns it
+round on the radio's board.
+
+Three decisions at each place change what comes later: the ridge shows the worm's trail; the worm befriended
+digs up a gold star and turns up at the party; the escape pod brings the agent home in style; the Mantis beings
+invited come to the party, on their best behaviour; the Earth watched is remembered at the end; hurrying catches
+the impostor half in disguise; the Reptilian taught to bow bows a perfect Nordic bow at the party. Each second
+stage is opened by something done in the first (the radio, the beacon, the landing), so a save made before they
+were written (it has none of those flags) goes on to the clubhouse as it always did. Every line is written with its
+choices in it, so it is heard a different way each time.
 
 The map is the Society's star map. The road has the usual happenings and, in this chapter, some of its
 own: a dust devil, a jackrabbit, a sleepy camel, a crater, a sandstorm, a cactus, a shooting star, a moon
 cake on a rock. The new friends' gifts do something too: the toy saucer floats over water and craters, the
 tractor beam lifts heavy things out of the way (a fallen tree, a gate, a cactus), the star translator talks
 to any animal (the bison and the camel move when asked nicely), space food found on the road feeds a hungry
-animal, and the glow battery lights the dark (the tunnel, a sandstorm).
+animal, and the glow battery lights the dark (the tunnel, a sandstorm). The tease at the end is for dreams.
 
 A closed case offers the next chapter on the first page, the map and the end. Once two chapters are open,
 a chapters page plays any of them again from its start (only when the case in hand is closed, so nothing
@@ -199,6 +219,9 @@ on an error is waved on by the professor ("this one is still being built"), neve
   what the child draws (a ladder, a slide, a trampoline, a helicopter, a parachute...) gets him down.
 - **The Greys' beacon and the alien song**: Circuit Builder's tasks under a glowing mountain, and a
   Copy Cat phrase of the game's own that calls the mothership.
+- **The saucer's radio, the worm's lamp and the rocket's ignition** (Chapter 2's other boards): Circuit
+  Builder's tasks told as each (`circuit` with `lights: 'saucer' | 'worm' | 'ignition'`), each with its picture
+  of the place over the board, glowing as the board's lamps do.
 - **Lessons**: science of the stars, the planets and the solar system, and rocketry, by level; signposts in
   the desert and on the Moon.
 
@@ -428,7 +451,7 @@ grammar, and takes `data.theme`: `sign` (the woods' faded signposts), `dream`, `
 | `quiz` | (the countdown's questions) | `kind`: math, spelling, read, science or auto; `n` (1 to 3), `topic` (science), `place` (reading's signposts), `theme: 'space'` for the countdown's space stories. |
 
 The rest: `read` (`sign`: a place), `count` (`things`), `science` (`topic`), `bridge` (`walker`), `rescue`
-(`problem`), `circuit` (`lights`: `fair`, `beacon`), `tune` (`tune`), `rocket` (`to`), `countdown` (`kind`,
+(`problem`), `circuit` (`lights`: `fair`, `beacon`, `saucer`, `worm`, `ignition`), `tune` (`tune`), `rocket` (`to`), `countdown` (`kind`,
 `theme`), `whodunit` (the finale's).
 
 ### What is kept
