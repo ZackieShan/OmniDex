@@ -628,6 +628,42 @@ rounds of 1,440 games at every level against it: exactly one right answer each, 
 dealt, every line plain words and at most 160 characters, every picture from Unicode 12 or one it
 draws. `omnidex-wall/fieldguidecheck.js` plays it in a browser.
 
+**In Cryptid Quest** Field Guide is a challenge, `QuestMinis.field(host, o)` in the Quest's contract:
+`fieldbook.js` plans and plays it (`questPlan`, `runQuest`), `fieldguide.js` draws it as a page of the
+journal over the place the Quest is in, with the friend's picture, the title and a dot for each round.
+One to three rounds; `o.data.task` picks what:
+
+- `tracks`: a trail of footprints across the ground (soft ground, mud, snow or sand, by the place), and
+  one print under a hand lens. Whose tracks are these: a deer, a bear, a raccoon, a rabbit, a fox, a
+  songbird, a duck, a frog, a skunk, or a cryptid's own big ones (`animal: 'bigfoot'`, or `yeti`,
+  `yowie`, `skunkape`, `yeren`, `mawas`). From level 6, which way it went (the toes point the way); from 9,
+  whether it walked (prints close and even) or ran (bunches of four far apart; long strides on two feet).
+  `animal`, `dir`, `gait` and `ground` (`soil`, `mud`, `snow`, `sand`) can be given; an `animal` it does
+  not know is dealt at random. The smallest choose between prints that look nothing alike.
+- `eats`: animals into baskets by what they eat; from 7, teeth or eyes as a clue.
+- `chain` with `place` (`woods`, `pond`, `sea`, `arctic`, `desert`, or the like: `forest`, `lake`, `snow`,
+  `dunes` ...): that place's food chain, card by card; from 7, a question about it.
+- `rock`: rocks into their kinds; from 9, what a changed rock was before.
+- `layers`: a cliff with a fossil in each layer (a trilobite, an ammonite, a dinosaur footprint, a mammoth
+  tusk). Which is the oldest (the one at the bottom); from 7, or the youngest; from 9, all in order.
+- `scratch`: rub two things together and see which gets scratched (to level 6); then the scratch test
+  and the Mohs scale in words.
+- `pan` and `geode`, hands on as in the game. With `find: 'key'` an old key is in the pan too (heavy, so
+  it stays with the gold), for a lock in the story.
+- `auto` with `half: 'living'|'rocks'`: one round of each kind (two to level 6, three after, one of them
+  hands on).
+
+`data.theme` (`sign`, `dream`, `lab`, `hike`) gives the storyteller a line first and stamps the page.
+Every line is in the Vary grammar (`o.vary` when the Quest gives it) and settled before anything is
+said, then all of it is handed to `o.ahead`. A wrong choice is named and put aside; after two, the right
+one shines and is said. At the end the friend cheers in its own voice. It resolves `{ done, first,
+tries, score }` and what was found: `animal`, `dir`, `gait`; `animals`; `chain`; `rocks`; `oldest`;
+`gold` (and `key`); `quartz`; for a mix, `tasks` and `half`. A player who leaves ends it with `{ done:
+false }`. `tests/fieldquest_harness.js` plans every form at every level, checked in
+`tests/test_fieldguide.py` against the same tables, and plays the runner on a stand-in stage;
+`omnidex-wall/fieldquestcheck.js` plays every form in a browser in the Quest's box, at both wall sizes
+and in a smaller box.
+
 ### Wellness
 
 (Wellness is being built.)

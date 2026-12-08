@@ -330,6 +330,181 @@
       return svg(120, 80, s, { sharp: 'Pointed teeth', flat: 'Flat teeth', mixed: 'Pointed and flat teeth' }[kind]);
     }
 
+    // ---- tracks: one print, pointing up (the way its maker was going), drawn round 0,0 ----
+    const toes = (pts, rx, ry) => pts.map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"/>`).join('');
+    const claws = (pts, len, ink, w) => pts.map(([x, y]) => { const a = Math.atan2(y + 2, x), dx = Math.cos(a) * len, dy = Math.sin(a) * len; return `<path d="M${f(x + dx * 0.55)} ${f(y + dy * 0.55)} L${f(x + dx * 1.5)} ${f(y + dy * 1.5)}" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linecap="round"/>`; }).join('');
+    const FRONT = 'front', HIND = 'hind';
+    /** The inside of one print: [shape markup, how far it reaches (for the close-up)]. */
+    function printOf(animal, part, ink, flags) {
+      const run = !!(flags && flags.run);
+      switch (animal) {
+        case 'deer':
+          return '<path d="M-2 -22 C-9 -18 -15 0 -15 10 C-15 19 -9 22 -2 20Z"/><path d="M2 -22 C9 -18 15 0 15 10 C15 19 9 22 2 20Z"/>' +
+            (run ? '<ellipse cx="-8" cy="31" rx="3.2" ry="2.6"/><ellipse cx="8" cy="31" rx="3.2" ry="2.6"/>' : '');
+        case 'bear': {
+          if (part === HIND) {
+            const t = [[-15, -22], [-7.5, -26], [0, -27], [7.5, -26], [15, -22]];
+            return '<path d="M-14 -8 C-15 -16 15 -16 14 -8 L12 22 C10 31 -10 31 -12 22Z"/>' + toes(t, 3.8, 4.4) + claws(t, 7, ink, 2);
+          }
+          const t = [[-20, -15], [-10, -21], [0, -23], [10, -21], [20, -15]];
+          return '<path d="M-21 -2 C-21 -10 21 -10 21 -2 C22 9 12 16 0 16 C-12 16 -22 9 -21 -2Z"/>' + toes(t, 4.6, 5) + claws(t, 8, ink, 2.2);
+        }
+        case 'raccoon': {
+          const palm = part === HIND ? '<path d="M-8 -2 C-10 -9 10 -9 8 -2 L6 18 C5 23 -5 23 -6 18Z"/>' : '<path d="M-9 2 C-11 -6 11 -6 9 2 C8 9 -8 9 -9 2Z"/>';
+          return palm + [-64, -32, 0, 32, 64].map(a => `<ellipse cx="0" cy="-16" rx="2.9" ry="7.2" transform="rotate(${a} 0 -3)"/>`).join('');
+        }
+        case 'rabbit':
+          return part === HIND ? '<path d="M-7.5 -14 C-8.5 -25 8.5 -25 7.5 -14 L4.5 13 C4 19.5 -4 19.5 -4.5 13Z"/>' : '<ellipse cx="0" cy="0" rx="5" ry="6.5"/>';
+        case 'fox':
+          return toes([[-5.5, -14], [5.5, -14]], 3.6, 4.8) + toes([[-12, -3], [12, -3]], 3.2, 4.2) + '<path d="M-8 6 L0 2.5 L8 6 L7 13 L0 15.5 L-7 13Z"/>' +
+            '<circle cx="-5.5" cy="-21.5" r="1.3"/><circle cx="5.5" cy="-21.5" r="1.3"/>';
+        case 'bird':
+          return `<path d="M0 6 L-9 -14 M0 6 L0 -18 M0 6 L9 -14 M0 6 L0 17" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`;
+        case 'duck':
+          return '<path d="M0 10 L-15 -12 Q-7.5 -7 0 -17 Q7.5 -7 15 -12Z" opacity=".75"/>' +
+            `<path d="M0 10 L-15 -12 M0 10 L0 -17 M0 10 L15 -12 M0 10 L-1.5 16" fill="none" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>`;
+        case 'frog': {
+          const tips = part === HIND ? [[-14, -10], [-8, -18], [0, -22], [8, -18], [14, -10]] : [[-7, -6], [-2.5, -9], [2.5, -9], [7, -6]];
+          const from = part === HIND ? [0, 12] : [0, 4];
+          return (part === HIND ? '<ellipse cx="0" cy="12" rx="4" ry="5"/>' : '<ellipse cx="0" cy="4" rx="3" ry="3.4"/>') +
+            `<path d="${tips.map(([x, y]) => `M${from[0]} ${from[1]} L${x} ${y}`).join(' ')}" fill="none" stroke="${ink}" stroke-width="${part === HIND ? 2.4 : 2}" stroke-linecap="round"/>` +
+            tips.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${part === HIND ? 1.9 : 1.5}"/>`).join('');
+        }
+        case 'skunk': {
+          if (part === HIND) {
+            const t = [[-9, -16], [-4.5, -18.5], [0, -19.5], [4.5, -18.5], [9, -16]];
+            return '<path d="M-8 -6 C-9 -12 9 -12 8 -6 L7 14 C6 19 -6 19 -7 14Z"/>' + toes(t, 2.2, 2.8) + claws(t, 4, ink, 1.4);
+          }
+          const t = [[-11, -10], [-5.5, -13], [0, -14], [5.5, -13], [11, -10]];
+          return '<path d="M-10 0 C-11 -6 11 -6 10 0 C10 7 -10 7 -10 0Z"/>' + toes(t, 2.4, 3) + claws(t, 9, ink, 1.6);
+        }
+        default: {                                                  // a giant's: a foot much like a person's, very big (a right foot; a left is mirrored)
+          return '<path d="M-11 -12 C-15 -2 -13 12 -10 22 C-8 30 7 30 9 22 C12 10 13 -4 10 -12 C7 -20 -8 -20 -11 -12Z"/>' +
+            '<ellipse cx="-6" cy="-25" rx="4.6" ry="5.6"/><ellipse cx="1.5" cy="-27" rx="3.2" ry="3.8"/><ellipse cx="6.5" cy="-25" rx="2.8" ry="3.3"/><ellipse cx="10.5" cy="-21.5" rx="2.4" ry="2.9"/><ellipse cx="13" cy="-17" rx="2.1" ry="2.5"/>';
+        }
+      }
+    }
+    const GROUND_INK = { soil: ['#4f3a28', '#a3835f', '#8a6b4c'], mud: ['#3b2b1d', '#8d6d4f', '#6f5a45'], snow: ['#8fa6bd', '#ffffff', '#eef3f8'], sand: ['#8f6c40', '#efd9ad', '#dfc496'] };
+    /** One print alone, upright, as a picture (the close-up through the hand lens). */
+    const LENS = { bear: [1.25, 10], raccoon: [1.7, 7], fox: [1.7, 4], frog: [1.7, 3.5], skunk: [1.7, 10], giant: [1.25, 0], rabbit: [1.7, 2.5], deer: [1.7, 1] };
+    function track(id) {
+      const [animal, part] = String(id).split('.');
+      const ink = GROUND_INK.soil, [k, down] = LENS[animal] || [1.7, 0];
+      const body = printOf(animal, part === 'hind' || (!part && ['rabbit', 'frog'].includes(animal)) ? HIND : FRONT, ink[0]);
+      return svg(100, 100, `<circle cx="50" cy="50" r="46" fill="${ink[2]}"/>` +
+        `<g transform="translate(50 ${f(50 + down * k)}) scale(${k})" fill="${ink[0]}" stroke="${ink[1]}" stroke-width="${f(1.4 / k)}">${body}</g>`, 'A footprint');
+    }
+    // How each maker's trail is laid, going to the right: how big its prints are drawn, and one stretch of its trail,
+    // walking (and running, for those that do), repeated along the ground. A stretch: [its length, then each print as
+    // [how far along, how far to the side, which print, turned by, mirrored]]. Walking, the prints come close and
+    // even; running, in bunches of four far apart (a giant on two feet takes long strides instead). A rabbit's big
+    // hind feet land ahead of its front ones; a frog's land behind. A duck's toes turn in.
+    const GAITS = {
+      deer: { s: 1.1, walk: [116, [0, -19], [58, 19]], run: [270, [0, -19], [10, 19], [66, -19], [76, 19]] },
+      bear: { s: 0.75, walk: [200, [0, -20], [46, -20, HIND], [100, 20], [146, 20, HIND]], run: [300, [0, -20], [32, 20], [72, -20, HIND], [104, 20, HIND]] },
+      raccoon: { s: 1.2, walk: [84, [0, -19], [6, 19, HIND]], run: [290, [0, -19], [36, 19], [80, -19, HIND], [116, 19, HIND]] },
+      fox: { s: 1.15, walk: [108, [0, -4], [54, 4]], run: [300, [0, -18], [40, 18], [84, -18], [124, 18]] },
+      skunk: { s: 1.1, walk: [180, [0, -16], [44, -16, HIND], [90, 16], [134, 16, HIND]], run: [260, [0, -16], [32, 16], [70, -16, HIND], [102, 16, HIND]] },
+      giant: { s: 1.15, walk: [180, [0, -22, FRONT, 0, true], [90, 22]], run: [340, [0, -18, FRONT, 0, true], [170, 18]] },
+      rabbit: { s: 1.25, hop: true, walk: [150, [0, 2], [20, -3], [56, -12, HIND], [56, 12, HIND]] },
+      frog: { s: 1.2, hop: true, walk: [140, [0, -21, HIND, -12], [0, 21, HIND, 12], [40, -11], [40, 11]] },
+      bird: { s: 1.25, walk: [88, [0, -14, FRONT, -6], [3, 14, FRONT, 6]] },
+      duck: { s: 1.2, walk: [100, [0, -16, FRONT, 12], [50, 16, FRONT, -12]] },
+    };
+    /** Where each print of a trail goes, going to the right: [x, y, which print, turn, mirrored, running]. A bunch (a
+     *  run, a hop) is laid whole or not at all; the trail sits in the middle of the ground. */
+    function trailMarks(animal, gait, W, Y) {
+      const g = GAITS[animal] || GAITS.deer, run = gait === 'run' && !!g.run, [period, ...prints] = run ? g.run : g.walk;
+      const from = 50, to = W - 50, whole = (run && prints.length >= 4) || !!g.hop, out = [];
+      for (let k = 0; from + k * period <= to; k++) {
+        const bunch = prints.map(([dx, dy, part, turn, mirror]) => [from + k * period + dx, Y + dy, part || FRONT, turn || 0, !!mirror, run]);
+        if (!whole) out.push(...bunch.filter(m => m[0] <= to));
+        else if (bunch.every(m => m[0] <= to)) out.push(...bunch);
+      }
+      const xs = out.map(m => m[0]), shift = (from + to - Math.min(...xs) - Math.max(...xs)) / 2;
+      out.forEach(m => { m[0] += shift; });
+      return out;
+    }
+    /** A strip of ground with a trail across it: { animal, dir: 'left'|'right', gait, ground }. */
+    function trail(t) {
+      const W = 600, H = 200, Y = 100, ground = GROUND_INK[t.ground] ? t.ground : 'soil', [ink, rim, base] = GROUND_INK[ground];
+      const R = seeded('ground' + ground);
+      let bits = '';
+      for (let i = 0; i < 70; i++) {
+        const x = R() * W, y = R() * H;
+        if (Math.abs(y - Y) < 46 && R() < 0.85) continue;           // (the trail's own strip stays clear)
+        bits += ground === 'snow' ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(0.8 + R())}" fill="#ffffff"/>`
+          : (ground === 'sand' ? `<path d="M${f(x)} ${f(y)} q8 -3 16 0" stroke="#c9a874" stroke-width="1.2" fill="none"/>` : `<circle cx="${f(x)}" cy="${f(y)}" r="${f(1 + R() * 2.4)}" fill="${['#6b5440', '#9c7c5c', '#7d654c'][i % 3]}" opacity=".8"/>`);
+      }
+      const tufts = ground === 'snow' ? '' : [[22, 20], [560, 182], [300, 12]].map(([x, y]) => `<path d="M${x} ${y} l-4 -12 M${x} ${y} l0 -14 M${x} ${y} l5 -11" stroke="#4e8a43" stroke-width="2.4" stroke-linecap="round"/>`).join('');
+      const g = GAITS[t.animal] || GAITS.deer;
+      const prints = trailMarks(t.animal, t.gait, W, Y).map(([x, y, part, turn, mirror, run]) =>
+        `<g transform="translate(${f(x)} ${f(y)}) rotate(${90 + turn}) scale(${mirror ? -g.s : g.s} ${g.s})">${printOf(t.animal, part, ink, { run })}</g>`).join('');
+      const flip = t.dir === 'left' ? ` transform="translate(${W} 0) scale(-1 1)"` : '';
+      return `<svg class="qg-fg-art qm-field-trailart" viewBox="0 0 ${W} ${H}" role="img" aria-label="A trail of footprints">` +
+        `<rect width="${W}" height="${H}" rx="14" fill="${base}"/>${bits}${tufts}<g fill="${ink}" stroke="${rim}" stroke-width="1.2" opacity=".92"${flip}>${prints}</g></svg>`;
+    }
+    /** Walked or ran, as a little picture: even steps close together; bunches of four far apart; or, on two feet,
+     *  long strides. */
+    function gaitPic(kind) {
+      let s = '';
+      if (kind === 'run') [9, 50, 91].forEach(x => { s += [[0, -7], [7, 7], [14, -8], [21, 6]].map(([dx, dy]) => `<circle cx="${x + dx}" cy="${25 + dy}" r="4" fill="#6b5440"/>`).join(''); });
+      else if (kind === 'stride') for (let i = 0; i < 4; i++) s += `<ellipse cx="${12 + i * 32}" cy="${25 + (i % 2 ? 7 : -7)}" rx="7" ry="4.5" fill="#6b5440"/>`;
+      else for (let i = 0; i < 7; i++) s += `<ellipse cx="${12 + i * 16}" cy="${25 + (i % 2 ? 7 : -7)}" rx="5.5" ry="4.2" fill="#6b5440"/>`;
+      return svg(120, 50, s, kind === 'walk' ? 'Prints close together' : 'Prints far apart');
+    }
+
+    // ---- fossils ----
+    function fossil(id, bare) {
+      const stone = bare ? '' : '<circle cx="50" cy="50" r="44" fill="#b9a98c"/><circle cx="50" cy="50" r="44" fill="none" stroke="#8f7f63" stroke-width="2"/>';
+      let body = '';
+      switch (id) {
+        case 'trilobite':
+          body = '<path d="M50 20 C34 20 26 30 26 38 L74 38 C74 30 66 20 50 20Z" fill="#7a6c55"/><ellipse cx="50" cy="56" rx="21" ry="24" fill="#8c7d63"/>' +
+            [44, 50, 56, 62, 68].map(y => `<path d="M31 ${y} Q50 ${y + 3} 69 ${y}" stroke="#5f533f" stroke-width="1.6" fill="none"/>`).join('') +
+            '<path d="M43 38 L43 76 M57 38 L57 76" stroke="#5f533f" stroke-width="1.8"/><path d="M38 78 Q50 86 62 78" stroke="#5f533f" stroke-width="1.8" fill="none"/><circle cx="41" cy="30" r="2.6" fill="#4f4434"/><circle cx="59" cy="30" r="2.6" fill="#4f4434"/>';
+          break;
+        case 'ammonite': {
+          let d = '';
+          for (let k = 0; k <= 70; k++) { const t = k / 70 * Math.PI * 4.4, r = 2 + t * 2.35; d += (k ? ' L' : 'M') + f(50 + Math.cos(t) * r) + ' ' + f(50 + Math.sin(t) * r); }
+          let ribs = '';
+          for (let k = 0; k < 26; k++) { const t = 1.4 * Math.PI + k / 26 * Math.PI * 3, r = 2 + t * 2.35; ribs += `<path d="M${f(50 + Math.cos(t) * r)} ${f(50 + Math.sin(t) * r)} L${f(50 + Math.cos(t) * (r - 6))} ${f(50 + Math.sin(t) * (r - 6))}" stroke="#6a5d47" stroke-width="1.3"/>`; }
+          body = `<circle cx="50" cy="50" r="34" fill="#9d8d70"/>${ribs}<path d="${d}" fill="none" stroke="#5a4e3b" stroke-width="3" stroke-linecap="round"/>`;
+          break;
+        }
+        case 'dinosaur':
+        {
+          const toe = (x0, y0, x1, y1, w) => {
+            const a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a) * w / 2, ny = Math.cos(a) * w / 2;
+            return `<path d="M${f(x0 + nx)} ${f(y0 + ny)} L${f(x1)} ${f(y1)} L${f(x0 - nx)} ${f(y0 - ny)}Z" fill="#5f513e" stroke="#5f513e" stroke-width="5" stroke-linejoin="round"/>`;
+          };
+          body = '<ellipse cx="50" cy="66" rx="13" ry="12" fill="#5f513e"/>' + toe(50, 62, 50, 18, 14) + toe(45, 64, 25, 29, 12) + toe(55, 64, 75, 29, 12);
+          break;
+        }
+        default:                                                     // a mammoth's tusk, with its growth lines
+          body = '<path d="M22 74 C26 36 56 16 84 22 C82 26 80 28 78 28 C58 26 40 42 34 76 C30 80 24 80 22 74Z" fill="#eadcc0" stroke="#a89474" stroke-width="2"/>' +
+            [[34, 56, 44, 50], [44, 42, 54, 38], [56, 32, 64, 30], [68, 26, 74, 26]].map(([x1, y1, x2, y2]) => `<path d="M${x1} ${y1} Q${(x1 + x2) / 2 + 2} ${(y1 + y2) / 2 + 4} ${x2} ${y2 + 8}" stroke="#c4b08c" stroke-width="1.4" fill="none"/>`).join('');
+      }
+      return svg(100, 100, stone + body, cap(id));
+    }
+    /** A cliff of layers, the oldest at the bottom (given bottom first): the bands only; the fossils sit on top. */
+    function cliff(n) {
+      const W = 600, H = 300, top = 26, h = (H - top) / n;
+      const colors = ['#7a6550', '#9c805f', '#bf9e74', '#d8bd92', '#e6d3ae'];
+      const R = seeded('cliff' + n);
+      let bands = '';
+      for (let i = 0; i < n; i++) {
+        const y0 = H - (i + 1) * h, wave = (x, k) => f(y0 + Math.sin(x / 60 + k) * 3.4);
+        let d = `M0 ${wave(0, i)}`;
+        for (let x = 30; x <= W; x += 30) d += ` L${x} ${wave(x, i)}`;
+        d += ` L${W} ${H - i * h} L0 ${H - i * h}Z`;
+        bands += `<path d="${d}" fill="${colors[i % colors.length]}"/>`;
+        for (let j = 0; j < 22; j++) bands += `<circle cx="${f(R() * W)}" cy="${f(y0 + 6 + R() * (h - 10))}" r="${f(0.8 + R() * 1.6)}" fill="#000" opacity=".12"/>`;
+      }
+      const grass = `<path d="M0 ${top} Q150 ${top - 10} 300 ${top} T600 ${top} L600 ${top + 8} L0 ${top + 8}Z" fill="#5f9e4f"/>`;
+      return `<svg class="qg-fg-art qm-field-cliffart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><rect width="${W}" height="${H}" fill="#cfe3ef"/>${bands}${grass}</svg>`;
+    }
+
     /** n gold dots, to count. */
     function dots(n) {
       const cols = n <= 3 ? n : (n <= 4 ? 2 : (n <= 6 ? 3 : (n <= 8 ? 4 : 5))), rows = Math.ceil(n / cols);
@@ -353,10 +528,14 @@
         case 'draw': return draw(id);
         case 'jaw': return jaw(id);
         case 'dots': return dots(Number(id) || 0);
+        case 'track': return track(id);
+        case 'fossil': return fossil(id);
+        case 'gait': return gaitPic(id);
+        case 'friend': return `<canvas class="qg-fg-friendpic" data-friend="${esc(id)}" width="200" height="174" aria-label="${esc(cap(id))}"></canvas>`;
         default: return `<span class="qg-fg-emo${(key.match(/\p{Extended_Pictographic}/gu) || []).length > 1 ? ' two' : ''}" aria-hidden="true">${key}</span>`;
       }
     }
-    return { pic, rock, mineral, metal, draw, jaw, dots, seeded, smooth, around };
+    return { pic, rock, mineral, metal, draw, jaw, dots, seeded, smooth, around, track, trail, trailMarks, printOf, GAITS, gaitPic, fossil, cliff };
   })();
 
   const pic = Art.pic;
@@ -364,6 +543,698 @@
   const photo = (key, label, name, cls) => `<span class="qg-fg-snap ${cls || ''}"${name ? ` data-hear="${esc(name)}"` : ''}><span class="qg-fg-photo">${pic(key)}</span>${label ? `<b>${esc(label)}</b>` : ''}</span>`;
 
   if (typeof window !== 'undefined') window.FieldGuideArt = Art;
+
+  // ==========================================================================================
+  // What the game and the Quest's challenge share: choices, the chain strip, the rock cycle's ring,
+  // the geode, the gold pan, and animals or rocks dragged into baskets
+  // ==========================================================================================
+  const choiceButton = c => (c.pic
+    ? `<button type="button" class="qg-fg-choice" data-choice="${esc(c.id)}" data-name="${esc(c.name)}"><span class="qg-fg-photo">${pic(c.pic)}</span><b>${esc(c.label)}</b></button>`
+    : `<button type="button" class="qg-fg-choice ${/^[0-9,]+$/.test(c.label) ? 'num' : 'text'}" data-choice="${esc(c.id)}" data-name="${esc(c.name)}">${esc(c.label)}</button>`);
+  const choicesHtml = r => {
+    const plain = r.choices.every(c => !c.pic), nums = plain && r.choices.every(c => /^[0-9,]+$/.test(c.label));
+    return `<div class="qg-fg-choices ${plain ? (nums ? 'nums' : 'text') : 'pics'} n${r.choices.length}">${r.choices.map(choiceButton).join('')}</div>`;
+  };
+  const strip = chain => `<div class="qg-fg-strip n${chain.length}" aria-label="The food chain">${chain.map((c, i) =>
+    (i ? '<span class="qg-fg-arrow" aria-hidden="true">→</span>' : '') + `<span class="qg-fg-mc" data-hear="${esc(c.label)}"><span class="qg-fg-p">${pic(c.pic)}</span><b>${esc(c.label)}</b></span>`).join('')}</div>`;
+
+  /** The rock cycle, round in a ring: one stage missing, or one arrow asked about. */
+  function ring(r) {
+    const n = r.ring.length, W = 330, H = 262, cx = W / 2, cy = H / 2 + 4, rx = 118, ry = 92;
+    const spot = i => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, a]; };
+    let arrows = '';
+    for (let i = 0; i < n; i++) {
+      const a0 = -Math.PI / 2 + i * 2 * Math.PI / n + 0.36, a1 = -Math.PI / 2 + (i + 1) * 2 * Math.PI / n - 0.36;
+      const p0 = [cx + Math.cos(a0) * rx, cy + Math.sin(a0) * ry], p1 = [cx + Math.cos(a1) * rx, cy + Math.sin(a1) * ry];
+      const asked = r.arrow === i;
+      arrows += `<path d="M${p0[0].toFixed(1)} ${p0[1].toFixed(1)} A${rx} ${ry} 0 0 1 ${p1[0].toFixed(1)} ${p1[1].toFixed(1)}" fill="none" stroke="${asked ? '#e8a317' : '#8a7a62'}" stroke-width="${asked ? 5 : 3}" marker-end="url(#qg-fg-head${asked ? '-on' : ''})"/>`;
+      if (asked) { const am = (a0 + a1) / 2; arrows += `<circle cx="${(cx + Math.cos(am) * (rx + 2)).toFixed(1)}" cy="${(cy + Math.sin(am) * (ry + 2)).toFixed(1)}" r="13" fill="#e8a317"/><text x="${(cx + Math.cos(am) * (rx + 2)).toFixed(1)}" y="${(cy + Math.sin(am) * (ry + 2) + 6).toFixed(1)}" text-anchor="middle" font-size="18" font-weight="900" fill="#fff" font-family="system-ui, sans-serif">?</text>`; }
+    }
+    const heads = '<defs><marker id="qg-fg-head" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#8a7a62"/></marker>' +
+      '<marker id="qg-fg-head-on" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#e8a317"/></marker></defs>';
+    const nodes = r.ring.map((s, i) => {
+      const [x, y] = spot(i), hole = r.gap === i;
+      return `<span class="qg-fg-node ${hole ? 'gap' : ''}" style="left:${(x / W * 100).toFixed(2)}%;top:${(y / H * 100).toFixed(2)}%"${hole ? '' : ` data-hear="${esc(s.label)}"`}>` +
+        `<span class="qg-fg-p">${hole ? '?' : pic(s.pic)}</span><b>${hole ? '&nbsp;' : esc(s.label)}</b></span>`;
+    }).join('');
+    return `<div class="qg-fg-ring"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${heads}${arrows}</svg>${nodes}</div>`;
+  }
+
+  /** A geode as a picture: whole (it cracks as it is tapped: classes c1, c2, c3) and opened in two halves (class open). */
+  function geodeMarkup(R) {
+    const outline = Art.smooth(Art.around(R, 160, 118, 98, 86, 12, 0.12));
+    let bumps = '';
+    for (let i = 0; i < 34; i++) bumps += `<circle cx="${(70 + R() * 180).toFixed(1)}" cy="${(40 + R() * 160).toFixed(1)}" r="${(2 + R() * 5).toFixed(1)}" fill="${R() < 0.5 ? '#7c6e60' : '#a89888'}" opacity=".7"/>`;
+    // a cut half: a rough crust, bands of agate, and a hollow lined with quartz points of every size, pointing in
+    // from the walls (the right half is the left one seen in a mirror, as real halves are)
+    const rind = Art.smooth(Art.around(R, 0, 0, 70, 82, 11, 0.14)), band1 = Art.smooth(Art.around(R, 0, 0, 60, 71, 11, 0.12));
+    const hollow = Art.around(R, 0, 0, 46, 55, 9, 0.2), hollowPath = Art.smooth(hollow);
+    let quartz = '';
+    const edge = a => {                                  // the hollow's wall at this angle, about
+      let best = hollow[0], bestD = 9;
+      hollow.forEach(p => { const d = Math.abs(Math.atan2(p[1], p[0]) - a); const dd = Math.min(d, 2 * Math.PI - d); if (dd < bestD) { bestD = dd; best = p; } });
+      return Math.hypot(best[0], best[1]) * 0.96;
+    };
+    for (let i = 0; i < 46; i++) {
+      const a = R() * Math.PI * 2, wall = edge(a), len = 9 + R() * 20, wide = 3 + R() * 4;
+      const x0 = Math.cos(a) * wall, y0 = Math.sin(a) * wall, x1 = Math.cos(a + (R() - 0.5) * 0.5) * (wall - len), y1 = Math.sin(a + (R() - 0.5) * 0.5) * (wall - len);
+      const nx = -Math.sin(a) * wide, ny = Math.cos(a) * wide;
+      quartz += `<path d="M${(x0 + nx).toFixed(1)} ${(y0 + ny).toFixed(1)} L${x1.toFixed(1)} ${y1.toFixed(1)} L${(x0 - nx).toFixed(1)} ${(y0 - ny).toFixed(1)}Z" fill="${['#fbf9fe', '#eee7f7', '#ddd2ee', '#ffffff', '#e6dcf3'][i % 5]}" stroke="#b5a7cf" stroke-width=".6"/>`;
+    }
+    for (let i = 0; i < 14; i++) {                       // small points on the floor of the hollow, too
+      const x = (R() - 0.5) * 50, y = (R() - 0.5) * 62, s = 3 + R() * 4;
+      quartz += `<path d="M${(x - s * 0.6).toFixed(1)} ${(y + s).toFixed(1)} L${x.toFixed(1)} ${(y - s).toFixed(1)} L${(x + s * 0.6).toFixed(1)} ${(y + s).toFixed(1)}Z" fill="#f4effa" stroke="#bcaed6" stroke-width=".5"/>`;
+    }
+    const tw = [[-14, -18], [12, 6], [-4, 24], [18, -16], [-20, 10]].map(([x, y], i) => `<path class="tw" style="animation-delay:${(i * 0.37).toFixed(2)}s" d="M${x} ${y - 6} L${x + 1.6} ${y - 1.6} L${x + 6} ${y} L${x + 1.6} ${y + 1.6} L${x} ${y + 6} L${x - 1.6} ${y + 1.6} L${x - 6} ${y} L${x - 1.6} ${y - 1.6}Z" fill="#fff"/>`).join('');
+    const face = `<path d="${rind}" fill="#8a7c6e" stroke="#5f544a" stroke-width="2"/><path d="${band1}" fill="#ddd7cc"/><path d="${band1}" fill="none" stroke="#b3aa9c" stroke-width="5" transform="scale(.9)"/>` +
+      `<path d="${hollowPath}" fill="#cbbde2" stroke="#efeae2" stroke-width="5"/>${quartz}${tw}`;
+    const half = side => `<g class="h ${side}" transform="translate(${side === 'l' ? 90 : 230} 118) rotate(${side === 'l' ? -5 : 5})${side === 'r' ? ' scale(-1 1)' : ''}"><g class="hs">${face}</g></g>`;
+    return `<svg class="qg-fg-geode" viewBox="0 0 320 236"><g class="whole"><ellipse cx="160" cy="214" rx="96" ry="10" fill="#000" opacity=".16"/><path d="${outline}" fill="#94867a" stroke="#5f544a" stroke-width="2"/>${bumps}
+      <path class="cr cr1" d="M160 34 L150 66 L163 88 L152 118" stroke="#2f2923" stroke-width="3.4" fill="none" stroke-linejoin="round"/>
+      <path class="cr cr2" d="M152 118 L166 146 L154 172" stroke="#2f2923" stroke-width="3.4" fill="none" stroke-linejoin="round"/>
+      <path class="cr cr3" d="M154 172 L162 202 M150 66 L128 78 M163 88 L190 96" stroke="#2f2923" stroke-width="3" fill="none" stroke-linejoin="round"/></g>
+      ${half('l')}${half('r')}</svg>`;
+  }
+
+  /** The gold pan on a canvas S pixels across: circles drawn on it (or help) wash the sand over the rim; the heavy
+   *  gold flecks stay, spread out to be counted. live(): false stops it. Returns { help() }. */
+  function panToy({ canvas, size: S, flecks, key, live, onWashed, onReady, onCount }) {
+    const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+    canvas.width = Math.round(S * dpr);
+    canvas.height = Math.round(S * dpr);
+    canvas.style.width = S + 'px';
+    canvas.style.height = S + 'px';
+    const g = canvas.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const C = S / 2, RIM = S / 2 - 4, IN = RIM - 20;
+    const SANDS = ['#c8a27a', '#b38b62', '#d6b48c', '#9a8a76', '#c2a57f', '#a8916f'];
+    const sand = [], gold = [];
+    for (let i = 0; i < 170; i++) sand.push({ r: 18 + Math.random() * (IN - 24), t: Math.random() * 6.2832, s: 1.7 + Math.random() * 1.9, c: SANDS[i % SANDS.length], k: Math.random(), gone: 0 });
+    // the flecks settle on two rings, spread out, so that every one can be seen, tapped and counted
+    for (let i = 0; i < flecks; i++) {
+      const shape = [];
+      for (let j = 0; j < 7; j++) shape.push(0.72 + Math.random() * 0.45);
+      const home = (flecks <= 4 || i % 2 === 0) ? IN * 0.58 : IN * 0.3;
+      gold.push({ r: IN * (0.3 + Math.random() * 0.5), home, t: (i / flecks) * 6.2832, s: 7.5 + Math.random() * 2, shape, counted: 0 });
+    }
+    // (a story's old key, heavy like the gold, settles in the middle; it is under the sand until the sand is gone)
+    const old = key ? { r: IN * 0.2, t: Math.random() * 6.2832 } : null;
+    let omega = 0, acc = 0, lastAngle = null, down = false, helping = 0, washed = 0, done = false, phase = 0, counted = 0, frame = 0;
+    const angleOf = e => { const k = canvas.getBoundingClientRect(); return Math.atan2(e.clientY - k.top - k.height / 2, e.clientX - k.left - k.width / 2); };
+    function countAt(e) {
+      const k = canvas.getBoundingClientRect(), x = (e.clientX - k.left) * S / k.width, y = (e.clientY - k.top) * S / k.height;
+      let best = null, far = 26;
+      gold.forEach(q => { const d = Math.hypot(C + Math.cos(q.t) * q.r - x, C + Math.sin(q.t) * q.r - y); if (d < far && !q.counted) { far = d; best = q; } });
+      if (!best) return;
+      counted += 1;
+      best.counted = counted;
+      if (onCount) onCount(counted);
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (done) return countAt(e);
+      down = true;
+      lastAngle = angleOf(e);
+      try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* already gone */ }
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!down || done) return;
+      const a = angleOf(e);
+      let d = a - lastAngle;
+      if (d > Math.PI) d -= 2 * Math.PI;
+      if (d < -Math.PI) d += 2 * Math.PI;
+      acc += d;
+      lastAngle = a;
+    });
+    const up = () => { down = false; lastAngle = null; };
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    function paint() {
+      g.clearRect(0, 0, S, S);
+      const grad = g.createRadialGradient(C, C, IN * 0.2, C, C, RIM);
+      grad.addColorStop(0, '#5f6772');
+      grad.addColorStop(0.82, '#444b55');
+      grad.addColorStop(0.9, '#2b2f35');
+      grad.addColorStop(1, '#1d2024');
+      g.fillStyle = grad;
+      g.beginPath(); g.arc(C, C, RIM, 0, 6.2832); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.07)';
+      g.lineWidth = 2;
+      [0.35, 0.6, 0.85].forEach(k => { g.beginPath(); g.arc(C, C, IN * k, 0, 6.2832); g.stroke(); });
+      if (old) {
+        const k = S / 300;
+        g.save();
+        g.translate(C + Math.cos(old.t) * old.r, C + Math.sin(old.t) * old.r);
+        g.rotate(old.t * 0.7);
+        g.scale(k, k);
+        g.fillStyle = '#b5833a';
+        g.strokeStyle = '#6e4a17';
+        g.lineWidth = 2;
+        g.beginPath(); g.arc(-20, 0, 11, 0, 6.2832); g.arc(-20, 0, 5, 0, 6.2832, true); g.fill('evenodd'); g.stroke();
+        g.beginPath(); g.rect(-9, -3.5, 34, 7); g.rect(16, 3.5, 4, 7); g.rect(23, 3.5, 3, 5); g.fill(); g.stroke();
+        g.restore();
+      }
+      sand.forEach(q => {
+        if (q.gone > 16) return;
+        g.globalAlpha = q.gone ? 1 - q.gone / 16 : 1;
+        g.fillStyle = q.c;
+        g.beginPath(); g.arc(C + Math.cos(q.t) * q.r, C + Math.sin(q.t) * q.r, q.s, 0, 6.2832); g.fill();
+      });
+      g.globalAlpha = 1;
+      gold.forEach((q, i) => {
+        const x = C + Math.cos(q.t) * q.r, y = C + Math.sin(q.t) * q.r;
+        g.beginPath();
+        q.shape.forEach((k, j) => { const a = j / q.shape.length * 6.2832 + i; const px = x + Math.cos(a) * q.s * k, py = y + Math.sin(a) * q.s * k; if (j) g.lineTo(px, py); else g.moveTo(px, py); });
+        g.closePath();
+        g.fillStyle = '#f4c430'; g.fill();
+        g.strokeStyle = '#9c6f08'; g.lineWidth = 1; g.stroke();
+        if (done) {
+          const tw = 0.5 + 0.5 * Math.sin(phase * 3 + i);
+          g.fillStyle = `rgba(255,255,240,${(0.4 + 0.6 * tw).toFixed(2)})`;
+          g.beginPath(); g.arc(x - q.s * 0.3, y - q.s * 0.35, 1.4, 0, 6.2832); g.fill();
+        }
+        if (q.counted) {
+          g.fillStyle = 'rgba(255,255,255,0.92)';
+          g.beginPath(); g.arc(x + 12, y - 12, 10, 0, 6.2832); g.fill();
+          g.fillStyle = '#7a4d00';
+          g.font = '700 13px system-ui, sans-serif';
+          g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText(String(q.counted), x + 12, y - 11);
+        }
+      });
+      g.fillStyle = 'rgba(110,175,215,0.2)';
+      g.beginPath(); g.arc(C, C, IN + 10, 0, 6.2832); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.22)';
+      g.lineWidth = 2;
+      [0.45, 0.72].forEach((k, i) => { g.beginPath(); g.arc(C, C, IN * k, phase + i * 2, phase + i * 2 + 1.2); g.stroke(); });
+    }
+    function step() {
+      if (!live()) return;
+      if (helping > 0) { acc += 0.17; helping -= 1; }
+      const want = acc;
+      acc = 0;
+      omega += (want - omega) * (down || helping ? 0.35 : 0.05);
+      if (Math.abs(omega) < 0.0004) omega = 0;
+      const w = Math.abs(omega);
+      phase += omega;
+      if (!done) {
+        const last = washed > sand.length * 0.85 ? 3 : 1;     // the last few grains slosh out quicker
+        sand.forEach(q => {
+          if (q.gone) { q.gone += 1; return; }
+          q.t += omega * (0.5 + 0.5 * q.r / IN);
+          q.r += w * (3 + 5 * q.k) * last;
+          if (q.r > IN + 6) { q.gone = 1; washed += 1; }
+        });
+        gold.forEach(q => { q.t += omega * 0.55; q.r += (q.home - q.r) * Math.min(1, w * 0.6); });
+        if (old) { old.t += omega * 0.45; old.r += (IN * 0.08 - old.r) * Math.min(1, w * 0.4); }
+        if (onWashed) onWashed(washed / sand.length);
+        if (washed >= sand.length) {
+          done = true;
+          helping = 0;
+          sand.forEach(q => { if (!q.gone) q.gone = 1; });
+          gold.forEach(q => { q.r = q.home; });
+          if (onReady) onReady();
+        }
+      } else {
+        phase += 0.02;
+        sand.forEach(q => { if (q.gone && q.gone <= 16) q.gone += 1; });
+      }
+      paint();
+      frame = requestAnimationFrame(step);
+    }
+    paint();
+    frame = requestAnimationFrame(step);
+    return { help: () => { if (!done) helping = 600; }, helping: () => helping > 0, washed: () => washed / sand.length, done: () => done, stop: () => cancelAnimationFrame(frame) };
+  }
+
+  /** Animals or rocks into baskets: a finger drags one to a basket, or taps it and then the basket.
+   *  tryPut(id, basket) decides; hear(text) says a name. Returns { select(id) }. */
+  function wireSort(root, { tryPut, hear }) {
+    let chosen = null, drag = null;
+    const select = id => {
+      chosen = id;
+      root.querySelectorAll('[data-item]').forEach(el => el.classList.toggle('picked', el.dataset.item === id));
+      root.classList.toggle('choosing', !!id);
+    };
+    const basketAt = (x, y) => [...root.querySelectorAll('[data-basket]')].find(b => { const k = b.getBoundingClientRect(); return x >= k.left - 8 && x <= k.right + 8 && y >= k.top - 14 && y <= k.bottom + 8; }) || null;
+    const hover = b => root.querySelectorAll('[data-basket]').forEach(x => x.classList.toggle('hover', x === b));
+    root.querySelectorAll('[data-item]').forEach(el => {
+      el.addEventListener('pointerdown', e => {
+        if (el.classList.contains('placed') || el.disabled) return;
+        drag = { el, id: el.dataset.item, x0: e.clientX, y0: e.clientY, moved: false };
+        try { el.setPointerCapture(e.pointerId); } catch (x) { /* a finger that is already gone */ }
+      });
+      el.addEventListener('pointermove', e => {
+        if (!drag || drag.el !== el) return;
+        const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+        if (!drag.moved && Math.hypot(dx, dy) > 12) { drag.moved = true; el.classList.add('dragging'); select(null); }
+        if (drag.moved) { el.style.transform = `translate(${dx}px, ${dy}px) scale(1.06)`; hover(basketAt(e.clientX, e.clientY)); }
+      });
+      el.addEventListener('pointerup', e => {
+        if (!drag || drag.el !== el) return;
+        const d = drag;
+        drag = null;
+        el.classList.remove('dragging');
+        el.style.transform = '';
+        hover(null);
+        if (d.moved) { const b = basketAt(e.clientX, e.clientY); if (b) { select(null); tryPut(d.id, b.dataset.basket); } return; }
+        select(chosen === d.id ? null : d.id);
+        if (chosen && hear) hear(el.dataset.name);
+      });
+      el.addEventListener('pointercancel', () => { if (drag && drag.el === el) { drag = null; el.classList.remove('dragging'); el.style.transform = ''; hover(null); } });
+    });
+    root.querySelectorAll('[data-basket]').forEach(b => b.addEventListener('click', () => {
+      if (chosen) { const id = chosen; select(null); tryPut(id, b.dataset.basket); } else if (hear) hear(b.dataset.name);
+    }));
+    return { select };
+  }
+
+  /** The cast's own pictures where a choice is one of them ('friend:bigfoot'): drawn by Cryptid Corner's friends, or
+   *  their footprint where those drawings are not on the page. */
+  function paintFriends(root) {
+    root.querySelectorAll('canvas[data-friend]').forEach(cv => {
+      try {
+        if (window.CryptidFriends && CryptidFriends.byId(cv.dataset.friend)) { CryptidFriends.portrait(cv, cv.dataset.friend, 0); return; }
+      } catch (e) { /* the footprint, then */ }
+      cv.insertAdjacentHTML('afterend', Art.track('giant'));
+      cv.remove();
+    });
+  }
+
+  // ==========================================================================================
+  // Field Guide in the Quest: QuestMinis.field(host, o). fieldbook.js plans and runs it; this draws it.
+  // ==========================================================================================
+  const shown = text => String(text || '').replace(/⟦([^⟧|]*)\|([^⟧]*)⟧/g, '$2').replace(/⟦([^⟧]*)⟧/g, '🔊');
+  // a stamp for the story a challenge sits in: a signpost, the Dream World's moon, the old lab's flask, the deep woods
+  const STAMPS = {
+    sign: '<path d="M22 14 L22 44" stroke="#7a5230" stroke-width="5" stroke-linecap="round"/><path d="M6 9 L34 9 L42 16.5 L34 24 L6 24Z" fill="#c8a06a" stroke="#7a5230" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M11 16.5 L30 16.5" stroke="#7a5230" stroke-width="2" stroke-linecap="round" opacity=".5"/><path d="M12 44 L32 44" stroke="#4e8a43" stroke-width="3" stroke-linecap="round"/>',
+    dream: '<path d="M35.7 30.2 A15 15 0 1 1 20.6 9.1 A13 13 0 0 0 35.7 30.2Z" fill="#f4d35e" stroke="#c9a227" stroke-width="1"/>' +
+      '<path d="M38 30 l1.6 3.6 3.6 1.6 -3.6 1.6 -1.6 3.6 -1.6 -3.6 -3.6 -1.6 3.6 -1.6Z" fill="#d0bfff"/><circle cx="40" cy="9" r="2" fill="#d0bfff"/><circle cx="9" cy="42" r="1.7" fill="#f4d35e"/>',
+    lab: '<path d="M18 5 L30 5 M21 5 L21 18 L10 38 C8 42 10 44 14 44 L34 44 C38 44 40 42 38 38 L27 18 L27 5" fill="#e6f4ea" stroke="#3f5a4a" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M13.5 33 L34.5 33 L38 39 C39 42 37 43 34 43 L14 43 C11 43 9 42 10 39Z" fill="#69db7c"/><circle cx="20" cy="27" r="2" fill="#69db7c"/><circle cx="26" cy="22" r="1.5" fill="#69db7c"/>',
+    hike: '<path d="M14 6 L24 22 L19 22 L27 34 L1 34 L9 22 L4 22Z" fill="#2f7a4b"/><path d="M34 12 L42 25 L38 25 L45 36 L23 36 L30 25 L26 25Z" fill="#3d8b57"/>' +
+      '<path d="M14 34 L14 39 M34 36 L34 41" stroke="#7a5230" stroke-width="3"/><path d="M3 46 C14 41 22 46 30 43 S42 41 46 44" stroke="#c8a06a" stroke-width="3" fill="none" stroke-linecap="round"/>',
+  };
+  function questStage(host, o) {
+    const timers = new Set();
+    const alive = () => !!host.isConnected && (typeof o.alive !== 'function' || !!o.alive());
+    const nap = ms => new Promise(done => { const id = setTimeout(() => { timers.delete(id); done(); }, ms); timers.add(id); });
+    const level = Math.max(3, Math.min(14, Math.round(Number(o.level) || 8))), names = level <= 5;
+    let root = null, play = null, askEl = null, lineEl = null, titleEl = null, title = '', lastLine = '', asked = '', toy = null, now = 0;
+    const sound = right => { try { if (typeof o.sound === 'function') o.sound(right); } catch (e) { /* silent */ } };
+    const pop = () => { try { if (typeof o.pop === 'function') o.pop(); } catch (e) { /* silent */ } };
+    // (the line under the play is what was said last; the question is shown above it once, not twice)
+    const show = text => { lastLine = text || ''; if (lineEl) lineEl.textContent = shown(lastLine) === askEl.textContent ? '' : shown(lastLine); };
+    const setAsk = text => { asked = text; askEl.textContent = shown(text); };
+    /** Shown, and said by the professor: resolves once it has been said (or after a while, at the latest); with the
+     *  voice off there is still time to read it. */
+    const tell = async (text, least) => {
+      if (!text || !alive()) return false;
+      show(text);
+      const began = Date.now();
+      try { if (typeof o.say === 'function') await Promise.race([Promise.resolve(o.say(text)).catch(() => false), nap(9000)]); } catch (e) { /* shown all the same */ }
+      const left = (least || 0) - (Date.now() - began);
+      if (left > 0 && alive()) await nap(left);
+      return alive();
+    };
+    const hear = text => { try { if (typeof o.say === 'function') o.say(text); } catch (e) { /* silent */ } };
+    /** A line the runner settled for this round (and made ready), or the same words as they stand. */
+    const along = (r, key, text) => (r.along && r.along[key]) || text;
+    /** The question, and for a player who cannot read yet, every choice by name, lit up as it is named. */
+    async function ask(r, els) {
+      const mine = now;
+      setAsk(r.sayLine);
+      if (!(await tell(r.sayLine)) || !names) return;
+      for (const el of els) {
+        if (!alive() || mine !== now || root.classList.contains('answered')) return;
+        if (el.disabled) continue;
+        el.classList.add('qg-saying');
+        await tell(el.dataset.name || '');
+        el.classList.remove('qg-saying');
+      }
+    }
+    /** Choices that answer a round: a wrong one is named and put aside; after two, the right one shines and help is said. */
+    function answerWith(r, buttons, opts) {
+      opts = opts || {};
+      return new Promise(resolve => {
+        let misses = 0, helped = false, over = false, busy = false;
+        const guard = setInterval(() => { if (!over && !alive()) { over = true; clearInterval(guard); resolve(null); } }, 300);
+        buttons.forEach(b => b.addEventListener('click', async () => {
+          if (over || busy || b.disabled || !alive()) return;
+          const id = b.dataset.choice, right = id === r.answer;
+          if (opts.before) { busy = true; await opts.before(b, right); busy = false; if (!alive()) return; }
+          if (right) {
+            over = true;
+            clearInterval(guard);
+            root.classList.add('answered');
+            buttons.forEach(x => { x.disabled = true; if (x !== b) x.classList.add('dim'); });
+            b.classList.add('right');
+            b.classList.remove('glow');
+            sound(true);
+            await tell(r.praiseLine, 1500);
+            resolve(alive() ? { misses, helped } : null);
+            return;
+          }
+          misses += 1;
+          sound(false);
+          b.classList.add('wrong');
+          b.disabled = true;
+          await tell(r.wrongLines[id] || r.missLine || 'Try another one.', 800);
+          b.classList.remove('wrong');
+          if (misses >= 2 && !helped && !over) {
+            helped = true;
+            const good = buttons.find(x => x.dataset.choice === r.answer);
+            if (good) good.classList.add('glow');
+            await tell(r.helpLine);
+          }
+        }));
+      });
+    }
+
+    // ---- the rounds ----
+    const tracksHtml = r => `<div class="qm-field-tracks"><div class="qm-field-trail">${Art.trail(r.trail)}</div>` +
+      `<div class="qm-field-lens" aria-hidden="true">${Art.track(r.trail.animal)}</div></div>`;
+    function choiceRound(r) {
+      const lead = r.trail ? tracksHtml(r) : ((r.chain ? strip(r.chain) : '') + (r.ring ? ring(r) : '') +
+        (r.show ? `<div class="qg-fg-show"><span class="qg-fg-snap"><span class="qg-fg-photo">${pic(r.show.pic)}</span>${r.show.label ? `<b>${esc(r.show.label)}</b>` : ''}</span></div>` : ''));
+      play.innerHTML = `<div class="qm-field-lead">${lead}</div>${choicesHtml(r)}`;
+      paintFriends(play);
+      const buttons = [...play.querySelectorAll('[data-choice]')];
+      ask(r, buttons);
+      return answerWith(r, buttons);
+    }
+    function sortRound(r) {
+      play.innerHTML = `<div class="qg-fg-tray n${r.items.length}">${r.items.map(it => `<button type="button" class="qg-fg-item" data-item="${esc(it.id)}" data-name="${esc(it.name)}"><span class="qg-fg-photo">${pic(it.pic)}</span><b>${esc(it.label)}</b></button>`).join('')}</div>` +
+        `<div class="qg-fg-baskets n${r.baskets.length}">${r.baskets.map(b => `<button type="button" class="qg-fg-basket" data-basket="${b.id}" data-name="${esc(b.name)}"><span class="qg-fg-bpic">${pic(b.pic)}</span><b>${esc(b.label)}</b>${b.small ? `<small>${esc(b.small)}</small>` : ''}<span class="qg-fg-in"></span></button>`).join('')}</div>`;
+      return new Promise(resolve => {
+        let misses = 0, helped = false, placed = 0, over = false;
+        const guard = setInterval(() => { if (!over && !alive()) { over = true; clearInterval(guard); resolve(null); } }, 300);
+        const put = (it, bid) => {
+          const el = play.querySelector(`[data-item="${it.id}"]`);
+          el.classList.add('placed');
+          el.disabled = true;
+          play.querySelector(`[data-basket="${bid}"] .qg-fg-in`).insertAdjacentHTML('beforeend', `<span class="qg-fg-mini" title="${esc(it.label)}">${pic(it.pic)}</span>`);
+          play.querySelectorAll('.qg-fg-basket.glow').forEach(x => x.classList.remove('glow'));
+          placed += 1;
+        };
+        wireSort(play, {
+          hear,
+          tryPut: async (id, bid) => {
+            const it = r.items.find(x => x.id === id);
+            if (!it || over || !alive() || play.querySelector(`[data-item="${id}"]`).classList.contains('placed')) return;
+            if (it.answer === bid) {
+              pop();
+              put(it, bid);
+              const why = along(r, 'why:' + it.id, it.why);
+              show(why);
+              if (placed < r.items.length) { hear(why); return; }
+              over = true;
+              clearInterval(guard);
+              root.classList.add('answered');
+              sound(true);
+              await tell(r.praiseLine, 1500);
+              resolve(alive() ? { misses, helped } : null);
+              return;
+            }
+            misses += 1;
+            sound(false);
+            const el = play.querySelector(`[data-item="${id}"]`);
+            el.classList.add('wrong');
+            setTimeout(() => el.classList.remove('wrong'), 600);
+            await tell(along(r, 'not:' + id, `Not that one. ${it.why}`), 700);
+            if (misses >= 2 && !helped) {
+              helped = true;
+              const b = play.querySelector(`[data-basket="${it.answer}"]`);
+              if (b) b.classList.add('glow');
+            }
+          },
+        });
+        ask(r, [...play.querySelectorAll('[data-item], [data-basket]')]);
+      });
+    }
+    function chainRound(r) {
+      const n = r.links.length;
+      play.innerHTML = `<div class="qg-fg-chain n${n}">${r.links.map((c, i) => (i ? '<span class="qg-fg-arrow" aria-hidden="true">→</span>' : '') +
+        `<span class="qg-fg-slot ${i ? '' : 'filled'}" data-slot="${i}">${i ? '<span class="qg-fg-p">?</span><b>&nbsp;</b>' : `<span class="qg-fg-p">${pic(c.pic)}</span><b>${esc(c.label)}</b>`}</span>`).join('')}</div>
+        <div class="qg-fg-legend">${r.words ? 'The arrow means <b>is eaten by</b>.' : 'Each one is eaten by the next.'}</div>
+        <div class="qg-fg-tray chain n${r.tray.length}">${r.tray.map(c => `<button type="button" class="qg-fg-card" data-card="${esc(c.id)}" data-name="${esc(c.name)}"><span class="qg-fg-p">${pic(c.pic)}</span><b>${esc(c.label)}</b></button>`).join('')}</div>`;
+      return new Promise(resolve => {
+        let next = 1, misses = 0, helped = false, over = false;
+        const guard = setInterval(() => { if (!over && !alive()) { over = true; clearInterval(guard); resolve(null); } }, 300);
+        const mark = () => play.querySelectorAll('[data-slot]').forEach(s => s.classList.toggle('next', Number(s.dataset.slot) === next));
+        mark();
+        play.querySelectorAll('[data-card]').forEach(el => el.addEventListener('click', async () => {
+          if (over || el.disabled || !alive()) return;
+          const id = el.dataset.card, want = r.links[next];
+          if (id === want.id) {
+            pop();
+            el.disabled = true;
+            el.classList.add('placed');
+            el.classList.remove('glow');
+            const slot = play.querySelector(`[data-slot="${next}"]`);
+            slot.classList.add('filled');
+            slot.innerHTML = `<span class="qg-fg-p">${pic(want.pic)}</span><b>${esc(want.label)}</b>`;
+            next += 1;
+            mark();
+            if (next < n) { hear(want.label); return; }
+            over = true;
+            clearInterval(guard);
+            root.classList.add('answered');
+            play.querySelectorAll('[data-card]').forEach(c => { c.disabled = true; if (!c.classList.contains('placed')) c.classList.add('dim'); });
+            sound(true);
+            await tell(r.praiseLine, 1500);
+            resolve(alive() ? { misses, helped } : null);
+            return;
+          }
+          misses += 1;
+          sound(false);
+          el.classList.add('wrong');
+          setTimeout(() => el.classList.remove('wrong'), 600);
+          const prev = r.links[next - 1];
+          await tell(id === r.stray ? along(r, 'stray', B.SAYS.stray) : along(r, 'next:' + next, next === 1 ? B.SAYS.notYetPlant : `Not yet. What eats ${prev.name.replace(/^(a|an) /, 'the ')}?`), 700);
+          if (misses >= 2 && !helped) {
+            helped = true;
+            const good = play.querySelector(`[data-card="${r.links[next].id}"]`);
+            if (good) good.classList.add('glow');
+          }
+        }));
+        ask(r, [...play.querySelectorAll('[data-card]')]);
+      });
+    }
+    function layersRound(r) {
+      const n = r.layers.length, xs = [0.24, 0.66, 0.4, 0.76];
+      play.innerHTML = `<div class="qm-field-cliff n${n}">${Art.cliff(n)}${r.layers.map((id, i) => {
+        const c = r.choices.find(x => x.id === id);
+        return `<button type="button" class="qm-field-fossil" data-choice="${esc(id)}" data-name="${esc(c.name)}" style="left:${(xs[i] * 100).toFixed(1)}%;top:${(100 - (i + 0.5) * (91.3 / n)).toFixed(1)}%">` +
+          `<span class="qm-field-fossilpic">${pic(c.pic)}</span><b>${esc(c.label)}</b><i class="qm-field-n" aria-hidden="true"></i></button>`;
+      }).join('')}</div>`;
+      const buttons = [...play.querySelectorAll('[data-choice]')];
+      if (r.form !== 'order') { ask(r, buttons); return answerWith(r, buttons); }
+      return new Promise(resolve => {
+        let k = 0, misses = 0, helped = false, over = false;
+        const guard = setInterval(() => { if (!over && !alive()) { over = true; clearInterval(guard); resolve(null); } }, 300);
+        buttons.forEach(b => b.addEventListener('click', async () => {
+          if (over || b.disabled || !alive()) return;
+          if (b.dataset.choice === r.layers[k]) {
+            pop();
+            b.disabled = true;
+            b.classList.add('right');
+            b.classList.remove('glow');
+            b.querySelector('.qm-field-n').textContent = String(k + 1);
+            k += 1;
+            if (k < n) { hear(b.dataset.name); return; }
+            over = true;
+            clearInterval(guard);
+            root.classList.add('answered');
+            sound(true);
+            await tell(r.praiseLine, 1500);
+            resolve(alive() ? { misses, helped } : null);
+            return;
+          }
+          misses += 1;
+          sound(false);
+          b.classList.add('wrong');
+          setTimeout(() => b.classList.remove('wrong'), 600);
+          await tell(k === 0 ? along(r, 'first', `Not yet. ${r.rule}`) : along(r, 'next', 'Not yet. Which one is the next oldest, just above?'), 700);
+          if (misses >= 2 && !helped) {
+            helped = true;
+            const good = buttons.find(x => x.dataset.choice === r.layers[k]);
+            if (good) good.classList.add('glow');
+          }
+        }));
+        ask(r, buttons);
+      });
+    }
+    function scratchRound(r) {
+      const soft = r.soft;
+      play.innerHTML = `<div class="qm-field-rub"><div class="qg-fg-choices pics n2">${r.choices.map(c => `<button type="button" class="qg-fg-choice" data-choice="${esc(c.id)}" data-name="${esc(c.name)}" disabled>` +
+        `<span class="qg-fg-photo">${pic(c.pic)}<i class="qm-field-scratch" aria-hidden="true"></i></span><b>${esc(c.label)}</b></button>`).join('')}</div>
+        <button type="button" class="quiz-big qm-field-rubgo">🔨 Rub them together</button></div>`;
+      const go = play.querySelector('.qm-field-rubgo'), buttons = [...play.querySelectorAll('[data-choice]')];
+      setAsk(along(r, 'rub', 'Rub them together, and see which one gets scratched.'));
+      tell(asked);
+      go.addEventListener('click', async () => {
+        if (go.disabled || !alive()) return;
+        go.disabled = true;
+        pop();
+        play.querySelector('.qm-field-rub').classList.add('rubbing');
+        await nap(900);
+        if (!alive()) return;
+        play.querySelector(`[data-choice="${soft}"]`).classList.add('scratched');
+        play.querySelector('.qm-field-rub').classList.remove('rubbing');
+        buttons.forEach(b => { b.disabled = false; });
+        go.hidden = true;
+        ask(r, buttons);
+      });
+      return answerWith(r, buttons);
+    }
+    function panRound(r) {
+      // the pan, and beside it the help to swirl; when the gold is found, the answers take the help's place
+      play.innerHTML = `<div class="qm-field-panrow"><div class="qg-fg-panbox"><canvas class="qg-fg-pan" aria-label="The gold pan. Draw circles on it to swirl the water."></canvas>
+          <div class="qg-fg-washed" aria-hidden="true"><i></i></div></div>
+        <div class="qm-field-panside"><div class="qg-fg-pantools"><button type="button" class="qg-again qg-fg-swirl">🌀 Swirl it with me</button></div>
+          <div class="qg-fg-later">${choicesHtml(r)}</div></div></div>`;
+      setAsk(along(r, 'panStart', B.SAYS.panStart));
+      const box = play.querySelector('.qg-fg-panbox'), side = play.querySelector('.qm-field-panside');
+      const S = Math.max(140, Math.min(280, Math.floor(play.clientHeight - 24), Math.floor(play.clientWidth - side.getBoundingClientRect().width - 18)));
+      box.style.width = box.style.height = S + 'px';
+      const bar = play.querySelector('.qg-fg-washed i'), help = play.querySelector('.qg-fg-swirl');
+      tell(asked);
+      const pan = toy = panToy({
+        canvas: play.querySelector('canvas'), size: S, flecks: r.flecks, key: !!r.key, live: () => alive() && toy === pan,
+        onWashed: k => { bar.style.width = Math.round(100 * k) + '%'; },
+        onCount: k => { pop(); tell(along(r, 'count:' + k, (NUMBERS[k] || String(k)) + '!')); },
+        onReady: async () => {
+          root.classList.add('ready');
+          if (!(await tell(along(r, 'panDone', B.SAYS.panDone)))) return;
+          if (r.key && !(await tell(along(r, 'key', 'And look: an old key!')))) return;
+          if (names && r.item === 'pan:count') { if (!(await tell(along(r, 'panCount', B.SAYS.panCount)))) return; }
+          ask(r, [...play.querySelectorAll('[data-choice]')]);
+        },
+      });
+      help.addEventListener('click', () => { if (!pan.done()) { pop(); pan.help(); } });
+      const nudge = setTimeout(() => { if (alive() && toy === pan && !pan.done() && pan.washed() < 0.15 && !pan.helping()) { help.classList.add('nudge'); tell(along(r, 'panHelp', B.SAYS.panHelp)); } }, 8000);
+      timers.add(nudge);
+      return answerWith(r, [...play.querySelectorAll('[data-choice]')]);
+    }
+    function geodeRound(r) {
+      play.innerHTML = `<div class="qg-fg-geodebox" role="button" tabindex="0" aria-label="The geode. Tap it with the hammer.">${geodeMarkup(Art.seeded('geode' + Math.random()))}
+          <span class="qg-fg-hammer" aria-hidden="true">🔨</span></div>
+        <div class="qg-fg-later">${choicesHtml(r)}</div>`;
+      const box = play.querySelector('.qg-fg-geodebox'), art = play.querySelector('.qg-fg-geode'), hammer = play.querySelector('.qg-fg-hammer');
+      setAsk(along(r, 'geodeStart', B.SAYS.geodeStart));
+      // the geode takes the room its answers leave it (they are there already, not yet shown)
+      const gap = parseFloat(getComputedStyle(play).rowGap) || 0, under = play.querySelector('.qg-fg-later').getBoundingClientRect().height;
+      box.style.height = Math.max(120, Math.min(236, Math.floor(play.clientHeight - under - gap - 8))) + 'px';
+      tell(asked);
+      let taps = 0, open = false;
+      const hit = async () => {
+        if (open || !alive()) return;
+        taps += 1;
+        hammer.classList.remove('swing');
+        void hammer.offsetWidth;
+        hammer.classList.add('swing');
+        art.classList.add('c' + Math.min(3, taps));
+        pop();
+        if (taps < 3) { tell(along(r, 'geodeTap', B.SAYS.geodeTap)); return; }
+        open = true;
+        art.classList.add('open');
+        root.classList.add('ready');
+        sound(true);
+        if (!(await tell(along(r, 'geodeOpen', B.SAYS.geodeOpen)))) return;
+        ask(r, [...play.querySelectorAll('[data-choice]')]);
+      };
+      box.addEventListener('click', hit);
+      box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hit(); } });
+      return answerWith(r, [...play.querySelectorAll('[data-choice]')]);
+    }
+
+    return {
+      open(plan) {
+        const theme = o.data && STAMPS[o.data.theme] ? o.data.theme : '';
+        host.innerHTML = `<div class="qm-field t-${plan.task}${theme ? ' th-' + theme : ''}"><canvas class="qm-field-scene" aria-hidden="true"></canvas>
+          <div class="qm-field-page qg-fg">
+            <div class="qm-field-top">${o.friend ? '<canvas class="qm-field-friend" width="96" height="96" aria-hidden="true"></canvas>' : ''}
+              <b class="qm-field-title">${esc(plan.title)}</b>
+              ${theme ? `<span class="qm-field-stamp" aria-hidden="true"><svg viewBox="0 0 48 48">${STAMPS[theme]}</svg></span>` : ''}
+              <span class="qm-field-dots" aria-hidden="true">${plan.rounds.map(() => '<i></i>').join('')}</span>
+              <button type="button" class="qm-field-again" aria-label="Say it again">🔊</button></div>
+            <div class="qm-field-ask"></div>
+            <div class="qm-field-play"></div>
+            <div class="qm-field-say" aria-live="polite"></div>
+          </div></div>`;
+        root = host.querySelector('.qm-field');
+        play = root.querySelector('.qm-field-play');
+        askEl = root.querySelector('.qm-field-ask');
+        lineEl = root.querySelector('.qm-field-say');
+        titleEl = root.querySelector('.qm-field-title');
+        title = plan.title;
+        root.querySelector('.qm-field-again').addEventListener('click', () => { pop(); if (asked || lastLine) tell(asked || lastLine); });
+        const friendCv = root.querySelector('.qm-field-friend');
+        if (friendCv) { try { if (window.CryptidFriends && CryptidFriends.byId(o.friend)) CryptidFriends.portrait(friendCv, o.friend, 0); else friendCv.remove(); } catch (e) { friendCv.remove(); } }
+        // the place behind it all, as Cryptid Corner paints it
+        const cv = root.querySelector('.qm-field-scene'), w = Math.max(200, root.clientWidth), h = Math.max(200, root.clientHeight);
+        cv.width = w; cv.height = h;
+        const c = cv.getContext('2d');
+        try {
+          const S = window.Cryptid && Cryptid.scene;
+          if (!S) throw new Error('no places');
+          const sheet = document.createElement('canvas');
+          sheet.width = S.W; sheet.height = S.H;
+          S.back(sheet.getContext('2d'), o.place || 'forest', o.when || 'afternoon');
+          S.front(sheet.getContext('2d'), o.place || 'forest', o.when || 'afternoon', 0);
+          const k = Math.max(w / S.W, h / S.H);
+          c.drawImage(sheet, (w - S.W * k) / 2, (h - S.H * k) / 2, S.W * k, S.H * k);
+        } catch (e) {
+          const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2c3e50'); g.addColorStop(1, '#1b2028'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+        }
+        if (typeof window !== 'undefined') window.FieldQuestNow = plan;            // (for the checks: the challenge on the screen)
+      },
+      narrate: async text => {
+        if (!alive()) return false;
+        show(text);
+        try { if (typeof o.narrate === 'function') { await Promise.race([Promise.resolve(o.narrate(text)).catch(() => false), nap(9000)]); return alive(); } } catch (e) { /* said by the professor, then */ }
+        return tell(text, 1200);
+      },
+      tell: text => tell(text, 1200),
+      round: (r, i) => {
+        if (!alive()) return Promise.resolve(null);
+        now += 1;
+        root.classList.remove('answered', 'ready');
+        root.querySelectorAll('.qm-field-dots i').forEach((d, j) => { d.className = j < i ? 'done' : (j === i ? 'here' : ''); });
+        titleEl.textContent = (r.task && B.QUEST_TITLES[r.task]) || title;            // (a mix shows each one's own)
+        asked = '';
+        play.className = 'qm-field-play k-' + r.kind;
+        if (toy) { toy.stop(); toy = null; }
+        if (typeof window !== 'undefined') window.FieldQuestRound = r;
+        switch (r.kind) {
+          case 'sort': case 'kinds': return sortRound(r);
+          case 'chain': return chainRound(r);
+          case 'layers': return layersRound(r);
+          case 'scratch': return scratchRound(r);
+          case 'pan': return panRound(r);
+          case 'geode': return geodeRound(r);
+          default: return choiceRound(r);
+        }
+      },
+      finish: async (text, cheer) => {
+        root.querySelectorAll('.qm-field-dots i').forEach(d => { d.className = 'done'; });
+        await tell(text, 1500);
+        if (cheer && o.friend && typeof o.voice === 'function' && alive()) {
+          try { await Promise.race([Promise.resolve(o.voice(o.friend, cheer)).catch(() => false), nap(6000)]); } catch (e) { /* a friend too shy to speak */ }
+        }
+        if (toy) { toy.stop(); toy = null; }
+        timers.forEach(id => clearTimeout(id));
+      },
+    };
+  }
+
+  if (typeof window !== 'undefined') {
+    window.QuestMinis = window.QuestMinis || {};
+    /** Field Guide as a challenge of the Quest: { done, first, tries, score, ...what was found } (see fieldbook.js). */
+    window.QuestMinis.field = (host, o) => (B ? B.runQuest(o || {}, questStage(host, o || {})) : Promise.resolve({ done: false }));
+  }
+
   if (typeof QuizDex === 'undefined' || !QuizDex || !QuizDex.register || !B) return;
 
   QuizDex.register({
@@ -592,38 +1463,6 @@
         }));
       }
 
-      const choiceButton = c => (c.pic
-        ? `<button type="button" class="qg-fg-choice" data-choice="${esc(c.id)}" data-name="${esc(c.name)}"><span class="qg-fg-photo">${pic(c.pic)}</span><b>${esc(c.label)}</b></button>`
-        : `<button type="button" class="qg-fg-choice ${/^[0-9,]+$/.test(c.label) ? 'num' : 'text'}" data-choice="${esc(c.id)}" data-name="${esc(c.name)}">${esc(c.label)}</button>`);
-      const choicesHtml = r => {
-        const plain = r.choices.every(c => !c.pic), nums = plain && r.choices.every(c => /^[0-9,]+$/.test(c.label));
-        return `<div class="qg-fg-choices ${plain ? (nums ? 'nums' : 'text') : 'pics'} n${r.choices.length}">${r.choices.map(choiceButton).join('')}</div>`;
-      };
-      const strip = chain => `<div class="qg-fg-strip n${chain.length}" aria-label="The food chain">${chain.map((c, i) =>
-        (i ? '<span class="qg-fg-arrow" aria-hidden="true">→</span>' : '') + `<span class="qg-fg-mc" data-hear="${esc(c.label)}"><span class="qg-fg-p">${pic(c.pic)}</span><b>${esc(c.label)}</b></span>`).join('')}</div>`;
-
-      /** The rock cycle, round in a ring: one stage missing, or one arrow asked about. */
-      function ring(r) {
-        const n = r.ring.length, W = 330, H = 262, cx = W / 2, cy = H / 2 + 4, rx = 118, ry = 92;
-        const spot = i => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, a]; };
-        let arrows = '';
-        for (let i = 0; i < n; i++) {
-          const a0 = -Math.PI / 2 + i * 2 * Math.PI / n + 0.36, a1 = -Math.PI / 2 + (i + 1) * 2 * Math.PI / n - 0.36;
-          const p0 = [cx + Math.cos(a0) * rx, cy + Math.sin(a0) * ry], p1 = [cx + Math.cos(a1) * rx, cy + Math.sin(a1) * ry];
-          const asked = r.arrow === i;
-          arrows += `<path d="M${p0[0].toFixed(1)} ${p0[1].toFixed(1)} A${rx} ${ry} 0 0 1 ${p1[0].toFixed(1)} ${p1[1].toFixed(1)}" fill="none" stroke="${asked ? '#e8a317' : '#8a7a62'}" stroke-width="${asked ? 5 : 3}" marker-end="url(#qg-fg-head${asked ? '-on' : ''})"/>`;
-          if (asked) { const am = (a0 + a1) / 2; arrows += `<circle cx="${(cx + Math.cos(am) * (rx + 2)).toFixed(1)}" cy="${(cy + Math.sin(am) * (ry + 2)).toFixed(1)}" r="13" fill="#e8a317"/><text x="${(cx + Math.cos(am) * (rx + 2)).toFixed(1)}" y="${(cy + Math.sin(am) * (ry + 2) + 6).toFixed(1)}" text-anchor="middle" font-size="18" font-weight="900" fill="#fff" font-family="system-ui, sans-serif">?</text>`; }
-        }
-        const heads = '<defs><marker id="qg-fg-head" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#8a7a62"/></marker>' +
-          '<marker id="qg-fg-head-on" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#e8a317"/></marker></defs>';
-        const nodes = r.ring.map((s, i) => {
-          const [x, y] = spot(i), hole = r.gap === i;
-          return `<span class="qg-fg-node ${hole ? 'gap' : ''}" style="left:${(x / W * 100).toFixed(2)}%;top:${(y / H * 100).toFixed(2)}%"${hole ? '' : ` data-hear="${esc(s.label)}"`}>` +
-            `<span class="qg-fg-p">${hole ? '?' : pic(s.pic)}</span><b>${hole ? '&nbsp;' : esc(s.label)}</b></span>`;
-        }).join('');
-        return `<div class="qg-fg-ring"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${heads}${arrows}</svg>${nodes}</div>`;
-      }
-
       function choiceRound(r) {
         const show = r.show ? `<div class="qg-fg-show">${photo(r.show.pic, r.show.label, r.show.name, r.kind === 'teeth' ? 'jaw' : '')}${r.also ? photo(r.also.pic, r.also.label, r.also.name) : ''}</div>` : '';
         const root = frame(r, (r.chain ? strip(r.chain) : '') + (r.ring ? ring(r) : '') + show + choicesHtml(r));
@@ -639,15 +1478,8 @@
         const root = frame(r, `<div class="qg-fg-tray n${r.items.length}">${items}</div><div class="qg-fg-hint">${esc(hint)}</div><div class="qg-fg-baskets n${r.baskets.length}">${baskets}</div>`);
         const firstTry = {};
         r.items.forEach(it => { firstTry[it.id] = true; });
-        let chosen = null, mistakes = 0, placed = 0, drag = null, finished = false;
+        let mistakes = 0, placed = 0, finished = false;
         const itemEl = id => root.querySelector(`[data-item="${id}"]`);
-        const select = id => {
-          chosen = id;
-          root.querySelectorAll('[data-item]').forEach(el => el.classList.toggle('picked', el.dataset.item === id));
-          root.classList.toggle('choosing', !!id);
-        };
-        const basketAt = (x, y) => [...root.querySelectorAll('[data-basket]')].find(b => { const k = b.getBoundingClientRect(); return x >= k.left - 8 && x <= k.right + 8 && y >= k.top - 14 && y <= k.bottom + 8; }) || null;
-        const hover = b => root.querySelectorAll('[data-basket]').forEach(x => x.classList.toggle('hover', x === b));
         function put(it, bid, fixed) {
           const el = itemEl(it.id);
           el.classList.add('placed');
@@ -659,7 +1491,6 @@
         async function tryPut(id, bid) {
           const it = r.items.find(x => x.id === id), el = itemEl(id);
           if (!it || !el || el.classList.contains('placed') || finished) return;
-          select(null);
           if (it.answer === bid) {
             ctx.pop();
             put(it, bid, false);
@@ -690,34 +1521,7 @@
           noted(r);
           after(r, root, (last ? last + ' ' : '') + (first ? r.praise : 'All sorted now.'));
         }
-        root.querySelectorAll('[data-item]').forEach(el => {
-          el.addEventListener('pointerdown', e => {
-            if (el.classList.contains('placed') || finished) return;
-            drag = { el, id: el.dataset.item, x0: e.clientX, y0: e.clientY, moved: false };
-            try { el.setPointerCapture(e.pointerId); } catch (x) { /* a finger that is already gone */ }
-          });
-          el.addEventListener('pointermove', e => {
-            if (!drag || drag.el !== el) return;
-            const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
-            if (!drag.moved && Math.hypot(dx, dy) > 12) { drag.moved = true; el.classList.add('dragging'); select(null); }
-            if (drag.moved) { el.style.transform = `translate(${dx}px, ${dy}px) scale(1.06)`; hover(basketAt(e.clientX, e.clientY)); }
-          });
-          el.addEventListener('pointerup', e => {
-            if (!drag || drag.el !== el) return;
-            const d = drag;
-            drag = null;
-            el.classList.remove('dragging');
-            el.style.transform = '';
-            hover(null);
-            if (d.moved) { const b = basketAt(e.clientX, e.clientY); if (b) tryPut(d.id, b.dataset.basket); return; }
-            select(chosen === d.id ? null : d.id);
-            if (chosen) say(el.dataset.name);
-          });
-          el.addEventListener('pointercancel', () => { if (drag && drag.el === el) { drag = null; el.classList.remove('dragging'); el.style.transform = ''; hover(null); } });
-        });
-        root.querySelectorAll('[data-basket]').forEach(b => b.addEventListener('click', () => {
-          if (chosen) tryPut(chosen, b.dataset.basket); else say(b.dataset.name);
-        }));
+        wireSort(root, { tryPut, hear: text => say(text) });
         askAloud(r, root, false);
       }
 
@@ -778,186 +1582,30 @@
             <div class="qg-fg-washed" aria-hidden="true"><i></i></div></div>
           <div class="qg-fg-pantools"><button type="button" class="qg-again qg-fg-swirl" data-do="swirl">🌀 Swirl it with me</button></div>
           <div class="qg-fg-later">${choicesHtml(r)}</div>`, '', B.SAYS.panStart);
-        const p = page, canvas = root.querySelector('canvas'), bar = root.querySelector('.qg-fg-washed i'), help = root.querySelector('[data-do="swirl"]');
-        const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
-        canvas.width = Math.round(S * dpr);
-        canvas.height = Math.round(S * dpr);
-        canvas.style.width = S + 'px';
-        canvas.style.height = S + 'px';
-        const g = canvas.getContext('2d');
-        g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const C = S / 2, RIM = S / 2 - 4, IN = RIM - 20;
-        const SANDS = ['#c8a27a', '#b38b62', '#d6b48c', '#9a8a76', '#c2a57f', '#a8916f'];
-        const sand = [], gold = [];
-        for (let i = 0; i < 170; i++) sand.push({ r: 18 + Math.random() * (IN - 24), t: Math.random() * 6.2832, s: 1.7 + Math.random() * 1.9, c: SANDS[i % SANDS.length], k: Math.random(), gone: 0 });
-        // the flecks settle on two rings, spread out, so that every one can be seen, tapped and counted
-        for (let i = 0; i < r.flecks; i++) {
-          const shape = [];
-          for (let j = 0; j < 7; j++) shape.push(0.72 + Math.random() * 0.45);
-          const home = (r.flecks <= 4 || i % 2 === 0) ? IN * 0.58 : IN * 0.3;
-          gold.push({ r: IN * (0.3 + Math.random() * 0.5), home, t: (i / r.flecks) * 6.2832, s: 7.5 + Math.random() * 2, shape, counted: 0 });
-        }
-        let omega = 0, acc = 0, lastAngle = null, down = false, helping = 0, washed = 0, done = false, phase = 0, counted = 0, still = 0;
-        const angleOf = e => { const k = canvas.getBoundingClientRect(); return Math.atan2(e.clientY - k.top - k.height / 2, e.clientX - k.left - k.width / 2); };
-        canvas.addEventListener('pointerdown', e => {
-          if (done) return countAt(e);
-          down = true;
-          lastAngle = angleOf(e);
-          try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* already gone */ }
+        const p = page, bar = root.querySelector('.qg-fg-washed i'), help = root.querySelector('[data-do="swirl"]');
+        const toy = panToy({
+          canvas: root.querySelector('canvas'), size: S, flecks: r.flecks, live: () => alive() && p === page,
+          onWashed: k => { bar.style.width = Math.round(100 * k) + '%'; },
+          onCount: k => { ctx.pop(); say((NUMBERS[k] || String(k)) + '!', true); },
+          onReady: async () => {
+            mine.gold += r.flecks;
+            save();
+            root.classList.add('ready');
+            root.querySelector('.qg-fg-ask').textContent = r.ask;
+            if (!quiet) { if (!(await say(B.SAYS.panDone)) || p !== page) return; }
+            if (little && r.item === 'pan:count') { line(root, B.SAYS.panCount); if (!(await say(B.SAYS.panCount)) || p !== page) return; }
+            askAloud(r, root, false);
+          },
         });
-        canvas.addEventListener('pointermove', e => {
-          if (!down || done) return;
-          const a = angleOf(e);
-          let d = a - lastAngle;
-          if (d > Math.PI) d -= 2 * Math.PI;
-          if (d < -Math.PI) d += 2 * Math.PI;
-          acc += d;
-          lastAngle = a;
-        });
-        const up = () => { down = false; lastAngle = null; };
-        canvas.addEventListener('pointerup', up);
-        canvas.addEventListener('pointercancel', up);
-        help.addEventListener('click', () => { if (!done) { helping = 600; ctx.pop(); } });
-        function countAt(e) {
-          const k = canvas.getBoundingClientRect(), x = (e.clientX - k.left) * S / k.width, y = (e.clientY - k.top) * S / k.height;
-          let best = null, far = 26;
-          gold.forEach(q => { const d = Math.hypot(C + Math.cos(q.t) * q.r - x, C + Math.sin(q.t) * q.r - y); if (d < far && !q.counted) { far = d; best = q; } });
-          if (!best) return;
-          counted += 1;
-          best.counted = counted;
-          ctx.pop();
-          say((NUMBERS[counted] || String(counted)) + '!', true);
-        }
-        function paint() {
-          g.clearRect(0, 0, S, S);
-          let grad = g.createRadialGradient(C, C, IN * 0.2, C, C, RIM);
-          grad.addColorStop(0, '#5f6772');
-          grad.addColorStop(0.82, '#444b55');
-          grad.addColorStop(0.9, '#2b2f35');
-          grad.addColorStop(1, '#1d2024');
-          g.fillStyle = grad;
-          g.beginPath(); g.arc(C, C, RIM, 0, 6.2832); g.fill();
-          g.strokeStyle = 'rgba(255,255,255,0.07)';
-          g.lineWidth = 2;
-          [0.35, 0.6, 0.85].forEach(k => { g.beginPath(); g.arc(C, C, IN * k, 0, 6.2832); g.stroke(); });
-          sand.forEach(q => {
-            if (q.gone > 16) return;
-            g.globalAlpha = q.gone ? 1 - q.gone / 16 : 1;
-            g.fillStyle = q.c;
-            g.beginPath(); g.arc(C + Math.cos(q.t) * q.r, C + Math.sin(q.t) * q.r, q.s, 0, 6.2832); g.fill();
-          });
-          g.globalAlpha = 1;
-          gold.forEach((q, i) => {
-            const x = C + Math.cos(q.t) * q.r, y = C + Math.sin(q.t) * q.r;
-            g.beginPath();
-            q.shape.forEach((k, j) => { const a = j / q.shape.length * 6.2832 + i; const px = x + Math.cos(a) * q.s * k, py = y + Math.sin(a) * q.s * k; if (j) g.lineTo(px, py); else g.moveTo(px, py); });
-            g.closePath();
-            g.fillStyle = '#f4c430'; g.fill();
-            g.strokeStyle = '#9c6f08'; g.lineWidth = 1; g.stroke();
-            if (done) {
-              const tw = 0.5 + 0.5 * Math.sin(phase * 3 + i);
-              g.fillStyle = `rgba(255,255,240,${(0.4 + 0.6 * tw).toFixed(2)})`;
-              g.beginPath(); g.arc(x - q.s * 0.3, y - q.s * 0.35, 1.4, 0, 6.2832); g.fill();
-            }
-            if (q.counted) {
-              g.fillStyle = 'rgba(255,255,255,0.92)';
-              g.beginPath(); g.arc(x + 12, y - 12, 10, 0, 6.2832); g.fill();
-              g.fillStyle = '#7a4d00';
-              g.font = '700 13px system-ui, sans-serif';
-              g.textAlign = 'center'; g.textBaseline = 'middle';
-              g.fillText(String(q.counted), x + 12, y - 11);
-            }
-          });
-          g.fillStyle = 'rgba(110,175,215,0.2)';
-          g.beginPath(); g.arc(C, C, IN + 10, 0, 6.2832); g.fill();
-          g.strokeStyle = 'rgba(255,255,255,0.22)';
-          g.lineWidth = 2;
-          [0.45, 0.72].forEach((k, i) => { g.beginPath(); g.arc(C, C, IN * k, phase + i * 2, phase + i * 2 + 1.2); g.stroke(); });
-        }
-        function stepOnce() {
-          if (!alive() || p !== page) return;
-          if (helping > 0) { acc += 0.17; helping -= 1; }
-          const want = acc;
-          acc = 0;
-          omega += (want - omega) * (down || helping ? 0.35 : 0.05);
-          if (Math.abs(omega) < 0.0004) omega = 0;
-          const w = Math.abs(omega);
-          phase += omega;
-          if (!done) {
-            const last = washed > sand.length * 0.85 ? 3 : 1;     // the last few grains slosh out quicker
-            sand.forEach(q => {
-              if (q.gone) { q.gone += 1; return; }
-              q.t += omega * (0.5 + 0.5 * q.r / IN);
-              q.r += w * (3 + 5 * q.k) * last;
-              if (q.r > IN + 6) { q.gone = 1; washed += 1; }
-            });
-            gold.forEach(q => { q.t += omega * 0.55; q.r += (q.home - q.r) * Math.min(1, w * 0.6); });
-            bar.style.width = Math.round(100 * washed / sand.length) + '%';
-            still = w > 0.01 ? 0 : still + 1;
-            if (washed >= sand.length) ready();
-          } else {
-            phase += 0.02;
-            sand.forEach(q => { if (q.gone && q.gone <= 16) q.gone += 1; });
-          }
-          paint();
-          raf = requestAnimationFrame(stepOnce);
-        }
-        async function ready() {
-          done = true;
-          helping = 0;
-          sand.forEach(q => { if (!q.gone) q.gone = 1; });
-          gold.forEach(q => { q.r = q.home; });
-          mine.gold += r.flecks;
-          save();
-          root.classList.add('ready');
-          root.querySelector('.qg-fg-ask').textContent = r.ask;
-          if (!quiet) { if (!(await say(B.SAYS.panDone)) || p !== page) return; }
-          if (little && r.item === 'pan:count') { line(root, B.SAYS.panCount); if (!(await say(B.SAYS.panCount)) || p !== page) return; }
-          askAloud(r, root, false);
-        }
-        later(() => { if (!done && washed < sand.length * 0.15 && !helping) { line(root, B.SAYS.panHelp); help.classList.add('nudge'); if (!quiet) say(B.SAYS.panHelp); } }, 8000);
+        help.addEventListener('click', () => { if (!toy.done()) { toy.help(); ctx.pop(); } });
+        later(() => { if (!toy.done() && toy.washed() < 0.15 && !toy.helping()) { line(root, B.SAYS.panHelp); help.classList.add('nudge'); if (!quiet) say(B.SAYS.panHelp); } }, 8000);
         answerable(r, root);
-        paint();
-        raf = requestAnimationFrame(stepOnce);
         if (!quiet) say(B.SAYS.panStart);
       }
 
       // ---- crack a geode ----
       function geodeRound(r) {
-        const R = Art.seeded('geode' + Math.random());
-        const outline = Art.smooth(Art.around(R, 160, 118, 98, 86, 12, 0.12));
-        let bumps = '';
-        for (let i = 0; i < 34; i++) bumps += `<circle cx="${(70 + R() * 180).toFixed(1)}" cy="${(40 + R() * 160).toFixed(1)}" r="${(2 + R() * 5).toFixed(1)}" fill="${R() < 0.5 ? '#7c6e60' : '#a89888'}" opacity=".7"/>`;
-        // a cut half: a rough crust, bands of agate, and a hollow lined with quartz points of every size,
-        // pointing in from the walls (the right half is the left one seen in a mirror, as real halves are)
-        const rind = Art.smooth(Art.around(R, 0, 0, 70, 82, 11, 0.14)), band1 = Art.smooth(Art.around(R, 0, 0, 60, 71, 11, 0.12));
-        const hollow = Art.around(R, 0, 0, 46, 55, 9, 0.2), hollowPath = Art.smooth(hollow);
-        let quartz = '';
-        const edge = a => {                                  // the hollow's wall at this angle, about
-          let best = hollow[0], bestD = 9;
-          hollow.forEach(p => { const d = Math.abs(Math.atan2(p[1], p[0]) - a); const dd = Math.min(d, 2 * Math.PI - d); if (dd < bestD) { bestD = dd; best = p; } });
-          return Math.hypot(best[0], best[1]) * 0.96;
-        };
-        for (let i = 0; i < 46; i++) {
-          const a = R() * Math.PI * 2, wall = edge(a), len = 9 + R() * 20, wide = 3 + R() * 4;
-          const x0 = Math.cos(a) * wall, y0 = Math.sin(a) * wall, x1 = Math.cos(a + (R() - 0.5) * 0.5) * (wall - len), y1 = Math.sin(a + (R() - 0.5) * 0.5) * (wall - len);
-          const nx = -Math.sin(a) * wide, ny = Math.cos(a) * wide;
-          quartz += `<path d="M${(x0 + nx).toFixed(1)} ${(y0 + ny).toFixed(1)} L${x1.toFixed(1)} ${y1.toFixed(1)} L${(x0 - nx).toFixed(1)} ${(y0 - ny).toFixed(1)}Z" fill="${['#fbf9fe', '#eee7f7', '#ddd2ee', '#ffffff', '#e6dcf3'][i % 5]}" stroke="#b5a7cf" stroke-width=".6"/>`;
-        }
-        for (let i = 0; i < 14; i++) {                       // small points on the floor of the hollow, too
-          const x = (R() - 0.5) * 50, y = (R() - 0.5) * 62, s = 3 + R() * 4;
-          quartz += `<path d="M${(x - s * 0.6).toFixed(1)} ${(y + s).toFixed(1)} L${x.toFixed(1)} ${(y - s).toFixed(1)} L${(x + s * 0.6).toFixed(1)} ${(y + s).toFixed(1)}Z" fill="#f4effa" stroke="#bcaed6" stroke-width=".5"/>`;
-        }
-        const tw = [[-14, -18], [12, 6], [-4, 24], [18, -16], [-20, 10]].map(([x, y], i) => `<path class="tw" style="animation-delay:${(i * 0.37).toFixed(2)}s" d="M${x} ${y - 6} L${x + 1.6} ${y - 1.6} L${x + 6} ${y} L${x + 1.6} ${y + 1.6} L${x} ${y + 6} L${x - 1.6} ${y + 1.6} L${x - 6} ${y} L${x - 1.6} ${y - 1.6}Z" fill="#fff"/>`).join('');
-        const face = `<path d="${rind}" fill="#8a7c6e" stroke="#5f544a" stroke-width="2"/><path d="${band1}" fill="#ddd7cc"/><path d="${band1}" fill="none" stroke="#b3aa9c" stroke-width="5" transform="scale(.9)"/>` +
-          `<path d="${hollowPath}" fill="#cbbde2" stroke="#efeae2" stroke-width="5"/>${quartz}${tw}`;
-        const half = side => `<g class="h ${side}" transform="translate(${side === 'l' ? 90 : 230} 118) rotate(${side === 'l' ? -5 : 5})${side === 'r' ? ' scale(-1 1)' : ''}"><g class="hs">${face}</g></g>`;
-        const root = frame(r, `<div class="qg-fg-geodebox" role="button" tabindex="0" aria-label="The geode. Tap it with the hammer.">
-            <svg class="qg-fg-geode" viewBox="0 0 320 236"><g class="whole"><ellipse cx="160" cy="214" rx="96" ry="10" fill="#000" opacity=".16"/><path d="${outline}" fill="#94867a" stroke="#5f544a" stroke-width="2"/>${bumps}
-              <path class="cr cr1" d="M160 34 L150 66 L163 88 L152 118" stroke="#2f2923" stroke-width="3.4" fill="none" stroke-linejoin="round"/>
-              <path class="cr cr2" d="M152 118 L166 146 L154 172" stroke="#2f2923" stroke-width="3.4" fill="none" stroke-linejoin="round"/>
-              <path class="cr cr3" d="M154 172 L162 202 M150 66 L128 78 M163 88 L190 96" stroke="#2f2923" stroke-width="3" fill="none" stroke-linejoin="round"/></g>
-              ${half('l')}${half('r')}</svg>
+        const root = frame(r, `<div class="qg-fg-geodebox" role="button" tabindex="0" aria-label="The geode. Tap it with the hammer.">${geodeMarkup(Art.seeded('geode' + Math.random()))}
             <span class="qg-fg-hammer" aria-hidden="true">🔨</span></div>
           <div class="qg-fg-later">${choicesHtml(r)}</div>`, '', B.SAYS.geodeStart);
         const p = page, box = root.querySelector('.qg-fg-geodebox'), art = root.querySelector('.qg-fg-geode'), hammer = root.querySelector('.qg-fg-hammer');

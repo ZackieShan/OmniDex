@@ -82,6 +82,8 @@
   display: flex; align-items: center; justify-content: center; background: #2fae62; color: #fff; font-size: 22px; font-weight: 900;
   transform: rotate(-12deg); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
 }
+/* (on a button of words the tick sits off its corner, clear of the words) */
+.qg-fg-choice.text.right::after, .qg-fg-choice.num.right::after { top: -22px; right: 4px; }
 .qg-fg-choice.wrong { animation: qg-fg-shake 0.45s; }
 .qg-fg-choice.wrong .qg-fg-photo, .qg-fg-choice.text.wrong, .qg-fg-choice.num.wrong { box-shadow: 0 0 0 4px #e0574f, 0 2px 8px rgba(0, 0, 0, 0.2); }
 .qg-fg-choice.dim, .qg-fg-choice:disabled:not(.right):not(.wrong) { opacity: 0.4; }
@@ -287,4 +289,117 @@
 .qg-fg-next { min-height: 56px; }
 @media (prefers-reduced-motion: reduce) {
   .qg-fg-geode .tw, .qg-fg-drop.in.floats, .qg-fg-slot.next, .qg-fg-swirl.nudge { animation: none; }
+}
+
+/* ==== Field Guide in Cryptid Quest (QuestMinis.field): the box the Quest gives a challenge, the place painted
+   behind, a page of the field journal over it. Everything is sized from the box (cqh/cqw), never from the
+   window, so it fits however much room the Quest leaves above it. ==== */
+.qm-field {
+  --fg-paper: #f7f0dd; --fg-ink: #2f2a22; --fg-soft: #6b6153; --fg-accent: #2f7a4b; --fg-card: #fffdf7; --fg-tape: rgba(255, 232, 150, 0.8);
+  flex: 1 1 auto; min-height: 0; position: relative; container-type: size; overflow: hidden; border-radius: 20px; background: #1b2028;
+  display: flex; flex-direction: column;
+}
+.qm-field-scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.qm-field-page {
+  position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; margin: clamp(8px, 1.6cqh, 14px); border-radius: 16px;
+  display: flex; flex-direction: column; gap: clamp(4px, 1cqh, 10px); padding: clamp(8px, 1.6cqh, 14px) clamp(10px, 2cqw, 16px);
+  color: var(--fg-ink); background-color: rgba(247, 240, 221, 0.97);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 29px, rgba(70, 120, 170, 0.12) 29px 30px);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+}
+.qm-field-top { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.qm-field-friend { flex: none; width: 46px; height: 46px; border-radius: 50%; box-shadow: 0 0 0 2px #fffdf7, 0 2px 6px rgba(0, 0, 0, 0.3); }
+.qm-field-title { flex: 1 1 auto; min-width: 0; font-size: clamp(17px, 3.2cqh, 22px); font-weight: 800; color: var(--fg-accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qm-field-dots { flex: none; display: flex; gap: 6px; }
+.qm-field-stamp { flex: none; width: 42px; height: 42px; transform: rotate(-8deg); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25)); }
+.qm-field-stamp svg { display: block; width: 100%; height: 100%; }
+.qm-field.th-dream .qm-field-scene { filter: hue-rotate(235deg) saturate(1.25) brightness(1.05); }
+.qm-field.th-lab .qm-field-scene { filter: grayscale(0.6) sepia(0.25) hue-rotate(50deg) brightness(0.85); }
+.qm-field-dots i { width: 12px; height: 12px; border-radius: 50%; background: rgba(0, 0, 0, 0.16); }
+.qm-field-dots i.here { background: transparent; box-shadow: 0 0 0 3px #e8a317 inset; }
+.qm-field-dots i.done { background: #e8a317; }
+.qm-field-again {
+  flex: none; width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--fg-card); font-size: 22px; cursor: pointer;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+.qm-field-ask { flex: none; font-size: clamp(17px, 3cqh, 21px); font-weight: 800; line-height: 1.25; text-wrap: balance; min-height: 2.5em; }
+.qm-field-play { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; justify-content: safe center; gap: clamp(6px, 1.6cqh, 14px); }
+/* (three lines kept for what is said, so that a long line never squeezes the play) */
+.qm-field-say { flex: none; height: 3.75em; overflow: hidden; font-size: clamp(14px, 2.4cqh, 16px); line-height: 1.25; text-align: center; color: var(--fg-ink); }
+.qm-field-lead { width: 100%; display: flex; justify-content: center; }
+.qm-field .qg-fg-choices { width: 100%; }
+.qm-field .qg-fg-choice .qg-fg-photo { width: clamp(84px, 17cqh, 130px); height: clamp(72px, 14.5cqh, 112px); font-size: clamp(44px, 9cqh, 72px); }
+.qm-field .qg-fg-choice b { font-size: clamp(14px, 2.5cqh, 17px); }
+.qm-field .qg-fg-choice.text, .qm-field .qg-fg-choice.num { min-height: clamp(56px, 9cqh, 64px); }
+.qm-field .qg-fg-choices.pics.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.qm-field .qg-fg-choices.pics.n4 .qg-fg-photo { width: clamp(80px, 15cqh, 118px); }
+.qg-fg-friendpic { display: block; width: 100%; height: 100%; border-radius: 4px; }
+/* help, after two misses: the right one shines */
+.qg-fg-choice.glow .qg-fg-photo, .qg-fg-choice.text.glow, .qg-fg-choice.num.glow, .qg-fg-card.glow, .qg-fg-basket.glow, .qm-field-fossil.glow {
+  box-shadow: 0 0 0 4px #ffd43b, 0 0 20px rgba(255, 212, 59, 0.85); animation: qm-field-shine 1.1s ease-in-out infinite;
+}
+@keyframes qm-field-shine { 50% { box-shadow: 0 0 0 6px #ffd43b, 0 0 28px rgba(255, 212, 59, 0.95); } }
+.qm-field.ready .qg-fg-later { visibility: visible; animation: qg-fg-in 0.35s ease; }
+.qm-field.ready .qg-fg-pantools { visibility: hidden; }
+.qm-field-play.choosing .qg-fg-basket { border-color: rgba(47, 122, 75, 0.55); }
+.qm-field .qg-fg-tray { min-height: 0; }
+.qm-field .qg-fg-item .qg-fg-photo { width: clamp(86px, 16cqh, 116px); height: clamp(76px, 14cqh, 102px); font-size: clamp(44px, 8.5cqh, 66px); }
+.qm-field .qg-fg-basket { min-height: clamp(130px, 25cqh, 176px); width: 100%; }
+.qm-field .qg-fg-baskets { width: 100%; }
+.qm-field .qg-fg-slot { height: clamp(96px, 17cqh, 118px); }
+.qm-field-panrow { width: 100%; display: flex; align-items: center; justify-content: center; gap: 18px; padding-bottom: 16px; }
+.qm-field-panrow .qg-fg-panbox { flex: none; margin: 0; }
+.qm-field-panside { flex: 0 0 min(300px, 48%); display: grid; align-items: center; }
+.qm-field-panside > * { grid-area: 1 / 1; min-width: 0; }
+.qm-field-panside .qg-fg-pantools { margin: 0; }
+.qm-field-panside .qg-fg-choices { grid-template-columns: 1fr; gap: 10px; max-width: none; }
+.qm-field-panside .qg-fg-choice { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 4px 10px; min-height: 60px; }
+.qm-field-panside .qg-fg-choice .qg-fg-photo { width: 104px; height: 60px; flex: none; padding: 2px 6px; transform: none; }
+.qm-field-panside .qg-fg-choice.text { justify-content: center; text-align: center; font-size: 17px; }
+.qm-field .qg-fg-geodebox { height: clamp(160px, 34cqh, 236px); width: auto; aspect-ratio: 320 / 236; margin-bottom: 4px; }
+
+/* whose tracks: a strip of ground, and one print through the hand lens */
+.qm-field-tracks { position: relative; width: 100%; display: flex; justify-content: center; padding-top: clamp(36px, 8cqh, 60px); }
+.qm-field-trail { width: 100%; max-height: 30cqh; display: flex; justify-content: center; }
+.qm-field-trail .qm-field-trailart { width: auto; max-width: 100%; height: auto; max-height: 30cqh; border-radius: 14px; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.1), 0 3px 8px rgba(0, 0, 0, 0.2); }
+.qm-field-lens {
+  position: absolute; left: 10px; top: 4px; z-index: 1; width: clamp(80px, 15cqh, 104px); height: clamp(80px, 15cqh, 104px); border-radius: 50%;
+  background: #f7f0dd; box-shadow: 0 0 0 6px #3f3a33, 0 0 0 8px #8a7a62, 0 6px 14px rgba(0, 0, 0, 0.35); overflow: visible;
+}
+.qm-field-lens::after {
+  content: ''; position: absolute; left: 97%; top: 37%; width: 42%; height: 13%; border-radius: 6px; background: #3f3a33;
+  transform: rotate(-16deg); transform-origin: left center; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+.qm-field-lens .qg-fg-art { border-radius: 50%; }
+
+/* layers of rock: the cliff, the fossils on it to tap */
+.qm-field-cliff { position: relative; width: 100%; max-width: 600px; aspect-ratio: 2 / 1; max-height: 52cqh; border-radius: 14px; overflow: hidden; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25); }
+.qm-field-cliff > .qg-fg-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.qm-field-fossil {
+  position: absolute; translate: -50% -50%; display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 2px 10px 2px 2px;
+  border: 0; border-radius: 30px; background: rgba(255, 253, 247, 0.88); color: var(--fg-ink); font: inherit; cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); transition: transform 0.12s ease, opacity 0.2s;
+}
+.qm-field-fossil b { font-size: clamp(13px, 2.3cqh, 15px); white-space: nowrap; }
+.qm-field-fossilpic { width: clamp(46px, 9cqh, 58px); height: clamp(46px, 9cqh, 58px); flex: none; }
+.qm-field-fossil.right { box-shadow: 0 0 0 4px #2fae62, 0 2px 6px rgba(0, 0, 0, 0.25); background: rgba(235, 251, 238, 0.96); }
+.qm-field-fossil.wrong { animation: qg-fg-shake 0.45s; box-shadow: 0 0 0 4px #e0574f; }
+.qm-field-fossil.dim { opacity: 0.45; }
+.qm-field-fossil.qg-saying { box-shadow: 0 0 0 4px var(--accent-yellow, #ffcb05); }
+.qm-field-n { position: absolute; top: -8px; right: -8px; min-width: 26px; height: 26px; border-radius: 13px; background: #2fae62; color: #fff; font-style: normal; font-weight: 900; font-size: 15px; display: none; align-items: center; justify-content: center; }
+.qm-field-fossil.right .qm-field-n:not(:empty) { display: flex; }
+
+/* the scratch test by hand */
+.qm-field-rub { width: 100%; display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2cqh, 16px); }
+.qm-field-rub .qg-fg-choices.pics.n2 { max-width: 440px; }
+.qm-field-rub .qg-fg-photo { position: relative; }
+.qm-field-scratch { position: absolute; left: 22%; right: 22%; top: 48%; height: 4px; border-radius: 2px; background: #ffffff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2); transform: rotate(-12deg) scaleX(0); transition: transform 0.4s ease; }
+.qg-fg-choice.scratched .qm-field-scratch { transform: rotate(-12deg) scaleX(1); }
+.qm-field-rub.rubbing .qg-fg-choice:first-child .qg-fg-photo { animation: qm-field-rubl 0.45s ease-in-out 2; }
+.qm-field-rub.rubbing .qg-fg-choice:last-child .qg-fg-photo { animation: qm-field-rubr 0.45s ease-in-out 2; }
+@keyframes qm-field-rubl { 50% { transform: translateX(40px) rotate(6deg); } }
+@keyframes qm-field-rubr { 50% { transform: translateX(-40px) rotate(-6deg); } }
+.qm-field-rubgo { min-height: 56px; }
+@media (prefers-reduced-motion: reduce) {
+  .qg-fg-choice.glow .qg-fg-photo, .qg-fg-card.glow, .qg-fg-basket.glow, .qm-field-fossil.glow { animation: none; }
 }

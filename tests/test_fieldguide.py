@@ -1,6 +1,8 @@
 """Field Guide (static/js/fieldbook.js and fieldguide.js, run under Node): every fact it teaches checked
 against a table of its own here, every round of many games at every level checked to have exactly one
-right answer, every line it can say, and every picture it draws."""
+right answer, every line it can say, and every picture it draws. Then the same for Field Guide as a
+challenge of Cryptid Quest (QuestMinis.field): every form a chapter can ask for, at every level, and what
+it answers the Quest."""
 import json
 import os
 import re
@@ -46,10 +48,10 @@ CHAINS = {
     "meadow": ["sun", "grass", "rabbit", "fox"], "savanna": ["sun", "grass", "zebra", "lion"], "ocean": ["sun", "algae", "krill", "whale"],
     "woods": ["sun", "acorn", "mouse", "snake", "hawk"], "pond": ["sun", "algae", "tadpole", "fish", "heron"],
     "sea": ["sun", "algae", "smallfish", "bigfish", "shark"], "arctic": ["sun", "algae", "fish", "seal", "polarbear"],
-    "field": ["sun", "grass", "cricket", "frog", "snake"],
+    "field": ["sun", "grass", "cricket", "frog", "snake"], "desert": ["sun", "cactus", "packrat", "rattlesnake", "hawk"],
 }
-ON_LAND = {"meadow", "savanna", "woods", "field"}
-PRODUCERS, DECOMPOSERS = {"grass", "acorn", "algae"}, {"mushroom", "bacteria", "worm"}
+ON_LAND = {"meadow", "savanna", "woods", "field", "desert"}
+PRODUCERS, DECOMPOSERS = {"grass", "acorn", "algae", "cactus"}, {"mushroom", "bacteria", "worm"}
 KIND = {
     **{r: "igneous" for r in "pumice obsidian granite basalt".split()},
     **{r: "sedimentary" for r in "sandstone limestone chalk shale coal".split()},
@@ -68,7 +70,8 @@ TURNS = ["Cooling and hardening", "Weathering and erosion", "Pressing and cement
 A_LINE = re.compile(r"^[A-Z0-9][A-Za-z0-9 ,.'!?:%\-]*[.!?]$")
 A_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ,.'\-]*$")
 # every picture the game shows, each from Unicode 12 or before (the wall tablet's pictures stop there)
-PICTURES = set("☀⛰✏✓🌀🌋🌻🌾🌿🍃🍄🍎🍖🍪🎋🐁🐄🐅🐇🐈🐊🐋🐍🐎🐐🐑🐔🐖🐘🐙🐚🐛🐝🐟🐣🐧🐨🐬🐸🐺🐻🐼🐾📎📔🔊🔨🔩🕷🥕🥚🦀🦁🦃🦅🦈🦉🦊🦋🦌🦐🦑🦒🦓🦗🦘🦝🦠🦦🦨🧲")
+PICTURES = set("☀☝⛰✏✓✨➡⬅🌀🌋🌵🌻🌾🌿🍃🍄🍎🍖🍪🎋🐀🐁🐄🐅🐇🐈🐊🐋🐍🐎🐐🐑🐔🐖🐘🐙🐚🐛🐝🐟🐣🐦🐧🐨🐬🐸🐺🐻🐼🐾📎📔🔊🔨🔩🕷🥕🥚"
+                "🦀🦁🦃🦅🦆🦈🦉🦊🦋🦌🦐🦑🦒🦓🦗🦘🦝🦠🦦🦨🦴🧲")
 
 
 @pytest.fixture(scope="module")
@@ -224,7 +227,7 @@ def right_ones(r):
 
 PLURAL = {"rabbit": "rabbits", "fox": "foxes", "zebra": "zebras", "lion": "lions", "krill": "krill", "whale": "whales", "mouse": "mice", "snake": "snakes",
           "hawk": "hawks", "tadpole": "tadpoles", "fish": "fish", "heron": "herons", "smallfish": "small fish", "bigfish": "big fish", "shark": "sharks",
-          "seal": "seals", "polarbear": "polar bears", "cricket": "crickets", "frog": "frogs"}
+          "seal": "seals", "polarbear": "polar bears", "cricket": "crickets", "frog": "frogs", "packrat": "packrats", "rattlesnake": "rattlesnakes"}
 
 
 def test_every_round_of_every_game_has_exactly_one_right_answer(made):
@@ -331,3 +334,261 @@ def test_the_journal_has_a_page_for_everything_there_is_to_find(made):
     assert all(e["fact"] and e["pic"] for page in j.values() for e in page)
     found = {k for r in made["rounds"] for k in r["sees"]}
     assert found <= set(keys) and len(found) > 0.9 * len(keys)            # nearly everything can be found by playing
+
+
+# ==== Field Guide as a challenge of Cryptid Quest (QuestMinis.field) ===================================================
+
+LOOK = {"deer": "hoof", "bear": "paw", "raccoon": "hand", "rabbit": "hop", "fox": "paw", "bird": "bird", "duck": "web", "frog": "hop", "skunk": "paw", "giant": "giant"}
+WALK_AND_RUN = {"deer", "bear", "raccoon", "fox", "skunk", "giant"}           # the others hop, or are never asked
+GIANTS = {"bigfoot", "yeti", "yowie", "skunkape", "yeren", "mawas"}
+AGE = {"trilobite": 1, "ammonite": 2, "dinosaur": 3, "mammoth": 4}             # the order they first lived in
+HARDNESS = {"talc": 1, "gypsum": 2, "fingernail": 2.5, "calcite": 3, "nail": 5.5, "quartz": 7}
+PLACE_CHAIN = {**{p: "woods" for p in "woods forest pines".split()}, "farm": "field", **{p: "pond" for p in "pond lake swamp river".split()},
+               **{p: "sea" for p in "sea ocean beach".split()}, **{p: "arctic" for p in "arctic snow ice".split()}, **{p: "desert" for p in "desert dunes".split()}}
+GROUND = {**{p: "mud" for p in "lake swamp river pond".split()}, **{p: "snow" for p in "mountain snow arctic ice".split()}, **{p: "sand" for p in "beach desert dunes".split()}}
+TASKS = {"tracks", "eats", "chain", "rock", "layers", "scratch", "pan", "geode", "auto"}
+CONTRACT = {"done", "first", "tries", "score"}
+
+
+@pytest.fixture(scope="module")
+def quest():
+    if not NODE:
+        pytest.skip("node is not installed")
+    done = subprocess.run([NODE, str(ROOT / "tests" / "fieldquest_harness.js"), "6"], capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr[-3000:]
+    got = json.loads(done.stdout)
+    assert got["errors"] == [], got["errors"][:5]
+    return got
+
+
+def band(level):
+    return max(b for b in (3, 5, 7, 9, 11) if b <= level)
+
+
+def test_the_challenge_is_there_for_the_quest_with_a_title_for_every_task(quest):
+    assert quest["field"] == "function"                                     # (QuizDex is not on the harness's page)
+    assert set(quest["tasks"]) == TASKS and set(quest["titles"]) == TASKS
+    assert set(quest["giants"]) == GIANTS and set(quest["tracks"]) | {"giant"} == set(LOOK)
+    for title in quest["titles"].values():
+        assert title[0] in PICTURES and A_LINE.match(title.split(" ", 1)[1] + ("" if title.endswith("?") else ".")), title
+
+
+def test_every_challenge_is_short_and_is_the_task_asked_for(quest):
+    plans = quest["plans"]
+    assert len(plans) > 3000
+    for p in plans:
+        data = p["data"] or {}
+        assert p["task"] == (data.get("task") if data.get("task") in TASKS else "auto"), p["data"]
+        rounds = p["rounds"]
+        assert 1 <= len(rounds) <= 3, p
+        assert not set(p["extra"]) & CONTRACT, p["extra"]                   # what was found never hides the contract
+        for r in rounds:
+            assert r["task"] in TASKS - {"auto"} and (p["task"] == "auto" or r["task"] == p["task"]), r
+            if p["level"] <= 5:                                                 # nothing to read for a player who cannot yet
+                assert all(r["pics"]), (r["kind"], r["labels"])
+        if p["task"] == "auto":
+            tasks = [r["task"] for r in rounds]
+            assert tasks == p["extra"]["tasks"] and len(tasks) == len(set(tasks)) == (2 if band(p["level"]) <= 5 else 3), p
+            if p["extra"]["half"] == "living":
+                assert set(tasks) <= {"tracks", "eats", "chain"}
+            else:
+                assert set(tasks) <= {"rock", "layers", "scratch", "pan", "geode"} and len(set(tasks) & {"pan", "geode"}) == 1, tasks
+            if data.get("half") in ("living", "rocks"):
+                assert p["extra"]["half"] == data["half"]
+
+
+def test_whose_tracks_which_way_and_walked_or_ran(quest):
+    seen = Counter()
+    for p in quest["plans"]:
+        data, level = p["data"] or {}, p["level"]
+        for r in p["rounds"]:
+            if r["kind"] not in ("whose", "way", "gait"):
+                continue
+            t = r["trail"]
+            seen[(r["kind"], t["animal"], t["gait"], t["dir"], t["ground"])] += 1
+            ground = data["ground"] if data.get("ground") in ("soil", "mud", "snow", "sand") else GROUND.get(p["place"] or data.get("place"), "soil")
+            assert t["ground"] == ground, (p["place"], data, t)                    # what the prints are pressed in
+            assert t["dir"] in ("left", "right") and (t["gait"] == "walk" or t["animal"] in WALK_AND_RUN), t
+            if r["kind"] == "whose":
+                assert r["answer"] == t["animal"] and r["choices"].count(t["animal"]) == 1 and len(set(r["choices"])) == len(r["choices"]), r
+                assert len(r["choices"]) == (4 if level >= 9 else 3) and set(r["choices"]) <= set(LOOK), r
+                if band(level) == 3:                                          # the smallest: prints that look nothing alike
+                    assert len({LOOK[c] for c in r["choices"]}) == len(r["choices"]), r["choices"]
+                if data.get("animal") in LOOK:
+                    assert t["animal"] == data["animal"]
+                elif data.get("animal") in GIANTS:
+                    assert t["animal"] == "giant" and t["giant"] == data["animal"]
+                elif level >= 9 and p["task"] == "tracks":
+                    assert t["animal"] in WALK_AND_RUN                         # (so that there is a walk or a run to tell)
+            elif r["kind"] == "way":
+                assert level >= 6 and r["answer"] == t["dir"] and r["choices"] == ["left", "right"], r
+            else:
+                assert level >= 9 and t["animal"] in WALK_AND_RUN and r["answer"] == t["gait"] and r["choices"] == ["walk", "run"], r
+                assert r["pics"] == ["gait:walk", "gait:stride" if t["animal"] == "giant" else "gait:run"], r["pics"]
+        kinds = [r["kind"] for r in p["rounds"]]
+        if p["task"] == "tracks":
+            t = p["rounds"][0]["trail"]
+            assert kinds == ["whose"] + (["way"] if level >= 6 else []) + (["gait"] if level >= 9 and t["animal"] in WALK_AND_RUN else []), (level, kinds)
+            assert p["extra"] == {"animal": t["giant"] if t["animal"] == "giant" else t["animal"], "dir": t["dir"], "gait": t["gait"]}, p["extra"]
+            for key in ("dir", "gait"):
+                if key in data:
+                    assert t[key] == data[key]
+    assert {k[1] for k in seen} == set(LOOK) and {k[3] for k in seen} == {"left", "right"} and {k[4] for k in seen} == {"soil", "mud", "snow", "sand"}
+    assert {k[2] for k in seen if k[0] == "gait"} == {"walk", "run"}
+
+
+def test_the_food_chain_of_each_place_and_what_follows_it(quest):
+    for p in quest["plans"]:
+        if p["task"] != "chain":
+            continue
+        data, level = p["data"] or {}, p["level"]
+        built = p["rounds"][0]
+        assert built["kind"] == "chain", built
+        cid = built["item"].split(":")[1]
+        place = data.get("place") or p["place"]
+        assert cid == PLACE_CHAIN[place] if place in PLACE_CHAIN else len(CHAINS[cid]) == 5, (place, cid)
+        assert built["links"] == CHAINS[cid][:4 if band(level) <= 5 else 5], built
+        assert sorted(built["tray"]) == sorted(built["links"][1:] + ([built["stray"]] if built["stray"] else [])) and bool(built["stray"]) == (level >= 9), built
+        assert not built["stray"] or built["stray"] not in CHAINS[cid]
+        assert p["extra"] == {"chain": built["links"]}
+        if level >= 7:
+            follow = p["rounds"][1]
+            want = {7: {"producer"}, 9: {"role", "web"}, 11: {"web", "energy"}}[band(level)]
+            assert len(p["rounds"]) == 2 and follow["kind"] in want, follow
+            if follow["kind"] in ("producer", "role", "energy"):
+                assert follow["chain"] == CHAINS[cid], follow                  # about the chain just built
+            assert right_ones(follow) == [follow["answer"]], (follow["kind"], follow["item"], follow["choices"], follow["answer"])
+        else:
+            assert len(p["rounds"]) == 1
+
+
+def test_every_other_challenge_round_has_one_right_answer(quest):
+    kinds = Counter()
+    for p in quest["plans"]:
+        level = p["level"]
+        for r in p["rounds"]:
+            kinds[r["kind"]] += 1
+            if r["kind"] in ("whose", "way", "gait", "chain"):
+                continue
+            if r["kind"] in ("sort", "kinds"):
+                truth = DIET if r["kind"] == "sort" else KIND
+                assert all(answer == truth[i] for i, answer, _ in r["items"]) and {a for _, a, _ in r["items"]} <= set(r["baskets"]), r
+                assert len({a for _, a, _ in r["items"]}) >= 2 and len({i for i, _, _ in r["items"]}) == len(r["items"]), r
+                continue
+            if r["kind"] == "layers":
+                assert r["layers"] == sorted(r["layers"], key=AGE.get) and r["layers"][0] == "trilobite" and r["layers"][-1] == "mammoth", r
+                assert len(r["layers"]) == (3 if band(level) <= 5 else 4) and sorted(r["choices"]) == sorted(r["layers"]), r
+                assert r["form"] == ("oldest" if band(level) <= 5 else ("order" if band(level) >= 9 else r["form"])) and r["form"] in ("oldest", "youngest", "order")
+                assert r["answer"] == {"oldest": r["layers"][0], "youngest": r["layers"][-1], "order": ",".join(r["layers"])}[r["form"]], r
+                continue
+            if r["kind"] == "scratch":
+                hard, soft = r["pair"]
+                assert HARDNESS[hard] > HARDNESS[soft] and r["answer"] == hard and r["soft"] == soft and sorted(r["choices"]) == sorted(r["pair"]), r
+                continue
+            assert len(set(r["choices"])) == len(r["choices"]) >= 2, r
+            assert right_ones(r) == [r["answer"]], (r["kind"], r["item"], r["ask"], r["choices"], r["answer"])
+        extra, first = p["extra"], p["rounds"][0]
+        if p["task"] == "eats":
+            assert extra == {"animals": [i for i, _, _ in first["items"]]} and first["kind"] == "sort"
+            assert len(p["rounds"]) == (1 if band(level) <= 5 else 2) and all(r["kind"] in ("teeth", "eyes") for r in p["rounds"][1:])
+        if p["task"] == "rock":
+            assert extra == {"rocks": [i for i, _, _ in first["items"]]} and len(p["rounds"]) == (2 if band(level) >= 9 else 1)
+            assert all(r["item"].startswith("from:") for r in p["rounds"][1:])
+            assert len(first["items"]) == (2 if band(level) == 3 else 3), first["items"]
+        if p["task"] == "layers":
+            assert extra == {"oldest": "trilobite"}
+        if p["task"] == "pan":                                                 # (a story's lock: an old key in the pan too)
+            assert extra == {"gold": first["flecks"], **({"key": True} if (p["data"] or {}).get("find") == "key" else {})}, extra
+            assert first["item"] == ("pan:why" if band(level) >= 9 else "pan:count")
+        if p["task"] == "geode":
+            assert extra == {"quartz": True} and first["kind"] == "geode"
+        if p["task"] == "scratch":
+            assert [r["kind"] for r in p["rounds"]] == (["scratch"] if band(level) <= 5 else ["hard", "hard"]), p["rounds"]
+    for kind in ("whose", "way", "gait", "sort", "teeth", "eyes", "chain", "producer", "role", "web", "energy", "kinds", "rockq", "layers", "scratch", "hard", "pan", "geode"):
+        assert kinds[kind] > 0, kind
+
+
+def test_every_challenge_line_is_plain_and_short(quest):
+    lines = quest["lines"]
+    assert len(lines) > 400
+    for where, text in lines:
+        assert len(text) <= 160, (where, text)
+        assert (A_NAME if where.endswith(".name") else A_LINE).match(text), (where, text)
+        assert "undefined" not in text and "NaN" not in text and "  " not in text and not set(text) & set("{}|"), (where, text)
+
+
+def test_the_challenge_answers_the_quest_as_agreed(quest):
+    runs = quest["runs"]
+    assert len(runs) > 400
+    for run in runs:
+        got, n, how = run["got"], run["n"], run["how"]
+        assert 1 <= n <= 3, run["data"]
+        if how in ("leave", "null"):
+            assert got == {"done": False} and run["rounds"] == 1 and run["finished"] is None, (how, got)
+            continue
+        extra = {k: v for k, v in got.items() if k not in CONTRACT}
+        assert got["done"] is True and set(got) >= CONTRACT, got
+        if how == "right":
+            assert got["first"] is True and got["tries"] == n and got["score"] == 100, got
+            assert run["finished"] == [run["plan"]["outro"], run["plan"]["cheer"]] and run["plan"]["cheer"], run["finished"]
+        else:
+            misses = [1 + i % 2 for i in range(n)]
+            helps = sum(1 for i in range(n) if i % 2 == 1)
+            assert got["first"] is False and got["tries"] == n + sum(misses), got
+            assert got["score"] == max(10, min(100, round(100 * (0.5 * (n - helps) + 0.25 * helps) / n))), got
+            assert run["varied"] > 0 and not run["plan"]["cheer"]                # (the Quest's own picker, even one that fails now and then)
+        assert extra or (run["data"] or {}).get("task") == "scratch", run["data"]     # (what was found, for the story: all but the scratch test)
+        plan = run["plan"]
+        first = run["told"][0]
+        assert first == (plan["theme"] or plan["intro"]), (first, plan)        # the story's line first, then the professor's
+        made = set(run["ahead"])
+        for line in [plan["intro"], plan["outro"]] + ([plan["theme"]] if plan["theme"] else []):
+            assert line in made, line
+        for settled in run["settled"]:
+            for line in [settled["say"], settled["praise"], settled["help"]] + ([settled["miss"]] if settled["miss"] else []) + list(settled["wrong"].values()) + list(settled["along"].values()):
+                assert line in made, line                                       # everything it will say was made ready first
+        for line in made:
+            assert len(line) <= 160 and (A_LINE.match(line) or A_NAME.match(line)) and not set(line) & set("{}|"), line
+
+
+def test_the_trails_show_which_way_it_went_and_whether_it_ran(quest):
+    marks, gaits = quest["marks"], quest["gaits"]
+    assert set(gaits) == set(LOOK) and {a for a, runs in gaits.items() if runs} == WALK_AND_RUN
+    for t in quest["trails"]:
+        root = ET.fromstring(t["svg"])
+        assert root.tag.endswith("svg") and root.get("viewBox") == "0 0 600 200", t["animal"]
+        assert ("scale(-1 1)" in t["svg"]) == (t["dir"] == "left"), (t["animal"], t["dir"])
+    gap = lambda ms: max(b - a for a, b in zip(sorted(m[0] for m in ms), sorted(m[0] for m in ms)[1:]))   # noqa: E731
+    for animal in LOOK:
+        walk, run = marks[f"{animal}:walk"], marks[f"{animal}:run"]
+        assert len(walk) >= 6 and all(40 <= m[0] <= 560 and 40 <= m[1] <= 160 for m in walk + run), animal
+        assert not any(m[5] for m in walk), animal
+        if animal not in WALK_AND_RUN:
+            assert run == walk, animal                                          # it is never asked, and is drawn walking
+            continue
+        assert len(run) < len(walk) and gap(run) >= 1.8 * gap(walk), (animal, gap(run), gap(walk))
+        if animal != "giant":
+            assert len(run) % 4 == 0 and len(run) >= 8, animal                  # bunches of four, at least two of them
+    for animal, ahead in (("rabbit", "hind"), ("frog", "front")):              # a rabbit's back feet land in front; a frog's behind
+        bunch = sorted(marks[f"{animal}:walk"][:4], key=lambda m: m[0])
+        assert [m[2] for m in bunch][-1] == ahead and [m[2] for m in bunch][0] != ahead, (animal, bunch)
+    for m in marks["giant:walk"] + marks["giant:run"]:
+        assert m[4] == (m[1] < 100)                                             # on two feet: the left foot is the right one mirrored
+    for m in marks["duck:walk"]:
+        assert (m[3] > 0) == (m[1] < 100)                                       # a duck's toes turn in
+
+
+def test_every_picture_of_a_challenge_is_drawn_whole(quest):
+    pictures = quest["pictures"]
+    for key in ("track:deer", "track:giant", "fossil:trilobite", "fossil:mammoth", "gait:walk", "gait:run", "gait:stride", "friend:bigfoot"):
+        assert key in pictures
+    for key, drawn in pictures.items():
+        root = ET.fromstring(drawn)
+        if key.startswith("friend:"):                                           # Cryptid Corner draws the friend on the page
+            assert root.tag == "canvas" and root.get("data-friend") == key.split(":")[1] in GIANTS, key
+        elif ":" in key:
+            assert root.tag.endswith("svg") and root.get("viewBox") and len(list(root.iter())) > 1, key
+        else:
+            assert root.tag == "span" and set(root.text.replace("️", "")) <= PICTURES, key
+    for drawn in quest["cliffs"]:
+        assert ET.fromstring(drawn).tag.endswith("svg")
