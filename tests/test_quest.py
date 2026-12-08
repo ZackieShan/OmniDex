@@ -327,8 +327,10 @@ def test_riddles_are_kind_to_small_readers_and_harder_for_big_ones(book):
 def test_the_raccoon_says_kindly_what_he_took_and_how_to_win_it_back(book):
     r = book["raccoon"]
     for key in ("took", "where", "nothing", "back"):
-        line = r[key].replace("{thing}", "shiny acorn")
-        assert A_LINE.match(line) and len(line) <= 220, (key, line)
+        assert len(r[key]) >= 3, key                                       # said a different way each time
+        for line in r[key]:
+            line = line.replace("{thing}", "shiny acorn")
+            assert A_LINE.match(line) and len(line) <= 160, (key, line)
 
 
 def test_every_roll_of_the_dice_means_something_and_there_are_dozens_of_happenings(book):
@@ -537,3 +539,25 @@ def test_every_kind_of_condition_holds_when_it_should(book):
     assert not any(h["no"]), h["no"]
     assert h["text"][0] == "Plain." and h["text"][1] == "{A.|B.}" and h["text"][2:] == ["Brave!", "Else.", "", ""]
 
+
+
+SHARED = ("SAYS.", "USED.", "LOSE.", "SIDE.", "HAPPEN.", "HATS.", "ITEMS.", "LOST_", "c2.HAPPEN.")
+OFTEN = ("SAYS.back", "SAYS.done", "SAYS.map", "SAYS.roll", "SAYS.clue", "SAYS.hatOn", "SAYS.levelUp", "SAYS.riddleRight", "SAYS.riddleWrong",
+         "SAYS.arrive", "SAYS.stageDone", "SAYS.mapChoose", "SAYS.drawn", "SAYS.named")
+
+
+def test_every_shared_line_is_said_many_ways_and_never_too_long(book):
+    """Nobody says the same thing twice: every line of the shared book has its choices (vary.js), the ones said
+    often at least twelve ways; every way fits the recorded voice (160 characters at most, a whole sentence)."""
+    ways = {}
+    for where, count, _ in book["ways"]:
+        if where.startswith(SHARED):
+            ways[where] = min(ways.get(where, count), count)
+    assert len(ways) > 150
+    few = {w: n for w, n in ways.items() if n < 3}
+    assert not few, few
+    for key in OFTEN:
+        assert ways[key] >= 12, (key, ways[key])
+    for where, text in book["lines"]:
+        if where.startswith(SHARED):
+            assert len(text) <= 160 and A_LINE.match(text) and "{" not in text and "  " not in text, (where, text)

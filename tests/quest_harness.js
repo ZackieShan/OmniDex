@@ -12,6 +12,7 @@ let registered = null;
 globalThis.QuizDex = { register: game => { registered = game; }, level: () => 8 };
 globalThis.Cryptid = { fitDrawing: d => d };               // (the game fits a drawing as Cryptid Corner does; here it is taken as it is)
 const load = file => vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'static', 'js', file), 'utf8'), { filename: file });
+load('vary.js');
 load('questbook.js');
 load('questch1.js');
 load('questch2.js');
@@ -137,10 +138,19 @@ out.happen = B.HAPPEN;
 out.happening = (() => { const seen = []; for (let i = 0; i < 8; i++) seen.push(B.happening('block', seen, rng).id); return seen; })();
 
 // ---- every line the professor says, with its blanks filled ----
-const facts = { name: 'Agent Pip Wobbleton', friend: 'Bigfoot', n: 12, hat: "Detective's cap", player: 'Kid 1', places: 'The Misty Lake and The Night Fair' };
+const facts = { name: 'Agent Pip Wobbleton', friend: 'Bigfoot', n: 12, hat: "Detective's cap", player: 'Kid 1', places: 'The Misty Lake and The Night Fair',
+  thing: 'shiny acorn', suspect: 'Mothman' };
 const fillIn = text => String(text).replace(/\{(\w+)\}/g, (m, k) => (k in facts ? String(facts[k]) : m));
 out.lines = [];
-const said = (where, text) => { if (typeof text === 'string') out.lines.push([where, fillIn(text)]); };
+// every way each line can be said (vary.js), and how many ways there are
+const V = globalThis.Vary;
+out.ways = [];
+const said = (where, text) => {
+  if (typeof text !== 'string') return;
+  const all = V.expand(text, 5000);
+  out.ways.push([where, V.count(text), text.length]);
+  all.forEach(t => out.lines.push([where, fillIn(t)]));
+};
 Object.keys(B.SAYS).forEach(k => {
   const v = B.SAYS[k];
   if (Array.isArray(v)) v.forEach(t => said('SAYS.' + k, t));
@@ -254,7 +264,7 @@ out.ladder = { first: [0, 30, 75, 80, 150, 249, 250, 400].map(x => [x, B.xpFromF
 out.riddles = B.RIDDLES;
 out.riddleFor = [3, 5, 7, 9, 12, 14].map(level => { const got = new Set(); for (let i = 0; i < 200; i++) got.add(B.riddleFor(level, [], rng).id); return [level, [...got]]; });
 out.riddleFresh = (() => { const seen = []; for (let i = 0; i < 6; i++) seen.push(B.riddleFor(5, seen, rng).id); return seen; })();
-out.raccoon = B.RACCOON;
+out.raccoon = Object.fromEntries(Object.keys(B.RACCOON).map(k => [k, typeof B.RACCOON[k] === 'string' ? V.expand(B.RACCOON[k]) : B.RACCOON[k]]));   // (every way each is said)
 out.chapterRiddles = C1.riddles;
 out.side = B.SIDE; out.used = B.USED; out.lose = B.LOSE;
 out.ducklings = [3, 5, 6, 8, 9, 14].map(level => { const all = []; for (let i = 0; i < 300; i++) all.push(B.ducklings(level, rng)); return [level, all]; });

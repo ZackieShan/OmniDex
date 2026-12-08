@@ -440,7 +440,40 @@ const Quest = (function () {
       let ch = B.CHAPTERS[1];                              // the chapter the agent is in (from the save, once it is here)
       const syncCh = () => { ch = B.CHAPTERS[S.chapter] || B.CHAPTERS[1]; };
       const player = ctx.player || '', who = player && player.toLowerCase() !== 'guest' ? player : '';
-      const line = deckOf(B.SAYS);
+      // ---- every line said a way this player has not heard lately (vary.js) ----
+      // A line is written once with its choices in it. On one page it is said (and shown) one way; on the next,
+      // another. Lines the voice is asked to make ahead are settled then, and said in just that way later.
+      let pageSaid = new Map();                            // this page: a line as written (and its blanks) -> as said
+      const ready = new Map();                             // lines settled ahead of time, waiting their turn
+      const keyFor = (t, facts) => (facts ? t + '\u0001' + JSON.stringify(facts) : t);
+      const realize = (t, facts) => {
+        const V = window.Vary;
+        return V && /\{[^{}]*\|/.test(t) ? V.fresh(t, S.heard, Math.random, facts || {}) : fill(t, facts);
+      };
+      /** A line as it is said now (one of its ways). */
+      const vary = (template, facts) => {
+        const t = String(template == null ? '' : template);
+        if (!t || t.indexOf('{') < 0) return t;
+        const k = keyFor(t, facts);
+        if (pageSaid.has(k)) return pageSaid.get(k);
+        const waiting = ready.get(k);
+        const said = waiting && waiting.length ? waiting.shift() : realize(t, facts);
+        pageSaid.set(k, said);
+        return said;
+      };
+      /** A line settled now, to be said later in just this way: the voice makes it ahead. */
+      const settle = (template, facts) => {
+        const t = String(template == null ? '' : template);
+        if (!t || t.indexOf('{') < 0) return t;
+        const k = keyFor(t, facts), list = ready.get(k) || [];
+        if (list.length >= 2) return list[list.length - 1];
+        const said = realize(t, facts);
+        list.push(said);
+        ready.set(k, list);
+        return said;
+      };
+      /** One of the professor's own lines, as said now. */
+      const line = (key, facts) => vary(pickText(B.SAYS[key], S, ch), facts);
       let S = newSave(), art = null, gone = false, page = 0, scene = null, timers = [], talkN = 0, deaf = false, sheetTool = null;
       let metBefore = [], saving = null, saveAgain = false, levelUps = [];
       const boost = ctx.level - clamp(4, 14, QuizDex.level ? QuizDex.level('letters') : ctx.level);
@@ -449,6 +482,7 @@ const Quest = (function () {
       const later = (fn, ms) => { const id = setTimeout(() => { if (!gone && ctx.alive()) fn(); }, ms); timers.push(id); return id; };
       const clear = () => {
         page += 1;
+        pageSaid = new Map();
         timers.forEach(clearTimeout); timers = [];
         if (scene) { scene.stop(); scene = null; }
         if (sheetTool) { try { sheetTool.destroy(); } catch (e) { /* gone already */ } sheetTool = null; }
@@ -481,10 +515,13 @@ const Quest = (function () {
       };
       const readTime = text => 700 + String(text || '').length * 38;
       /** Lines the voice will say soon, as they will be said. */
-      const aheadSaid = texts => ctx.ahead((Array.isArray(texts) ? texts : []).filter(t => typeof t === 'string' && t).map(spoken));
+      /** Lines to be said soon (a line, or [line, blanks]): settled now, so that the voice makes exactly those. */
+      const aheadSaid = texts => ctx.ahead((Array.isArray(texts) ? texts : [])
+        .map(t => (Array.isArray(t) ? settle(t[0], t[1]) : (typeof t === 'string' ? settle(t) : ''))).filter(Boolean).map(spoken));
 
       /** He says it, his mouth going while he does (and with the voice off, there is time to read it). */
       const talk = async (text, extra) => {
+        text = vary(text);
         const mine = ++talkN;
         const bubble = ctx.stage.querySelector('.qx-talk .qg-cc-bubble span');
         if (bubble && text) { bubble.textContent = shown(text); bubble.parentElement.classList.remove('told'); }
@@ -501,8 +538,19 @@ const Quest = (function () {
       const herChoice = () => { try { return localStorage.getItem(HER) || ''; } catch (e) { return ''; } };
       const screenVoices = () => { try { return window.Speak && Speak.screenVoices ? Speak.screenVoices() : []; } catch (e) { return []; } };
       /** One of the cast says it, in this screen's own voice: a woman's for a she, a man's for a he. */
+      /** A cast member's voice: the book's, or the one its own entry in the cast gives it, or the storyteller's. */
+      const voiceFor = id => {
+        if (B.VOICES[id]) return B.VOICES[id];
+        try {
+          const F = Friends(), f = F && F.byId ? F.byId(id) : null, v = f && f.voice;
+          if (v && typeof v === 'object' && ['he', 'she', 'squeak', 'robot', ''].includes(v.who || ''))
+            return { who: v.who || '', pitch: clamp(0.1, 2, Number(v.pitch) || 1), rate: clamp(0.5, 1.5, Number(v.rate) || 0.95) };
+        } catch (e) { /* the storyteller's */ }
+        return B.VOICES.storyteller;
+      };
       const castSay = (id, text) => {
-        const v = B.VOICES[id] || B.VOICES.storyteller, cast = castVoices(screenVoices(), herChoice());
+        text = vary(text);
+        const v = voiceFor(id), cast = castVoices(screenVoices(), herChoice());
         const name = v.who === 'she' ? cast.she : (v.who === 'he' ? cast.he : '');
         let pitch = v.pitch;
         if (v.who === 'she' && !cast.knownShe) pitch += 0.08;          // a voice not known to be a woman's: a little higher
@@ -511,6 +559,7 @@ const Quest = (function () {
       };
       /** A friend says it, in their own voice, in a bubble by the friend. */
       const friendTalk = async (id, text) => {
+        text = vary(text);
         const bubble = ctx.stage.querySelector('.qx-says');
         if (bubble) { bubble.hidden = false; bubble.querySelector('span').textContent = shown(text); }
         const began = Date.now();
@@ -519,6 +568,7 @@ const Quest = (function () {
       };
       /** The storyteller tells what happens (in her voice; the professor's bubble shows it, his mouth still). */
       const narrate = async text => {
+        text = vary(text);
         ++talkN;
         const bubble = ctx.stage.querySelector('.qx-talk .qg-cc-bubble');
         if (bubble && text) { bubble.classList.add('told'); bubble.querySelector('span').textContent = shown(text); }
@@ -591,12 +641,13 @@ const Quest = (function () {
         }));
         const from = Math.max(0, ['prologue'].concat(ch.order, ['finale']).indexOf(S.part));
         ['prologue'].concat(ch.order, ['finale']).slice(from).concat(['prologue'].concat(ch.order).slice(0, from)).forEach(k => said.push(...(parts[k] || [])));
-        ['map', 'roll', 'clue', 'hatOn'].forEach(k => said.push(...B.SAYS[k]));
+        ['map', 'roll', 'clue', 'hatOn'].forEach(k => said.push(pickText(B.SAYS[k], S, ch)));
         said.push(mapFirst(), B.SAYS.mapDone, B.SAYS.locked, ...Object.values(mapNext()), B.SAYS.saved, B.SAYS.lostFound, B.SAYS.lostNone);
         if (B.CHAPTERS[ch.n + 1]) said.push(fill(B.SAYS.nextUp, { name: name(), n: ch.n + 1 }));
         [S.level + 1, S.level + 2].forEach(n => {
           const hat = B.LEVEL_HATS[n - 2] && !S.hats.includes(B.LEVEL_HATS[n - 2]) ? B.LEVEL_HATS[n - 2] : '';
-          B.SAYS.levelUp.forEach(v => said.push(fill(v, { n }) + (hat ? ' ' + fill(B.SAYS.newHat, { hat: B.HATS[hat].name }) : '')));
+          said.push([pickText(B.SAYS.levelUp, S, ch), { n }]);
+          if (hat) said.push(fill(B.SAYS.newHat, { hat: B.HATS[hat].name }));
         });
         aheadSaid(said.filter(Boolean));
       }
@@ -630,7 +681,7 @@ const Quest = (function () {
             </div>`, 'qx-cheer');
           if (hat) drawHatOn(box.querySelector('canvas'), hat);
           ctx.sound(true);
-          talk(line('levelUp', { n }) + (hat ? ' ' + fill(B.SAYS.newHat, { hat: B.HATS[hat].name }) : ''));
+          talk(line('levelUp', { n }) + (hat ? ' ' + vary(fill(B.SAYS.newHat, { hat: B.HATS[hat].name })) : ''));
           const go = await tapped(box, mine);
           if (go === 'wear' && S.hero) { S.hero.hat = hat; keep(); }
           box.remove();
@@ -668,7 +719,7 @@ const Quest = (function () {
           keep();
         }
         const thing = gone2 ? nameOfThing(gone2).toLowerCase() : '';
-        const lines2 = gone2 ? [fill(H.took, { thing }), H.where] : [H.nothing];
+        const lines2 = (gone2 ? [fill(H.took, { thing }), H.where] : [H.nothing]).map(t => vary(t));
         const box = overlay(`<div class="qx-card qx-raccoon"><div class="qx-clue-icon" aria-hidden="true">${H.icon}</div>
             ${gone2 ? `<div class="qx-lost-thing">${gone2.kind === 'hat' ? '<canvas width="160" height="110"></canvas>' : `<span aria-hidden="true">${(B.ITEMS[gone2.id] || {}).icon || '❔'}</span>`}<b>${esc(nameOfThing(gone2))}</b></div>` : ''}
             <div class="qx-clue-text">${esc(lines2.join(' '))}</div>
@@ -703,14 +754,14 @@ const Quest = (function () {
             if (c.right) {
               b.classList.add('right'); ctx.sound(true);
               box.querySelectorAll('[data-n]').forEach(o => { o.disabled = true; });
-              await narrate(B.SAYS.riddleRight[Math.floor(Math.random() * B.SAYS.riddleRight.length)]);
+              await narrate(line('riddleRight'));
               resolve(misses === 0);
               return;
             }
             misses += 1; ctx.sound(false);
             b.classList.add('wrong'); b.disabled = true;
             if (misses >= 2) { box.querySelectorAll('[data-n]').forEach((o, i) => { if (choices[i].right) o.classList.add('glow'); }); narrate(B.SAYS.riddleHint); }
-            else narrate(B.SAYS.riddleWrong[Math.floor(Math.random() * B.SAYS.riddleWrong.length)]);
+            else narrate(line('riddleWrong'));
           }));
         });
         box.remove();
@@ -761,7 +812,7 @@ const Quest = (function () {
           <div class="qx-who"><b>${esc(name())}</b><span><i class="qx-lv">Level ${S.level}</i><i class="qx-xp"><s></s></i></span></div>
           ${nav ? `<button type="button" class="qx-nav" data-nav="map" aria-label="The map">🗺️</button><button type="button" class="qx-nav" data-nav="pack" aria-label="The backpack">🎒</button>` : ''}
         </div>`;
-      const talkHtml = (text, small) => `<div class="qx-talk ${small ? 'small' : ''}">${Cry() ? Cry().professor(small ? 'tiny' : 'small') : ''}<span class="qx-radio" aria-hidden="true">📻</span><div class="qg-cc-bubble"><span>${esc(text || '')}</span></div></div>`;
+      const talkHtml = (text, small) => `<div class="qx-talk ${small ? 'small' : ''}">${Cry() ? Cry().professor(small ? 'tiny' : 'small') : ''}<span class="qx-radio" aria-hidden="true">📻</span><div class="qg-cc-bubble"><span>${esc(shown(vary(text || '')))}</span></div></div>`;
       /** The agent's little picture and their progress, at the top of the page. */
       function head() {
         const box = ctx.stage.querySelector('.qx-head');
@@ -817,7 +868,7 @@ const Quest = (function () {
       async function home(note) {
         const mine = clear();
         const up = S.hero ? nextCh() : null, more = !!S.hero && S.part === 'done' && openChapters().length > 1;
-        const said = note || (!S.hero ? line('hello') : (S.part === 'done' ? (up ? fill(B.SAYS.nextUp, { name: name(), n: up.n }) : line('done', { name: name() })) : line('back', { name: name() })));
+        const said = vary(note) || (!S.hero ? line('hello') : (S.part === 'done' ? (up ? fill(B.SAYS.nextUp, { name: name(), n: up.n }) : line('done', { name: name() })) : line('back', { name: name() })));
         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-home">
             <div class="qg-cc-title"><span aria-hidden="true">🧭</span> Cryptid Quest</div>
             <div class="qg-cc-hero">${Cry() ? Cry().professor('big') : ''}<div class="qg-cc-bubble big"><span>${esc(said)}</span></div></div>
@@ -849,6 +900,7 @@ const Quest = (function () {
       /** A chapter begun (or begun again): its own marks cleared; the agent keeps level, friends, hats and things. */
       function startChapter(n) {
         if (!B.CHAPTERS[n]) return home();
+        ready.clear();
         S.chapter = n; syncCh();
         S.done[`open-${ch.id}`] = true;
         againCase();
@@ -946,7 +998,7 @@ const Quest = (function () {
         root.querySelector('[data-do="undo"]').addEventListener('click', () => tool.undo());
         root.querySelector('[data-do="clear"]').addEventListener('click', () => tool.clear());
         talk(root.querySelector('.qg-cc-bubble span').textContent);
-        const bubble = text => { const b = root.querySelector('.qg-cc-bubble span'); if (b) b.textContent = text; };
+        const bubble = text => { const b = root.querySelector('.qg-cc-bubble span'); if (b) b.textContent = shown(vary(text)); };
         await new Promise(resolve => root.querySelector('[data-do="done"]').addEventListener('click', () => {
           if (!live(mine)) return;
           const count = tool.count();
@@ -1005,7 +1057,7 @@ const Quest = (function () {
           </div>`;
         art = heroArt(drawing);
         heroOn(ctx.stage.querySelector('.qx-naming-me canvas'), '', 'float');
-        const bubble = text => { const b = ctx.stage.querySelector('.qg-cc-bubble span'); if (b) b.textContent = text; };
+        const bubble = text => { const b = ctx.stage.querySelector('.qg-cc-bubble span'); if (b) b.textContent = shown(vary(text)); };
         const list = ctx.stage.querySelector('.qg-cc-cards');
         let taken = false, listening = false;
         let done = null;
@@ -1285,7 +1337,7 @@ const Quest = (function () {
             <div class="qx-dice-title">🎲 The dice duel</div>
             <div class="qx-duel-dice"><div><b>${esc(name())}</b><span class="qx-duel-die" data-me>${dieFace(20)}</span></div>
               <div class="qx-duel-vs">VS</div><div><b>RoboDad</b><span class="qx-duel-die" data-robo>${dieFace(20)}</span></div></div>
-            <div class="qx-dice-said"><span>${esc(Q.open)}</span></div>
+            <div class="qx-dice-said"><span>${esc(vary(Q.open))}</span></div>
             <div class="qx-row"><button type="button" class="quiz-big" data-go="roll">🎲 Roll!</button></div></div>`, 'qx-dim');
         await readThenTap(box, mine, ['I never lose at dice. Beep.', Q.open], text => (text === Q.open ? narrate(text) : friendTalk('robodad', text)));
         if (!live(mine)) { box.remove(); return; }
@@ -1298,7 +1350,7 @@ const Quest = (function () {
         }
         box.querySelector('[data-me]').innerHTML = dieFace(me);
         box.querySelector('[data-robo]').innerHTML = dieFace(robo);
-        const said = me > robo ? Q.won : (me < robo ? Q.lost : Q.tie);
+        const said = vary(me > robo ? Q.won : (me < robo ? Q.lost : Q.tie));
         box.querySelector('.qx-dice-said').innerHTML = `<b>${me} to ${robo}</b><span>${esc(said)}</span>`;
         box.querySelector('.qx-row').innerHTML = '<button type="button" class="quiz-big" data-go="ok">Onward ›</button>';
         if (me > robo) { if (has(Q.reward)) gain(5); else give(Q.reward); gain(Q.xp); keep(); ctx.sound(true); }
@@ -1354,13 +1406,14 @@ const Quest = (function () {
           const head = B.BAND_HEAD[band] || ['', ''];
           const sum = friendsWith && roll !== 20 ? `${roll} + ${friendsWith} for your friends = ${total}` : `${roll}`;
           box.className = 'qx-over qx-dim ' + band;
-          box.querySelector('.qx-dice-said').innerHTML = `<b>${esc(sum)}</b><em>${esc(head[1])} ${esc(head[0])}</em><span>${esc(ev.icon)} ${esc(ev.say)}</span>`
+          const evSaid = vary(ev.say);
+          box.querySelector('.qx-dice-said').innerHTML = `<b>${esc(sum)}</b><em>${esc(head[1])} ${esc(head[0])}</em><span>${esc(ev.icon)} ${esc(evSaid)}</span>`
             + (band === 'find' && B.ITEMS[ev.item] ? `<small>${esc(B.ITEMS[ev.item].icon)} ${esc(B.ITEMS[ev.item].use || '')}</small>` : '');
           const canReroll = !rerolled && has('clover') && roll !== 20;
           box.querySelector('.qx-row').innerHTML = `<button type="button" class="quiz-big" data-go="ok">${band === 'side' ? "Let's help! ›" : (band === 'lose' ? 'Oh no! ›' : (band === 'block' ? "Let's see ›" : 'Onward ›'))}</button>`
             + (canReroll ? '<button type="button" class="qg-again" data-go="reroll">🍀 Roll again</button>' : '');
           ctx.sound(band !== 'lose' && band !== 'block');
-          const go = await readThenTap(box, mine, [`${roll === 20 ? 'Twenty!' : total + '!'} ${ev.say}`]);
+          const go = await readThenTap(box, mine, [`${roll === 20 ? 'Twenty!' : total + '!'} ${evSaid}`]);
           if (!live(mine)) { box.remove(); return; }
           if (go !== 'reroll' || !has('clover')) break;
           useUp('clover');
@@ -1405,6 +1458,7 @@ const Quest = (function () {
       }
       /** A card that is read out, with one button. */
       async function card(mine, icon, text, button) {
+        text = vary(text);
         const box = overlay(`<div class="qx-card qx-raccoon"><div class="qx-clue-icon" aria-hidden="true">${esc(icon)}</div>
             <div class="qx-clue-text">${esc(text)}</div><div class="qx-row"><button type="button" class="quiz-big" data-go="ok">${esc(button || 'Onward ›')}</button></div></div>`, 'qx-dim');
         await readThenTap(box, mine, [text]);
@@ -1426,7 +1480,7 @@ const Quest = (function () {
           : { w, ok: S.friends.includes(w.friend), label: `⭐ Ask ${friendName(w.friend)}`, want: `⭐ ${friendName(w.friend)} could help` }));
         const other = ev.other.riddle ? '❓ Answer a riddle' : `🔢 Count the ${ev.other.count}`;
         const box = overlay(`<div class="qx-card qx-block"><div class="qx-clue-icon" aria-hidden="true">${esc(ev.icon)}</div>
-            <div class="qx-clue-text">${esc(ev.say)}</div>
+            <div class="qx-clue-text">${esc(vary(ev.say))}</div>
             <div class="qx-ways">${ways.map((x, i) => (x.ok ? `<button type="button" class="qx-way" data-go="w${i}">${esc(x.label)}</button>` : `<span class="qx-way off">${esc(x.want)}</span>`)).join('')}
               <button type="button" class="qx-way other" data-go="other">${esc(other)}</button></div></div>`, 'qx-dim');
         ctx.sound(false);
@@ -1677,7 +1731,7 @@ const Quest = (function () {
         const o = {
           level: levelFor(step.subject || 'letters'), subject: step.subject || 'letters', player: who,
           say: text => talk(text), ahead: texts => aheadSaid(texts), sound: right => ctx.sound(right), pop: () => ctx.pop(),
-          narrate: text => narrate(text), voice: (id, text) => castSay(id, text),
+          narrate: text => narrate(text), voice: (id, text) => castSay(id, text), vary: text => vary(text),
           alive: () => live(mine), rng: Math.random, levelOf: subject => levelFor(subject), friend: where.friend || '', hero: { name: name(), drawing: S.hero ? S.hero.drawing : null, hat: S.hero ? S.hero.hat : '' },
           place: (step.scene && step.scene.place) || where.place, when: (step.scene && step.scene.when) || where.when, data,
         };
@@ -1704,7 +1758,7 @@ const Quest = (function () {
       async function meet(stop, st) {
         const M = st.meet, where = ch.stops[stop] || ch.stops[ch.home];
         const friend = st.friend || where.friend, token = st.token !== undefined ? st.token : (st.id === 's1' ? where.token : '');
-        const F = Friends(), fname = friendName(friend, true), joined = joinsLine(friend);
+        const F = Friends(), fname = friendName(friend, true), joined = vary(joinsLine(friend));
         const mine = scenePage({ stop, place: true, text: M.peek, scene: { friend, look: 'silhouette', peek: 0.35 } });
         const deeds = shuffle(Object.keys(B.DEEDS)).filter(d => d !== M.favourite).slice(0, 3).concat([M.favourite]);
         const shown = shuffle(deeds);
