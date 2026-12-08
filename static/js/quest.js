@@ -230,6 +230,8 @@ const Quest = (function () {
         if (ids.has(st.id)) say(site, `two stages called ${st.id}`);
         ids.add(st.id);
         want(`${site}.${st.id} needs`, st.needs);
+        if (st.travel !== undefined && !(st.travel === 'home' || (ch.stops && ch.stops[st.travel] && (st.travel === ch.home || (ch.sites || {})[st.travel]))))
+          say(`${site}.${st.id}`, `travels to a place there is not: ${st.travel} ('home', or a site)`);
         const steps = new Set();
         st.steps.forEach(step => {
           const where = `${site}.${st.id}.${step.id}`;
@@ -277,6 +279,7 @@ const Quest = (function () {
         const where = `${site}.${st.id}.${step.id}`;
         if (step.scene) place(where, step.scene.place);
         thing(where, step.give);
+        thing(where, step.take);
         if (step.mini === 'tune' && step.data) tune(where, step.data.tune);
         ((step.choice && step.choice.options) || []).forEach(o => { thing(where, o.give); thing(where, o.take); });
         if (step.encounter) {
@@ -677,7 +680,13 @@ const Quest = (function () {
         return said;
       };
       /** One of the professor's own lines, as said now. */
-      const line = (key, facts) => vary(pickText(ch.says && ch.says[key] !== undefined ? ch.says[key] : B.SAYS[key], S, ch), facts);      // (a chapter may say any of them its own way)
+      /** One of the professor's lines as written for this chapter: its own way of saying it, else the book's. */
+      const sayOf = key => (ch.says && ch.says[key] !== undefined ? ch.says[key] : B.SAYS[key]);
+      const line = (key, facts) => vary(pickText(sayOf(key), S, ch), facts);      // (a chapter may say any of them its own way)
+      /** The same line, to be made ahead: [line, blanks], settled now and said in just that way when line() asks for it. */
+      const lineAhead = (key, facts) => [pickText(sayOf(key), S, ch), facts];
+      /** What is said when one of the useful things is used (the book's USED), as said now. */
+      const used = (key, facts) => vary(pickText(B.USED[key], S, ch), facts);
       let S = newSave(), art = null, gone = false, page = 0, scene = null, timers = [], talkN = 0, deaf = false, sheetTool = null;
       let metBefore = [], saving = null, saveAgain = false, levelUps = [];
       const boost = ctx.level - clamp(4, 14, QuizDex.level ? QuizDex.level('letters') : ctx.level);
@@ -707,12 +716,12 @@ const Quest = (function () {
       const many = id => (B.PLURAL || []).includes(id) || (() => { const f = castEntry(id); return !!(f && (f.plural === true || f.group === true)); })();      // (a group: the book's, or so the cast says)
       const whose = n => (/s$/.test(n) ? `${n}'` : `${n}'s`);
       const favLine = id => `That is ${whose(friendName(id))} favourite thing!`;
-      const joinsLine = id => fill(many(id) ? B.SAYS.joinsMany : B.SAYS.joins, { friend: friendName(id, true) });
+      const joinsLine = id => line(many(id) ? 'joinsMany' : 'joins', { friend: friendName(id, true) });
       // ---- chapters: the one after a closed case, and every one opened so far, to play again ----
       const nextCh = () => (S.part === 'done' ? B.CHAPTERS[ch.n + 1] || null : null);
       const openChapters = () => Object.keys(B.CHAPTERS).map(Number).filter(n => n === 1 || n === S.chapter || S.done[`open-${B.CHAPTERS[n].id}`]).sort((a, b) => a - b);
       const solvedHere = () => !!S.done[`solved-${ch.id}`] || (ch.n === 1 && S.solved > 0);
-      const mapFirst = () => ch.mapFirst || B.SAYS.mapFirst;
+      const mapFirst = () => ch.mapFirst || sayOf('mapFirst');
       /** The chapter's map: its own art where it draws one (ch.mapArt(routes, kit)), else the Society's. */
       const chapterMap = () => {
         if (typeof ch.mapArt === 'function') {
@@ -720,7 +729,7 @@ const Quest = (function () {
         }
         return mapArt(ch.map, ch.routes);
       };
-      const mapNext = () => ch.mapNext || B.SAYS.mapNext;
+      const mapNext = () => ch.mapNext || sayOf('mapNext');
       const voiceOf = extra => {
         let prof = '';
         try { prof = castVoices(window.Speak && Speak.screenVoices ? Speak.screenVoices() : [], (() => { try { return localStorage.getItem('quest_her_voice') || ''; } catch (e) { return ''; } })()).prof; } catch (e) { prof = ''; }
@@ -854,13 +863,13 @@ const Quest = (function () {
         }));
         const from = Math.max(0, ['prologue'].concat(ch.order, ['finale']).indexOf(S.part));
         ['prologue'].concat(ch.order, ['finale']).slice(from).concat(['prologue'].concat(ch.order).slice(0, from)).forEach(k => said.push(...(parts[k] || [])));
-        ['map', 'roll', 'clue', 'hatOn'].forEach(k => said.push(pickText(B.SAYS[k], S, ch)));
-        said.push(text(mapFirst()), B.SAYS.mapDone, B.SAYS.locked, ...Object.values(mapNext()).map(t => text(t)), B.SAYS.saved, B.SAYS.lostFound, B.SAYS.lostNone);
-        if (B.CHAPTERS[ch.n + 1]) said.push(fill(B.SAYS.nextUp, { name: name(), n: ch.n + 1 }));
+        ['map', 'roll', 'clue', 'hatOn'].forEach(k => said.push(lineAhead(k)));
+        said.push(text(mapFirst()), lineAhead('mapDone'), lineAhead('locked'), ...Object.values(mapNext()).map(t => text(t)), lineAhead('saved'), lineAhead('lostFound'), lineAhead('lostNone'));
+        if (B.CHAPTERS[ch.n + 1]) said.push(lineAhead('nextUp', { name: name(), n: ch.n + 1 }));
         [S.level + 1, S.level + 2].forEach(n => {
           const hat = B.LEVEL_HATS[n - 2] && !S.hats.includes(B.LEVEL_HATS[n - 2]) ? B.LEVEL_HATS[n - 2] : '';
-          said.push([pickText(B.SAYS.levelUp, S, ch), { n }]);
-          if (hat) said.push(fill(B.SAYS.newHat, { hat: B.HATS[hat].name }));
+          said.push(lineAhead('levelUp', { n }));
+          if (hat) said.push(lineAhead('newHat', { hat: B.HATS[hat].name }));
         });
         aheadSaid(said.filter(Boolean));
       }
@@ -894,7 +903,7 @@ const Quest = (function () {
             </div>`, 'qx-cheer');
           if (hat) drawHatOn(box.querySelector('canvas'), hat);
           ctx.sound(true);
-          talk(line('levelUp', { n }) + (hat ? ' ' + vary(fill(B.SAYS.newHat, { hat: B.HATS[hat].name })) : ''));
+          talk(line('levelUp', { n }) + (hat ? ' ' + line('newHat', { hat: B.HATS[hat].name }) : ''));
           const go = await tapped(box, mine);
           if (go === 'wear' && S.hero) { S.hero.hat = hat; keep(); }
           box.remove();
@@ -907,8 +916,11 @@ const Quest = (function () {
       const nameOfThing = x => (x.kind === 'hat' ? (B.HATS[x.id] || {}).name : (B.ITEMS[x.id] || {}).name) || x.id;
       /** What the raccoon can take: a thing found on the way first, then a hat (never the field kit, a friend's keepsake,
        *  the hat being worn, the detective's cap, or the muffin). */
+      /** The things this chapter's story takes back later (a step's or an option's `take`): never the raccoon's. */
+      const storyThings = () => Object.values(ch.sites || {}).flatMap(site => (site.stages || []).flatMap(st => (st.steps || [])
+        .flatMap(x => [x.take].concat(((x.choice && x.choice.options) || []).map(o => o.take))))).filter(Boolean);
       function pinchable() {
-        const kept = new Set(B.STARTER_ITEMS.concat(Object.values(ch.stops).map(x => x.token).filter(Boolean), [ch.end.item]));
+        const kept = new Set(B.STARTER_ITEMS.concat(Object.values(ch.stops).map(x => x.token).filter(Boolean), [ch.end.item], storyThings()));
         const things = S.items.filter(i => !kept.has(i));
         const worn = S.hero ? S.hero.hat : '';
         const hats = S.hats.filter(h => h !== worn && h !== ch.end.hat);
@@ -932,7 +944,7 @@ const Quest = (function () {
           keep();
         }
         const thing = gone2 ? nameOfThing(gone2).toLowerCase() : '';
-        const lines2 = (gone2 ? [fill(H.took, { thing }), H.where] : [H.nothing]).map(t => vary(t));
+        const lines2 = gone2 ? [vary(text(H.took), { thing }), vary(text(H.where))] : [vary(text(H.nothing))];
         const box = overlay(`<div class="qx-card qx-raccoon"><div class="qx-clue-icon" aria-hidden="true">${H.icon}</div>
             ${gone2 ? `<div class="qx-lost-thing">${gone2.kind === 'hat' ? '<canvas width="160" height="110"></canvas>' : `<span aria-hidden="true">${(B.ITEMS[gone2.id] || {}).icon || '❔'}</span>`}<b>${esc(nameOfThing(gone2))}</b></div>` : ''}
             <div class="qx-clue-text">${esc(lines2.join(' '))}</div>
@@ -974,7 +986,7 @@ const Quest = (function () {
             }
             misses += 1; ctx.sound(false);
             b.classList.add('wrong'); b.disabled = true;
-            if (misses >= 2) { box.querySelectorAll('[data-n]').forEach((o, i) => { if (choices[i].right) o.classList.add('glow'); }); narrate(B.SAYS.riddleHint); }
+            if (misses >= 2) { box.querySelectorAll('[data-n]').forEach((o, i) => { if (choices[i].right) o.classList.add('glow'); }); narrate(line('riddleHint')); }
             else narrate(line('riddleWrong'));
           }));
         });
@@ -998,18 +1010,18 @@ const Quest = (function () {
         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-lost">${headHtml(false)}
             <div class="qg-cc-title"><span aria-hidden="true">🧺</span> Lost and Found</div>
             <div class="qx-lost-list">${S.lost.length ? S.lost.map(x => `<div class="qx-lost-thing">${x.kind === 'hat' ? `<canvas width="140" height="96" data-hat="${x.id}"></canvas>` : `<span aria-hidden="true">${(B.ITEMS[x.id] || {}).icon || '❔'}</span>`}<b>${esc(nameOfThing(x))}</b></div>`).join('') : '<p class="qx-empty">Nothing here!</p>'}</div>
-            ${talkHtml(S.lost.length ? B.SAYS.lostFound : B.SAYS.lostNone, true)}
+            ${talkHtml(S.lost.length ? line('lostFound') : line('lostNone'), true)}
             <div class="qg-foot qx-foot">${S.lost.length ? '<button type="button" class="quiz-big" data-go="riddle">🦝 Answer his riddle</button>' : ''}<button type="button" class="qg-again" data-go="back">‹ Back</button></div></div>`;
         head();
         ctx.stage.querySelectorAll('canvas[data-hat]').forEach(c => drawHatOn(c, c.dataset.hat));
-        talk(S.lost.length ? B.SAYS.lostFound : B.SAYS.lostNone);
+        talk(S.lost.length ? line('lostFound') : line('lostNone'));
         const go = await tapped(ctx.stage, mine);
         if (!live(mine)) return;
         if (go !== 'riddle') return (back || map)();
         await riddle(mine, '🦝', '');
         if (!live(mine)) return;
         const got = S.lost.shift();
-        if (got) { if (got.kind === 'item') give(got.id); else giveHat(got.id); keep(); await narrate(fill(B.RACCOON.back, { thing: nameOfThing(got).toLowerCase() })); }
+        if (got) { if (got.kind === 'item') give(got.id); else giveHat(got.id); keep(); await narrate(vary(text(B.RACCOON.back), { thing: nameOfThing(got).toLowerCase() })); }
         if (live(mine)) lostAndFound(back);
       }
 
@@ -1082,10 +1094,10 @@ const Quest = (function () {
       async function home(note) {
         const mine = clear();
         const up = S.hero ? nextCh() : null, more = !!S.hero && S.part === 'done' && openChapters().length > 1;
-        const said = vary(note) || (!S.hero ? line('hello') : (S.part === 'done' ? (up ? fill(B.SAYS.nextUp, { name: name(), n: up.n }) : line('done', { name: name() })) : line('back', { name: name() })));
+        const said = vary(note) || (!S.hero ? line('hello') : (S.part === 'done' ? (up ? line('nextUp', { name: name(), n: up.n }) : line('done', { name: name() })) : line('back', { name: name() })));
         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-home">
             <div class="qg-cc-title"><span aria-hidden="true">🧭</span> Cryptid Quest</div>
-            <div class="qg-cc-hero">${Cry() ? Cry().professor('big') : ''}<div class="qg-cc-bubble big"><span>${esc(said)}</span></div></div>
+            <div class="qg-cc-hero">${Cry() ? Cry().professor('big') : ''}<div class="qg-cc-bubble big"><span>${esc(shown(said))}</span></div></div>
             ${S.hero ? `<div class="qx-agent"><canvas width="220" height="220" aria-hidden="true"></canvas><div><b>${esc(name())}</b>
                 <span>Agent level ${S.level} · ${S.friends.length} ${S.friends.length === 1 ? 'friend' : 'friends'}${S.solved ? ` · ${S.solved} ${S.solved === 1 ? 'case' : 'cases'} solved` : ''}</span>
                 <i class="qx-xp big"><s style="width:${clamp(3, 100, 100 * (S.xp - B.xpFor(S.level)) / Math.max(1, B.xpFor(S.level + 1) - B.xpFor(S.level)))}%"></s></i></div></div>` : ''}
@@ -1129,10 +1141,10 @@ const Quest = (function () {
             <div class="qg-cc-title"><span aria-hidden="true">📖</span> Chapters</div>
             <div class="qx-file-who">${list.map(n => { const c = B.CHAPTERS[n], solved = !!S.done[`solved-${c.id}`] || (n === 1 && S.solved > 0);
               return `<button type="button" class="qx-deed" data-go="${n}"><i aria-hidden="true">${c.icon || '📖'}</i><b>Chapter ${n}: ${esc(c.title)}${solved ? ' ✓' : ''}</b></button>`; }).join('')}</div>
-            ${talkHtml(B.SAYS.chapters, true)}
+            ${talkHtml(line('chapters'), true)}
             <div class="qg-foot qx-foot"><button type="button" class="qg-again" data-go="back">‹ Back</button></div></div>`;
         head();
-        talk(B.SAYS.chapters);
+        talk(line('chapters'));
         const go = await tapped(ctx.stage, mine);
         if (!live(mine)) return;
         const n = Number(go);
@@ -1148,10 +1160,10 @@ const Quest = (function () {
         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-file">${headHtml(false)}
             <div class="qg-cc-title"><span aria-hidden="true">💾</span> Save to a player</div>
             <div class="qx-file-who">${players.map(n => `<button type="button" class="qx-deed" data-to="${esc(n)}"><i aria-hidden="true">⭐</i><b>${esc(n)}</b></button>`).join('') || '<p class="qx-empty">No players yet.</p>'}</div>
-            ${talkHtml(B.SAYS.saveTo, true)}
+            ${talkHtml(line('saveTo'), true)}
             <div class="qg-foot qx-foot"><button type="button" class="qg-again" data-go="back">‹ Back</button></div></div>`;
         head();
-        talk(B.SAYS.saveTo);
+        talk(line('saveTo'));
         let asked = '';
         ctx.stage.querySelectorAll('[data-to]').forEach(b => b.addEventListener('click', async () => {
           if (!live(mine)) return;
@@ -1164,11 +1176,11 @@ const Quest = (function () {
             told = await (await fetch('/api/quest/move', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to, replace: asked === to }) })).json();
           } catch (e) { told = null; }
           if (!live(mine)) return;
-          if (told && told.taken) { asked = to; talk(fill(B.SAYS.taken, { player: to })); return; }
+          if (told && told.taken) { asked = to; talk(line('taken', { player: to })); return; }
           if (told && told.ok) {
             try { localStorage.removeItem(localKey); } catch (e) { /* the box has it */ }
             S = newSave(); art = null; syncCh();
-            home(fill(B.SAYS.savedFor, { player: to }));
+            home(line('savedFor', { player: to }));
             return;
           }
           talk('Hmm, that did not work. Try again in a moment.');
@@ -1216,7 +1228,7 @@ const Quest = (function () {
         await new Promise(resolve => root.querySelector('[data-do="done"]').addEventListener('click', () => {
           if (!live(mine)) return;
           const count = tool.count();
-          if (!(count.lines + count.parts)) { bubble(B.SAYS.empty); talk(B.SAYS.empty); return; }
+          if (!(count.lines + count.parts)) { bubble(line('empty')); talk(line('empty')); return; }
           resolve();
         }));
         if (!live(mine)) return;
@@ -1299,20 +1311,20 @@ const Quest = (function () {
           listening = true;
           if (window.Speak) Speak.stop();
           mic.classList.add('listening');
-          bubble('🎤 ' + B.SAYS.listening);
+          bubble('🎤 ' + line('listening'));
           const heard = await listen(text => bubble('🎤 ' + text + '…'));
           mic.classList.remove('listening');
           listening = false;
           if (taken || !live(mine)) return;
-          if (heard === null) { deaf = true; mic.remove(); bubble(B.SAYS.micOff); talk(B.SAYS.micOff); return; }
+          if (heard === null) { deaf = true; mic.remove(); bubble(line('micOff')); talk(line('micOff')); return; }
           const tidy = String(heard || '').replace(/[^\p{L}\s'’-]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 4).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
           const n = tidy ? await checkName(tidy) : '';
           if (taken || !live(mine)) return;
-          if (!n) { const why = heard ? B.SAYS.nameNo : B.SAYS.heardNone; bubble(why); talk(why); return; }
+          if (!n) { const why = heard ? line('nameNo') : line('heardNone'); bubble(why); talk(why); return; }
           list.innerHTML = `<div class="qg-cc-heard"><b>${esc(n)}</b><span><button type="button" class="quiz-big" data-do="yes">✓ Yes!</button><button type="button" class="qg-again" data-do="again">🎤 Say it again</button></span></div>`;
           list.querySelector('[data-do="yes"]').addEventListener('click', () => named(n));
           list.querySelector('[data-do="again"]').addEventListener('click', () => { if (!taken) { deal(); mic.click(); } });
-          const ask = fill(B.SAYS.heardName, { name: n }); bubble(ask); talk(ask);
+          const ask = line('heardName', { name: n }); bubble(ask); talk(ask);
         });
         talk(ctx.stage.querySelector('.qg-cc-bubble span').textContent).then(() => { if (young && !taken && !listening && live(mine)) talk(readOut(ideas)); });
         const n = await chosen;
@@ -1346,7 +1358,7 @@ const Quest = (function () {
           stopHero = heroOn(ctx.stage.querySelector('.qx-naming-me canvas'), hat, 'float');
           ready.disabled = false;
           const said = line('hatOn');
-          const bub = ctx.stage.querySelector('.qg-cc-bubble span'); if (bub) bub.textContent = `${B.HATS[hat].name}. ${said}`;
+          const bub = ctx.stage.querySelector('.qg-cc-bubble span'); if (bub) bub.textContent = `${B.HATS[hat].name}. ${shown(said)}`;
           talk(`${B.HATS[hat].name}. ${said}`);
         }));
         talk(ctx.stage.querySelector('.qg-cc-bubble span').textContent);
@@ -1360,7 +1372,7 @@ const Quest = (function () {
         aheadChapter();
         const bub = ctx.stage.querySelector('.qg-cc-bubble span');
         const said = line('kit');
-        if (bub) bub.textContent = said;
+        if (bub) bub.textContent = shown(said);
         ctx.stage.querySelector('.qg-foot').innerHTML = `<div class="qx-kit">${B.STARTER_ITEMS.map(i => `<span>${B.ITEMS[i].icon}<b>${esc(B.ITEMS[i].name)}</b></span>`).join('')}</div>`;
         ctx.sound(true);
         await talk(said);
@@ -1486,13 +1498,13 @@ const Quest = (function () {
           ctx.pop();
           fast = !fast;
           fastBtn.classList.toggle('on', fast);
-          talk(fast ? B.USED.fast : line('map'));
+          talk(fast ? used('fast') : line('map'));
         });
         ctx.stage.querySelectorAll('[data-stop]').forEach(g => g.addEventListener('click', async () => {
           if (!live(mine) || busy) return;
           const id = g.dataset.stop, st = state(id);
           ctx.pop();
-          if (st === 'locked') { const why = info(id) && info(id).stage ? pickText(info(id).stage.locked, S, ch) : ''; talk(why || B.SAYS.locked); return; }
+          if (st === 'locked') { const why = info(id) && info(id).stage ? pickText(info(id).stage.locked, S, ch) : ''; talk(why || line('locked')); return; }
           if (st === 'home' && id === at) { talk(line('map')); return; }
           busy = true;
           if (fast && has('star') && id !== at) await jump(token, at, id, mine);
@@ -1508,7 +1520,7 @@ const Quest = (function () {
         if (!live(mine) || busy) return;
         if (act === 'pack') return backpack(map);
         if (act === 'lost') return lostAndFound(map);
-        if (act === 'home') { keep(); return home(B.SAYS.saved); }
+        if (act === 'home') { keep(); return home(line('saved')); }
         if (act === 'again') { againCase(); return prologue(); }
         if (act === 'next' && up) return startChapter(up.n);
       }
@@ -1574,7 +1586,7 @@ const Quest = (function () {
         box.querySelector('[data-me]').innerHTML = dieFace(me);
         box.querySelector('[data-robo]').innerHTML = dieFace(robo);
         const said = vary(me > robo ? Q.won : (me < robo ? Q.lost : Q.tie));
-        box.querySelector('.qx-dice-said').innerHTML = `<b>${me} to ${robo}</b><span>${esc(said)}</span>`;
+        box.querySelector('.qx-dice-said').innerHTML = `<b>${me} to ${robo}</b><span>${esc(shown(said))}</span>`;
         box.querySelector('.qx-row').innerHTML = '<button type="button" class="quiz-big" data-go="ok">Onward ›</button>';
         if (me > robo) { if (has(Q.reward)) gain(5); else give(Q.reward); gain(Q.xp); keep(); ctx.sound(true); }
         else if (me === robo) { gain(Q.xp); keep(); }
@@ -1593,7 +1605,7 @@ const Quest = (function () {
         token.setAttribute('x', String(there.x - 48));
         token.setAttribute('y', String(there.y - 112));
         ctx.sound(true);
-        await narrate(B.USED.star);
+        await narrate(used('star'));
         token.classList.remove('qx-jump');
         if (!live(mine)) return;
         keep();
@@ -1641,7 +1653,7 @@ const Quest = (function () {
           if (go !== 'reroll' || !has('clover')) break;
           useUp('clover');
           rerolled = true;
-          narrate(B.USED.clover);
+          narrate(used('clover'));
           box.querySelector('.qx-row').innerHTML = '';
           roll = await rollOnce();
         }
@@ -1662,19 +1674,19 @@ const Quest = (function () {
         if (band === 'block') { await blocker(mine, ev); return; }
         if (band === 'side') { await sideQuest(mine, ev.id); return; }
         if (band === 'find') {
-          if (has(ev.item)) { gain(8); keep(); await card(mine, ev.icon, B.USED.again, 'Onward ›'); return; }
+          if (has(ev.item)) { gain(8); keep(); await card(mine, ev.icon, used('again'), 'Onward ›'); return; }
           give(ev.item); gain(5); keep();
           return;
         }
         if (band === 'hat') {
           const unowned = B.LEVEL_HATS.filter(h => !S.hats.includes(h));
           const hat = unowned[Math.floor(Math.random() * unowned.length)] || '';
-          if (!hat) { gain(12); keep(); await card(mine, '🎉', B.USED.again, 'Onward ›'); return; }
+          if (!hat) { gain(12); keep(); await card(mine, '🎉', used('again'), 'Onward ›'); return; }
           giveHat(hat); gain(12); keep();
           const box = overlay(`<div class="qx-card qx-level"><div class="qx-level-n">🎩 ${esc(B.HATS[hat].name)}</div><canvas class="qx-hat-big" width="200" height="140"></canvas>
               <div class="qx-row"><button type="button" class="quiz-big" data-go="wear">🎩 Wear it</button><button type="button" class="qg-again" data-go="ok">Later</button></div></div>`, 'qx-cheer');
           drawHatOn(box.querySelector('canvas'), hat);
-          const go = await readThenTap(box, mine, [B.HATS[hat].say]);
+          const go = await readThenTap(box, mine, [text(B.HATS[hat].say)]);
           if (go === 'wear' && S.hero) { S.hero.hat = hat; keep(); head(); }
           box.remove();
         }
@@ -1865,6 +1877,11 @@ const Quest = (function () {
         if (st.meet) return meet(siteId, st);
         return stageEnd(siteId, st, mine);
       }
+      /** A step's thing given (`give`) and thing taken away (`take`: gone, if the agent still has it). */
+      const giveTake = step => {
+        if (step.give && B.ITEMS[step.give]) give(step.give);
+        if (step.take && has(step.take)) useUp(step.take);
+      };
       /** One step of a stage. Resolves with the page it ends on, or null once the player has gone. */
       async function playStep(step, key, siteId, look, mine, nextScene) {
         const done = () => { S.done[key] = true; setFlags(S, ch, step.sets); keep(); };
@@ -1872,13 +1889,14 @@ const Quest = (function () {
         if (step.clue) {                                  // a clue of the case, from where the chapter says
           await showClue(clueFrom(step.clue), mine);
           if (!live(mine)) return null;
+          giveTake(step);
           done();
           return mine;
         }
         const said = text(step.say) || text(step.narrate);
-        if (said || step.give || step.sets) {             // a line, a thing given, or a flag set
+        if (said || step.give || step.take || step.sets) {     // a line, a thing given or taken, or a flag set
           mine = scenePage({ stop: siteId, place: true, text: said, scene: Object.assign({}, look, step.scene || {}) });
-          if (step.give && B.ITEMS[step.give]) give(step.give);
+          giveTake(step);
           if (said) {
             ctx.stage.querySelector('.qx-foot').innerHTML = onward();
             if (step.narrate && !step.say) await narrate(said); else await talk(said);
@@ -1909,15 +1927,18 @@ const Quest = (function () {
           setFlags(S, ch, step.sets);
           gain(B.XP.helped);
           keep();
-          mine = scenePage({ stop: siteId, place: true, text: B.USED.ticket, scene: Object.assign({}, look, { heroMove: 'hop' }, nextScene(step)) });
+          giveTake(step);
+          const said = used('ticket');
+          mine = scenePage({ stop: siteId, place: true, text: said, scene: Object.assign({}, look, { heroMove: 'hop' }, nextScene(step)) });
           ctx.sound(true);
-          await narrate(B.USED.ticket);
+          await narrate(said);
           return live(mine) ? mine : null;
         }
         const result = await challenge(step, siteId);
         if (!result || !result.done) return null;
         S.done[key] = true;
         setFlags(S, ch, step.sets);
+        giveTake(step);
         gain(result.first ? B.XP.first : B.XP.helped);
         pay(key, result);
         keep();
@@ -2112,10 +2133,25 @@ const Quest = (function () {
         if (!ctx.stage.querySelector('.qx-scene-page')) mine = scenePage({ stop: siteId, place: true, text: bye, scene: { heroMove: 'hop' } });
         await celebrate(mine);
         if (!live(mine)) return;
-        ctx.stage.querySelector('.qx-foot').innerHTML = onward('🗺️ To the map ›');
+        const away = travelOf(st.travel);
+        ctx.stage.querySelector('.qx-foot').innerHTML = onward(away ? away.button : '🗺️ To the map ›');
         talk(bye);
         await tapped(ctx.stage, mine);
-        if (live(mine)) map();
+        if (live(mine)) { if (away) travel(away.to); else map(); }
+      }
+      /** Where a stage's `travel` takes the agent when it ends (a teleporter, a ride home): 'home' (the clubhouse), or a site. */
+      function travelOf(to) {
+        if (!to) return null;
+        const id = to === 'home' ? ch.home : to, s = ch.stops[id];
+        return s && (id === ch.home || (ch.sites || {})[id]) ? { to: id, button: `${s.icon} To ${lowerThe(s.name)} ›` } : null;
+      }
+      /** Straight there, without the map or the dice: at the clubhouse, the finale once the case is ready; at a site,
+       *  its stage that is open; otherwise the map, with the agent there. */
+      async function travel(id) {
+        S.here = id; keep();
+        if (id === ch.home && S.part !== 'done' && finaleReady(S, ch)) return finale();
+        if (id !== ch.home && siteState(S, ch, id).state === 'open') return adventure(id);
+        return map();
       }
       /** A challenge: another game in miniature, in the box under the agent's head. */
       async function challenge(step, stop) {
@@ -2146,7 +2182,7 @@ const Quest = (function () {
       /** A challenge that could not be played here: the professor waves the agent on (it is never a dead end). */
       async function stuck(host, mine) {
         const said = line('workshop');
-        host.innerHTML = `<div class="qx-stuck"><div aria-hidden="true">🛠️</div><p>${esc(said)}</p>
+        host.innerHTML = `<div class="qx-stuck"><div aria-hidden="true">🛠️</div><p>${esc(shown(said))}</p>
           <button type="button" class="quiz-big" data-go="on">Carry on ›</button></div>`;
         talk(said);
         await tapped(host, mine);
@@ -2178,13 +2214,13 @@ const Quest = (function () {
             if (window.Speak) Speak.stop();
             b.classList.add('listening');
             const bub = ctx.stage.querySelector('.qx-talk .qg-cc-bubble span');
-            if (bub) bub.textContent = '🎤 ' + B.SAYS.listening;
+            if (bub) bub.textContent = '🎤 ' + line('listening');
             const heard = await listen(text => { if (bub) bub.textContent = '🎤 ' + text + '…'; });
             b.classList.remove('listening');
             listening = false;
             if (!live(mine)) return;
-            if (heard === null) { deaf = true; b.remove(); talk(B.SAYS.micOff); return; }
-            if (!heard) { talk(B.SAYS.heardNone); return; }
+            if (heard === null) { deaf = true; b.remove(); talk(line('micOff')); return; }
+            if (!heard) { talk(line('heardNone')); return; }
             if (bub) bub.textContent = '🎤 ' + heard;
             let pick = '';
             try {
@@ -2207,7 +2243,7 @@ const Quest = (function () {
         if (scene) scene.set({ dance: false });
         const bubble = ctx.stage.querySelector('.qx-says'); if (bubble) bubble.hidden = true;
         if (deed === M.favourite) { gain(B.XP.favourite); ctx.sound(true); await talk(favLine(friend)); }
-        if (deed === 'snack' && has('biscuit')) { useUp('biscuit'); gain(B.XP.favourite); ctx.sound(true); await narrate(fill(many(friend) ? B.USED.biscuitMany : B.USED.biscuit, { friend: fname })); }
+        if (deed === 'snack' && has('biscuit')) { useUp('biscuit'); gain(B.XP.favourite); ctx.sound(true); await narrate(used(many(friend) ? 'biscuitMany' : 'biscuit', { friend: fname })); }
         if (castEntry(friend) && !S.met.includes(friend)) { await meetCast(friend, mine); if (!live(mine)) return; }      // (once it has shown itself: who it is)
         if (metBefore.includes(friend)) { await talk(text(M.again)); }
         if (!live(mine)) return;
@@ -2235,16 +2271,17 @@ const Quest = (function () {
         if (!live(mine)) return;
         await celebrate(mine);
         if (!live(mine)) return;
-        ctx.stage.querySelector('.qx-foot').innerHTML = onward('🗺️ To the map ›');
+        const away = travelOf(st.travel);
+        ctx.stage.querySelector('.qx-foot').innerHTML = onward(away ? away.button : '🗺️ To the map ›');
         talk(text(st.bye) || text(M.bye));
         await tapped(ctx.stage, mine);
-        if (live(mine)) map();
+        if (live(mine)) { if (away) travel(away.to); else map(); }
       }
       /** A site whose stages are all done: it remembers what happened there (its own words, by what was chosen),
        *  or its friend says hello again. */
       async function visit(stop) {
         const where = ch.stops[stop] || {}, site = (ch.sites || {})[stop] || {};
-        const hi = text(site.visit) || (where.friend ? fill(many(where.friend) ? B.SAYS.visitMany : B.SAYS.visit, { friend: friendName(where.friend, true) }) : line('visitQuiet'));
+        const hi = text(site.visit) || (where.friend ? line(many(where.friend) ? 'visitMany' : 'visit', { friend: friendName(where.friend, true) }) : line('visitQuiet'));
         const mine = scenePage({ stop, place: true, text: hi, scene: where.friend ? { friend: where.friend, look: 'portrait', peek: 1, dance: true } : {} });
         ctx.stage.querySelector('.qx-foot').innerHTML = onward('🗺️ To the map ›');
         narrate(hi);
@@ -2270,7 +2307,7 @@ const Quest = (function () {
           const how = await tapped(ctx.stage, mine);
           if (!live(mine)) return;
           let result = null;
-          if (how === 'skip' && has('ticket')) { useUp('ticket'); result = { done: true, first: false, tries: 0, score: 60, skipped: true }; ctx.sound(true); await narrate(B.USED.ticket); }
+          if (how === 'skip' && has('ticket')) { useUp('ticket'); result = { done: true, first: false, tries: 0, score: 60, skipped: true }; ctx.sound(true); await narrate(used('ticket')); }
           else result = await challenge({ mini: 'tune', subject: 'world', data: { tune: ch.tune || 'whistle' } }, ch.home);
           if (!result || !result.done) return;
           S.done[whistleKey] = true;
@@ -2358,7 +2395,7 @@ const Quest = (function () {
               ${open === 'things' ? `<div class="qx-thing-grid">${S.items.map(i => B.ITEMS[i] ? `<button type="button" class="qx-thing ${B.ITEMS[i].use ? 'useful' : ''}" data-item="${i}"><span aria-hidden="true">${B.ITEMS[i].icon}</span><b>${esc(B.ITEMS[i].name)}</b>${B.ITEMS[i].use ? `<small>${esc(B.ITEMS[i].use)}</small>` : ''}</button>` : '').join('') || '<p class="qx-empty">Nothing yet.</p>'}</div>` : ''}
               ${open === 'notes' ? `<div class="qx-notes">${found.map(k => `<button type="button" class="qx-note" data-clue="${esc(k.id)}"><span aria-hidden="true">${esc(k.icon || '🔎')}</span><b>${esc(k.text)}</b></button>`).join('') || '<p class="qx-empty">No clues yet. A good detective keeps their eyes open!</p>'}</div>` : ''}
             </div>
-            ${talkHtml(open === 'notes' ? B.SAYS.notebook : B.SAYS.backpack, true)}
+            ${talkHtml(open === 'notes' ? line('notebook') : line('backpack'), true)}
             <div class="qg-foot qx-foot"><button type="button" class="quiz-big" data-go="back">‹ Back</button></div>
           </div>`;
         head();
@@ -2373,11 +2410,11 @@ const Quest = (function () {
           if (stopHero) stopHero();
           stopHero = heroOn(ctx.stage.querySelector('.qx-pack-me canvas'), undefined, 'float');
           head();
-          talk(B.HATS[b.dataset.hat].say);
+          talk(text(B.HATS[b.dataset.hat].say));
         }));
-        ctx.stage.querySelectorAll('[data-item]').forEach(b => b.addEventListener('click', () => { if (live(mine)) { ctx.pop(); talk(B.ITEMS[b.dataset.item].say); } }));
+        ctx.stage.querySelectorAll('[data-item]').forEach(b => b.addEventListener('click', () => { if (live(mine)) { ctx.pop(); talk(text(B.ITEMS[b.dataset.item].say)); } }));
         ctx.stage.querySelectorAll('[data-clue]').forEach(b => b.addEventListener('click', () => { if (live(mine)) { ctx.pop(); talk(b.querySelector('b').textContent); } }));
-        talk(open === 'notes' ? B.SAYS.notebook : B.SAYS.backpack);
+        talk(open === 'notes' ? line('notebook') : line('backpack'));
         await tapped(ctx.stage, mine);
         if (live(mine)) (back || map)();
       }
@@ -2388,10 +2425,10 @@ const Quest = (function () {
         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-club">
             <div class="qg-cc-title"><span aria-hidden="true">🏡</span> The Clubhouse</div>
             <div class="qx-agents"><p class="qx-empty">Looking…</p></div>
-            ${talkHtml(B.SAYS.clubhouse, true)}
+            ${talkHtml(line('clubhouse'), true)}
             <div class="qg-foot qx-foot"><button type="button" class="quiz-big" data-go="back">‹ Back</button></div>
           </div>`;
-        talk(B.SAYS.clubhouse);
+        talk(line('clubhouse'));
         fetch('/api/quest/agents').then(r => r.json()).then(d => {
           if (!live(mine)) return;
           const agents = (d && Array.isArray(d.agents) ? d.agents : []).slice(0, 8);

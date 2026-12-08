@@ -1,7 +1,8 @@
 /* A practice chapter of the new kind, for the tests (tests/quest_harness.js) and the browser checks
  * (omnidex-wall/questcheck.js); the page never loads it. Two sites open at once; a stage that waits for one
  * elsewhere; a choice whose answer changes what comes later (a thank-you, a line, a cave opened); an encounter
- * with every kind of way out; an optional stage; a finale that needs only what it names.
+ * with every kind of way out; an optional stage; a finale that needs only what it names; a thing found at one
+ * site and taken back at another; a stage that ends with a ride straight home to the finale.
  * It borrows Chapter 1's friend at the meadow (Bigfoot's meeting), its RoboDad, its finale and its end. */
 'use strict';
 (function () {
@@ -47,14 +48,7 @@
               { id: 'thanks', if: 'goats=help', say: 'A goat gives you a lucky clover to say thank you.', give: 'clover' },
               { id: 'read', mini: 'read', subject: 'letters', data: { sign: 'forest' }, before: 'Read the signposts to find the way.', after: 'Well read!' },
             ],
-            // its own meeting lines, turning on the choice made and the crime, and said a different way each time
-            meet: Object.assign({}, C1.quests.forest.meet, {
-              peek: [{ if: 'goats=help', say: '{Something big|A big furry shape} is watching from the grass. It saw you feed the goats.' },
-                { say: '{Something big|A big furry shape} is hiding in the tall grass.' }],
-              tell: [{ if: 'crime:muffins', say: 'Bigfoot says he smelled {blueberries|warm muffins} in the night.' }, { say: 'Bigfoot says he saw something in the night.' }],
-              token: '{Bigfoot gives you|Here is, from Bigfoot,} a plaster footprint.',
-              bye: [{ if: 'kind', say: 'Bigfoot waves at the goats as you go.' }, { say: 'Back to the map, Agent.' }],
-            }),
+            meet: (C1.quests ? C1.quests.forest : C1.sites.forest.stages[0]).meet,      // (Bigfoot's meeting, however Chapter 1 is written)
           },
           {
             needs: ['pond.s1'],
@@ -109,5 +103,21 @@
     finale: C1.finale,
     end: C1.end,
   };
+  // ---- added to what is above (and kept apart from it): what the tests of the engine's newer parts turn on ----
+  const [meadow1, meadow2] = practice.sites.meadow.stages;
+  // the meadow's meeting: Bigfoot's, with lines of its own, turning on the choice made and the crime, said a different way each time
+  meadow1.meet = Object.assign({}, meadow1.meet, {
+    peek: [{ if: 'goats=help', say: '{Something big|A big furry shape} is watching from the grass. It saw you feed the goats.' },
+      { say: '{Something big|A big furry shape} is hiding in the tall grass.' }],
+    tell: [{ if: 'crime:muffins', say: 'Bigfoot says he smelled {blueberries|warm muffins} in the night.' }, { say: 'Bigfoot says he saw something in the night.' }],
+    token: '{Bigfoot gives you|Here is, from Bigfoot,} a plaster footprint.',
+    bye: [{ if: 'kind', say: 'Bigfoot waves at the goats as you go.' }, { say: 'Back to the map, Agent.' }],
+  });
+  // a thing of its own, found at the pond and taken back at the meadow; then a ride home, straight to the finale (no map)
+  practice.items = { brasskey: { icon: '🔑', name: 'Brass key', say: '{A|Ah, a|Ooh, a} little brass key. It opens a little door somewhere.', use: 'Opens a little door' } };
+  practice.sites.pond.stages[0].steps.push({ id: 'key', give: 'brasskey', say: 'Something glints at the edge of the pond. {A little brass key!|It is a little brass key!}' });
+  meadow2.steps.push({ id: 'door', take: 'brasskey', say: 'The brass key opens a little door in the old oak tree. {Click!|Click, it turns!} Inside is a note: go home!' });
+  meadow2.travel = 'home';
+  meadow2.bye = 'A big friendly goat gives you a ride, all the way home to the clubhouse. {Hold on tight!|Off we go!}';
   if (typeof window !== 'undefined') window.QuestPractice = practice;
 })();

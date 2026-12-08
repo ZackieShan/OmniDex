@@ -575,7 +575,8 @@ def test_a_broken_chapter_is_told_what_is_wrong(book):
     for wanted in ("a choice has two to four options", "an encounter needs a way open to everybody", "a way leads to an outcome there is not: nowhere",
                    "two steps with the same id", "needs a flag nothing sets: missing", "needs a stage there is not: a.s9",
                    "every site needs a place on the map (stops)", "a name the save cannot keep (small letters, digits, dashes, 32 at most): c8-BadFlag",
-                   "a name the save cannot keep (small letters, digits, dashes, 32 at most): c8-a-a-step-with-a-name-far-too-long-to-keep"):
+                   "a name the save cannot keep (small letters, digits, dashes, 32 at most): c8-a-a-step-with-a-name-far-too-long-to-keep",
+                   "a.s1.four: a thing there is not: moonrock", "a.s3: travels to a place there is not: nowhere"):
         assert wanted in said, wanted
 
 
@@ -630,4 +631,30 @@ def test_no_line_a_chapter_writes_is_shown_or_said_raw():
                 "x.w.say, 'Onward"):
         assert raw not in src, raw
     assert not re.search(r"(?<!text\()mapFirst\(\) :|(?<!text)\(mapNext\(\)\[", src)          # the map's lines too
+
+
+def test_every_line_of_the_professor_s_goes_through_line_and_so_its_choices():
+    """Chapter 2's offer on the first page once showed its choices raw ({A brand new case...|...}): every one of the
+    professor's lines is now asked for with line() (a chapter's own way of saying it, its conditions, its choices)."""
+    src = (ROOT / "static" / "js" / "quest.js").read_text()
+    assert "fill(B.SAYS" not in src
+    assert re.findall(r"B\.SAYS\.\w+", src) == []                           # (only sayOf reads the book's, by key)
+    assert "line('nextUp'" in src and "'🎤 ' + line('listening')" in src
+    assert re.findall(r"B\.USED\.\w+", src) == []                           # (what is said when a thing is used: used(), as said now)
+    assert "fill(B.RACCOON" not in src and "fill(H." not in src
+    for raw in ("<span>${esc(said)}</span>", "<p>${esc(said)}</p>", "bub.textContent = said;"):   # (put on the page straight: shown as said)
+        assert raw not in src, raw
+
+
+def test_the_practice_chapter_takes_a_thing_back_and_rides_home_to_the_finale(book):
+    """A step can take a thing back (Chapter 4's power cell goes into the teleporter), and a stage can end by
+    travelling straight to the clubhouse (after the teleporter): the practice chapter does both, the browser check
+    plays them, and a chapter that names a thing or a place there is not is told so."""
+    assert book["practiceShape"]["moves"] == {
+        "travel": ["meadow.s2>home"],
+        "things": ["meadow.s1.thanks:+clover", "meadow.s2.door:-brasskey", "pond.s1.key:+brasskey", "cave.s1.gift:+star"]}
+    src = (ROOT / "static" / "js" / "quest.js").read_text()
+    assert "if (step.take && has(step.take)) useUp(step.take);" in src
+    assert src.count("const away = travelOf(st.travel);") == 2                 # (a stage's end, with a meeting or without)
+    assert "storyThings()" in src                                               # (what the story takes back, never the raccoon's)
 

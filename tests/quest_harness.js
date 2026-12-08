@@ -124,7 +124,8 @@ out.checks.broken = Q.checkChapter(B.shape({ id: 'c8', n: 8, home: 'treehouse', 
     { id: 'two', say: 'Again.' },
     { id: 'three', sets: 'BadFlag', say: 'A flag the save cannot keep.' },
     { id: 'a-step-with-a-name-far-too-long-to-keep', say: 'Too long.' },
-  ] }, { needs: ['missing', 'b.s1', 'a.s9'], steps: [] }] },
+    { id: 'four', take: 'moonrock', say: 'A thing nobody has.' },
+  ] }, { needs: ['missing', 'b.s1', 'a.s9'], steps: [] }, { travel: 'nowhere', steps: [] }] },
   b: { stages: [{ steps: [] }] },
 } }));
 // an encounter's ways: in their order, which can be taken, and by whom
@@ -137,6 +138,10 @@ out.ways2 = {
   paws: wayList(W0, Object.assign({}, PR, { party: ['raccoon'] }), { ways: [{ kind: true, label: 'K', then: 'a' }, { trait: 'paws', label: 'P', then: 'a' }, { trait: 'fly', label: 'F', then: 'a' }] }),
 };
 out.practiceShape = { order: PR.order, sites: Object.fromEntries(PR.order.map(id => [id, PR.sites[id].stages.map(st => st.id)])), finaleNeeds: PR.finaleNeeds };
+out.practiceShape.moves = {                                  // a stage that travels when it ends; the things its steps give (+) and take back (-)
+  travel: PR.order.flatMap(id => PR.sites[id].stages.filter(st => st.travel).map(st => `${id}.${st.id}>${st.travel}`)),
+  things: PR.order.flatMap(id => PR.sites[id].stages.flatMap(st => st.steps.filter(x => x.give || x.take).map(x => `${id}.${st.id}.${x.id}:${x.give ? '+' + x.give : ''}${x.take ? '-' + x.take : ''}`))),
+};
 
 // ---- crimes: each time a chapter is played, one not dealt yet comes first ----
 const ch3 = { id: 'c7', crimes: ['muffins', 'map', 'bell'] };

@@ -288,19 +288,27 @@ says its `visit` line (it remembers what happened there).
       arrive, arriveLater,          // said on arriving; arriveLater once some of its steps are done
       steps: [ ... ],
       meet: { peek, again, tell, token, bye, favourite, deeds },   // its friend joins at the end (optional)
-      bye }                         // the stage's last words (with no meeting)
+      bye,                          // the stage's last words (with no meeting)
+      travel: 'home' }              // where it ends up, without the map or the dice (optional): 'home' (the clubhouse:
+                                    // the finale once the case is ready) or a site (its open stage begins)
+
+A stage that `travel`s (a teleporter, a ride home) shows its own button ("🏡 To the Clubhouse ›") in place of the
+map's; at the clubhouse the finale begins at once if the case is ready, and the map is shown with the agent there
+if it is not.
 
 ### Steps
 
 Each has an `id` (its key in the save) and may have `if` (played only when it holds; otherwise passed by),
-`sets` (flags set when it is done: `'name'`, `['a', 'b']`, or `{ name: 'value' }`) and `scene`
-(`{ place, when, friend }` for its page).
+`sets` (flags set when it is done: `'name'`, `['a', 'b']`, or `{ name: 'value' }`), `scene`
+(`{ place, when, friend }` for its page), and `give` and `take` (a thing given or taken back: with a line, as it
+is said; with a challenge or a clue, once it is done).
 
 | Step | What it is |
 |---|---|
 | `{ mini, subject, data, before, after }` | a challenge (`read`, `count`, `science`, `bridge`, `rescue`, `circuit`, `tune`, `rocket`, `countdown`, `quiz`, `color`, `field`, `genes`, `calm`, ...); a kind not there is waved on |
 | `{ say }`, `{ narrate }` | the professor says it, or the storyteller tells it; a tap goes on |
 | `{ give: 'star', say }` | a thing for the backpack |
+| `{ take: 'powercell', say }` | a thing taken back out of it ("In goes the power cell"), if the agent still has it. A thing any step or option of the chapter takes back is never the raccoon's to pinch |
 | `{ clue: 'scene' }` | the case's clue from that witness (`scene` or a suspect) |
 | `{ choice: { ask, who, options } }` | two to four options, each `{ id, icon, label, say, sets, give, take, needs, hint }`; the step's flag holds the option chosen |
 | `{ encounter: { who, intro, says, ways, outcomes } }` | below |
