@@ -1,0 +1,56 @@
+From 184a74d2a1cc0082e32d32f4ec640792edc69f6e Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 09:18:02 -0500
+Subject: [PATCH 02/36] Spotlight the next stop and separate captions from 3D
+ scenery
+
+
+diff --git a/static/css/doggydoor.css b/static/css/doggydoor.css
+index a14fe653b91306ad3de15c0c0c0885fa7e85fc72..a6fda7e5c84cc4fc19080a33026ff2e93efa1962 100644
+--- a/static/css/doggydoor.css
++++ b/static/css/doggydoor.css
+@@ -435,3 +435,43 @@
+ .qg-dd-placing .qg-dd-pip { animation: ddPipPulse 0.8s ease-in-out infinite alternate; }
+ @keyframes ddPipPulse { from { transform: scale(1); } to { transform: scale(1.08); } }
+ 
++
++/* Keep the street legible at night without lighting up the locked houses. */
++html.wall .qg-dd-street .qg-dd-buff:not(.on) {
++  color: #b5bfda;
++  fill: #b5bfda;
++  opacity: .8;
++}
++html.wall .qg-dd-street :is(.qg-dd-house, .qg-dd-bins).shut { opacity: .76; }
++html.wall .qg-dd-street :is(.qg-dd-house, .qg-dd-bins).next {
++  color: #fff7d9;
++  border-color: #ffe49b;
++  background: linear-gradient(#77452b, #38263b);
++  box-shadow: inset 0 4px #ffce73, 0 3px #060b22;
++}
++html.wall .qg-dd-street :is(.qg-dd-house, .qg-dd-bins).next:not(.no) { animation: none; }
++html.wall .qg-dd-house.next > b { color: #fff7d9; }
++html.wall .qg-dd-house.shut > b { color: #e2e7fb; }
++html.wall .qg-dd :is(.qg-dd-house, .qg-dd-bins, .qg-dd-next button):active {
++  outline: 3px solid #fff2bf;
++  outline-offset: -4px;
++}
++html.wall .qg-dd-say span {
++  padding: 3px 12px;
++  border-radius: 12px;
++  background: rgba(9, 14, 35, .88);
++  text-wrap: balance;
++}
++html.wall .qg-dd-say i:not(:empty) { background: #101834; padding: 1px 9px; border-radius: 8px; }
++html.wall .qg-dd-box:not(.finale) {
++  border-color: #768fc5;
++  background: linear-gradient(#263969, #131c3d 78%);
++  box-shadow: inset 0 4px #ffffff20, 0 8px #080e23, 0 14px 30px #0006;
++}
++html.wall .qg-dd-box.woke { border-color: #f2b676; }
++html.wall .qg-dd-three > div { background: #0d15304d; border-radius: 14px; }
++html.wall .qg-dd-three > div.on { background: #0d1530a6; box-shadow: inset 0 -3px #ffd166; }
++html.wall .qg-dd-three small { padding-bottom: 7px; }
++@media (prefers-reduced-motion: reduce) {
++  html.wall .qg-dd-three > div.on .star, html.wall .qg-dd-flash.go { animation: none; }
++}
+

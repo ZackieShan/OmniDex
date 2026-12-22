@@ -1,0 +1,154 @@
+From 9800561463529be7e2183d58c7a34c58cd2bd1e3 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 15:40:25 -0500
+Subject: [PATCH 25/36] Polish the wall controls, light the scanner lens and
+ distinguish empty fleets
+
+
+diff --git a/static/css/wall.css b/static/css/wall.css
+index 02d74d705f67a0829803d29c7bacba1c18c1a695..d448031ba2e7639611d384e1f19113942e3efb38 100644
+--- a/static/css/wall.css
++++ b/static/css/wall.css
+@@ -735,3 +735,119 @@ html.wall #game-stage .qg-cc-pick [data-key]:not(.right) {
+   box-shadow: inset 0 4px #788cb7, inset 0 -6px #141a32;
+ }
+ html.wall #game-stage .qg-cc-pick [data-key]:active { box-shadow: inset 0 0 0 6px #ffda69; }
++
++/* Upright wall device. Keep the room for the seventh tab and the clock. */
++@media (orientation: portrait) {
++  html.wall #pokedex-device {
++    background: linear-gradient(90deg,#990e2b,#ef3146 1%,#ae102e 3%,#ae102e 97%,#ed2b40 99%,#930b25);
++  }
++  html.wall #status-bar {
++    background: linear-gradient(#f43b4c 0%,#d81a37 36%,#b4092b 88%,#a80725);
++    box-shadow: inset 0 2px #ff7a75, inset 0 -2px #7c1028;
++  }
++  html.wall #status-led { outline: 2px solid #650c25; outline-offset: 1px; }
++  html.wall #status-bar .mode-switch {
++    border-color: #690a21;
++    background: #81102b;
++    box-shadow: inset 0 3px 5px #500521aa, 0 1px #ff7278;
++  }
++  html.wall #status-bar .mode-seg { font-weight: 800; letter-spacing: .1px; }
++  html.wall #status-bar .mode-seg:not(.active) { color: #fff4f2; text-shadow: 0 1px 2px #49071a; }
++  html.wall #status-bar .mode-seg.active {
++    border-radius: 11px;
++    color: #311731;
++    background: linear-gradient(#fff3ad,#ffcb55 70%,#ffb335);
++    box-shadow: inset 0 2px #fffbd3, inset 0 -3px #ce6e1c, 0 1px 3px #540524;
++    text-shadow: none;
++  }
++  html.wall #status-bar :is(#gear-btn,#audio-indicator,#voice-mute) {
++    background-color: #7f1029;
++    border-radius: 50%;
++    box-shadow: inset 0 2px 3px #4e071b, 0 1px #ff777e;
++  }
++  html.wall #clock-display { color: #fff1a3; text-shadow: 0 1px 1px #600d23; }
++  html.wall #clock-display .clock-date { color: #ffefec; opacity: 1; }
++  html.wall #pokedex-screen {
++    background: linear-gradient(#192638, #101a29 78%);
++    border-color: #111627; border-radius: 15px;
++    box-shadow: 0 1px #ff7a7a, 0 -1px #670b23, inset 0 1px #364358;
++  }
++  html.wall #weather-strip {
++    color: #e1edf9; background: #0c1423; border-bottom-color: #40536a;
++    font-weight: 650; font-variant-numeric: tabular-nums;
++  }
++  html.wall #weather-strip .weather-item { color: #d9e6fb; }
++  html.wall #weather-strip .weather-item svg { opacity: 1; }
++  html.wall #fact-ticker {
++    color: #dce7fe; border-color: #4d0e24;
++    background: #33132a; box-shadow: inset 0 2px 3px #1d0724;
++  }
++  html.wall #fact-ticker-track { font: 600 13px/1.45 var(--font-ui); opacity: 1; }
++  html.wall #pokedex-controls {
++    background: linear-gradient(#e72843,#bd102d 55%,#9c0b2a);
++    border-top-color: #820f24;
++    box-shadow: inset 0 2px #ff6463, inset 0 -4px #840f28;
++  }
++  html.wall #pokedex-controls .nav-group { gap: 4px; }
++  html.wall #pokedex-controls .pokedex-btn {
++    flex: 1 1 0; min-width: 0; padding-inline: 2px; border-radius: 16px;
++  }
++  html.wall #pokedex-controls .pokedex-btn.active {
++    background: linear-gradient(180deg,#720e27,#840c2b);
++    box-shadow: inset 0 2px 4px #420e22a6, inset 0 -3px #ffcb52;
++  }
++  html.wall #pokedex-controls .pokedex-btn > div { border-radius: 50%; }
++  html.wall #pokedex-controls .pokedex-btn-label { letter-spacing: .25px; font-size: 12.5px; }
++  html.wall :is(.mode-seg,.pokedex-btn,.qd-tile,.qd-tab,.ad-door):focus-visible {
++    outline: 3px solid #8ef5ff; outline-offset: -3px;
++  }
++}
++
++/* Reuse the existing rotating disc. A stationary reflection and glass
++   centre keep the light on the upper left as the two halves turn. */
++html.wall .pokeball-spinner {
++  flex: none; width: 84px; height: 84px; margin: 4px auto 19px;
++  animation: none; isolation: isolate; border-radius: 50%;
++  background: #0a1323;
++  box-shadow: 0 0 0 2px #5bb8d6, 0 0 0 6px #142839, 0 0 0 7px #356587, 0 7px 12px #070e2266;
++}
++html.wall #dex-empty .pokeball-spinner { width: 106px; height: 106px; margin-block: 20px 28px; }
++html.wall .pokeball-spinner::before, html.wall .pokeball-spinner::after {
++  inset: 4px; width: auto; height: auto; border-radius: 50%; border: none;
++}
++html.wall .pokeball-spinner::before {
++  background: linear-gradient(#ff4454 46%,#142134 46% 54%,#f4faff 54%);
++}
++html.wall .pokeball-spinner::after {
++  background: radial-gradient(ellipse 20% 10% at 31% 17%,#fff9,transparent),
++    radial-gradient(circle at 38% 25%,#fff3,transparent 33%,#22295c1a 56%,#04153070 80%);
++  box-shadow: inset 1px 3px 3px #ffffff5e, inset -3px -5px 2px #061a3a30;
++}
++html.wall .pokeball-button {
++  width: 40%; height: 40%; border: 4px solid #101c2c;
++  background: linear-gradient(150deg,#ffffff,#a0b4cb); box-shadow: 0 2px 3px #13233c73;
++}
++html.wall .pokeball-button::after {
++  width: 74%; height: 74%; border: 2px solid #153255;
++  background: radial-gradient(circle at 35% 26%,white 0 10%,#89ffff 15%,#2bd3ff 41%,#0071c2 70%,#20417b 90%);
++}
++@media (prefers-reduced-motion: no-preference) {
++  html.wall:not(.lite) .pokeball-spinner::before { animation: pokeball-rotate 3.6s linear infinite; }
++  html.wall #status-bar .mode-seg.active::before { animation: wall-pick .22s ease-out; }
++  html.wall #pokedex-controls .pokedex-btn.active > div::before { animation: wall-pick .22s ease-out; }
++  @keyframes wall-pick {
++    from { transform: translateY(2px); }
++    58% { transform: translateY(-3px); }
++    to { transform: none; }
++  }
++}
++@media (prefers-reduced-motion: reduce) {
++  html.wall #status-led, html.wall #fact-ticker-track { animation: none; }
++  html.wall #fact-ticker-track { padding-left: 12px; }
++  html.wall #fact-ticker { overflow-x: auto; scrollbar-width: none; }
++}
++
++/* Both collections reuse the same two empty states. */
++#empty-state .sea-hint, #dex-empty .sea-hint { display: none; }
++html.wall body.sea-mode :is(#empty-state,#dex-empty) .air-hint { display: none; }
++html.wall body.sea-mode :is(#empty-state,#dex-empty) .sea-hint { display: inline; }
+diff --git a/templates/index.html b/templates/index.html
+index 6c6a2fe999e888e6da91f57ee8a38ba9404ca503..116734b9437edf643c7a41ac6b300a53727af6d4 100644
+--- a/templates/index.html
++++ b/templates/index.html
+@@ -233,7 +233,7 @@
+                 <div class="pokeball-button"></div>
+               </div>
+               <div class="empty-title">No wild aircraft in range!</div>
+-              <div class="empty-message">Scanning the skies for contacts...</div>
++              <div class="empty-message"><span class="air-hint">Scanning the skies for contacts...</span><span class="sea-hint">Scanning the water for vessels…</span></div>
+               <div class="fact-box">
+                 <div class="fact-label">Pokédex Entry</div>
+                 <div class="fact-text" id="rotating-fact">The Boeing 747 has been in service since 1970 and has flown over 3.5 billion passengers.</div>
+@@ -607,7 +607,7 @@
+             <div class="pokeball-button"></div>
+           </div>
+           <div class="empty-title" style="margin-top:16px;">No entries yet!</div>
+-          <div class="empty-message">Track aircraft to fill your Planedex collection.</div>
++          <div class="empty-message"><span class="air-hint">Track aircraft to fill your Planedex collection.</span><span class="sea-hint">Track vessels to fill your Fleetdex collection.</span></div>
+         </div>
+       </div>
+ 
+

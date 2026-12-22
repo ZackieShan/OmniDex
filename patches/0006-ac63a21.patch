@@ -1,0 +1,42 @@
+From ac63a216c1bbdaaed0ab703e4d71d5f46c68b71c Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 12:40:43 -0500
+Subject: [PATCH 06/36] Count the same friends in the cabinet and its open
+ drawer
+
+
+diff --git a/static/js/cryptid.js b/static/js/cryptid.js
+index 5b41d3b22477862fdd71ea5bd2914aef0ec1da57..999c4506a56acdc56bca5870dfeeb16e46212f10 100644
+--- a/static/js/cryptid.js
++++ b/static/js/cryptid.js
+@@ -1947,6 +1947,11 @@ const Cryptid = (function () {
+       // ---- the cabinet: a drawer for each discoverer, a folder for each case ----
+       let lastDrawer = { who: '*', page: 0 };
+       const drawerName = who => (who === '*' ? 'Everybody' : (who || 'Young assistants'));
++      // Both labels include retired friends only if someone met them.
++      const visibleFriends = met => {
++        const F = Friends();
++        return F ? F.LIST.filter(f => !F.isActive || F.isActive(f.id) || met.some(m => m.friend === f.id)) : [];
++      };
+       const cabinet = async () => {
+         clear();
+         cabLine = line('cabinet');
+@@ -1969,7 +1974,7 @@ const Cryptid = (function () {
+         if (!got || !Array.isArray(got.drawers)) { box.innerHTML = ''; const stuck = line('cabinetStuck'); bubble(stuck); talk(stuck); return; }
+         const drawers = got.total ? [{ who: '*', count: got.total }].concat(got.drawers.map(d => ({ who: d.name, count: d.count }))) : [];
+         if (friends.length) drawers.push({ who: '★', count: friends.length, friends });
+-        const many = d => (d.friends ? `${d.count} of ${Friends().LIST.length} met` : (d.count === 1 ? '1 case file' : d.count + ' case files'));
++        const many = d => (d.friends ? `${d.count} of ${visibleFriends(d.friends).length} met` : (d.count === 1 ? '1 case file' : d.count + ' case files'));
+         box.innerHTML = drawers.length ? drawers.map((d, i) => `<button type="button" class="qg-cc-drawer ${d.friends ? 'friends' : ''}" data-drawer="${i}">
+             <span class="qg-cc-label"><b>${esc(d.friends ? '⭐ His friends' : drawerName(d.who))}</b><small>${esc(many(d))}</small></span><i class="qg-cc-handle" aria-hidden="true"></i></button>`).join('')
+           : '<div class="qg-cc-drawer empty"><span class="qg-cc-label"><b>Empty</b><small>Not a single case file</small></span><i class="qg-cc-handle" aria-hidden="true"></i></div>';
+@@ -2020,7 +2025,7 @@ const Cryptid = (function () {
+       const friendsDrawer = (met, page) => {
+         clear();
+         const F = Friends(), per = 12;
+-        const all = F ? F.LIST.filter(f => (F.isActive ? F.isActive(f.id) : true) || met.some(m => m.friend === f.id)) : [];      // (a retired friend: only where it was met)
++        const all = visibleFriends(met);
+         const pages = Math.max(1, Math.ceil(all.length / per));
+         page = Math.max(0, Math.min(page, pages - 1));
+         const seen = {};
+

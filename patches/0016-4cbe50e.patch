@@ -1,0 +1,159 @@
+From 4cbe50ef81469ea83104954f42a1f122ff938ef2 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 14:02:39 -0500
+Subject: [PATCH 16/36] Deal solvable repeating pictures, number bonds and
+ turning paths for the next chapter
+
+
+diff --git a/static/js/doggydoor/puzzles.js b/static/js/doggydoor/puzzles.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..c8aeea30a605e17aaa52911a646a5aeab5be392b
+--- /dev/null
++++ b/static/js/doggydoor/puzzles.js
+@@ -0,0 +1,96 @@
++/* Bin Bandits • the puzzles behind the neighborhood doors.
++ * Nothing here touches a player or a save. A puzzle stays put on a return
++ * visit. The street deals a fresh set when the truck leaves the block. */
++export function shuffle(items, random = Math.random) {
++  const out = [...items];
++  for (let i = out.length - 1; i > 0; --i) {
++    const j = Math.floor(random() * (i + 1));
++    [out[i], out[j]] = [out[j], out[i]];
++  }
++  return out;
++}
++
++const pictures = ['banditfox', 'porch', 'haultruck', 'banditmask', 'moon', 'bag'];
++
++// A tile has a port on each of two sides. Clockwise from north.
++const N = 1, E = 2, S = 4, W = 8;
++const turn = mask => ((mask << 1) & 15) | (mask >> 3);
++
++/** Trace from the left. A path wins whenever it reaches the flag, even
++ * if the player found a different solution from the one we dealt. */
++export function connected(p) {
++  let i = p.start, from = W;
++  const seen = new Set();
++  while (!seen.has(i)) {
++    seen.add(i);
++    if (!(p.tiles[i] & from)) return false;
++    const out = p.tiles[i] ^ from;
++    if (out === E && i % p.width === p.width - 1) return i === p.end;
++    if (out === W && i % p.width === 0) return false;
++    i += out === N ? -p.width : out === S ? p.width : out === E ? 1 : -1;
++    from = out === N ? S : out === S ? N : out === E ? W : E;
++  }
++  return false;
++}
++
++export function puzzle(kind, trickier, random = Math.random) {
++  const pick = n => Math.floor(random() * n);
++  if (kind === 'pattern') {
++    const options = shuffle(pictures, random).slice(0, 3);
++    const [a, b, c] = options;
++    const pattern = trickier ? [[a, a, b], [a, b, c], [a, b, b]][pick(3)] : [a, b];
++    const row = Array.from({ length: pattern.length * 2 + 1 }, (_, i) => pattern[i % pattern.length]);
++    const gap = trickier ? pattern.length + pick(pattern.length) : row.length - 1;
++    const answer = row[gap];
++    row[gap] = null;
++    return { kind, row, options: shuffle(options, random), answer };
++  }
++  if (kind === 'count') {
++    const total = trickier ? 6 + pick(5) : 3 + pick(3);
++    const given = 1 + pick(total - 1);
++    const added = trickier && total < 10 && pick(2) ? 10 - given : 0;
++    return { kind, total, given, added };
++  }
++  // Walk across two or three rows, changing row at a column boundary.
++  // Every required bend follows from this walk. Fill the other cells with
++  // spare pieces, then scramble. Never present a solved board.
++  const width = 3, height = trickier ? 3 : 2;
++  let row = pick(height);
++  const start = row * width;
++  const route = Array(width * height).fill(0);
++  for (let col = 0; col < width; ++col) {
++    const dest = col === 1 ? (row + 1 + pick(height - 1)) % height : (trickier && col === 0 ? pick(height) : row);
++    route[row * width + col] |= W;
++    while (row !== dest) {
++      const down = dest > row;
++      route[row * width + col] |= down ? S : N;
++      row += down ? 1 : -1;
++      route[row * width + col] |= down ? N : S;
++    }
++    route[row * width + col] |= E;
++  }
++  const tiles = route.map(tile => {
++    let mask = tile || (pick(2) ? N | S : N | E);
++    for (let j = pick(4); j > 0; --j) mask = turn(mask);
++    return mask;
++  });
++  const p = { kind, width, tiles, start, end: row * width + width - 1, route };
++  if (connected(p)) tiles[start] = turn(tiles[start]);
++  return p;
++}
++
++export function hint(p) {
++  if (p.kind === 'pattern') return p.options.indexOf(p.answer);
++  if (p.kind === 'count') return p.given + p.added < p.total ? 1 : 0;
++  return p.tiles.findIndex((mask, i) => p.route[i] && p.route[i] !== mask);
++}
++
++export function play(p, index) {
++  if (p.kind === 'pattern') return p.options[index] === p.answer;
++  if (p.kind === 'count') {
++    p.added = Math.max(0, Math.min(10 - p.given, p.added + (index ? 1 : -1)));
++    return p.given + p.added === p.total;
++  }
++  p.tiles[index] = turn(p.tiles[index]);
++  return connected(p);
++}
+diff --git a/tests/test_doggy_neighborhood.py b/tests/test_doggy_neighborhood.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..e08de3494d05ee326ad78d0ee8471b9f72b6132f
+--- /dev/null
++++ b/tests/test_doggy_neighborhood.py
+@@ -0,0 +1,43 @@
++"""Bin Bandits neighborhood puzzles can be completed without a timer or a save."""
++from pathlib import Path
++import subprocess
++
++
++def test_puzzle_deals_and_hints():
++    module = Path(__file__).resolve().parents[1] / 'static/js/doggydoor/puzzles.js'
++    subprocess.run(['node', '--input-type=module', '-e', """
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++const { puzzle, play, hint, connected } = await import('data:text/javascript;base64,' +
++  readFileSync(process.argv[1]).toString('base64'));
++let seed = 831;
++const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
++for (const kind of ['pattern', 'count', 'path']) {
++  for (const harder of [false, true]) {
++    const deals = new Set();
++    for (let j = 0; j < 400; ++j) {
++      const p = puzzle(kind, harder, random);
++      deals.add(JSON.stringify(p));
++      if (kind === 'path') assert(!connected(p));
++      if (kind === 'pattern') {
++        const gap = p.row.indexOf(null);
++        assert.equal(p.row[gap - (harder ? 3 : 2)], p.answer);
++        assert.equal(p.options.filter(pic => pic === p.answer).length, 1);
++        assert(!play(p, (hint(p) + 1) % 3));
++      }
++      if (kind === 'count') assert.notEqual(p.given + p.added, p.total);
++      let solved = false;
++      for (let n = 0; n < 30 && !solved; ++n) {
++        const next = hint(p);
++        assert(next >= 0);
++        solved = play(p, next);
++      }
++      assert(solved, JSON.stringify(p));
++    }
++    assert(deals.size >= 9);
++  }
++}
++// A second route to the exit counts. A pipe leading off the board doesn't.
++assert(connected({start:0, end:2, width:3, tiles:[10,10,10]}));
++assert(!connected({start:0, end:5, width:3, tiles:[10,10,10,10,10,10]}));
++""", str(module)], check=True)
+

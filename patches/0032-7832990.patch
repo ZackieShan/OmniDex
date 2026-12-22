@@ -1,0 +1,115 @@
+From 78329908f7ea17be6c4d0e25e61c047ac5fb4e4b Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 15:54:27 -0500
+Subject: [PATCH 32/36] Illustrate the Dex tools and make collection, station
+ and forecast panels easier to read
+
+
+diff --git a/static/css/modern.css b/static/css/modern.css
+index 92ec26c28e49c9b3ae6c598b52fb621d38fd72f4..7b3de019a1d7aa87f4436d040e34b3f9854ba71e 100644
+--- a/static/css/modern.css
++++ b/static/css/modern.css
+@@ -384,3 +384,102 @@ html.lite .view.active { animation: none; }
+   .cs-note span { -webkit-line-clamp: 2; line-clamp: 2; }
+   .cs-actions { margin-top: 10px; }
+ }
++
++/* Wall pages share the picture on the corresponding selector key. */
++html.wall #view-dex { --chapter: url('../wall-icons/dex.png'); }
++html.wall #view-stats { --chapter: url('../wall-icons/stats.png'); }
++html.wall #view-graphs { --chapter: url('../wall-icons/graphs.png'); }
++html.wall #view-daysummary { --chapter: url('../wall-icons/live.png'); }
++html.wall #view-records { --chapter: url('../wall-icons/medal.png'); }
++html.wall #view-journeys { --chapter: url('../wall-icons/map.png'); }
++html.wall #view-almanac { --chapter: url('../wall-icons/dates.png'); }
++html.wall #view-kbdr { --chapter: url('../wall-icons/tower.png'); }
++html.wall #view-santa { --chapter: url('../wall-icons/sleigh.png'); }
++html.wall #view-atmo { --chapter: url('../wall-icons/moon.png'); }
++html.wall #view-atmo-forecast { --chapter: url('../wall-icons/atmo.png'); }
++html.wall #view-atmo-guide { --chapter: url('../wall-icons/starry.png'); }
++html.wall #view-atmo-storms { --chapter: url('../wall-icons/storm.png'); }
++html.wall #view-land { --chapter: url('../wall-icons/train.png'); }
++html.wall #view-land-dex { --chapter: url('../wall-icons/train.png'); }
++html.wall #view-land-road { --chapter: url('../wall-icons/road.png'); }
++html.wall #view-land-history { --chapter: url('../wall-icons/stats.png'); }
++html.wall #view-ether { --chapter: url('../wall-icons/ether.png'); }
++html.wall #view-ether-dex { --chapter: url('../wall-icons/lens.png'); }
++html.wall #view-ether-bands { --chapter: url('../wall-icons/tower.png'); }
++html.wall #view-ether-tuner { --chapter: url('../wall-icons/radio.png'); }
++html.wall #view-plan-week { --chapter: url('../wall-icons/week.png'); }
++html.wall #view-plan-month { --chapter: url('../wall-icons/plan.png'); }
++html.wall #view-plan-dates { --chapter: url('../wall-icons/dates.png'); }
++html.wall #view-plan-papers { --chapter: url('../wall-icons/papers.png'); }
++html.wall #view-plan-advent { --chapter: url('../wall-icons/fir.png'); }
++html.wall #view-qd-progress { --chapter: url('../wall-icons/progress.png'); }
++html.wall #view-qd-trophies { --chapter: url('../wall-icons/trophy.png'); }
++html.wall #view-qd-players { --chapter: url('../wall-icons/players.png'); }
++html.wall #view-qd-chores { --chapter: url('../wall-icons/chores.png'); }
++html.wall #view-games { --chapter: url('../wall-icons/arcade.png'); }
++html.wall .view:not(#view-detail) > .screen-header {
++  border-bottom-color: #39516a;
++}
++html.wall .view:not(#view-detail) > .screen-header .screen-title {
++  color: #ffdd7a; letter-spacing: 1.3px; font-weight: 850;
++}
++html.wall .view:not(#view-detail) > .screen-header .screen-title::before {
++  display: inline-block; content: ''; vertical-align: -5px; margin-right: 8px;
++  width: 24px; height: 24px; background: var(--chapter) center / contain no-repeat;
++  image-rendering: pixelated;
++}
++html.wall .view > .screen-header .screen-subtitle { font-size: 12px; color: #becfe3; }
++html.wall #view-contacts .action-row button { border-color: #48607a; box-shadow: inset 0 1px #ffffff20,0 2px #0d1728; }
++html.wall #view-contacts .action-row button:not(#santa-btn), html.wall .atmo-hdr-btn {
++  background-color: #243852; color: #f2f7ff;
++}
++html.wall #view-contacts .action-row button:not(#santa-btn):active { background-color: #355476; }
++html.wall #view-contacts .action-row .day-summary-btn { padding-inline: 8px; }
++html.wall #view-contacts .action-row button[onclick="openDaySummary()"] { --tool: url('../wall-icons/live.png'); }
++html.wall #view-contacts .action-row button[onclick="openJourneys()"] { --tool: url('../wall-icons/map.png'); }
++html.wall #view-contacts .action-row button[onclick="openRecords()"] { --tool: url('../wall-icons/medal.png'); }
++html.wall #santa-btn { --tool: url('../wall-icons/sleigh.png'); }
++html.wall #kbdr-btn { --tool: url('../wall-icons/tower.png'); }
++html.wall #replay-btn { --tool: url('../wall-icons/replay.png'); }
++html.wall #biplane-btn { --tool: url('../wall-icons/biplane.png'); }
++html.wall #kraken-btn { --tool: url('../wall-icons/kraken.png'); }
++html.wall .atmo-hdr-btn { --tool: url('../wall-icons/ufo.png'); }
++html.wall #view-contacts .action-row button svg, html.wall .atmo-hdr-btn svg { display: none; }
++html.wall #view-contacts .action-row button::before, html.wall .atmo-hdr-btn::before {
++  content: ''; display: inline-block; flex: none; vertical-align: middle;
++  width: 22px; height: 22px; background: var(--tool) center / contain no-repeat;
++  margin-right: 4px; image-rendering: pixelated;
++}
++html.wall #view-contacts .action-row :is(#biplane-btn,#kraken-btn)::before { width: 24px; height: 24px; margin: 0; }
++html.wall #view-contacts .action-row:has(#santa-btn:not([hidden])) button { padding-inline: 6px; font-size: 13px; }
++html.wall .view .dex-filters select {
++  background-color: #20364f; color: #f1f7ff; border-color: #587393; padding-inline: 6px;
++  border-radius: 11px; min-height: 44px; font-weight: 650;
++}
++html.wall .view .dex-card {
++  background: linear-gradient(155deg,#28405c,#182739);
++  box-shadow: inset 0 1px #ffffff24, 0 3px #0a1728;
++}
++html.wall .dex-card .dex-card-sprite {
++  background: radial-gradient(circle at 50% 35%,#375373,#0d1b30);
++  box-shadow: 0 0 0 1px #5a7591; border-radius: 50%;
++}
++html.wall .view .dex-card-count, html.wall .view .dex-card-number { font-size: 12px; }
++html.wall .view .dex-card-number, html.wall .view .contact-meta { color: #bfcee1; }
++html.wall .view .contact-row { background-color: #1c3046; }
++html.wall .view .fact-box {
++  border-radius: 16px; background: linear-gradient(130deg,#1c3449,#1d2940); border-color: #436682;
++}
++html.wall .view :is(.stat-card,.ds-stat,.ds-hl,.atmo-card,.fc-card,.ispy-choice:not(.right,.wrong)) {
++  background: linear-gradient(155deg,#243a54,#18283d); border-color: #395875;
++  box-shadow: inset 0 1px #ffffff10, 0 2px #0c1829; border-radius: 14px;
++}
++html.wall .view :is(.ds-sub,.ds-hl-sub,.atmo-sub,.stat-card-label,.ds-stat-lbl,.ispy-choice span) { color: #bdd2e8; }
++html.wall .view :is(.ds-head,.atmo-card-title,.dex-section-title) { color: #ffd973; }
++html.wall .view :is(.rt-btn:not(.active),.tuner-btn:not(.active)) { color: #d5e7fa; background-color: #263d57; border-color: #58708b; }
++html.wall .view .rt-btn.active { background: linear-gradient(#72dbf9,#43b7e7); color:#0a2b43; font-weight: 850; }
++html.wall .view .ach-chip { opacity: 1; background-color: #1b2c42; }
++html.wall .view .ach-chip:not(.unlocked) .ach-icon { background: #30445b; color: #c4daee; }
++html.wall .view .ach-chip.unlocked { background: linear-gradient(125deg,#4c3a24,#1d2f42); }
++html.wall .view .ach-body small { color: #becde3; font-size: 11px; }
++html.wall .view .ach-count { font-variant-numeric: tabular-nums; }
+

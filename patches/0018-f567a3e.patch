@@ -1,0 +1,608 @@
+From f567a3e63581d192e08ae3877eae489677f4a01b Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 14:10:08 -0500
+Subject: [PATCH 18/36] Unlock an endless neighborhood run after every house
+ and raid has a star
+
+
+diff --git a/static/css/doggydoor.css b/static/css/doggydoor.css
+index 55f8e6ca2ec9db0079f3d9ca8d4964d457d9038c..59ed30fa576ac8b2003bed891d3beace7b8fe19e 100644
+--- a/static/css/doggydoor.css
++++ b/static/css/doggydoor.css
+@@ -553,3 +553,104 @@ html.wall .qg-dd-mark:is([data-pic="dog"], [data-pic="bowl"], [data-pic="treat"]
+ html.wall .qg-ddt .ddt-w1, html.wall .qg-ddt .ddt-w2, html.wall .qg-ddt .ddt-burst {
+   animation-delay: .08s;
+ }
++
++/* Neighborhood • a chapter after all the stars along the street. */
++.dd-street-actions { display:flex; gap:14px; justify-content:center; padding-right:52px; }
++.qg-dd .dd-chapter {
++  display:inline-flex; justify-content:center; align-items:center; gap:10px; padding:4px 20px;
++  border:2px solid #fff0aa; border-radius:18px; background:#ffce50; color:#291935;
++  font-weight:900; font-size:17px; line-height:1.12;
++}
++.dd-chapter img { width:32px; image-rendering:pixelated; }
++.dd-chapter small { display:block; font-size:13px; margin-top:2px; }
++.qg-dd .dd-chapter:disabled { background:#1a2745; color:#d6def0; border-color:#485878; opacity:1; }
++.qg-dd .dd-chapter:disabled small { color:#aabdda; }
++.qg-dd.dd-exploring > :not(.qg-dd-view, .dd-hood),
++.qg-dd.dd-exploring .qg-dd-curtain { visibility:hidden; pointer-events:none; }
++.dd-hood, .vn-wait, .vn-field, .vn-sheet { position:absolute; inset:0; }
++.dd-hood { z-index:31; --ink:#172445; --gold:#ffcd54; --mint:#7df5d1; color:#fff; touch-action:none; font:800 18px/1.2 system-ui,sans-serif; }
++.dd-hood * { box-sizing:border-box; }
++.dd-hood img { width:38px; height:38px; image-rendering:pixelated; pointer-events:none; }
++.dd-hood button {
++  font:inherit; color:#fff; background:#263b66; border:2px solid #62739c; min-height:56px;
++  min-width:56px; border-radius:17px; padding:6px 15px; display:inline-flex; align-items:center;
++  justify-content:center; gap:6px; box-shadow:0 3px 0 #111837; transition:transform .1s;
++}
++.dd-hood button:active { transform:translateY(2px); box-shadow:none; }
++.dd-hood button:disabled { opacity:.69; }
++.dd-hood .vn-go, .vn-foot button:not(:disabled) { color:#291930; background:var(--gold); border-color:#ffeaa4; }
++.vn-head, .vn-foot {
++  position:absolute; left:10px; right:10px; display:flex; align-items:center; justify-content:space-between;
++  padding:7px; gap:10px; text-align:center; background:#121f3bf5; box-shadow:0 4px 0 #0713294a;
++  border:2px solid #ffffff36; border-radius:23px;
++}
++.vn-head { top:9px; }
++.vn-head small, .vn-sheet small { display:block; font-size:15px; font-weight:900; letter-spacing:2px; color:var(--mint); }
++.vn-head b { font-size:22px; }
++.vn-haul, .vn-bag { display:flex; align-items:center; justify-content:center; gap:9px; padding:0 12px; min-width:105px; color:var(--gold); font-size:20px; }
++.vn-haul b { font-size:26px; }
++.vn-foot { bottom:9px; font-size:17px; }
++.vn-foot > b { max-width:56%; }
++.vn-bag { padding:0 5px; color:var(--mint); }
++.dd-hood .vn-door, .dd-hood .vn-truck, .vn-patrol {
++  position:absolute; translate:-50% -50%; background:none; border:0; box-shadow:none; padding:0;
++}
++.dd-hood .vn-door { width:110px; height:106px; align-items:end; padding-bottom:19px; }
++.vn-door span, .vn-patrol, .vn-truck span, .vn-steps b {
++  display:grid; place-items:center; border:3px solid var(--ink); background:var(--gold);
++  font-size:19px; font-weight:950; color:var(--ink); width:39px; height:39px; border-radius:16px;
++  box-shadow:0 2px 0 #11162f65, inset 0 2px 0 #fff6b0;
++}
++.dd-hood .vn-door span { translate:0 10px; }
++.dd-hood .vn-door.done { opacity:1; }
++.vn-door.done img { background:#122743e0; border-radius:100%; padding:5px; }
++.vn-patrol, .vn-steps b { background:#d73235; color:#fff; border-color:#fff; box-shadow:0 2px 0 #412336; pointer-events:none; border-radius:50%; }
++.vn-patrol { font-size:19px; width:30px; height:30px; }
++.dd-hood .vn-truck { width:172px; height:112px; align-items:flex-end; }
++.vn-truck span { visibility:hidden; background:var(--mint); font-size:16px; width:auto; padding:0 13px; }
++.vn-truck.ready span { visibility:visible; }
++.vn-wait, .vn-sheet { display:grid; align-content:center; justify-items:center; gap:18px; text-align:center; background:#131f40c9; }
++.vn-wait { background:#121937; }
++.vn-sheet section {
++  display:flex; flex-direction:column; align-items:center; gap:14px; width:min(92%,495px);
++  background:linear-gradient(160deg,#233864,#111c39); padding:26px;
++  border:3px solid #8299c0; border-radius:30px; box-shadow:0 8px 0 #09132f88; color:white;
++}
++.vn-sheet h2, .vn-sheet p { margin:0; }
++.vn-sheet h2 { color:#ffdb7c; font-size:30px; letter-spacing:-.6px; }
++.vn-sheet p { font-weight:650; line-height:1.4; color:#e1eaf9; }
++.vn-sheet button { min-width:155px; }
++.vn-sheet .vn-go { font-size:22px; width:90%; min-height:64px; }
++.vn-crew { display:flex; gap:14px; }
++.vn-crew img { width:72px; height:72px; }
++.vn-steps { display:grid; gap:10px; text-align:left; font-size:17px; font-weight:750; }
++.vn-steps span { display:flex; gap:12px; align-items:center; }
++.dd-hood:is([data-phase="puzzle"], [data-phase="solved"]) :is(.vn-head,.vn-field,.vn-foot) { visibility:hidden; }
++.dd-hood:is([data-phase="puzzle"], [data-phase="solved"]) .vn-sheet { align-content:end; padding-bottom:12px; background:linear-gradient(transparent 20%, #1a143340 65%); }
++.dd-hood:is([data-phase="puzzle"], [data-phase="solved"]) section { padding:18px; width:95%; gap:11px; }
++.vn-puzzle { display:grid; justify-items:center; gap:15px; width:100%; }
++.vn-puzzle h2 { font-size:26px; }
++.vn-reply { font-size:16px; color:#f1f5ff; }
++.vn-sequence, .vn-choices { display:flex; align-items:center; gap:12px; }
++.vn-sequence { padding:14px 18px; border-radius:18px; background:#10192e; }
++.vn-sequence img, .vn-sequence strong { width:48px; height:48px; }
++.vn-sequence strong { color:#fff0ab; font-size:32px; border:2px dashed #ffcf67; border-radius:13px; }
++.vn-choices button { width:105px; min-width:0; height:82px; font-size:38px; background:#425d8f; }
++.vn-choices img { width:56px; height:56px; }
++.vn-choices .tried { opacity:.56; }
++.vn-trays { display:grid; grid-template-columns:45px auto; gap:7px 16px; align-items:center; font-size:32px; }
++.vn-trays > div { display:grid; grid-template-columns:repeat(5, 29px); gap:5px; padding:7px; border-radius:14px; background:#0e1730; }
++.vn-trays i { background:#334364; border-radius:50%; width:29px; height:29px; }
++.vn-trays .given, .vn-trays .added { background:var(--gold); border:3px solid #ffe58f; }
++.vn-trays .added { background:#42cea6; border-color:var(--mint); }
++.vn-road { display:grid; gap:4px; grid-template-columns:repeat(3, 72px); }
++.vn-road button { position:relative; width:72px; min-width:0; height:72px; padding:0; background:#465782; border:0; border-radius:13px; }
++.vn-road i { position:absolute; background:var(--gold); width:20px; height:calc(50% + 10px); border-radius:0 0 10px 10px; transform-origin:center calc(100% - 10px); top:0; }
++.vn-road .east { transform:rotate(90deg); }
++.vn-road .south { transform:rotate(180deg); }
++.vn-road .west { transform:rotate(270deg); }
++.vn-road span { position:absolute; display:flex; pointer-events:none; }
++.vn-road img { width:52px; height:52px; }
++.vn-road .start { right:109%; }
++.vn-road .finish { left:109%; }
++@media (prefers-reduced-motion:reduce) { .dd-hood button { transition:none; } }
+diff --git a/static/js/doggydoor/game.js b/static/js/doggydoor/game.js
+index 87690c1ed9315cfa3c218bdcab419b8333461061..e5248a5fb0b186d094d227290314b82a8a708fb6 100644
+--- a/static/js/doggydoor/game.js
++++ b/static/js/doggydoor/game.js
+@@ -89,7 +89,9 @@ export function start(ctx, root, parts) {
+   const Sneak = parts.sneak, Raid = parts.raid, Night = parts.night, Lines = parts.lines, K = Sneak.K, KR = Raid.K;
+   const who = ctx.player || 'somebody', level = ctx.level || 8;
+   const HARD = level >= 8;                             // (the harder levels: Pip comes only by a tap on his picture, once a night, before the alarm)
+-  let gone = false, screen = '';
++  let gone = false, screen = '', neighborhood = null;
++  const completed = () => Night.WAY.filter(stop => Night.starsOf(mine, stop) > 0).length;
++  const unlocked = () => completed() === Night.WAY.length;
+ 
+   // ---- what this player has kept: this screen's copy at once, the box's as soon as it answers ----
+   let kept = {};
+@@ -225,7 +227,7 @@ export function start(ctx, root, parts) {
+   }
+   /** The faces put on again (the portraits are drawn as their models come): Pip's, the dice duel's, the next friend's, the marks'. */
+   function refaced(andStreet) {
+-    if (gone || !faces) return;
++    if (gone || neighborhood || !faces) return;
+     const pf = pipBtn.querySelector('.qg-dd-pipface'); if (pf) pf.innerHTML = face('raccoon');
+     diceEl.querySelectorAll('.qg-dd-die').forEach(el => { const w = el.querySelector('.qg-dd-dwho'); if (w) w.innerHTML = face(el.dataset.who === 'raccoon' ? 'raccoon' : 'greycat'); });
+     if (whoBtn.dataset.next) { const label = whoBtn.querySelector('span'); whoBtn.innerHTML = face(whoBtn.dataset.next) + (label ? label.outerHTML : ''); }
+@@ -235,7 +237,7 @@ export function start(ctx, root, parts) {
+   const drawnAgain = () => {                           // the files a scene asked for have come: it is drawn again
+     // Once the existing wait expires, keep the visible fallback for this visit.
+     // Late files remain in the normal cache for the next scene.
+-    if (gone || (!holding && heldFor.why === 'time')) return;
++    if (gone || neighborhood || (!holding && heldFor.why === 'time')) return;
+     refaced(false);
+     if ((screen === 'house' || screen === 'raid') && G()) { const card = phase === 'card'; if (kind === 'raid') drawRaid(); else drawHouse(); if (card) { hud.hidden = true; cardEl.hidden = false; } }
+     else if (screen === 'street' && street) showStreet('', true);
+@@ -493,6 +495,7 @@ export function start(ctx, root, parts) {
+   // Project a short-lived beacon with the same camera as the room. It takes no input.
+   root.addEventListener('qd-hint', e => {
+     const light = e.detail;
++    if (neighborhood) return neighborhood.hint?.(light);
+     if (screen === 'street') return light(streetEl.querySelector('[data-level].next:not(.shut)') || streetEl.querySelector('[data-level]:not(.shut)'));
+     if (phase === 'card') return light(cardEl.querySelector('.go'));
+     if (phase !== 'play' || !G()) return;
+@@ -568,6 +571,7 @@ export function start(ctx, root, parts) {
+   // ---- the street: the night's way, and the raccoon with a friend until somebody sets out ----
+   const teamOf = id => (Raid.raidOf(id) || {}).team, pawOf = id => !!(Sneak.houseOf(id) || {}).paw;
+   function showStreet(lineId, again) {
++    if (neighborhood) return;
+     hush(); cutIn(); screen = 'street';      // (what was still to be said in the level stays there) phase = ''; kind = ''; S = null; R = null; plan = null; pilot = null; folk = []; gifts = null;
+     if (holding && !again) { holding = false; if (curtainEl) curtainEl.classList.remove('on'); }    // (a level left under its curtain: the street decides for itself)
+     const ahead = Night.WAY[Math.min(Night.WAY.length - 1, Night.farthest(mine) + 1)];          // the street at the hour of the next level
+@@ -622,7 +626,13 @@ export function start(ctx, root, parts) {
+         return `<i class="${st.kind}${done ? ' done' : ''}${here ? ' here' : ''}${boss ? ' boss' : ''}" data-stop="${st.kind}:${st.id}">${here ? face('raccoon') : (boss ? CROWN : '')}</i>`;
+       }).join('')}</span><small>Dead end</small></div>
+       <div class="qg-dd-houses${Sneak.HOUSES.slice(5).some(h => Night.AFTER[h.id]) ? ' both' : ''}">${Sneak.HOUSES.map(cell).join('')}</div>
+-      <button type="button" class="qg-dd-done" data-act="done">I am done</button>`;
++      <div class="dd-street-actions">
++        <button type="button" class="dd-chapter" data-act="neighborhood" ${unlocked() ? '' : 'disabled'}>
++          <img alt="" src="/static/wall-icons/${unlocked() ? 'haultruck' : 'lock'}.png">
++          <span>Neighborhood<small>${unlocked() ? 'Play as Vinny' : completed() + ' / ' + Night.WAY.length + ' levels done'}</small></span>
++        </button>
++        <button type="button" class="qg-dd-done" data-act="done">I am done</button>
++      </div>`;
+     if (screen === 'street') placeStreet();
+   }
+ 
+@@ -1184,6 +1194,10 @@ export function start(ctx, root, parts) {
+       cardEl.firstElementChild.classList.add('finale'); cardEl.firstElementChild.insertAdjacentHTML('afterbegin', `<div class="qg-dd-fin">${ICON.star}<b>${all} / ${most}</b></div>`);
+       say('arc.sunrise', null, { must: true }); say('r.finale'); for (let i = 0; i < 12; i++) later(() => pop(i % 3 ? '\u2605' : 'hooray!', { x: plan.w * (0.15 + 0.7 * ((i * 37) % 11) / 10), z: plan.d * (0.2 + 0.5 * ((i * 53) % 7) / 6) }, i % 3 ? 'good' : 'loud'), 150 + i * 160);
+     }
++    if (won && unlocked() && (!got.before || plan.home)) {
++      cardEl.querySelector('.qg-dd-next').insertAdjacentHTML('beforeend',
++        '<button type="button" class="dd-chapter" data-act="neighborhood">Neighborhood ›</button>');
++    }
+     cardEl.dataset.opened = got.opened ? got.opened.kind + ':' + got.opened.id : '';
+     if (gifts && (gifts.chance || gifts.buff)) { later(() => sound.gift(), 900); if (gifts.buff) say('buff.' + gifts.buff, null, { must: true }); if (gifts.chance) say('got.chance', null, { must: true }); }
+     later(() => { if ((screen === 'house' || screen === 'raid') && phase === 'card' && ctx.breakpoint && ctx.breakpoint()) over = true; }, 4000);      // a level's end is a natural stop
+@@ -1417,11 +1431,54 @@ export function start(ctx, root, parts) {
+       <div>${[0, 1, 2].map(i => `<button type="button" data-step="${i}" class="${i === step ? 'on' : ''}">${['Plain', 'Middle', 'Fine'][i]}</button>`).join('')}<button type="button" data-step="auto" class="${auto ? 'on' : ''}">By itself</button></div>`;
+   }
+ 
++  // One campaign, one renderer. A cleared night opens the neighborhood
++  // for this player without another flag in either copy of their save.
++  function enterNeighborhood() {
++    if (neighborhood || !unlocked() || (screen !== 'street' && phase !== 'card')) return;
++    if (ctx.breakpoint && ctx.breakpoint()) { over = true; return; }
++    if (screen !== 'street') showStreet('', true);
++    hush(); cutIn();
++    const panel = document.createElement('div');
++    panel.className = 'dd-hood';
++    panel.innerHTML = '<div class="vn-wait"><b>Opening the neighborhood…</b><button type="button">‹ Street</button></div>';
++    const job = neighborhood = {};
++    function leave() {
++      if (gone || neighborhood !== job) return;
++      job.stop?.();
++      neighborhood = null;
++      panel.remove();
++      root.classList.remove('dd-exploring');
++      fit(true);
++      showStreet('', true);
++      if (!holding) hold();
++      if (ctx.breakpoint && ctx.breakpoint()) over = true;
++    }
++    panel.querySelector('button').onclick = leave;
++    root.classList.add('dd-exploring');
++    renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.2));
++    root.appendChild(panel);
++    const active = () => !gone && neighborhood === job;
++    import(new URL('neighborhood.js' + new URL(import.meta.url).search, import.meta.url).href)
++      .then(m => active() && m.open(panel, active, leave, sound, () => ctx.breakpoint && ctx.breakpoint()))
++      .then(run => { if (active() && run) Object.assign(job, run); })
++      .catch(() => {
++        if (!active()) return;
++        panel.innerHTML = '<div class="vn-wait"><b>The moving crew could not load. Try again from the street.</b><button type="button">‹ Street</button></div>';
++        panel.querySelector('button').onclick = leave;
++      });
++  }
++
+   let odd = false;
+   function loop(now) {
+     if (gone) return;
+     raf = requestAnimationFrame(loop);
+     if (lost) { last = now; return; }                    // (the tablet has taken the picture away: wait until it gives it back)
++    if (neighborhood) {
++      fit(false);
++      neighborhood.frame?.(renderer, Math.min(.1, (now - (last || now)) / 1000));
++      last = now;
++      return;
++    }
+     odd = !odd;
+     const half = screen === 'street' && !!measured && fps > 40;      // the street only breathes: once the tablet has been measured, every other frame is plenty there
+     if (half && odd) return;
+@@ -1523,14 +1580,15 @@ export function start(ctx, root, parts) {
+   let cornerTaps = [];
+   const onDown = e => {                                  // three taps in the bottom left corner: the frame meter
+     const box = root.getBoundingClientRect();
+-    if (e.clientX - box.left > 64 || box.bottom - e.clientY > 64) return;
++    if (neighborhood || e.clientX - box.left > 64 || box.bottom - e.clientY > 64) return;
+     const now = Date.now(); cornerTaps = cornerTaps.filter(t => now - t < 1500).concat(now);
+     if (cornerTaps.length >= 3) { cornerTaps = []; meterEl.hidden = !meterEl.hidden; if (!meterEl.hidden) showMeter(); }
+   };
+   root.addEventListener('pointerdown', onDown, true);
+   const onClick = e => {
+     const b = e.target.closest('button');
+-    if (!b || !root.contains(b) || over) return;
++    if (!b || !root.contains(b) || over || neighborhood) return;
++    if (b.dataset.act === 'neighborhood') { enterNeighborhood(); return; }
+     if (b.dataset.step != null) { if (b.dataset.step === 'auto') { auto = true; measured = 0; settle = 0; keepQuality(); showMeter(); } else quality(Number(b.dataset.step), false); if (!meterEl.hidden) showMeter(); return; }
+     if (b.dataset.level) {
+       const [what, id] = b.dataset.level.split(':');
+@@ -1572,6 +1630,7 @@ export function start(ctx, root, parts) {
+     gone: () => gone,
+     stop() {
+       if (gone) return;
++      neighborhood?.stop?.(); neighborhood = null;
+       gone = true; cancelAnimationFrame(raf); hush(); sound.stop(); if (tunes) tunes.stop();
+       if (voice) { try { voice.pause(); } catch (e) { /* it had ended */ } voice = null; }
+       window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey);
+@@ -1604,6 +1663,7 @@ export function start(ctx, root, parts) {
+         piloted: !!pilot, stuck: pilot ? pilot.stuck : '' });
+       out.people = folk.filter(p => p.f).map(p => ({ part: p.part, drawn: (p.f.look && p.f.look.drawn) || 'round' }));   // (who stands in the picture, and as what)
+       out.props = propsIn;
++      if (neighborhood) out.neighborhood = neighborhood.state?.() || { phase: 'loading' };
+       out.curtain = { on: holding, held: Object.assign({}, heldFor), waitingFor: waitingFor() };
+       out.models3d = lazyModels ? lazyModels.stats() : null;                               // (the model files in memory, what this scene fetched)                                                                                     // (how many prop models the game has)
+       return out;
+diff --git a/static/js/doggydoor/neighborhood.js b/static/js/doggydoor/neighborhood.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..07f5678800fd23dbd50d5d64e34ce4be02cd86cd
+--- /dev/null
++++ b/static/js/doggydoor/neighborhood.js
+@@ -0,0 +1,321 @@
++/* Bin Bandits • Vinny's Neighborhood, after the last campaign star.
++ * A run alternates sunny blocks and night streets indefinitely. The bag
++ * travels with Vinny. Only what reaches the truck counts at the end. */
++import * as view from './neighborhood3d.js';
++import { puzzle, play, hint, shuffle } from './puzzles.js';
++
++const icon = (name, text = '') => `<img src="/static/wall-icons/${name}.png" alt="${text}">`;
++const button = (id, text, cls = '') => `<button type="button" data-vn="${id}" class="${cls}">${text}</button>`;
++const distance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
++const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
++const CAPACITY = 3;
++const NAMES = { banditfox: 'fox', banditmask: 'raccoon', haultruck: 'truck', porch: 'house', bag: 'bag', moon: 'moon' };
++const LABELS = { donuts: 'doughnuts', pan: 'frying pan' };
++
++function move(body, goal, speed, dt) {
++  const d = distance(body, goal);
++  if (d < .01) { body.speed = 0; return true; }
++  const fraction = Math.min(1, speed * dt / d);
++  body.speed = speed;
++  body.face = Math.atan2(goal.z - body.z, goal.x - body.x);
++  body.x += (goal.x - body.x) * fraction;
++  body.z += (goal.z - body.z) * fraction;
++  return fraction === 1;
++}
++
++function puzzleCard(p) {
++  const choice = (i, label, content) => `<button type="button" data-piece="${i}" aria-label="${label}">${content}</button>`;
++  if (p.kind === 'pattern') {
++    return `<h2>Which picture is missing?</h2>
++      <div class="vn-sequence">${p.row.map(pic => pic ? icon(pic, NAMES[pic]) : '<strong>?</strong>').join('')}</div>
++      <div class="vn-choices">${p.options.map((pic, i) => choice(i, NAMES[pic], icon(pic))).join('')}</div>`;
++  }
++  if (p.kind === 'count') {
++    const dots = (total, given) => Array.from({ length: 10 }, (_, i) =>
++      `<i class="${i < given ? 'given' : i < total ? 'added' : ''}"></i>`).join('');
++    const have = p.given + p.added;
++    return `<h2>Make both trays match</h2><div class="vn-trays">
++      <b>${p.total}</b><div>${dots(p.total, p.total)}</div><b>${have}</b><div>${dots(have, p.given)}</div></div>
++      <div class="vn-choices">${choice(0, 'Take one away', '−')}${choice(1, 'Add one', '+')}</div>`;
++  }
++  const ends = ['north', 'east', 'south', 'west'];
++  return `<h2>Turn the road to reach the truck</h2>
++    <div class="vn-road">${p.tiles.map((mask, i) => {
++      const ports = ends.filter((end, side) => mask & (1 << side));
++      const sign = i === p.start ? icon('banditmask') : i === p.end ? icon('haultruck') : '';
++      return choice(i, 'Turn road ' + (i + 1) + ', ' + ports.join(' and '),
++        ports.map(end => `<i class="${end}"></i>`).join('') + (sign ? `<span class="${i === p.start ? 'start' : 'finish'}">${sign}</span>` : ''));
++    }).join('')}</div>`;
++}
++
++export async function open(panel, active, leave, sound, breakpoint) {
++  const models = await view.load(active);
++  if (!models) throw new Error('Missing neighborhood models');
++  if (!active()) return;
++  const $ = selector => panel.querySelector(selector);
++  const s = { carrying: false, time: 0, block: 0, phase: 'intro', inside: null, destination: null };
++  let board, doors, ui, route, waypoint, radius, notice = '', noticeUntil = 0;
++  let bag = [], haul = 0, moved = false;
++  const player = s.player = {};
++  const patrol = s.patrol = {};
++  const van = s.van = {};
++
++  function deal() {
++    panel.dataset.phase = 'street';
++    board?.dispose();
++    s.block++;
++    const night = s.block % 2 === 0;
++    const lots = shuffle(models.homes), loot = shuffle(models.items);
++    const rows = night ? [-4.65, -.9, 2.8] : [-4.2, 1.86];
++    const kinds = shuffle(night ? ['count', 'pattern', 'path', 'path', 'count', 'pattern'] : ['pattern', 'count', 'path', 'pattern']);
++    doors = rows.flatMap((z, row) => [-1, 1].map(side => ({
++      x: 2.92 * side, z: z + (night ? side * .44 : (row ? side : -side) * .64),
++      front: lots[(row * 2 + +(side > 0)) % lots.length],
++      loot: loot[(row * 2 + +(side > 0)) % loot.length],
++      puzzle: puzzle(kinds.pop(), night), done: false,
++    })));
++    radius = night ? 1.03 : .87;
++    board = view.build(doors, night, radius);
++    Object.assign(player, { x: -1.66, z: 4.86, speed: 0, face: .37 });
++    Object.assign(patrol, { x: .8, z: -3, speed: 0, face: 1.7 });
++    Object.assign(van, { x: night ? -2.66 : 1.2, z: 7.38 });
++    const side = Math.random() < .5 ? -1 : 1;
++    route = (night ? [[1.77, 2.68], [-1.77, 3.26], [.6, -.36], [-1.77, -4.4], [1.42, -2.7]]
++      : [[-.84, 1.6], [1.31, 2.8], [.46, -2.9], [-1.41, -3.88]]).map(([x, z]) => ({ x: side * x, z }));
++    waypoint = 0; moved = false;
++    Object.assign(s, { time: 0, night, phase: 'street', destination: null, inside: null });
++    panel.innerHTML = `<div class="vn-field">
++      <div class="vn-signs">${doors.map((door, i) => button('door-' + i, '<span>' + (i + 1) + '</span>', 'vn-door')).join('')}</div>
++      ${button('truck', '<span>Load up</span>', 'vn-truck')}
++      <span class="vn-patrol">!</span></div>
++      <div class="vn-head">${button('pause', '‹ Street')}
++        <div><small>BLOCK ${s.block}</small><b>${night ? 'Moonlit Mile' : 'Sunny Circle'}</b></div>
++        <div class="vn-haul">${icon('haultruck', 'In truck')}<b>${haul}</b></div></div>
++      <div class="vn-foot"><div class="vn-bag">${icon('bag')}<b></b></div><b role="status"></b>${button('deliver', icon('banditfox') + ' Truck')}</div>
++      <div class="vn-sheet" hidden></div>`;
++    ui = { truck: $('.vn-truck'), tag: $('.vn-patrol'), foot: $('.vn-foot'), sheet: $('.vn-sheet'), field: $('.vn-field') };
++    doors.forEach((door, i) => {
++      door.el = $('[data-vn="door-' + i + '"]');
++      door.el.setAttribute('aria-label', 'Enter house ' + (i + 1));
++    });
++    notice = '';
++    refresh();
++    if (s.block === 1) {
++      s.phase = 'intro';
++      sheet(`<div class="vn-crew">${icon('banditmask')}${icon('banditfox')}</div>
++        <small>THE NEIGHBORHOOD</small><h2>Meet Vinny!</h2>
++        <p>Rocky’s cousin has a getaway driver.</p>
++        <div class="vn-steps">
++          <span>${icon('porch')}Tap a house. Solve its puzzle.</span>
++          <span>${icon('haultruck')}Bring your loot to the fox.</span>
++          <span><b>!</b>Dodge the dog catcher’s red circle.</span>
++        </div>${button('go', 'Let’s go!', 'vn-go')}${button('exit', 'Back to Street')}`);
++    }
++  }
++
++  function sheet(html) {
++    ui.sheet.hidden = !html;
++    ui.sheet.innerHTML = html ? `<section>${html}</section>` : '';
++    ui.field.inert = !!html;
++    ui.foot.inert = !!html;
++    $('.vn-head').inert = !!html;
++    panel.dataset.phase = s.phase;
++  }
++
++  function refresh(message, seconds = 2) {
++    const full = bag.length >= CAPACITY;
++    s.carrying = bag.length > 0;
++    const home = full || doors.every(d => d.done);
++    if (message) { notice = message; noticeUntil = s.time + seconds; }
++    $('.vn-foot > b').textContent = notice || (home ? 'Take your loot to the fox!' : bag.length ? 'Another house or the truck?' : 'Tap a house. Stay out of red!');
++    $('.vn-bag b').textContent = bag.length + ' / ' + CAPACITY;
++    $('.vn-haul b').textContent = haul;
++    $('[data-vn="deliver"]').disabled = !bag.length;
++    ui.truck.classList.toggle('ready', !!bag.length);
++    ui.truck.setAttribute('aria-label', 'Fox’s truck');
++    for (const door of doors) {
++      door.el.disabled = door.done || full;
++      door.el.classList.toggle('full', full);
++      door.el.classList.toggle('done', door.done);
++      if (door.done) door.el.innerHTML = icon('check', 'Cleared');
++    }
++  }
++
++  function inside(door) {
++    s.inside = door;
++    s.phase = 'puzzle';
++    panel.dataset.kind = door.puzzle.kind;
++    sheet(`<small>HOUSE ${doors.indexOf(door) + 1} · ${(LABELS[door.loot] || door.loot).toUpperCase()}</small>
++      <div class="vn-puzzle">${puzzleCard(door.puzzle)}</div>
++      <div class="vn-reply" role="status">Take your time. The catcher waits outside.</div>
++      ${button('outside', '‹ Leave house')}`);
++  }
++
++  function attempt(index) {
++    const p = s.inside.puzzle;
++    if (play(p, index)) {
++      s.phase = 'solved';
++      sound.gift();
++      sheet(`<small>PUZZLE SOLVED</small><h2>Nice thinking!</h2>${button('take', 'Take the ' + (LABELS[s.inside.loot] || s.inside.loot), 'vn-go')}`);
++      return;
++    }
++    if (p.kind === 'pattern') {
++      const b = $('[data-piece="' + index + '"]');
++      b.classList.add('tried');
++      $('.vn-reply').textContent = 'Look for the group that repeats.';
++    } else {
++      $('.vn-puzzle').innerHTML = puzzleCard(p);
++      $('.vn-reply').textContent = p.kind === 'path' ? 'Join the yellow ends, all the way across.' :
++        p.given + p.added < p.total ? 'The bottom tray needs more.' : 'Take some off the bottom tray.';
++    }
++  }
++
++  function outside(take) {
++    const d = s.inside;
++    if (take) {
++      d.done = true;
++      bag.push(d.loot);
++      sound.snack();
++    }
++    s.phase = 'street'; s.inside = null;
++    player.face = d.x > 0 ? Math.PI : .1;
++    moved = false;
++    notice = '';
++    sheet('');
++    refresh(take ? 'Got the ' + (LABELS[d.loot] || d.loot) + '!' : '');
++  }
++
++  function bank() {
++    if (!bag.length) { refresh('Try a house first!'); return; }
++    const count = bag.length;
++    haul += count; bag = [];
++    sound.gift();
++    refresh('+' + count + ' safe in the truck!');
++    if (doors.every(d => d.done)) {
++      s.phase = 'clear';
++      sheet(`<div class="vn-crew">${icon('haultruck')}</div><small>BLOCK ${s.block} CLEAR</small>
++        <h2>${haul} safe in the truck!</h2>
++        <p>${s.night ? 'Sun’s up! Four new doors to try.' : 'Next up, six houses and a moving truck.'}</p>
++        ${button('next', 'Next block ›', 'vn-go')}${button('exit', 'Back to Street')}`);
++      breakpoint();
++    }
++  }
++
++  function caught() {
++    s.phase = 'caught';
++    const saved = haul;
++    sheet(`<div class="vn-crew">${icon('banditfox')}</div><small>CAUGHT ON BLOCK ${s.block}</small>
++      <h2>${saved ? saved + ' safe in the truck!' : 'The dog catcher got close!'}</h2>
++      <p>${bag.length ? 'Vinny dropped ' + bag.length + ' on the way.' : 'Try waiting on the sidewalk.'}
++      ${saved ? 'The fox kept the rest.' : 'Load the truck to keep your loot.'}</p>
++      ${button('again', 'New run', 'vn-go')}${button('exit', 'Back to Street')}`);
++    bag = [];
++    refresh();
++    breakpoint();
++  }
++
++  function aim(goal) {
++    if (s.phase !== 'street') return;
++    moved = true;
++    s.destination = goal;
++    notice = '';
++    refresh();
++  }
++
++  function tick(dt) {
++    const night = s.night;
++    if (notice && s.time > noticeUntil) { notice = ''; refresh(); }
++    if (!moved) return;
++    if (night) {
++      // Stops at both curbs, long enough for a small finger to find the truck.
++      const cycle = s.time % 16;
++      van.x = -2.66 + 5.32 * clamp(Math.min(cycle - 3, 16 - cycle) / 5, 0, 1);
++    }
++    const goal = s.destination;
++    if (goal) {
++      const destination = goal === van ? { x: van.x, z: van.z - 1.43 } : goal;
++      if (move(player, destination, 4.75, dt)) {
++        s.destination = null;
++        player.speed = 0;
++        if (goal === van) bank();
++        else if (goal.el && !goal.done) inside(goal);
++        if (s.phase !== 'street') return;
++      }
++    }
++    const near = distance(player, patrol) < (night ? 2.36 : 1.79);
++    const chase = near && Math.abs(player.x) < 1.84 && player.z < 3.86;
++    if (move(patrol, chase ? player : route[waypoint], chase ? 2.04 : night ? 1.41 : .97, dt) && !chase) {
++      waypoint = (waypoint + 1) % route.length;
++    }
++    if (distance(player, patrol) <= radius) caught();
++  }
++
++  function tap(e) {
++    if (!active()) return;
++    const b = e.target.closest('button');
++    if (!b) return;
++    if (b.dataset.piece != null && s.phase === 'puzzle') return attempt(Number(b.dataset.piece));
++    const act = b.dataset.vn;
++    if (!act) return;
++    if (act === 'exit') return leave();
++    if (act === 'go') { s.phase = 'street'; sheet(''); }
++    if (act === 'pause' && s.phase === 'street') {
++      s.phase = 'pause';
++      sheet(`<small>BLOCK ${s.block} · ${haul} IN THE TRUCK</small><h2>Take a break?</h2>
++        <p>Leaving ends this run. The neighborhood stays open.</p>
++        ${button('go', 'Keep going', 'vn-go')}${button('exit', 'End run')}`);
++    }
++    if (act.startsWith('door-')) aim(doors[+act.slice(5)]);
++    if (act === 'truck' || act === 'deliver') aim(van);
++    if (act === 'outside' || act === 'take') outside(act === 'take');
++    if ((act === 'again' || act === 'next') && !breakpoint()) {
++      if (act === 'again') { haul = 0; bag = []; s.block = 0; }
++      deal();
++    }
++  }
++
++  function steer(e) {
++    if (s.phase !== 'street' || e.target.closest('button') || !ui.field.contains(e.target)) return;
++    const rect = panel.getBoundingClientRect();
++    const point = board.ground((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
++    if (point.z > 5.83 && Math.abs(point.x - van.x) < 2.16) return aim(van);
++    if (Math.abs(point.x) > 3.1) {
++      const door = doors.find(d => Math.sign(point.x) === Math.sign(d.x) && Math.abs(point.z - (d.z - 1)) < 1.78);
++      if (door && !door.el.disabled) return aim(door);
++    }
++    aim({ x: clamp(point.x, -2.94, 2.94), z: clamp(point.z, -5.83, 5.95) });
++  }
++  deal();
++  panel.addEventListener('click', tap);
++  panel.addEventListener('pointerdown', steer);
++  return {
++    frame(renderer, dt) {
++      if (s.phase === 'street') {
++        if (moved) s.time += dt;
++        tick(dt);
++      }
++      board.render(renderer, s, dt, ui);
++    },
++    hint(light) {
++      if (s.phase === 'street') {
++        const next = doors.filter(d => !d.done).sort((a, b) => distance(a, player) - distance(b, player))[0];
++        light(bag.length ? $('[data-vn="deliver"]') : next?.el);
++      } else if (s.phase === 'puzzle') {
++        const p = s.inside.puzzle;
++        light($('[data-piece="' + hint(p) + '"]'));
++        $('.vn-reply').textContent = p.kind === 'path' ? 'Turn the glowing tile once.' :
++          p.kind === 'pattern' ? 'Look for this picture in the first group.' : 'Try one tap here, then count again.';
++      } else light($('.vn-go'));
++    },
++    state: () => ({
++      phase: s.phase, block: s.block, bag: bag.length, truck: haul,
++      solved: doors.filter(d => d.done).length, puzzle: s.inside?.puzzle.kind,
++      player: { ...player }, patrol: { ...patrol }, van: { ...van },
++    }),
++    stop() {
++      panel.removeEventListener('click', tap);
++      panel.removeEventListener('pointerdown', steer);
++      board.dispose();
++    },
++  };
++}
+

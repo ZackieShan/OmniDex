@@ -1,0 +1,282 @@
+From 358fdcc423b66dd037d92ac838c24e244e9771c5 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 09:25:17 -0500
+Subject: [PATCH 04/36] Keep portrait game overrides in the wall stylesheet and
+ qualify every selector
+
+
+diff --git a/static/css/pixelkit.css b/static/css/pixelkit.css
+index 56617f4f468d70fc8c2c03acbda00e7cf77e070e..86c68e98ebea24abc4d04d247a3c542c46862222 100644
+--- a/static/css/pixelkit.css
++++ b/static/css/pixelkit.css
+@@ -365,40 +365,3 @@
+ .px:is([data-px="namethat"]) :is(.qg-nt-ask, .qg-nt-clue) { font-size: 26px; line-height: 1.1; }
+ .px:is([data-px="namethat"]) :is(.qg-nt-photo, .qg-nt-photo img, .qg-nt-pic img) { image-rendering: auto; }
+ .px:is([data-px="namethat"]) .qg-nt-photo img { border: 4px solid var(--px-ink); box-shadow: 0 0 0 4px #3d5a8a, 6px 6px 0 4px rgba(0, 0, 0, 0.35); }
+-
+-/* Welcome frame shared with the adventure in questpixel.css. */
+-html.wall .px[data-px="cryptid"] .qg-cc-hello {
+-  --welcome-art: url('../questpixel/study.png');
+-  --welcome-width: 920px;
+-}
+-html.wall .px[data-px="cryptid"] .qg-cc-card:not(.wrong) {
+-  background-color: #203646;
+-  color: var(--px-paper);
+-  box-shadow: inset 0 5px #54898c, inset 0 -6px #11212d, var(--px-drop);
+-}
+-html.wall .px[data-px="cryptid"] .qg-cc-card.own {
+-  background-color: #483454;
+-  box-shadow: inset 0 5px #ae83b1, inset 0 -6px #2e1f3a, var(--px-drop);
+-}
+-html.wall .px[data-px="cryptid"] .qg-cc-card:not(.wrong):active {
+-  box-shadow: inset 0 0 0 6px var(--px-gold);
+-}
+-@media (prefers-reduced-motion: reduce) {
+-  html.wall .px[data-px="cryptid"] svg.qg-cc-prof.talking { animation: none; }
+-}
+-
+-/* Recessed playfield, with no change to the canvas or input coordinates. */
+-html.wall #game-stage.px {
+-  background: linear-gradient(180deg, #192339, #101626 65%, #171f31);
+-}
+-html.wall .px .qd-dots i:not(.here):not(.done) { background: #4f6185; }
+-html.wall .px .qd-over {
+-  background: #202f4b;
+-  box-shadow: inset 0 4px var(--px-gold), inset 0 -4px #566f9c;
+-}
+-html.wall .px .qd-over-stars { color: #53668c; }
+-html.wall .px .qd-over-who, html.wall .px .qd-over-score small { color: #dae6ff; }
+-html.wall .px :is(.qg-answer, .game-answer, .quiz-opt, .wit-answer):not(:disabled):active {
+-  outline: 4px solid var(--px-gold);
+-  outline-offset: -6px;
+-}
+diff --git a/static/css/questpixel.css b/static/css/questpixel.css
+index 4590209f6b2e9520b58e867127e4861c3305397c..ba06141c057696bead4c36a83d3f55ff48ca2426 100644
+--- a/static/css/questpixel.css
++++ b/static/css/questpixel.css
+@@ -155,65 +155,3 @@
+ /* what a challenge says in a line across its page: a little smaller, so that it takes no more lines than it did (the pixel letters are wider) */
+ .qp .qm-host :is([class$="-say"], [class$="-ask"]), .qp .qm-host :is([class$="-say"], [class$="-ask"]) * { font-size-adjust: 0.47; }
+ }
+-
+-/* The welcome illustration is a separate layer. Both it and the 64px host
+-   use five pixels per dot. The frame clips the blank edges of the source. */
+-html.wall .qp .qx-home { --welcome-art: url('../questpixel/woodland.png'); --welcome-width: 800px; }
+-html.wall #game-stage.qp .qx-home .qg-cc-hero::before { background-position-y: calc(50% + 28px); }
+-@container (min-width: 600px) {
+-  html.wall :is(.qp .qx-home, .px[data-px="cryptid"] .qg-cc-hello) .qg-cc-hero {
+-    position: relative;
+-    isolation: isolate;
+-    width: 100%;
+-    max-width: 700px;
+-    max-height: 640px;
+-    margin: auto;
+-    gap: 0;
+-    padding-right: 16px;
+-  }
+-  html.wall :is(.qp .qx-home, .px[data-px="cryptid"] .qg-cc-hello) .qg-cc-hero::before {
+-    content: "";
+-    position: absolute;
+-    inset: 0;
+-    z-index: -1;
+-    pointer-events: none;
+-    background: #1a2238 var(--welcome-art) center / var(--welcome-width) auto no-repeat;
+-    image-rendering: pixelated;
+-    box-shadow: inset 0 0 0 5px #131625, inset 0 0 0 10px #ffdc89;
+-  }
+-  html.wall :is(.qp .qx-home, .px[data-px="cryptid"] .qg-cc-hello) .qg-cc-hero svg.big {
+-    width: 320px;
+-    height: 320px;
+-    position: relative;
+-    top: 10%;
+-    margin-inline: -10px;
+-  }
+-  html.wall :is(.qp .qx-home, .px[data-px="cryptid"] .qg-cc-hello) .qg-cc-title {
+-    font-size: 42px;
+-    line-height: 1;
+-    text-shadow: 0 3px #804013, 0 6px #131625;
+-  }
+-}
+-html.wall .qp .qx-head {
+-  background: #1a2635;
+-  box-shadow: inset 0 -3px #355568;
+-}
+-html.wall .qp .qx-agent {
+-  background: #1a2635;
+-  border-color: #639b99;
+-  box-shadow: inset 0 -4px #101623;
+-}
+-html.wall .qp .qx-agent b { color: var(--qp-gold); font-size: 26px; }
+-html.wall .qp .qx-agent span { color: var(--qp-paper); font-size: 20px; }
+-html.wall .qp .qp-map-box { box-shadow: 0 0 0 7px #c09a51, 0 0 0 10px var(--qp-ink); }
+-html.wall .qp .qp-stop.next .qp-stop-name {
+-  box-shadow: 0 0 0 2px #fff6dc, 3px 5px 0 var(--qp-ink);
+-}
+-html.wall .qp .qx-talk .qg-cc-bubble:not(.told) {
+-  box-shadow: inset 6px 0 #d99a40, inset -4px -4px var(--qp-paper-2), 5px 5px #101623;
+-}
+-html.wall .qp .qx-way:not(.off) { box-shadow: inset 0 -5px #e5c580, 3px 3px #101623; }
+-@media (prefers-reduced-motion: reduce) {
+-  html.wall .qp svg.qg-cc-prof.talking:not(.qm-host *) { animation: none; }
+-  html.wall .qp .qx-xp s { transition: none; }
+-}
+diff --git a/static/css/quizdex.css b/static/css/quizdex.css
+index d3da6b4ad3d1d0ea1aaae600093f450feaa7b9c0..2e51c89d0f3683eb71a1dead263d881329567b10 100644
+--- a/static/css/quizdex.css
++++ b/static/css/quizdex.css
+@@ -1312,17 +1312,3 @@
+   .qd-guest-pic { width: 50px; height: 50px; }
+   .qd-guest-inks .qd-ink { width: 38px; height: 38px; }
+ }
+-
+-/* A subject's colour carries from the top edge to its whole tile. The
+-   shelf fitter still owns the number of rows and lines of small print. */
+-html.wall .qd-tile:not(.held) {
+-  background: linear-gradient(150deg, color-mix(in srgb, var(--tint) 16%, #19202b), #171e29 80%);
+-  box-shadow: inset 0 -3px #0b1019;
+-}
+-html.wall .qd-tile small, html.wall .qd-level, html.wall .qd-whose > span { color: #c3cddd; }
+-html.wall #view-games .qd-tile.mini .qd-tile-icon { align-self: center; }
+-html.wall .qd-shelf:not(.on), html.wall .qd-chip:not(.on) { border-color: #576275; }
+-html.wall .qd-tile:not(.held):active { box-shadow: inset 0 0 0 3px var(--tint); }
+-html.wall .qd-back { color: #f0f6ff; border-color: #6980a0; background: #233047; }
+-html.wall .qd-top { border-bottom-color: #42526a; }
+-html.wall .qd-level button:not(:disabled) { color: #f7f6ec; background: #293850; border-color: #6980a0; }
+diff --git a/static/css/wall.css b/static/css/wall.css
+index 8e0d380a713d7f53487d805ac00c59e101db4f52..3734c8b1fa6347354d0bd54187a8b3c0f3faccfc 100644
+--- a/static/css/wall.css
++++ b/static/css/wall.css
+@@ -425,6 +425,130 @@ html.wall #view-ether-tuner .postcards img { height: 130px; }
+   html.wall #scanline-beam { display: none; }
+   html.wall .pokeball-spinner, html.wall .qd-dots i.here,
+   html.wall .qd-over-stars span.won { animation: none; }
+-  html.wall :is(.mode-seg, .pokedex-btn, .qd-tile):active { transform: none; }
+-  html.wall :is(.mode-seg, .pokedex-btn, .qd-tile) { transition: none; }
++  html.wall .mode-seg:active,
++  html.wall .pokedex-btn:active,
++  html.wall .qd-tile:active { transform: none; }
++  html.wall .mode-seg,
++  html.wall .pokedex-btn,
++  html.wall .qd-tile { transition: none; }
++}
++
++/* A subject's colour carries from the top edge to its whole tile. The
++   shelf fitter still owns the number of rows and lines of small print. */
++html.wall .qd-tile:not(.held) {
++  background: linear-gradient(150deg, color-mix(in srgb, var(--tint) 16%, #19202b), #171e29 80%);
++  box-shadow: inset 0 -3px #0b1019;
++}
++html.wall .qd-tile small, html.wall .qd-level, html.wall .qd-whose > span { color: #c3cddd; }
++html.wall #view-games .qd-tile.mini .qd-tile-icon { align-self: center; }
++html.wall .qd-shelf:not(.on), html.wall .qd-chip:not(.on) { border-color: #576275; }
++html.wall .qd-tile:not(.held):active { box-shadow: inset 0 0 0 3px var(--tint); }
++html.wall .qd-back { color: #f0f6ff; border-color: #6980a0; background: #233047; }
++html.wall .qd-top { border-bottom-color: #42526a; }
++html.wall .qd-level button:not(:disabled) { color: #f7f6ec; background: #293850; border-color: #6980a0; }
++
++/* The welcome illustration is a separate layer. Both it and the 64px host
++   use five pixels per dot. The frame clips the blank edges of the source. */
++html.wall .qp .qx-home { --welcome-art: url('../questpixel/woodland.png'); --welcome-width: 800px; }
++html.wall #game-stage.qp .qx-home .qg-cc-hero::before { background-position-y: calc(50% + 28px); }
++@container (min-width: 600px) {
++  html.wall .qp .qx-home .qg-cc-hero,
++  html.wall .px[data-px="cryptid"] .qg-cc-hello .qg-cc-hero {
++    position: relative;
++    isolation: isolate;
++    width: 100%;
++    max-width: 700px;
++    max-height: 640px;
++    margin: auto;
++    gap: 0;
++    padding-right: 16px;
++  }
++  html.wall .qp .qx-home .qg-cc-hero::before,
++  html.wall .px[data-px="cryptid"] .qg-cc-hello .qg-cc-hero::before {
++    content: "";
++    position: absolute;
++    inset: 0;
++    z-index: -1;
++    pointer-events: none;
++    background: #1a2238 var(--welcome-art) center / var(--welcome-width) auto no-repeat;
++    image-rendering: pixelated;
++    box-shadow: inset 0 0 0 5px #131625, inset 0 0 0 10px #ffdc89;
++  }
++  html.wall .qp .qx-home .qg-cc-hero svg.big,
++  html.wall .px[data-px="cryptid"] .qg-cc-hello .qg-cc-hero svg.big {
++    width: 320px;
++    height: 320px;
++    position: relative;
++    top: 10%;
++    margin-inline: -10px;
++  }
++  html.wall .qp .qx-home .qg-cc-title,
++  html.wall .px[data-px="cryptid"] .qg-cc-hello .qg-cc-title {
++    font-size: 42px;
++    line-height: 1;
++    text-shadow: 0 3px #804013, 0 6px #131625;
++  }
++}
++html.wall .qp .qx-head {
++  background: #1a2635;
++  box-shadow: inset 0 -3px #355568;
++}
++html.wall .qp .qx-agent {
++  background: #1a2635;
++  border-color: #639b99;
++  box-shadow: inset 0 -4px #101623;
++}
++html.wall .qp .qx-agent b { color: var(--qp-gold); font-size: 26px; }
++html.wall .qp .qx-agent span { color: var(--qp-paper); font-size: 20px; }
++html.wall .qp .qp-map-box { box-shadow: 0 0 0 7px #c09a51, 0 0 0 10px var(--qp-ink); }
++html.wall .qp .qp-stop.next .qp-stop-name {
++  box-shadow: 0 0 0 2px #fff6dc, 3px 5px 0 var(--qp-ink);
++}
++html.wall .qp .qx-talk .qg-cc-bubble:not(.told) {
++  box-shadow: inset 6px 0 #d99a40, inset -4px -4px var(--qp-paper-2), 5px 5px #101623;
++}
++html.wall .qp .qx-way:not(.off) { box-shadow: inset 0 -5px #e5c580, 3px 3px #101623; }
++@media (prefers-reduced-motion: reduce) {
++  html.wall .qp svg.qg-cc-prof.talking:not(.qm-host *) { animation: none; }
++  html.wall .qp .qx-xp s { transition: none; }
++}
++
++/* Welcome frame shared with the adventure. */
++html.wall .px[data-px="cryptid"] .qg-cc-hello {
++  --welcome-art: url('../questpixel/study.png');
++  --welcome-width: 920px;
++}
++html.wall .px[data-px="cryptid"] .qg-cc-card:not(.wrong) {
++  background-color: #203646;
++  color: var(--px-paper);
++  box-shadow: inset 0 5px #54898c, inset 0 -6px #11212d, var(--px-drop);
++}
++html.wall .px[data-px="cryptid"] .qg-cc-card.own {
++  background-color: #483454;
++  box-shadow: inset 0 5px #ae83b1, inset 0 -6px #2e1f3a, var(--px-drop);
++}
++html.wall .px[data-px="cryptid"] .qg-cc-card:not(.wrong):active {
++  box-shadow: inset 0 0 0 6px var(--px-gold);
++}
++@media (prefers-reduced-motion: reduce) {
++  html.wall .px[data-px="cryptid"] svg.qg-cc-prof.talking { animation: none; }
++}
++
++/* Recessed playfield, with no change to the canvas or input coordinates. */
++html.wall #game-stage.px {
++  background: linear-gradient(180deg, #192339, #101626 65%, #171f31);
++}
++html.wall .px .qd-dots i:not(.here):not(.done) { background: #4f6185; }
++html.wall .px .qd-over {
++  background: #202f4b;
++  box-shadow: inset 0 4px var(--px-gold), inset 0 -4px #566f9c;
++}
++html.wall .px .qd-over-stars { color: #53668c; }
++html.wall .px .qd-over-who, html.wall .px .qd-over-score small { color: #dae6ff; }
++html.wall .px .qg-answer:not(:disabled):active,
++html.wall .px .game-answer:not(:disabled):active,
++html.wall .px .quiz-opt:not(:disabled):active,
++html.wall .px .wit-answer:not(:disabled):active {
++  outline: 4px solid var(--px-gold);
++  outline-offset: -6px;
+ }
+

@@ -1,0 +1,65 @@
+From dd5d52d1b28e43a7058db86933b23d310c994aee Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 16:14:22 -0500
+Subject: [PATCH 35/36] Enlarge quiz choices and carry pixel stars through
+ rounds and results
+
+
+diff --git a/static/css/pixelkit.css b/static/css/pixelkit.css
+index 86c68e98ebea24abc4d04d247a3c542c46862222..b144337663260e070b08c9d9ba2f430a510365e5 100644
+--- a/static/css/pixelkit.css
++++ b/static/css/pixelkit.css
+@@ -365,3 +365,52 @@
+ .px:is([data-px="namethat"]) :is(.qg-nt-ask, .qg-nt-clue) { font-size: 26px; line-height: 1.1; }
+ .px:is([data-px="namethat"]) :is(.qg-nt-photo, .qg-nt-photo img, .qg-nt-pic img) { image-rendering: auto; }
+ .px:is([data-px="namethat"]) .qg-nt-photo img { border: 4px solid var(--px-ink); box-shadow: 0 0 0 4px #3d5a8a, 6px 6px 0 4px rgba(0, 0, 0, 0.35); }
++
++/* Make the choices as easy to read as the question. The letter labels
++   give a second player a way to call out a choice without reaching over. */
++html.wall #game-stage.px[data-px="quiz"] .quiz-card {
++  width: min(100%, 580px);
++  padding: 22px;
++  background: #192d48;
++  box-shadow: inset 0 4px #37648a, var(--px-drop);
++}
++html.wall #game-stage.px[data-px="quiz"] .quiz-domain {
++  font-size: 20px;
++  color: #80edec;
++  letter-spacing: .08em;
++}
++html.wall #game-stage.px[data-px="quiz"] .quiz-q { margin-bottom: 20px; }
++html.wall #game-stage.px[data-px="quiz"] .quiz-opts {
++  gap: 12px;
++  counter-reset: option;
++}
++html.wall #game-stage.px[data-px="quiz"] .quiz-opt {
++  display: flex;
++  align-items: center;
++  gap: 14px;
++  font: 400 24px/1.1 'VT323', monospace;
++  min-height: 68px;
++  counter-increment: option;
++  overflow-wrap: anywhere;
++}
++html.wall #game-stage.px[data-px="quiz"] .quiz-opt::before {
++  content: counter(option, upper-alpha);
++  flex: 0 0 32px;
++  line-height: 32px;
++  color: #142648;
++  text-align: center;
++  background: #96e4f5;
++  box-shadow: 0 3px #50849f;
++}
++html.wall #game-stage.px .qd-dots i.done {
++  border-radius: 0;
++  background: url('../wall-icons/quiz.png') center / contain no-repeat;
++  image-rendering: pixelated;
++  transform: scale(1.4);
++}
++html.wall .px .qd-over-stars span.won {
++  background: url('../wall-icons/quiz.png') center / contain no-repeat;
++  color: transparent;
++  text-shadow: none;
++  image-rendering: pixelated;
++}
+

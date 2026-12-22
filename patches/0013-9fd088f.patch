@@ -1,0 +1,111 @@
+From 9fd088f4e25830354d4608089d30bbe2f194d37b Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 13:00:32 -0500
+Subject: [PATCH 13/36] Replace only the WebGL canvas and keep a timed-out
+ scene visually stable
+
+
+diff --git a/static/css/doggydoor.css b/static/css/doggydoor.css
+index 5c7f24dcc02211cb37f98c6cb515d454bf4278e3..55f8e6ca2ec9db0079f3d9ca8d4964d457d9038c 100644
+--- a/static/css/doggydoor.css
++++ b/static/css/doggydoor.css
+@@ -319,15 +319,15 @@
+ .qg-ddt svg text { font-family: inherit; }
+ .qg-ddt .ddt-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+ /* Keep the measured crew box and the street sign, with a moonlit backdrop while the cast loads. */
+-.qg-ddt.pending .ddt-crewsvg { visibility: hidden; }
+-.qg-ddt.pending .ddt-bg > :not(defs):not(.ddt-sign) { display: none; }
+-.qg-ddt.pending .qg-ddt-all {
++html.wall .qg-ddt:not(.drawn):not(.three) .ddt-crewsvg { visibility: hidden; }
++html.wall .qg-ddt:not(.drawn):not(.three) .ddt-bg > :not(defs):not(.ddt-sign) { display: none; }
++html.wall .qg-ddt:not(.drawn):not(.three) .qg-ddt-all {
+   background: radial-gradient(circle at 74% 49%, #fffada 0 5%, #ffdb8244 5.2%, transparent 19%),
+               radial-gradient(ellipse 90% 45% at 18% 99%, #10142c 56%, transparent 56.4%),
+               radial-gradient(ellipse 90% 44% at 100% 94%, #241c47 68%, transparent 68.4%),
+               linear-gradient(#131338 24%, #493576 53%, #e9836d 72%, #22163e 86%);
+ }
+-.qg-ddt.pending .ddt-bg { z-index: 1; pointer-events: none; }
++html.wall .qg-ddt:not(.drawn):not(.three) .ddt-bg { z-index: 1; pointer-events: none; }
+ html.wall .qg-ddt .qg-ddt-go { animation: ddt-up 0.25s ease-out both; }
+ html.wall .qg-ddt.going .qg-ddt-go { animation: none; }
+ @media (prefers-reduced-motion: reduce) {
+@@ -512,7 +512,7 @@ html.wall .qg-dd-curtain.on::before {
+   content: ''; position: absolute; left: calc(50% - 36px); top: 27%; width: 72px; height: 72px;
+   image-rendering: pixelated; background: url('../wall-icons/doggydoor.png') no-repeat center / contain;
+ }
+-html.wall .qg-dd-curtain.on ~ .qg-dd-street .qg-dd-front > :first-child { visibility: hidden; }
++html.wall .qg-dd-view:has(.qg-dd-curtain.on) ~ .qg-dd-street .qg-dd-front > :first-child { visibility: hidden; }
+ html.wall .qg-dd-street .qg-dd-house, html.wall .qg-dd-street .qg-dd-bins {
+   border-radius: 14px; background: #202d50; border-color: #4e5f84;
+ }
+diff --git a/static/js/doggydoor/game.js b/static/js/doggydoor/game.js
+index 8cf9387697d6e46abb4ec559bac9ef9a6bb28538..ffbcc0a8d2e9f7b890a63c4c089f6e437c4b21d3 100644
+--- a/static/js/doggydoor/game.js
++++ b/static/js/doggydoor/game.js
+@@ -233,7 +233,9 @@ export function start(ctx, root, parts) {
+     if (andStreet && screen === 'street' && street) showStreet('', true);
+   }
+   const drawnAgain = () => {                           // the files a scene asked for have come: it is drawn again
+-    if (gone) return;
++    // Once the existing wait expires, keep the visible fallback for this visit.
++    // Late files remain in the normal cache for the next scene.
++    if (gone || (!holding && heldFor.why === 'time')) return;
+     refaced(false);
+     if ((screen === 'house' || screen === 'raid') && G()) { const card = phase === 'card'; if (kind === 'raid') drawRaid(); else drawHouse(); if (card) { hud.hidden = true; cardEl.hidden = false; } }
+     else if (screen === 'street' && street) showStreet('', true);
+@@ -264,8 +266,7 @@ export function start(ctx, root, parts) {
+ 
+   // ---- the page ----
+   root.innerHTML = `
+-    <div class="qg-dd-view"><canvas></canvas></div>
+-    <div class="qg-dd-curtain" aria-hidden="true"></div>
++    <div class="qg-dd-view"><canvas></canvas><div class="qg-dd-curtain"></div></div>
+     <div class="qg-dd-shade"></div>
+     <div class="qg-dd-pops"></div>
+     <div class="qg-dd-hud" hidden>
+@@ -290,7 +291,7 @@ export function start(ctx, root, parts) {
+     <div class="qg-dd-card" hidden></div>
+     <div class="qg-dd-meter" hidden></div>`;
+   const $ = sel => root.querySelector(sel);
+-  // Query after mount and outside the view, whose contents are replaced with each renderer.
++  // Query after mount. Keep this layer in place when replacing the WebGL canvas.
+   const curtainEl = $('.qg-dd-curtain');
+   const diceEl = $('.qg-dd-dice'), wiggleEl = $('.qg-dd-wiggle'), view = $('.qg-dd-view'), hud = $('.qg-dd-hud'), pad = $('.qg-dd-pad'), stickEl = $('.qg-dd-stick'), popsEl = $('.qg-dd-pops'), ghostEl = $('.qg-dd-ghost');
+   const streetEl = $('.qg-dd-street'), cardEl = $('.qg-dd-card'), meterEl = $('.qg-dd-meter'), sayEl = $('.qg-dd-say'), flashEl = $('.qg-dd-flash'), marksEl = $('.qg-dd-marks');
+@@ -406,7 +407,7 @@ export function start(ctx, root, parts) {
+   function canvasNew() {
+     if (stale) { stale.dispose(); stale = null; }
+     if (renderer) { try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* gone already */ } }
+-    view.innerHTML = '<canvas></canvas>';
++    view.querySelector('canvas').replaceWith(document.createElement('canvas'));
+     try { renderer = new THREE.WebGLRenderer({ canvas: view.firstElementChild, antialias: step > 0, powerPreference: 'high-performance', stencil: false }); } catch (e) { renderer = null; }
+     if (renderer) renderer.setClearColor(NIGHT);
+     return !!renderer;
+diff --git a/static/js/doggydoor/title.js b/static/js/doggydoor/title.js
+index b2b2942381398e3f6e5c28f34faaabb88593baa9..0eaa47d58a07271a57dd3e4ca37c362b8b0a5c1b 100644
+--- a/static/js/doggydoor/title.js
++++ b/static/js/doggydoor/title.js
+@@ -211,8 +211,7 @@ export function show(root, o) {
+   let lines = null, lineDone = null, finish = null, skipping = false, streetNow = null, clipWay = -1, three = null;
+   const el = document.createElement('div');
+   el.className = 'qg-ddt';
+-  if (document.documentElement.classList.contains('wall')) el.classList.add('pending');
+-  const fallback = () => { if (phase === 'title') el.classList.remove('pending'); };
++  const fallback = () => { if (phase === 'title') el.classList.add('drawn'); };
+   el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', NAME);
+   el.innerHTML = `<div class="qg-ddt-all">${backdrop()}
+       <div class="qg-ddt-head">${head()}<span class="qg-ddt-name">${NAME}</span></div>
+@@ -286,11 +285,7 @@ export function show(root, o) {
+       };
+       three = T3.make(all, {
+         sneak: got && got.sneak, crew: crewAt, onUnavailable: fallback,
+-        onReady: () => {
+-          if (phase === 'gone') return;
+-          el.classList.add('three');
+-          el.classList.remove('pending');
+-        },
++        onReady: () => { if (phase !== 'gone') el.classList.add('three'); },
+       });
+       if (!three) fallback();
+     }).catch(() => { three = null; fallback(); });
+

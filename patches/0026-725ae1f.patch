@@ -1,0 +1,134 @@
+From 725ae1fb0266a668262c33ea9c69e4aa9c3e6893 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 15:44:21 -0500
+Subject: [PATCH 26/36] Fit the glowing nose and two harness lines to the
+ animated reindeer
+
+
+diff --git a/static/js/santa3d.js b/static/js/santa3d.js
+index cd04261ff2bf6e15af5189dbdd0c3ffdd997af23..ed4ded307c993826bc7fedceca51340d0698623a 100644
+--- a/static/js/santa3d.js
++++ b/static/js/santa3d.js
+@@ -92,7 +92,7 @@ export async function create(opts) {
+   const deerMixers = [];
+   const runClip = deerG.animations[0];
+   const harness = new THREE.LineBasicMaterial({ color: 0xd9b45a, transparent: true, opacity: 0.8 });
+-  const reinPoints = [];
++  const pairs = [[], []];
+   function deer(x, z, phase) {
+     const d = SkeletonUtils.clone(deerG.scene);
+     d.rotation.y = Math.PI / 2;
+@@ -107,16 +107,14 @@ export async function create(opts) {
+   }
+   for (let i = 0; i < PAIRS; i++) {
+     const x = front + LEAD + i * PAIR_GAP;
+-    deer(x, -SIDE, (i * 0.37) % 1);
+-    deer(x, SIDE, (i * 0.37 + 0.5) % 1);
+-    reinPoints.push(new THREE.Vector3(x - 0.3, 0.75, -SIDE), new THREE.Vector3(x - 0.3, 0.75, SIDE));
++    pairs[0].push(deer(x, -SIDE, (i * 0.37) % 1));
++    pairs[1].push(deer(x, SIDE, (i * 0.37 + 0.5) % 1));
+   }
+   const rudolph = deer(front + LEAD + PAIRS * PAIR_GAP, 0, 0.2);
+-  reinPoints.push(new THREE.Vector3(front + LEAD + PAIRS * PAIR_GAP - 0.3, 0.75, 0));
+   // his nose: a red light on the end of his head
+   let head = null;
+   rudolph.traverse(o => { if (!head && o.isBone && /^head$/i.test(o.name)) head = o; });
+-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshBasicMaterial({ color: NOSE }));
++  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 12), new THREE.MeshBasicMaterial({ color: NOSE }));
+   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: NOSE, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+   glow.scale.setScalar(0.55);
+   scene.add(nose);
+@@ -124,20 +122,36 @@ export async function create(opts) {
+   const noseAt = new THREE.Vector3();
+   function placeNose() {
+     if (!head) { nose.visible = glow.visible = false; return; }
+-    // the muzzle's tip: ahead of the head bone, along the way he runs
+-    head.getWorldPosition(noseAt);
+-    const ahead = new THREE.Vector3(1, -0.35, 0).applyQuaternion(flyer.quaternion).multiplyScalar(0.26 * flyer.scale.x);
+-    noseAt.add(ahead);
++    // Local muzzle tip on the Meshy head. The glow follows its pitch
++    // through every stride, including when the team turns west.
++    noseAt.set(-.006, -.06, .109).applyMatrix4(head.matrixWorld);
+     nose.position.copy(noseAt);
+     glow.position.copy(noseAt);
+   }
+-  // the reins: from the sleigh's front to every reindeer's collar
+-  const reins = new THREE.Group();
+-  const startRein = new THREE.Vector3(front - 0.1, 0.6, 0);
+-  reinPoints.forEach(p => {
+-    reins.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([startRein, p]), harness));
++
++  // Two traces follow the collars. Keep the buffers and midpoint vectors
++  // between frames, with a little slack between each pair of reindeer.
++  const traces = pairs.map((animals, side) => {
++    const collars = [...animals, rudolph].map(d => d.getObjectByName('neck1') || d);
++    const path = new THREE.BufferGeometry();
++    const points = new THREE.BufferAttribute(new Float32Array((collars.length * 2 + 1) * 3), 3);
++    path.setAttribute('position', points);
++    const rein = new THREE.Line(path, harness);
++    rein.frustumCulled = false;
++    scene.add(rein);
++    const from = new THREE.Vector3(), to = new THREE.Vector3();
++    return () => {
++      from.set(front - .25, .67, side ? .22 : -.22).applyMatrix4(team.matrixWorld);
++      points.setXYZ(0, from.x, from.y, from.z);
++      for (let i = 0; i < collars.length; i++) {
++        to.setFromMatrixPosition(collars[i].matrixWorld);
++        points.setXYZ(i * 2 + 1, (from.x + to.x) / 2, (from.y + to.y) / 2 - .06, (from.z + to.z) / 2);
++        points.setXYZ(i * 2 + 2, to.x, to.y, to.z);
++        from.copy(to);
++      }
++      points.needsUpdate = true;
++    };
+   });
+-  team.add(reins);
+ 
+   // a little sparkle trail behind the runners
+   const sparkN = 40;
+@@ -164,7 +178,7 @@ export async function create(opts) {
+     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
+     const dist = Math.max((span / 2) / Math.tan(hfov / 2), ((whole.max.y - whole.min.y + 1.2) / 2) / Math.tan(vfov / 2));
+     camera.position.set(centre.x - dist * 0.18, centre.y + dist * 0.22, centre.z + dist);
+-    camera.lookAt(centre.x, centre.y + 0.1, centre.z);
++    camera.lookAt(centre.x, centre.y - .08, centre.z);
+     camera.updateProjectionMatrix();
+   }
+   frame(2.4);
+@@ -182,6 +196,7 @@ export async function create(opts) {
+     camera.updateProjectionMatrix();
+   }
+ 
++  const still = matchMedia('(prefers-reduced-motion: reduce)');
+   const clock = new THREE.Clock();
+   let host = null, running = false, raf = 0, seen = true, west = false, spin = 0;
+   const watch = typeof IntersectionObserver !== 'undefined'
+@@ -196,14 +211,18 @@ export async function create(opts) {
+     draw(0);
+   }
+   function draw(dt) {
+-    const t = clock.elapsedTime;
++    // Keep the tap response, drop decorative flight motion on request.
++    const calm = still.matches;
++    const t = calm ? 0 : clock.elapsedTime;
+     santaMix.update(dt);
++    if (calm) dt = 0;
++    sparks.visible = !calm;
+     deerMixers.forEach(m => m.update(dt));
+     flyer.position.y = Math.sin(t * 1.6) * 0.12;
+     flyer.rotation.z = Math.sin(t * 1.6 + 0.8) * 0.035;
+     // turning round when he heads the other way
+     const want = west ? Math.PI : 0;
+-    spin += (want - spin) * Math.min(1, dt * 3);
++    spin = calm ? want : spin + (want - spin) * Math.min(1, dt * 3);
+     flyer.rotation.y = spin;
+     for (let i = 0; i < sparkN; i++) {
+       sparkAge[i] += dt;
+@@ -225,6 +244,7 @@ export async function create(opts) {
+       camera.position.set(focusAt.x - closeDist * 0.12, focusAt.y + closeDist * 0.18, focusAt.z + closeDist);
+       camera.lookAt(focusAt);
+     }
++    for (const update of traces) update();
+     placeNose();
+     renderer.render(scene, camera);
+   }
+

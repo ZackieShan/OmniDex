@@ -1,0 +1,314 @@
+From 47d4611c98f902056f258b0889ad99cf1cea988c Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 16:26:49 -0500
+Subject: [PATCH 36/36] Keep tablet overrides in the wall sheet and share only
+ animation definitions and the default hint
+
+
+diff --git a/static/css/modern.css b/static/css/modern.css
+index 7b3de019a1d7aa87f4436d040e34b3f9854ba71e..9716d36d3c32e3b0e626d9c6290f1097f8d52f0f 100644
+--- a/static/css/modern.css
++++ b/static/css/modern.css
+@@ -483,3 +483,14 @@ html.wall .view .ach-chip:not(.unlocked) .ach-icon { background: #30445b; color:
+ html.wall .view .ach-chip.unlocked { background: linear-gradient(125deg,#4c3a24,#1d2f42); }
+ html.wall .view .ach-body small { color: #becde3; font-size: 11px; }
+ html.wall .view .ach-count { font-variant-numeric: tabular-nums; }
++
++/* Shared default for the collection hints. Only the wall shows a fleet hint. */
++#empty-state .sea-hint, #dex-empty .sea-hint { display: none; }
++
++/* Used by the wall keys and the trophy case with motion enabled. */
++@keyframes wall-pick {
++  from { transform: translateY(2px); }
++  58% { transform: translateY(-3px); }
++  to { transform: none; }
++}
++@keyframes qd-stamp { 0% { transform: scale(.85); } 65% { transform: scale(1.12); } 100% { transform: none; } }
+diff --git a/static/css/pixelkit.css b/static/css/pixelkit.css
+index b144337663260e070b08c9d9ba2f430a510365e5..86c68e98ebea24abc4d04d247a3c542c46862222 100644
+--- a/static/css/pixelkit.css
++++ b/static/css/pixelkit.css
+@@ -365,52 +365,3 @@
+ .px:is([data-px="namethat"]) :is(.qg-nt-ask, .qg-nt-clue) { font-size: 26px; line-height: 1.1; }
+ .px:is([data-px="namethat"]) :is(.qg-nt-photo, .qg-nt-photo img, .qg-nt-pic img) { image-rendering: auto; }
+ .px:is([data-px="namethat"]) .qg-nt-photo img { border: 4px solid var(--px-ink); box-shadow: 0 0 0 4px #3d5a8a, 6px 6px 0 4px rgba(0, 0, 0, 0.35); }
+-
+-/* Make the choices as easy to read as the question. The letter labels
+-   give a second player a way to call out a choice without reaching over. */
+-html.wall #game-stage.px[data-px="quiz"] .quiz-card {
+-  width: min(100%, 580px);
+-  padding: 22px;
+-  background: #192d48;
+-  box-shadow: inset 0 4px #37648a, var(--px-drop);
+-}
+-html.wall #game-stage.px[data-px="quiz"] .quiz-domain {
+-  font-size: 20px;
+-  color: #80edec;
+-  letter-spacing: .08em;
+-}
+-html.wall #game-stage.px[data-px="quiz"] .quiz-q { margin-bottom: 20px; }
+-html.wall #game-stage.px[data-px="quiz"] .quiz-opts {
+-  gap: 12px;
+-  counter-reset: option;
+-}
+-html.wall #game-stage.px[data-px="quiz"] .quiz-opt {
+-  display: flex;
+-  align-items: center;
+-  gap: 14px;
+-  font: 400 24px/1.1 'VT323', monospace;
+-  min-height: 68px;
+-  counter-increment: option;
+-  overflow-wrap: anywhere;
+-}
+-html.wall #game-stage.px[data-px="quiz"] .quiz-opt::before {
+-  content: counter(option, upper-alpha);
+-  flex: 0 0 32px;
+-  line-height: 32px;
+-  color: #142648;
+-  text-align: center;
+-  background: #96e4f5;
+-  box-shadow: 0 3px #50849f;
+-}
+-html.wall #game-stage.px .qd-dots i.done {
+-  border-radius: 0;
+-  background: url('../wall-icons/quiz.png') center / contain no-repeat;
+-  image-rendering: pixelated;
+-  transform: scale(1.4);
+-}
+-html.wall .px .qd-over-stars span.won {
+-  background: url('../wall-icons/quiz.png') center / contain no-repeat;
+-  color: transparent;
+-  text-shadow: none;
+-  image-rendering: pixelated;
+-}
+diff --git a/static/css/quizdex.css b/static/css/quizdex.css
+index 580e59e9c1047d0ea64a51f79ea3b2747393a41e..2e51c89d0f3683eb71a1dead263d881329567b10 100644
+--- a/static/css/quizdex.css
++++ b/static/css/quizdex.css
+@@ -1312,59 +1312,3 @@
+   .qd-guest-pic { width: 50px; height: 50px; }
+   .qd-guest-inks .qd-ink { width: 38px; height: 38px; }
+ }
+-
+-/* The wall's trophy case shares the same sprites as the game library. */
+-html.wall .qd-emblem {
+-  display: inline-block; image-rendering: pixelated; vertical-align: middle;
+-  object-fit: contain; pointer-events: none;
+-}
+-html.wall .qd-badge-icon .qd-emblem { width: min(24px, 92%); height: min(24px, 92%); }
+-html.wall .qd-over-badge .qd-emblem { width: 48px; height: 48px; }
+-html.wall .qd-badge-line .qd-emblem { height: 22px; width: 22px; }
+-html.wall .qd-badge { border-color: #455771; box-shadow: inset 0 1px #ffffff10, 0 2px #081326; }
+-html.wall .qd-badge:not(.got) { background: linear-gradient(#223147,#192537); }
+-html.wall .qd-badge:not(.got) b { color: #d1e0f3; }
+-html.wall .qd-badge:not(.got) .qd-badge-icon {
+-  filter: saturate(.55); opacity: .85; border: 2px dashed #718aa5; background: #102031;
+-}
+-html.wall .qd-badge.got {
+-  border-color: var(--ring); background: linear-gradient(150deg, color-mix(in srgb,var(--ring) 22%,#172638),#172638);
+-}
+-html.wall .qd-badge.got .qd-badge-icon { box-shadow: 0 2px #081426, inset 0 2px #ffffff42; }
+-html.wall .qd-badge-bar { background: #0b1323; box-shadow: 0 1px #40546a; }
+-html.wall .qd-badge.picked { outline: 3px solid #ffde69; background: #364359; }
+-html.wall .qd-badge-line span { color: #bfd1e6; }
+-html.wall .qd-trophy-modes .qd-tab { font-weight: 800; }
+-html.wall :is(.qd-whose,.qd-shelves,.qd-chips) button:not(.on) { color: #e3eefd; border-color: #526887; }
+-html.wall #view-games .qd-tile:not(.held) {
+-  background: linear-gradient(145deg,color-mix(in srgb,var(--tint) 14%,#172940),#172337 82%);
+-  box-shadow: inset 0 1px 1px #ffffff28, 0 3px #0b1323;
+-  border-top-color: var(--tint);
+-}
+-html.wall #view-games .qd-tile:not(.held).off { opacity: .78; }
+-html.wall #view-games .qd-tile:not(.held) .qd-tile-level { color: #f8f9ff; }
+-html.wall #view-games .qd-tile.mini .qd-tile-icon { display: grid; place-items: center; }
+-html.wall #view-games .qd-tile:active { box-shadow: inset 0 0 0 3px var(--tint); }
+-html.wall #game-top .qd-back { background-color: #233852; border-color: #6b85a4; font-weight: 800; }
+-html.wall #game-top .qd-now { color: #ffdc7b; }
+-html.wall #game-stage .qd-over-badge { background-color: #21354f; border-color: #ffd765; }
+-@media (prefers-reduced-motion: no-preference) {
+-  html.wall .qd-badge.picked .qd-emblem, html.wall #view-games .qd-tile:active .qd-tile-icon img { animation: qd-stamp .2s ease-out; }
+-  @keyframes qd-stamp { 0% { transform: scale(.85); } 65% { transform: scale(1.12); } 100% { transform: none; } }
+-}
+-@media (prefers-reduced-motion: reduce) {
+-  html.wall :is(.qd-badge,.qd-over-badge,.qd-over,.qd-over-stars span) { animation: none; transition: none; }
+-}
+-
+-html.wall .qd-trophy-modes [data-trophies] > span {
+-  display: inline-block;
+-  width: 21px;
+-  height: 21px;
+-  vertical-align: middle;
+-  font-size: 0;
+-  background: url('../wall-icons/trophy.png') center / contain no-repeat;
+-  image-rendering: pixelated;
+-}
+-html.wall .qd-trophy-modes [data-trophies="badges"] > span {
+-  background-image: url('../wall-icons/medal.png');
+-}
+diff --git a/static/css/wall.css b/static/css/wall.css
+index 77760cb2117a5810af7bc33a79af938dccd259d6..0e5fa6f96cfba65cf8ee2a19495e7565073f4187 100644
+--- a/static/css/wall.css
++++ b/static/css/wall.css
+@@ -760,7 +760,9 @@ html.wall #game-stage .qg-cc-pick [data-key]:active { box-shadow: inset 0 0 0 6p
+     box-shadow: inset 0 2px #fffbd3, inset 0 -3px #ce6e1c, 0 1px 3px #540524;
+     text-shadow: none;
+   }
+-  html.wall #status-bar :is(#gear-btn,#audio-indicator,#voice-mute) {
++html.wall #status-bar #gear-btn,
++  html.wall #status-bar #audio-indicator,
++  html.wall #status-bar #voice-mute {
+     background-color: #7f1029;
+     border-radius: 50%;
+     box-shadow: inset 0 2px 3px #4e071b, 0 1px #ff777e;
+@@ -798,7 +800,11 @@ html.wall #game-stage .qg-cc-pick [data-key]:active { box-shadow: inset 0 0 0 6p
+   }
+   html.wall #pokedex-controls .pokedex-btn > div { border-radius: 50%; }
+   html.wall #pokedex-controls .pokedex-btn-label { letter-spacing: .25px; font-size: 12.5px; }
+-  html.wall :is(.mode-seg,.pokedex-btn,.qd-tile,.qd-tab,.ad-door):focus-visible {
++html.wall .mode-seg:focus-visible,
++  html.wall .pokedex-btn:focus-visible,
++  html.wall .qd-tile:focus-visible,
++  html.wall .qd-tab:focus-visible,
++  html.wall .ad-door:focus-visible {
+     outline: 3px solid #8ef5ff; outline-offset: -3px;
+   }
+ }
+@@ -835,11 +841,6 @@ html.wall .pokeball-button::after {
+   html.wall:not(.lite) .pokeball-spinner::before { animation: pokeball-rotate 3.6s linear infinite; }
+   html.wall #status-bar .mode-seg.active::before { animation: wall-pick .22s ease-out; }
+   html.wall #pokedex-controls .pokedex-btn.active > div::before { animation: wall-pick .22s ease-out; }
+-  @keyframes wall-pick {
+-    from { transform: translateY(2px); }
+-    58% { transform: translateY(-3px); }
+-    to { transform: none; }
+-  }
+ }
+ @media (prefers-reduced-motion: reduce) {
+   html.wall #status-led, html.wall #fact-ticker-track { animation: none; }
+@@ -848,9 +849,10 @@ html.wall .pokeball-button::after {
+ }
+ 
+ /* Both collections reuse the same two empty states. */
+-#empty-state .sea-hint, #dex-empty .sea-hint { display: none; }
+-html.wall body.sea-mode :is(#empty-state,#dex-empty) .air-hint { display: none; }
+-html.wall body.sea-mode :is(#empty-state,#dex-empty) .sea-hint { display: inline; }
++html.wall body.sea-mode #empty-state .air-hint,
++html.wall body.sea-mode #dex-empty .air-hint { display: none; }
++html.wall body.sea-mode #empty-state .sea-hint,
++html.wall body.sea-mode #dex-empty .sea-hint { display: inline; }
+ 
+ /* The empty collection shows what to look for before the first sighting. */
+ html.wall #dex-empty {
+@@ -877,3 +879,112 @@ html.wall #dex-empty::after {
+ }
+ html.wall #dex-empty .empty-title { font: 800 23px/1.25 var(--font-display); margin-top: 49px !important; }
+ html.wall #dex-empty .empty-message { font-size: 16px; line-height: 1.5; }
++
++/* The wall's trophy case shares the same sprites as the game library. */
++html.wall .qd-emblem {
++  display: inline-block; image-rendering: pixelated; vertical-align: middle;
++  object-fit: contain; pointer-events: none;
++}
++html.wall .qd-badge-icon .qd-emblem { width: min(24px, 92%); height: min(24px, 92%); }
++html.wall .qd-over-badge .qd-emblem { width: 48px; height: 48px; }
++html.wall .qd-badge-line .qd-emblem { height: 22px; width: 22px; }
++html.wall .qd-badge { border-color: #455771; box-shadow: inset 0 1px #ffffff10, 0 2px #081326; }
++html.wall .qd-badge:not(.got) { background: linear-gradient(#223147,#192537); }
++html.wall .qd-badge:not(.got) b { color: #d1e0f3; }
++html.wall .qd-badge:not(.got) .qd-badge-icon {
++  filter: saturate(.55); opacity: .85; border: 2px dashed #718aa5; background: #102031;
++}
++html.wall .qd-badge.got {
++  border-color: var(--ring); background: linear-gradient(150deg, color-mix(in srgb,var(--ring) 22%,#172638),#172638);
++}
++html.wall .qd-badge.got .qd-badge-icon { box-shadow: 0 2px #081426, inset 0 2px #ffffff42; }
++html.wall .qd-badge-bar { background: #0b1323; box-shadow: 0 1px #40546a; }
++html.wall .qd-badge.picked { outline: 3px solid #ffde69; background: #364359; }
++html.wall .qd-badge-line span { color: #bfd1e6; }
++html.wall .qd-trophy-modes .qd-tab { font-weight: 800; }
++html.wall .qd-whose button:not(.on),
++html.wall .qd-shelves button:not(.on),
++html.wall .qd-chips button:not(.on) { color: #e3eefd; border-color: #526887; }
++html.wall #view-games .qd-tile:not(.held) {
++  background: linear-gradient(145deg,color-mix(in srgb,var(--tint) 14%,#172940),#172337 82%);
++  box-shadow: inset 0 1px 1px #ffffff28, 0 3px #0b1323;
++  border-top-color: var(--tint);
++}
++html.wall #view-games .qd-tile:not(.held).off { opacity: .78; }
++html.wall #view-games .qd-tile:not(.held) .qd-tile-level { color: #f8f9ff; }
++html.wall #view-games .qd-tile.mini .qd-tile-icon { display: grid; place-items: center; }
++html.wall #view-games .qd-tile:active { box-shadow: inset 0 0 0 3px var(--tint); }
++html.wall #game-top .qd-back { background-color: #233852; border-color: #6b85a4; font-weight: 800; }
++html.wall #game-top .qd-now { color: #ffdc7b; }
++html.wall #game-stage .qd-over-badge { background-color: #21354f; border-color: #ffd765; }
++@media (prefers-reduced-motion: no-preference) {
++  html.wall .qd-badge.picked .qd-emblem, html.wall #view-games .qd-tile:active .qd-tile-icon img { animation: qd-stamp .2s ease-out; }
++}
++@media (prefers-reduced-motion: reduce) {
++html.wall .qd-badge,
++  html.wall .qd-over-badge,
++  html.wall .qd-over,
++  html.wall .qd-over-stars span { animation: none; transition: none; }
++}
++
++html.wall .qd-trophy-modes [data-trophies] > span {
++  display: inline-block;
++  width: 21px;
++  height: 21px;
++  vertical-align: middle;
++  font-size: 0;
++  background: url('../wall-icons/trophy.png') center / contain no-repeat;
++  image-rendering: pixelated;
++}
++html.wall .qd-trophy-modes [data-trophies="badges"] > span {
++  background-image: url('../wall-icons/medal.png');
++}
++
++/* Make the choices as easy to read as the question. The letter labels
++   give a second player a way to call out a choice without reaching over. */
++html.wall #game-stage.px[data-px="quiz"] .quiz-card {
++  width: min(100%, 580px);
++  padding: 22px;
++  background: #192d48;
++  box-shadow: inset 0 4px #37648a, var(--px-drop);
++}
++html.wall #game-stage.px[data-px="quiz"] .quiz-domain {
++  font-size: 20px;
++  color: #80edec;
++  letter-spacing: .08em;
++}
++html.wall #game-stage.px[data-px="quiz"] .quiz-q { margin-bottom: 20px; }
++html.wall #game-stage.px[data-px="quiz"] .quiz-opts {
++  gap: 12px;
++  counter-reset: option;
++}
++html.wall #game-stage.px[data-px="quiz"] .quiz-opt {
++  display: flex;
++  align-items: center;
++  gap: 14px;
++  font: 400 24px/1.1 'VT323', monospace;
++  min-height: 68px;
++  counter-increment: option;
++  overflow-wrap: anywhere;
++}
++html.wall #game-stage.px[data-px="quiz"] .quiz-opt::before {
++  content: counter(option, upper-alpha);
++  flex: 0 0 32px;
++  line-height: 32px;
++  color: #142648;
++  text-align: center;
++  background: #96e4f5;
++  box-shadow: 0 3px #50849f;
++}
++html.wall #game-stage.px .qd-dots i.done {
++  border-radius: 0;
++  background: url('../wall-icons/quiz.png') center / contain no-repeat;
++  image-rendering: pixelated;
++  transform: scale(1.4);
++}
++html.wall .px .qd-over-stars span.won {
++  background: url('../wall-icons/quiz.png') center / contain no-repeat;
++  color: transparent;
++  text-shadow: none;
++  image-rendering: pixelated;
++}

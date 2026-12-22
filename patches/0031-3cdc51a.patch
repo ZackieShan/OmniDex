@@ -1,0 +1,76 @@
+From 3cdc51a4eb39eaa4d3bfbc48291e80876bb1ee80 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 15:53:14 -0500
+Subject: [PATCH 31/36] Decorate the Advent doors and distinguish weekends and
+ days off
+
+
+diff --git a/static/css/advent.css b/static/css/advent.css
+index 5b0db6b448e329c7866aea0f094fcce644059a0b..219c073f9cd38817ec78d5f56e574c60247d4c64 100644
+--- a/static/css/advent.css
++++ b/static/css/advent.css
+@@ -142,3 +142,36 @@ html:not(.wall) #plan-advent { min-height: 560px; }
+ .pl-page.t1 .ad-week, .pl-page.t2 .ad-week { min-height: 46px; }
+ .qd-chip.ad-go { padding: 0 14px; border-color: #2f6b46; color: #cfe3d6; }
+ .qd-chip.ad-go.ready { border-color: #ffd23f; color: #ffe9a8; background: rgba(255, 210, 63, 0.12); box-shadow: 0 0 10px rgba(255, 210, 63, 0.35); }
++
++/* One small stamp on each closed door. The calendar still owns which
++   doors can open, and the prize remains behind the hinge. */
++html.wall #view-plan-advent { background: linear-gradient(#122e45,#0c1a2c); }
++html.wall .ad-door.c0 { --door:#a02841; --edge:#eb6d72; }
++html.wall .ad-door.c1 { --door:#136351; --edge:#64c7a3; }
++html.wall .ad-door.c2 { --door:#264882; --edge:#86b1e7; }
++html.wall .ad-door.c3 { --door:#774624; --edge:#e8a962; }
++html.wall .ad-door { --stamp: url('../wall-icons/fir.png'); }
++html.wall .ad-door:nth-child(8n+2) { --stamp: url('../wall-icons/stocking.png'); }
++html.wall .ad-door:nth-child(8n+3) { --stamp: url('../wall-icons/bell.png'); }
++html.wall .ad-door:nth-child(8n+4) { --stamp: url('../wall-icons/mittens.png'); }
++html.wall .ad-door:nth-child(8n+5) { --stamp: url('../wall-icons/ginger.png'); }
++html.wall .ad-door:nth-child(8n+6) { --stamp: url('../wall-icons/snowflake.png'); }
++html.wall .ad-door:nth-child(8n+7) { --stamp: url('../wall-icons/cocoa.png'); }
++html.wall .ad-door:nth-child(8n) { --stamp: url('../wall-icons/snowglobe.png'); }
++html.wall .ad-door:last-child { --stamp: url('../wall-icons/sleigh.png'); }
++html.wall .ad-leaf {
++  box-shadow: inset 0 0 0 2px var(--edge), inset 0 0 0 6px var(--door), inset 0 0 0 7px #ffffff34, inset 0 -8px 15px #09172959;
++}
++html.wall .ad-leaf:not(:has(.ad-mark))::before {
++  content: ''; position: absolute; top: 12%; left: 9%; pointer-events: none;
++  background: var(--stamp) center / contain no-repeat; image-rendering: pixelated;
++  width: min(24px,19%); aspect-ratio: 1;
++}
++html.wall .ad-leaf b { font-family: var(--font-display); font-size: min(9cqw,6.6cqh); }
++html.wall .ad-door.today .ad-leaf { background-color: #a71537; color: #fff5ca; }
++html.wall .ad-door.today .ad-leaf::after { bottom: 9%; color: #fff1a4; font-weight: 900; }
++html.wall .ad-door.s-later .ad-leaf { filter: saturate(.42) brightness(.77); }
++html.wall .ad-week > i:first-child { font-size: 0; width: 28px; height: 28px; background: url('../wall-icons/fir.png') center / contain no-repeat; image-rendering: pixelated; }
++html.wall .ad-sheet { background: linear-gradient(#193553,#122438); border-color: #f9ce80; }
++html.wall .ad-sheet-head small { color: #bcead9; }
++html.wall .ad-week.ready { background: linear-gradient(95deg,#115345,#103548); border-color: #ffda83; }
+diff --git a/static/css/plan.css b/static/css/plan.css
+index 3c086ab983e648cff32b6d5166b39c3cb2ac7e32..efa6927c349957ca6224b0c737c443cfd03c51ab 100644
+--- a/static/css/plan.css
++++ b/static/css/plan.css
+@@ -227,3 +227,22 @@ body.quiz-mode #alert-banner:not(:has(.alert-chip:not(.pl-tomorrow))) { display:
+ .pl-go b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+ .pl-go small { margin-left: auto; flex: none; font-size: 14px; font-weight: 600; opacity: 0.85; }
+ .pl-go.gone { border-color: #ff8a70; background: #3d1c14; color: #ffd4c8; }
++
++/* Mark the current day and keep the calendar grid easy to scan. */
++html.wall .pl-now { background: linear-gradient(135deg,#154655,#182d46); border-color: #488399; }
++html.wall .pl-now-head b, html.wall .pl-month-bar > b { color: #ffdf80; font-family: var(--font-display); }
++html.wall .pl-weekdays { color: #b9deee; font-weight: 800; letter-spacing: .5px; }
++html.wall .pl-day:not(.empty), html.wall .pl-row { background: #1a3047; border-color: #425b72; }
++html.wall .pl-day-name b { color: #94dfda; }
++html.wall .pl-cell:not(.free):not(.today) { background: #21344a; border-color: #40556c; }
++html.wall .pl-cell:nth-child(7n+1):not(.today):not(.free),
++html.wall .pl-cell:nth-child(7n):not(.today):not(.free) { background: #25304d; }
++html.wall .pl-cell.free { color: #e2fff3; background: #124538; border-color: #32866a; }
++html.wall .pl-cell.today { background: linear-gradient(#634a24,#49301c); border-color: #ffce54; box-shadow: inset 0 0 0 2px #ffc833; }
++html.wall .pl-cell > b { font: 900 18px/1 var(--font-display); font-variant-numeric: tabular-nums; }
++html.wall .pl-cell.today > b { color: #ffe698; }
++html.wall .pl-cell > small { color: #e0eef9; font-weight: 650; }
++html.wall .pl-month-bar > button:not(.quiz-big) { background: #203854; border-color: #54718f; color: #f7fbff; }
++html.wall .pl-day:active, html.wall .pl-cell:active, html.wall .pl-now-item:active { box-shadow: inset 0 0 0 3px #8fe6ef; }
++html.wall .pl-section-head b { color: #91e6db; }
++html.wall :is(.pl-add,.pl-bar .quiz-big,.pl-month-bar .quiz-big) { box-shadow: inset 0 2px #ffffff4a, inset 0 -3px #41123c33; }
+

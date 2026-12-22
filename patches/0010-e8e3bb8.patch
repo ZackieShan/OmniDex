@@ -1,0 +1,366 @@
+From e8e3bb8090d97ee1483ab0663bed88485bfcb59c Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 12:47:57 -0500
+Subject: [PATCH 10/36] Frame the field map, kit and study with clearer touch
+ controls and card feedback
+
+
+diff --git a/static/css/wall.css b/static/css/wall.css
+index b8da56db3298a3452976940fa535ef9b9becbb4f..4eb1f569e4afd9b737af4a1473df5e4fbf368241 100644
+--- a/static/css/wall.css
++++ b/static/css/wall.css
+@@ -633,3 +633,96 @@ html.wall #game-stage .qd-lit {
+   box-shadow: 0 0 0 3px #502658, 0 0 0 6px #fff5ac, 0 0 22px 6px #ffca4499;
+ }
+ html.wall #game-stage .qp-stop-name.qd-lit { outline-offset: 3px; }
++
++/* Printed controls in the field kit and the professor's study. Keep the original text fallback. */
++html.wall #game-stage .wall-pic {
++  display: inline-block; height: 24px; width: 24px; flex: none; vertical-align: middle;
++  font-size: 0; background: var(--pic) center / contain no-repeat !important;
++  image-rendering: pixelated; pointer-events: none;
++}
++html.wall .wi-quest { --pic: url('../wall-icons/quest.png'); }
++html.wall .wi-cryptid { --pic: url('../wall-icons/cryptid.png'); }
++html.wall .wi-bag { --pic: url('../wall-icons/bag.png'); }
++html.wall .wi-dex { --pic: url('../wall-icons/dex.png'); }
++html.wall .wi-map { --pic: url('../wall-icons/map.png'); }
++html.wall .wi-clubhouse { --pic: url('../wall-icons/clubhouse.png'); }
++html.wall .wi-save { --pic: url('../wall-icons/save.png'); }
++html.wall .wi-rockets { --pic: url('../wall-icons/rockets.png'); }
++html.wall .wi-hat { --pic: url('../wall-icons/hat.png'); }
++html.wall .wi-notebook { --pic: url('../wall-icons/notebook.png'); }
++html.wall .wi-lens { --pic: url('../wall-icons/lens.png'); }
++html.wall .wi-cabinet { --pic: url('../wall-icons/cabinet.png'); }
++html.wall .wi-camera { --pic: url('../wall-icons/camera.png'); }
++html.wall .wi-mic { --pic: url('../wall-icons/mic.png'); }
++html.wall .wi-dice { --pic: url('../wall-icons/dice.png'); }
++html.wall .wi-quiz { --pic: url('../wall-icons/quiz.png'); }
++html.wall .wi-play { --pic: url('../wall-icons/play.png'); }
++html.wall .wi-lock { --pic: url('../wall-icons/lock.png'); }
++html.wall #game-stage .qg-cc-title .wall-pic { width: 48px; height: 48px; }
++html.wall #game-stage .qp-stop-name .wall-pic { width: 16px; height: 16px; }
++html.wall #game-stage .qg-cc-card .wall-pic { width: 36px; height: 36px; }
++html.wall #game-stage.qp { background: linear-gradient(180deg, #153547, #11212e 58%, #143637); }
++html.wall #game-stage.px[data-px="cryptid"] { background: linear-gradient(#272344, #201f34 56%, #402637); }
++html.wall #game-stage .qg-cc-title {
++  display: flex; align-items: center; justify-content: center; gap: 12px; color: #ffdc77;
++}
++html.wall #game-stage .qg-cc-title::after, html.wall #game-stage .qg-cc-title::before {
++  content: ''; flex: 1; height: 8px; border-block: 3px solid #ce9b53; margin-inline: 12px;
++}
++html.wall #game-stage .qg-cc-hero .qg-cc-bubble.big {
++  background: #fff5d6; border-color: #261d2c; color: #241c30;
++  box-shadow: inset 0 4px #fffbee, inset 0 -5px #e7c28d, 5px 6px #140e2599;
++  text-wrap: pretty;
++}
++html.wall #game-stage .qg-cc-hello .qg-foot button,
++html.wall #game-stage .qx-home .qg-foot button { min-height: 56px; }
++html.wall .qp .qx-head { background: #1b3950; box-shadow: inset 0 -4px #0d232e; }
++html.wall .qp .qx-head .qx-nav { background: #426378; box-shadow: inset 0 -4px #263650, inset 0 4px #649699; }
++html.wall .qp .qx-head .qx-nav:active { background: #fcce65; }
++html.wall .qp .qp-stop.next .qp-stop-name::before {
++  position: absolute; content: ''; width: 24px; height: 24px; left: -29px; top: calc(50% - 12px);
++  background: url('../wall-icons/pin.png') center / contain no-repeat; image-rendering: pixelated;
++}
++html.wall .qp .qp-stop.done .qp-stop-name { background: #1b6147; color: #fff9d8; }
++html.wall .qp .qp-stop.locked .qp-stop-name { background: #344051; color: #e3e5ec; }
++html.wall .qp .qx-tabs button.on {
++  box-shadow: inset 0 -5px #b17931; color: #261933; background: #ffde77;
++}
++html.wall .qp .qx-tabs button small { opacity: 1; }
++html.wall .qp .qx-hat.secret {
++  background: #17273b url('../wall-icons/lock.png') center / 24px no-repeat; image-rendering: pixelated;
++  opacity: .75; border-color: #304560; box-shadow: inset 0 4px #10182c;
++}
++html.wall .qp .qx-hat.secret span { color: transparent; }
++html.wall .qp .qx-hat.on, html.wall .qp .qx-hat:not(.secret):active {
++  border-color: #ffdc77; background: #ffedb0; box-shadow: inset 0 -4px #dba356;
++}
++html.wall #game-stage .qg-cc-draw .qg-doodle-sheet {
++  box-shadow: 0 0 0 4px #ffcb76, 6px 8px #130e26;
++}
++html.wall #game-stage .qg-cc-draw .qg-crayons button.on,
++html.wall #game-stage .qg-cc-draw .qg-stickers button.on,
++html.wall #game-stage .qg-cc-draw .qg-thick.on {
++  outline: 3px solid #ffda69; outline-offset: 1px; box-shadow: inset 0 0 0 2px #151528;
++}
++html.wall #game-stage .qg-cc-pick:not(.qg-cc-names) .qg-cc-cards { grid-auto-rows: minmax(60px, 158px); gap: 12px; }
++html.wall #game-stage .qg-cc-pick [data-key] b { font-size: 20px; }
++html.wall #game-stage .qg-cc-card.right {
++  position: relative; color: #18332c; background: #adf1c7;
++  box-shadow: inset 0 5px #edffc3, inset 0 -6px #55b992;
++}
++html.wall #game-stage .qg-cc-card.right::after {
++  content: ''; position: absolute; right: 6px; top: 6px; width: 24px; height: 24px;
++  background: url('../wall-icons/check.png') no-repeat center; image-rendering: pixelated;
++}
++html.wall .qg-cc-card.dim { opacity: .52; }
++html.wall .qg-cc-card.wrong { background: #563341; opacity: .65; }
++html.wall .qg-cc .qg-cc-photo canvas {
++  max-width: calc(100% - 24px); max-height: calc(100% - 32px); border-radius: 0;
++  box-shadow: 0 0 0 8px #fff1cf, 0 9px 0 8px #d4b283, 0 12px 0 12px #160e22;
++}
++html.wall .qg-cc-drawer-name small { color: #f2dabe; font-size: 16px; }
++@media (prefers-reduced-motion: reduce) {
++  html.wall #game-stage .qg-cc-card { animation: none; transition: none; }
++  html.wall #game-stage .qx-way:active, html.wall #game-stage .qg-cc-card:active { transform: none; }
++}
+diff --git a/static/js/cryptid.js b/static/js/cryptid.js
+index cf3aa83032cd06a71bad17c7796d1bc6c9d8e352..7c9d2b8319b310733829f44b7bd12cc7f83f4c3d 100644
+--- a/static/js/cryptid.js
++++ b/static/js/cryptid.js
+@@ -1363,11 +1363,11 @@ const Cryptid = (function () {
+         clear();
+         ctx.stage.innerHTML = `
+           <div class="qg-round qg-cc qg-cc-hello">
+-            <div class="qg-cc-title"><span aria-hidden="true">👣</span> Cryptid Corner</div>
++            <div class="qg-cc-title"><span class="wall-pic wi-cryptid" aria-hidden="true">👣</span> Cryptid Corner</div>
+             <div class="qg-cc-hero">${professor('big')}<div class="qg-cc-bubble big"><span>${esc(plan.hello)}</span></div></div>
+             <div class="qg-foot">
+-              <button type="button" class="quiz-big" data-do="go">🔍 I found a new one!</button>
+-              <button type="button" class="qg-again" data-do="book">🗄️ The cabinet<span class="qg-cc-count"></span></button>
++              <button type="button" class="quiz-big" data-do="go"><span class="wall-pic wi-lens" aria-hidden="true">🔍</span> I found a new one!</button>
++              <button type="button" class="qg-again" data-do="book"><span class="wall-pic wi-cabinet" aria-hidden="true">🗄️</span> The cabinet<span class="qg-cc-count"></span></button>
+             </div>
+           </div>`;
+         ctx.stage.querySelector('[data-do="go"]').addEventListener('click', () => { ctx.pop(); draw(); });
+@@ -1497,7 +1497,7 @@ const Cryptid = (function () {
+           <div class="qg-round qg-cc qg-cc-pick qg-cc-words">
+             <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(ask)}</span></div></div>
+             <div class="qg-cc-cards" style="--cols:${deck.length + (own ? 1 : 0) > 4 ? 3 : 2}">${deck.map((c, n) => `<button type="button" class="qg-cc-card word" data-card="${n}"><i aria-hidden="true">${c.emoji}</i><b>${esc(c.word)}</b></button>`).join('')}
+-              ${own ? '<button type="button" class="qg-cc-card word own mic" data-do="own"><i aria-hidden="true">🎤</i><b>Say my own word</b></button>' : ''}</div>
++              ${own ? '<button type="button" class="qg-cc-card word own mic" data-do="own"><i aria-hidden="true"><span class="wall-pic wi-mic" aria-hidden="true">🎤</span></i><b>Say my own word</b></button>' : ''}</div>
+           </div>`;
+         // Narrow the search to a pair without choosing or grading either word.
+         ctx.stage.querySelector('.qg-cc-words').addEventListener('qd-hint', e => {
+@@ -1565,8 +1565,8 @@ const Cryptid = (function () {
+             <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(plan.name)}</span></div></div>
+             <div class="qg-cc-cards" style="--cols:1"></div>
+             <div class="qg-cc-name-more">
+-              <button type="button" class="qg-cc-card more" data-do="more"><i aria-hidden="true">🎲</i><b>Other names</b></button>
+-              ${ear ? '<button type="button" class="qg-cc-card more mic" data-do="mic"><i aria-hidden="true">🎤</i><b>Say a name</b></button>' : ''}
++              <button type="button" class="qg-cc-card more" data-do="more"><i aria-hidden="true"><span class="wall-pic wi-dice" aria-hidden="true">🎲</span></i><b>Other names</b></button>
++              ${ear ? '<button type="button" class="qg-cc-card more mic" data-do="mic"><i aria-hidden="true"><span class="wall-pic wi-mic" aria-hidden="true">🎤</span></i><b>Say a name</b></button>' : ''}
+             </div>
+           </div>`;
+         let taken = false, listening = false;
+@@ -1627,7 +1627,7 @@ const Cryptid = (function () {
+           if (taken || gone) return;
+           if (!name) { const why = line(heard ? 'nameNo' : 'heardNone'); bubble(why); talk(why); return; }
+           list.innerHTML = `<div class="qg-cc-heard"><b>${esc(cap(name))}</b>
+-            <span><button type="button" class="quiz-big" data-do="yes">✓ Yes!</button><button type="button" class="qg-again" data-do="again">🎤 Say it again</button></span></div>`;
++            <span><button type="button" class="quiz-big" data-do="yes">✓ Yes!</button><button type="button" class="qg-again" data-do="again"><span class="wall-pic wi-mic" aria-hidden="true">🎤</span> Say it again</button></span></div>`;
+           list.querySelector('[data-do="yes"]').addEventListener('click', () => { if (!taken && !gone) named(name); });
+           list.querySelector('[data-do="again"]').addEventListener('click', () => { if (!taken && !gone) { deal(); mic.click(); } });
+           const ask = fill(line('heardName'), cap(name));
+@@ -1921,8 +1921,8 @@ const Cryptid = (function () {
+               </div>
+             </div>
+             <div class="qg-foot">
+-              <button type="button" class="quiz-big qg-cc-storytime" data-do="story" ${entry.sentences ? '' : 'disabled'}>📖 Story time!</button>
+-              ${fromBook ? '<button type="button" class="qg-again" data-do="photos">📷 The photos</button><button type="button" class="qg-again" data-do="book">🗄️ The drawer</button><button type="button" class="qg-again" data-do="new">🔍 A new one</button>' : ''}
++              <button type="button" class="quiz-big qg-cc-storytime" data-do="story" ${entry.sentences ? '' : 'disabled'}><span class="wall-pic wi-dex" aria-hidden="true">📖</span> Story time!</button>
++              ${fromBook ? '<button type="button" class="qg-again" data-do="photos"><span class="wall-pic wi-camera" aria-hidden="true">📷</span> The photos</button><button type="button" class="qg-again" data-do="book"><span class="wall-pic wi-cabinet" aria-hidden="true">🗄️</span> The drawer</button><button type="button" class="qg-again" data-do="new"><span class="wall-pic wi-lens" aria-hidden="true">🔍</span> A new one</button>' : ''}
+             </div>
+           </div>`;
+         const pic = ctx.stage.querySelector('.qg-cc-notes-pic'), pen = pic.getContext('2d'), began = Date.now(), fitted = fit(entry.drawing || { start: [], lines: [] });
+@@ -1973,7 +1973,7 @@ const Cryptid = (function () {
+           <div class="qg-round qg-cc qg-cc-cabinet">
+             <div class="qg-cc-talk">${professor('small')}<div class="qg-cc-bubble"><span>${esc(cabLine)}</span></div></div>
+             <div class="qg-cc-drawers" aria-live="polite"><div class="qg-cc-wait">Opening the cabinet…</div></div>
+-            <div class="qg-foot"><button type="button" class="qg-again" data-do="back">‹ Back</button><button type="button" class="quiz-big" data-do="new">🔍 I found a new one!</button></div>
++            <div class="qg-foot"><button type="button" class="qg-again" data-do="back">‹ Back</button><button type="button" class="quiz-big" data-do="new"><span class="wall-pic wi-lens" aria-hidden="true">🔍</span> I found a new one!</button></div>
+           </div>`;
+         ctx.stage.querySelector('[data-do="back"]').addEventListener('click', () => { ctx.pop(); hello(); });
+         ctx.stage.querySelector('[data-do="new"]').addEventListener('click', () => { ctx.pop(); draw(); });
+diff --git a/static/js/quest.js b/static/js/quest.js
+index f2de17b2d501385a89cc6309ebefbd0b472d3ae7..385e5087a62710b9dbfb61eadb0c40e329e833bb 100644
+--- a/static/js/quest.js
++++ b/static/js/quest.js
+@@ -922,7 +922,7 @@ const Quest = (function () {
+           const box = overlay(`<div class="qx-card qx-level">
+               <div class="qx-level-n">⭐ Level ${n}</div>
+               ${hat ? `<canvas class="qx-hat-big" width="200" height="140"></canvas><div class="qx-level-hat">${esc(B.HATS[hat].name)}</div>` : ''}
+-              <div class="qx-row">${hat ? '<button type="button" class="quiz-big" data-go="wear">🎩 Wear it</button>' : ''}<button type="button" class="${hat ? 'qg-again' : 'quiz-big'}" data-go="ok">Onward ›</button></div>
++              <div class="qx-row">${hat ? '<button type="button" class="quiz-big" data-go="wear"><span class="wall-pic wi-hat" aria-hidden="true">🎩</span> Wear it</button>' : ''}<button type="button" class="${hat ? 'qg-again' : 'quiz-big'}" data-go="ok">Onward ›</button></div>
+             </div>`, 'qx-cheer');
+           if (hat) drawHatOn(box.querySelector('canvas'), hat);
+           ctx.sound(true);
+@@ -1059,7 +1059,7 @@ const Quest = (function () {
+       const headHtml = (nav) => `<div class="qx-head">
+           <canvas class="qx-me" width="96" height="96" aria-hidden="true"></canvas>
+           <div class="qx-who"><b>${esc(name())}</b><span><i class="qx-lv">Level ${S.level}</i><i class="qx-xp"><s></s></i></span></div>
+-          ${nav ? `<button type="button" class="qx-nav" data-nav="map" aria-label="The map">🗺️</button><button type="button" class="qx-nav" data-nav="pack" aria-label="The backpack">🎒</button>` : ''}
++          ${nav ? `<button type="button" class="qx-nav" data-nav="map" aria-label="The map"><span class="wall-pic wi-map" aria-hidden="true">🗺️</span></button><button type="button" class="qx-nav" data-nav="pack" aria-label="The backpack"><span class="wall-pic wi-bag" aria-hidden="true">🎒</span></button>` : ''}
+         </div>`;
+       const talkHtml = (text, small) => `<div class="qx-talk ${small ? 'small' : ''}">${Cry() ? Cry().professor(small ? 'tiny' : 'small') : ''}<span class="qx-radio" aria-hidden="true">📻</span><div class="qg-cc-bubble${text ? '' : ' quiet'}"><span>${esc(shown(vary(text || '')))}</span></div></div>`;      // (nothing to say yet: no empty bubble)
+       /** The agent's little picture and their progress, at the top of the page. */
+@@ -1123,16 +1123,16 @@ const Quest = (function () {
+         const up = S.hero ? nextCh() : null, more = !!S.hero && S.part === 'done' && openChapters().length > 1;
+         const said = vary(note) || (!S.hero ? line('hello') : (S.part === 'done' ? (up ? line('nextUp', { name: name(), n: up.n }) : line('done', { name: name() })) : line('back', { name: name() })));
+         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-home">
+-            <div class="qg-cc-title"><span aria-hidden="true">🧭</span> Cryptid Quest</div>
++            <div class="qg-cc-title"><span class="wall-pic wi-quest" aria-hidden="true">🧭</span> Cryptid Quest</div>
+             <div class="qg-cc-hero">${Cry() ? Cry().professor('big') : ''}<div class="qg-cc-bubble big"><span>${esc(shown(said))}</span></div></div>
+             ${S.hero ? `<div class="qx-agent"><canvas width="220" height="220" aria-hidden="true"></canvas><div><b>${esc(name())}</b>
+                 <span>Agent level ${S.level} · ${S.friends.length} ${S.friends.length === 1 ? 'friend' : 'friends'}${S.solved ? ` · ${S.solved} ${S.solved === 1 ? 'case' : 'cases'} solved` : ''}</span>
+                 <i class="qx-xp big"><s style="width:${clamp(3, 100, 100 * (S.xp - B.xpFor(S.level)) / Math.max(1, B.xpFor(S.level + 1) - B.xpFor(S.level)))}%"></s></i></div></div>` : ''}
+             <div class="qg-foot">
+-              ${S.hero ? `${up ? `<button type="button" class="quiz-big" data-go="next">🚀 Chapter ${up.n}</button><button type="button" class="qg-again" data-go="on">🔁 Solve it again</button>`
+-                  : `<button type="button" class="quiz-big" data-go="on">▶ ${S.part === 'done' ? 'Solve it again' : 'Carry on'}</button>`}${more ? '<button type="button" class="qg-again" data-go="chapters">📖 Chapters</button>' : ''}
+-                <button type="button" class="qg-again" data-go="pack">🎒 Backpack</button>${who ? '' : '<button type="button" class="qg-again" data-go="file">💾 Save to a player</button>'}` : '<button type="button" class="quiz-big" data-go="new">🧭 Become a field agent</button>'}
+-              <button type="button" class="qg-again" data-go="club">🏡 Clubhouse</button>
++              ${S.hero ? `${up ? `<button type="button" class="quiz-big" data-go="next"><span class="wall-pic wi-rockets" aria-hidden="true">🚀</span> Chapter ${up.n}</button><button type="button" class="qg-again" data-go="on">🔁 Solve it again</button>`
++                  : `<button type="button" class="quiz-big" data-go="on"><span class="wall-pic wi-play" aria-hidden="true">▶</span> ${S.part === 'done' ? 'Solve it again' : 'Carry on'}</button>`}${more ? '<button type="button" class="qg-again" data-go="chapters"><span class="wall-pic wi-dex" aria-hidden="true">📖</span> Chapters</button>' : ''}
++                <button type="button" class="qg-again" data-go="pack"><span class="wall-pic wi-bag" aria-hidden="true">🎒</span> Backpack</button>${who ? '' : '<button type="button" class="qg-again" data-go="file"><span class="wall-pic wi-save" aria-hidden="true">💾</span> Save to a player</button>'}` : '<button type="button" class="quiz-big" data-go="new"><span class="wall-pic wi-quest" aria-hidden="true">🧭</span> Become a field agent</button>'}
++              <button type="button" class="qg-again" data-go="club"><span class="wall-pic wi-clubhouse" aria-hidden="true">🏡</span> Clubhouse</button>
+             </div>
+           </div>`;
+         const prof = ctx.stage.querySelector('.qg-cc-prof');
+@@ -1165,7 +1165,7 @@ const Quest = (function () {
+         const mine = clear();
+         const list = openChapters();
+         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-file">${headHtml(false)}
+-            <div class="qg-cc-title"><span aria-hidden="true">📖</span> Chapters</div>
++            <div class="qg-cc-title"><span aria-hidden="true"><span class="wall-pic wi-dex" aria-hidden="true">📖</span></span> Chapters</div>
+             <div class="qx-file-who">${list.map(n => { const c = B.CHAPTERS[n], solved = !!S.done[`solved-${c.id}`] || (n === 1 && S.solved > 0);
+               return `<button type="button" class="qx-deed" data-go="${n}"><i aria-hidden="true">${c.icon || '📖'}</i><b>Chapter ${n}: ${esc(c.title)}${solved ? ' ✓' : ''}</b></button>`; }).join('')}</div>
+             ${talkHtml(line('chapters'), true)}
+@@ -1185,8 +1185,8 @@ const Quest = (function () {
+         try { players = ((await (await fetch('/api/profiles')).json()).profiles || []).map(x => x.name).filter(n => n && n.toLowerCase() !== 'guest'); } catch (e) { players = []; }
+         if (!live(mine)) return;
+         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-file">${headHtml(false)}
+-            <div class="qg-cc-title"><span aria-hidden="true">💾</span> Save to a player</div>
+-            <div class="qx-file-who">${players.map(n => `<button type="button" class="qx-deed" data-to="${esc(n)}"><i aria-hidden="true">⭐</i><b>${esc(n)}</b></button>`).join('') || '<p class="qx-empty">No players yet.</p>'}</div>
++            <div class="qg-cc-title"><span aria-hidden="true"><span class="wall-pic wi-save" aria-hidden="true">💾</span></span> Save to a player</div>
++            <div class="qx-file-who">${players.map(n => `<button type="button" class="qx-deed" data-to="${esc(n)}"><i aria-hidden="true"><span class="wall-pic wi-quiz" aria-hidden="true">⭐</span></i><b>${esc(n)}</b></button>`).join('') || '<p class="qx-empty">No players yet.</p>'}</div>
+             ${talkHtml(line('saveTo'), true)}
+             <div class="qg-foot qx-foot"><button type="button" class="qg-again" data-go="back">‹ Back</button></div></div>`;
+         head();
+@@ -1309,8 +1309,8 @@ const Quest = (function () {
+             <div class="qx-naming-me"><canvas width="240" height="240" aria-hidden="true"></canvas></div>
+             <div class="qg-cc-cards" style="--cols:1"></div>
+             <div class="qg-cc-name-more">
+-              <button type="button" class="qg-cc-card more" data-do="more"><i aria-hidden="true">🎲</i><b>Other names</b></button>
+-              ${ear ? '<button type="button" class="qg-cc-card more mic" data-do="mic"><i aria-hidden="true">🎤</i><b>Say a name</b></button>' : ''}
++              <button type="button" class="qg-cc-card more" data-do="more"><i aria-hidden="true"><span class="wall-pic wi-dice" aria-hidden="true">🎲</span></i><b>Other names</b></button>
++              ${ear ? '<button type="button" class="qg-cc-card more mic" data-do="mic"><i aria-hidden="true"><span class="wall-pic wi-mic" aria-hidden="true">🎤</span></i><b>Say a name</b></button>' : ''}
+             </div>
+           </div>`;
+         art = heroArt(drawing);
+@@ -1353,7 +1353,7 @@ const Quest = (function () {
+           const n = tidy ? await checkName(tidy) : '';
+           if (taken || !live(mine)) return;
+           if (!n) { const why = heard ? line('nameNo') : line('heardNone'); bubble(why); talk(why); return; }
+-          list.innerHTML = `<div class="qg-cc-heard"><b>${esc(n)}</b><span><button type="button" class="quiz-big" data-do="yes">✓ Yes!</button><button type="button" class="qg-again" data-do="again">🎤 Say it again</button></span></div>`;
++          list.innerHTML = `<div class="qg-cc-heard"><b>${esc(n)}</b><span><button type="button" class="quiz-big" data-do="yes">✓ Yes!</button><button type="button" class="qg-again" data-do="again"><span class="wall-pic wi-mic" aria-hidden="true">🎤</span> Say it again</button></span></div>`;
+           list.querySelector('[data-do="yes"]').addEventListener('click', () => named(n));
+           list.querySelector('[data-do="again"]').addEventListener('click', () => { if (!taken) { deal(); mic.click(); } });
+           const ask = line('heardName', { name: n }); bubble(ask); talk(ask);
+@@ -1464,7 +1464,7 @@ const Quest = (function () {
+         if (sceneClue) {
+           await talk(text(P.look));
+           if (!live(mine)) return;
+-          ctx.stage.querySelector('.qx-foot').innerHTML = `<button type="button" class="quiz-big" data-go="look">🔍 Look closely</button>`;
++          ctx.stage.querySelector('.qx-foot').innerHTML = `<button type="button" class="quiz-big" data-go="look"><span class="wall-pic wi-lens" aria-hidden="true">🔍</span> Look closely</button>`;
+           await tapped(ctx.stage, mine);
+           if (!live(mine)) return;
+           await showClue(sceneClue, mine);
+@@ -1513,10 +1513,10 @@ const Quest = (function () {
+               <image class="qx-token" width="96" height="96" x="${ch.stops[at].x - 48}" y="${ch.stops[at].y - 112}"/>
+             </svg></div>`}
+             ${talkHtml(said, true)}
+-            <div class="qg-foot qx-foot">${up ? `<button type="button" class="quiz-big" data-go="next">🚀 Chapter ${up.n}</button>` : ''}${S.part === 'done' ? `<button type="button" class="${up ? 'qg-again' : 'quiz-big'}" data-go="again">🔁 Solve it again</button>` : ''}
++            <div class="qg-foot qx-foot">${up ? `<button type="button" class="quiz-big" data-go="next"><span class="wall-pic wi-rockets" aria-hidden="true">🚀</span> Chapter ${up.n}</button>` : ''}${S.part === 'done' ? `<button type="button" class="${up ? 'qg-again' : 'quiz-big'}" data-go="again">🔁 Solve it again</button>` : ''}
+               ${S.lost.length ? `<button type="button" class="qg-again" data-go="lost">🧺 Lost and Found <small>${S.lost.length}</small></button>` : ''}
+-              ${has('star') ? '<button type="button" class="qg-again qx-fast" data-fast>⭐ Fast travel</button>' : ''}
+-              <button type="button" class="qg-again" data-go="pack">🎒 Backpack</button><button type="button" class="qg-again" data-go="home">💾 Save and stop</button></div>
++              ${has('star') ? '<button type="button" class="qg-again qx-fast" data-fast><span class="wall-pic wi-quiz" aria-hidden="true">⭐</span> Fast travel</button>' : ''}
++              <button type="button" class="qg-again" data-go="pack"><span class="wall-pic wi-bag" aria-hidden="true">🎒</span> Backpack</button><button type="button" class="qg-again" data-go="home"><span class="wall-pic wi-save" aria-hidden="true">💾</span> Save and stop</button></div>
+           </div>`;
+         head();
+         const token = ctx.stage.querySelector('.qx-token');
+@@ -1607,7 +1607,7 @@ const Quest = (function () {
+             <div class="qx-duel-dice"><div><b>${esc(name())}</b><span class="qx-duel-die" data-me>${dieFace(20)}</span></div>
+               <div class="qx-duel-vs">VS</div><div><b>RoboDad</b><span class="qx-duel-die" data-robo>${dieFace(20)}</span></div></div>
+             <div class="qx-dice-said"><span>${esc(vary(Q.open))}</span></div>
+-            <div class="qx-row"><button type="button" class="quiz-big" data-go="roll">🎲 Roll!</button></div></div>`, 'qx-dim');
++            <div class="qx-row"><button type="button" class="quiz-big" data-go="roll"><span class="wall-pic wi-dice" aria-hidden="true">🎲</span> Roll!</button></div></div>`, 'qx-dim');
+         await readThenTap(box, mine, ['I never lose at dice. Beep.', Q.open], text => (text === Q.open ? narrate(text) : friendTalk('robodad', text)));
+         if (!live(mine)) { box.remove(); return; }
+         box.querySelector('.qx-row').innerHTML = '';
+@@ -1718,7 +1718,7 @@ const Quest = (function () {
+           if (!hat) { gain(12); keep(); await card(mine, '🎉', used('again'), 'Onward ›'); return; }
+           giveHat(hat); gain(12); keep();
+           const box = overlay(`<div class="qx-card qx-level"><div class="qx-level-n">🎩 ${esc(B.HATS[hat].name)}</div><canvas class="qx-hat-big" width="200" height="140"></canvas>
+-              <div class="qx-row"><button type="button" class="quiz-big" data-go="wear">🎩 Wear it</button><button type="button" class="qg-again" data-go="ok">Later</button></div></div>`, 'qx-cheer');
++              <div class="qx-row"><button type="button" class="quiz-big" data-go="wear"><span class="wall-pic wi-hat" aria-hidden="true">🎩</span> Wear it</button><button type="button" class="qg-again" data-go="ok">Later</button></div></div>`, 'qx-cheer');
+           drawHatOn(box.querySelector('canvas'), hat);
+           const go = await readThenTap(box, mine, [text(B.HATS[hat].say)]);
+           if (go === 'wear' && S.hero) { S.hero.hat = hat; keep(); head(); }
+@@ -2240,7 +2240,7 @@ const Quest = (function () {
+         const shown = shuffle(deeds);
+         const mic = !!Hearing && !deaf;
+         ctx.stage.querySelector('.qx-foot').innerHTML = `<div class="qx-deeds">${shown.map(d => `<button type="button" class="qx-deed" data-deed="${d}"><i aria-hidden="true">${B.DEEDS[d].icon}</i><b>${esc(B.DEEDS[d].label)}</b></button>`).join('')}
+-            ${mic ? '<button type="button" class="qx-deed mic" data-deed="mic"><i aria-hidden="true">🎤</i><b>Say what you do</b></button>' : ''}</div>`;
++            ${mic ? '<button type="button" class="qx-deed mic" data-deed="mic"><i aria-hidden="true"><span class="wall-pic wi-mic" aria-hidden="true">🎤</span></i><b>Say what you do</b></button>' : ''}</div>`;
+         if (mic) { try { fetch('/api/cryptid/warm', { method: 'POST' }).catch(() => null); } catch (e) { /* it answers by keywords */ } }
+         aheadSaid([text(M.again), text(M.tell), text(M.token), text(st.bye) || text(M.bye), joined]);
+         talk(peek + (mic ? ' ' + line('deed') : ''));
+@@ -2389,7 +2389,7 @@ const Quest = (function () {
+         if (!live(mine)) return;
+         if (newHat) {
+           const box = overlay(`<div class="qx-card qx-level"><div class="qx-level-n">🔎 ${esc(B.HATS[ch.end.hat].name)}</div><canvas class="qx-hat-big" width="200" height="140"></canvas>
+-              <div class="qx-row"><button type="button" class="quiz-big" data-go="wear">🎩 Wear it</button><button type="button" class="qg-again" data-go="ok">Later</button></div></div>`, 'qx-cheer');
++              <div class="qx-row"><button type="button" class="quiz-big" data-go="wear"><span class="wall-pic wi-hat" aria-hidden="true">🎩</span> Wear it</button><button type="button" class="qg-again" data-go="ok">Later</button></div></div>`, 'qx-cheer');
+           drawHatOn(box.querySelector('canvas'), ch.end.hat);
+           talk(text(Fz.reward));
+           const go = await tapped(box, mine);
+@@ -2405,8 +2405,8 @@ const Quest = (function () {
+         const up = nextCh();
+         ctx.stage.querySelector('.qx-foot').innerHTML = `<div class="qx-end">
+             <div class="qx-end-title">Chapter ${ch.n} complete</div><div class="qx-end-name">${esc(ch.title)}</div>
+-            <div class="qx-row">${up ? `<button type="button" class="quiz-big" data-go="next">🚀 Chapter ${up.n} ›</button><button type="button" class="qg-again" data-go="home">🏡 The start</button>`
+-              : '<button type="button" class="quiz-big" data-go="home">🏡 The start</button>'}<button type="button" class="qg-again" data-go="again">🔁 Solve it again</button></div></div>`;
++            <div class="qx-row">${up ? `<button type="button" class="quiz-big" data-go="next"><span class="wall-pic wi-rockets" aria-hidden="true">🚀</span> Chapter ${up.n} ›</button><button type="button" class="qg-again" data-go="home"><span class="wall-pic wi-clubhouse" aria-hidden="true">🏡</span> The start</button>`
++              : '<button type="button" class="quiz-big" data-go="home"><span class="wall-pic wi-clubhouse" aria-hidden="true">🏡</span> The start</button>'}<button type="button" class="qg-again" data-go="again">🔁 Solve it again</button></div></div>`;
+         talk(text(Fz.tease));
+         const go = await tapped(ctx.stage, mine);
+         if (!live(mine)) return;
+@@ -2424,9 +2424,9 @@ const Quest = (function () {
+         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-pack">
+             ${headHtml(false)}
+             <div class="qx-tabs" role="tablist">
+-              <button type="button" role="tab" data-tab="hats" class="${open === 'hats' ? 'on' : ''}">🎩 Hats <small>${S.hats.length}</small></button>
+-              <button type="button" role="tab" data-tab="things" class="${open === 'things' ? 'on' : ''}">🎒 Things <small>${S.items.length}</small></button>
+-              <button type="button" role="tab" data-tab="notes" class="${open === 'notes' ? 'on' : ''}">📓 Clues <small>${found.length}</small></button>
++              <button type="button" role="tab" data-tab="hats" class="${open === 'hats' ? 'on' : ''}"><span class="wall-pic wi-hat" aria-hidden="true">🎩</span> Hats <small>${S.hats.length}</small></button>
++              <button type="button" role="tab" data-tab="things" class="${open === 'things' ? 'on' : ''}"><span class="wall-pic wi-bag" aria-hidden="true">🎒</span> Things <small>${S.items.length}</small></button>
++              <button type="button" role="tab" data-tab="notes" class="${open === 'notes' ? 'on' : ''}"><span class="wall-pic wi-notebook" aria-hidden="true">📓</span> Clues <small>${found.length}</small></button>
+             </div>
+             <div class="qx-pack-body">
+               ${open === 'hats' ? `<div class="qx-pack-me"><canvas width="260" height="260" aria-hidden="true"></canvas></div><div class="qx-hat-grid">${Object.keys(B.HATS).map(h => S.hats.includes(h)
+@@ -2463,7 +2463,7 @@ const Quest = (function () {
+       async function clubhouse(back) {
+         const mine = clear();
+         ctx.stage.innerHTML = `<div class="qg-round qg-cc qx qx-club">
+-            <div class="qg-cc-title"><span aria-hidden="true">🏡</span> The Clubhouse</div>
++            <div class="qg-cc-title"><span aria-hidden="true"><span class="wall-pic wi-clubhouse" aria-hidden="true">🏡</span></span> The Clubhouse</div>
+             <div class="qx-agents"><p class="qx-empty">Looking…</p></div>
+             ${talkHtml(line('clubhouse'), true)}
+             <div class="qg-foot qx-foot"><button type="button" class="quiz-big" data-go="back">‹ Back</button></div>
+diff --git a/static/js/questpixel.js b/static/js/questpixel.js
+index 09d13d000421343eab50ab9be72f1195caf34ac4..3f3f4f5d0e41758e589d732364bdf7ee66ad9742 100644
+--- a/static/js/questpixel.js
++++ b/static/js/questpixel.js
+@@ -591,7 +591,7 @@ const QuestPixel = (function () {
+     };
+     return `<div class="qx-map qp-map"><div class="qp-map-box">
+         <canvas class="qp-canvas qp-map-canvas" width="${MAP.W}" height="${MAP.H}" role="img" aria-label="The Society's map"></canvas>
+-        ${o.stops.map(id => { const s = o.ch.stops[id], st = o.state(id); return `<button type="button" class="qp-stop ${st}" data-stop="${id}" style="left:${(s.x / 6).toFixed(2)}%;top:${(s.y / 6.4).toFixed(2)}%" aria-label="${esc(s.name)}"><span class="qp-stop-name">${st === 'locked' ? '🔒 ' : ''}${plate(s.name)}</span>${pips(id)}</button>`; }).join('')}
++        ${o.stops.map(id => { const s = o.ch.stops[id], st = o.state(id); return `<button type="button" class="qp-stop ${st}" data-stop="${id}" style="left:${(s.x / 6).toFixed(2)}%;top:${(s.y / 6.4).toFixed(2)}%" aria-label="${esc(s.name)}"><span class="qp-stop-name">${st === 'locked' ? '<span class="wall-pic wi-lock">🔒</span> ' : ''}${plate(s.name)}</span>${pips(id)}</button>`; }).join('')}
+         <svg class="qp-ghost" viewBox="0 0 600 640" aria-hidden="true"><image class="qx-token" width="96" height="96" x="${at.x - 48}" y="${at.y - 112}"/></svg>
+       </div></div>`;
+   }
+

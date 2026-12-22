@@ -1,0 +1,158 @@
+From 341f0164ed35e1addadfeed0be2d09d728c7797e Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 14:36:07 -0500
+Subject: [PATCH 19/36] Map reachable yards, hedge cover, sight lines and
+ picture trails
+
+
+diff --git a/static/js/doggydoor/yards-run.js b/static/js/doggydoor/yards-run.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d4ffd23f6a88105a5631cf56afe67795da2507ae
+--- /dev/null
++++ b/static/js/doggydoor/yards-run.js
+@@ -0,0 +1,85 @@
++/* Vinny's street in metres. The center strip and the cross street join
++ * all the lawns. Taps route through the curb, drags slide along walls. */
++import { shuffle } from './puzzles.js';
++
++export const radius = .82;
++export const road = 3.29;
++export const beam = { reach: 4.6, angle: Math.PI / 6 };
++export const dist = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
++const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
++
++export function layOut(doors, night) {
++  const symbols = ['cake', 'banditfox', 'moon'];
++  const yards = shuffle([0, 1]);
++  doors.forEach((d, i) => {
++    const side = Math.sign(d.x);
++    d.x = side * 5.92;
++    d.hedge = { x: side * 3.46, z: d.z + 2.72 };
++    // A picture trail in one of each pair of gardens, always including
++    // the first garden on the left as you arrive from the truck.
++    if ((i >= doors.length - 2 ? 0 : yards[(i >> 1) % 2]) !== i % 2) return;
++    d.pads = shuffle(symbols).map((icon, n) => ({
++      icon, x: side * (4.31 + n * 1.66), z: d.z + (n === 1 ? 1.95 : .84),
++    }));
++    d.sequence = shuffle(symbols);
++    if (night) d.sequence.push(d.sequence[0]);
++    d.step = 0;
++  });
++}
++
++export function lawn(doors, p) {
++  if (Math.abs(p.x) < 3.17) return null;
++  return doors.find(d => Math.sign(d.x) === Math.sign(p.x) && p.z >= d.z - .25 && p.z <= d.z + 3.56);
++}
++
++export function allowed(doors, p) {
++  if (p.z < doors[0].z - .21 || p.z > 6.64 || Math.abs(p.x) > 8.1) return false;
++  return Math.abs(p.x) <= road || !!lawn(doors, p);
++}
++
++export function drive(p, dx, dz, doors, dt) {
++  const len = Math.max(1, Math.hypot(dx, dz));
++  const a = dx * 4.55 * dt / len, b = dz * 4.55 * dt / len;
++  const x = p.x, z = p.z;
++  if (allowed(doors, { x: x + a, z })) p.x += a;
++  if (allowed(doors, { x: p.x, z: z + b })) p.z += b;
++  p.speed = Math.hypot(p.x - x, p.z - z) / (dt || 1);
++  if (p.speed > .01) p.face = Math.atan2(p.z - z, p.x - x);
++}
++
++export function floorPoint(doors, p) {
++  const z = clamp(p.z, doors[0].z - .16, 6.55);
++  return { x: Math.sign(p.x) * Math.min(Math.abs(p.x), lawn(doors, { x: p.x, z }) ? 8.03 : road - .06), z };
++}
++
++export function routeTo(doors, p, target) {
++  const via = [];
++  const from = lawn(doors, p), to = lawn(doors, target);
++  if (from !== to) {
++    if (Math.abs(p.x) > road) via.push({ x: Math.sign(p.x) * 3.1, z: p.z });
++    if (Math.abs(target.x) > road) via.push({ x: Math.sign(target.x) * 3.1, z: target.z });
++  }
++  return [...via, target];
++}
++
++export function hidden(doors, p) {
++  return doors.some(d => dist(p, d.hedge) < .82);
++}
++
++export function spotted(guard, p, doors) {
++  const len = dist(guard, p);
++  if (len > beam.reach || hidden(doors, p)) return false;
++  const dx = p.x - guard.x, dz = p.z - guard.z;
++  if (dx * Math.cos(guard.face) + dz * Math.sin(guard.face) < len * Math.cos(beam.angle)) return false;
++  return !doors.some(({ hedge }) => {
++    const t = clamp(((hedge.x - guard.x) * dx + (hedge.z - guard.z) * dz) / (len * len || 1), 0, 1);
++    return Math.hypot(hedge.x - guard.x - dx * t, hedge.z - guard.z - dz * t) < .81;
++  });
++}
++
++export function press(d, pad) {
++  if (!d.pads || d.step >= d.sequence.length || !d.pads.includes(pad)) return 'ignore';
++  if (pad.icon !== d.sequence[d.step]) return 'retry';
++  d.step++;
++  return d.step === d.sequence.length ? 'open' : 'right';
++}
+diff --git a/tests/test_doggy_neighborhood.py b/tests/test_doggy_neighborhood.py
+index e08de3494d05ee326ad78d0ee8471b9f72b6132f..e16dbecae0ceb6699f28b656e537e4b9dd554e0f 100644
+--- a/tests/test_doggy_neighborhood.py
++++ b/tests/test_doggy_neighborhood.py
+@@ -41,3 +41,54 @@ for (const kind of ['pattern', 'count', 'path']) {
+ assert(connected({start:0, end:2, width:3, tiles:[10,10,10]}));
+ assert(!connected({start:0, end:5, width:3, tiles:[10,10,10,10,10,10]}));
+ """, str(module)], check=True)
++
++
++def test_yards_cover_and_free_steering():
++    directory = Path(__file__).resolve().parents[1] / 'static/js/doggydoor'
++    subprocess.run(['node', '--input-type=module', '-e', """
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++const data = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
++const source = name => readFileSync(process.argv[1] + '/' + name, 'utf8');
++const Y = await import(data(source('yards-run.js').replace('./puzzles.js', data(source('puzzles.js')))));
++for (const night of [false, true]) {
++  const rows = night ? [-13.32,-6.48,.31] : [-6.88,.31];
++  const doors = rows.flatMap(z => [-1,1].map(x => ({x,z:z+.19*x})));
++  Y.layOut(doors, night);
++  assert.equal(doors.filter(d => d.pads).length, rows.length);
++  const goals = [{x:2.66,z:6.49},...doors,...doors.map(d => d.hedge),...doors.flatMap(d => d.pads || [])];
++  for (const a of goals) for (const b of goals) {
++    let prev = a;
++    for (const stop of Y.routeTo(doors, a, b)) {
++      for (let i = 0; i <= 40; i++) {
++        const p = {x:prev.x+(stop.x-prev.x)*i/40, z:prev.z+(stop.z-prev.z)*i/40};
++        assert(Y.allowed(doors, p), JSON.stringify(p));
++      }
++      prev = stop;
++    }
++    assert.equal(prev, b);
++  }
++  for (const d of doors) {
++    assert(Y.hidden(doors,d.hedge));
++    assert(!Y.hidden(doors,d));
++    if (!d.pads) continue;
++    const tile = name => d.pads.find(p => p.icon === name);
++    assert.equal(Y.press(d,d.pads.find(p=>p.icon!==d.sequence[0])), 'retry');
++    assert.equal(d.step,0);
++    for (const [i,name] of d.sequence.entries()) {
++      assert.equal(Y.press(d,tile(name)), i === d.sequence.length-1 ? 'open' : 'right');
++    }
++    assert.equal(Y.press(d,d.pads[0]),'ignore');
++  }
++  const p = {x:0,z:-2};
++  for(let i=0;i<120;i++) Y.drive(p,1,0,doors,1/60);
++  assert(p.x > 3 && p.x <= Y.road);
++  const guard = {x:0,z:0,face:0};
++  assert(Y.spotted(guard,{x:3,z:0},doors));
++  assert(!Y.spotted(guard,{x:-2,z:0},doors));
++  assert(!Y.spotted(guard,{x:1,z:3},doors));
++  assert(!Y.spotted(guard,{x:6,z:0},doors));
++  guard.z = doors[1].hedge.z;
++  assert(!Y.spotted(guard,{x:4.52,z:guard.z},doors));
++}
++""", str(directory)], check=True)
+

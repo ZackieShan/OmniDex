@@ -1,0 +1,80 @@
+From e8135da521a35a616645f67fe71f141ddf852071 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 15:02:32 -0500
+Subject: [PATCH 23/36] Check fox handoffs, queued calls and both neighborhood
+ routes
+
+
+diff --git a/tests/test_doggy_neighborhood.py b/tests/test_doggy_neighborhood.py
+index e16dbecae0ceb6699f28b656e537e4b9dd554e0f..a8c8053dfb43eafe1a96c3b0d39f2e9cd35729f7 100644
+--- a/tests/test_doggy_neighborhood.py
++++ b/tests/test_doggy_neighborhood.py
+@@ -92,3 +92,67 @@ for (const night of [false, true]) {
+   assert(!Y.spotted(guard,{x:4.52,z:guard.z},doors));
+ }
+ """, str(directory)], check=True)
++
++
++def test_fox_delivers_and_returns_to_moving_player():
++    directory = Path(__file__).resolve().parents[1] / 'static/js/doggydoor'
++    subprocess.run(['node', '--input-type=module', '-e', """
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++const data = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
++const source = name => readFileSync(process.argv[1] + '/' + name, 'utf8');
++const Y = await import(data(source('yards-run.js').replace('./puzzles.js', data(source('puzzles.js')))));
++for (const night of [false, true]) {
++  const rows = night ? [-13.32, -6.48, .31] : [-6.88, .31];
++  const doors = rows.flatMap(z => [-1, 1].map(x => ({x, z:z+.19*x})));
++  Y.layOut(doors, night);
++  const van = {x: night ? 2.66 : .08, z:8.84};
++  for (const dt of [.1, 1/30, 1/60]) {
++    for (const porch of doors) {
++      const fox = Y.makeFox();
++      const bag = ['pie','cake','lamp'];
++      const target = {...porch};
++      const step = () => {
++        const n = Y.runFox(fox, doors, target, van, bag, dt);
++        assert(fox.z > 6.64 || Y.allowed(doors,fox), 'crossed a wall ' + JSON.stringify(fox));
++        return n;
++      };
++      for (let t=0;t<6;t+=dt) assert.equal(step(),0);
++      assert(Y.dist(fox, target) < 2.2);
++      assert.equal(bag.length,3); // No automatic pickup just for following.
++      fox.requested = true;
++      for (let t=0;t<2 && bag.length;t+=dt) assert.equal(step(),0);
++      assert.equal(fox.load,3);
++      assert.equal(bag.length,0);
++      assert(Y.dist(fox,target) < 2);
++      assert.equal(target.x,porch.x);
++      assert.equal(target.z,porch.z);
++      // While the fox is out, Vinny moves across the block and calls
++      // with another prize. Keep both batches separate until delivery.
++      Object.assign(target, doors[doors.length-1-doors.indexOf(porch)]);
++      bag.push('pizza');
++      fox.requested = true;
++      const drops = [];
++      for (let t=0;t<24;t+=dt) {
++        const count = step();
++        if (count) {
++          assert(Y.dist(fox,van)<2.1);
++          assert.equal(fox.load,0);
++          drops.push(count);
++        }
++        if (drops.length<=1 && fox.load===0) assert.equal(bag.length,1);
++        if (fox.load===1) assert.equal(drops.length,1);
++      }
++      assert.deepEqual(drops,[3,1]);
++      assert.equal(bag.length,0);
++      assert.equal(fox.speed,0);
++      assert(Y.dist(fox,target)<2.2);
++      assert.equal(fox.requested,false);
++      // A fox matching Vinny's pace should still use the moving gait.
++      target.z += .9 * dt;
++      step();
++      assert(fox.speed > 0);
++    }
++  }
++}
++""", str(directory)], check=True)
+

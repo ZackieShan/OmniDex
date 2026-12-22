@@ -1,0 +1,113 @@
+From b5603baa9e82f90937cbdf9eac57fdfff5dfc963 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 12:41:51 -0500
+Subject: [PATCH 07/36] Keep Start available under a moonlit sky until the
+ first 3D title frame or fallback
+
+
+diff --git a/static/css/doggydoor.css b/static/css/doggydoor.css
+index a6fda7e5c84cc4fc19080a33026ff2e93efa1962..8491ac08b1e61cfff8b8886781cef18b1a5ca222 100644
+--- a/static/css/doggydoor.css
++++ b/static/css/doggydoor.css
+@@ -318,7 +318,22 @@
+ .qg-ddt-all { position: absolute; inset: 0; animation: ddt-shake 0.3s 0.86s, ddt-shake 0.3s 1.14s; }
+ .qg-ddt svg text { font-family: inherit; }
+ .qg-ddt .ddt-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+-/* the picture in 3D (title3d.js), faded in over the drawn one once its first frame is drawn: of the drawn backdrop only
++/* Keep the measured crew box and the street sign, with a moonlit backdrop while the cast loads. */
++.qg-ddt.pending .ddt-crewsvg { visibility: hidden; }
++.qg-ddt.pending .ddt-bg > :not(defs):not(.ddt-sign) { display: none; }
++.qg-ddt.pending .qg-ddt-all {
++  background: radial-gradient(circle at 74% 49%, #fffada 0 5%, #ffdb8244 5.2%, transparent 19%),
++              radial-gradient(ellipse 90% 45% at 18% 99%, #10142c 56%, transparent 56.4%),
++              radial-gradient(ellipse 90% 44% at 100% 94%, #241c47 68%, transparent 68.4%),
++              linear-gradient(#131338 24%, #493576 53%, #e9836d 72%, #22163e 86%);
++}
++.qg-ddt.pending .ddt-bg { z-index: 1; pointer-events: none; }
++html.wall .qg-ddt .qg-ddt-go { animation: ddt-up 0.25s ease-out both; }
++html.wall .qg-ddt.going .qg-ddt-go { animation: none; }
++@media (prefers-reduced-motion: reduce) {
++  html.wall .qg-ddt *, html.wall .qg-ddt { animation: none; transition: none; }
++}
++/* the picture in 3D (title3d.js), faded in once its first frame is drawn: of the drawn backdrop only
+    the street's sign stays, over the 3D street; the drawn crew gives way to the models (its box stays, for the layout) */
+ .qg-ddt .ddt-3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.6s ease-out; }
+ .qg-ddt.three .ddt-3d { opacity: 1; }
+diff --git a/static/js/doggydoor/title.js b/static/js/doggydoor/title.js
+index 8653c6f2c6b04ca0909998bda1a2aa32b1e5f5a9..b2b2942381398e3f6e5c28f34faaabb88593baa9 100644
+--- a/static/js/doggydoor/title.js
++++ b/static/js/doggydoor/title.js
+@@ -211,6 +211,8 @@ export function show(root, o) {
+   let lines = null, lineDone = null, finish = null, skipping = false, streetNow = null, clipWay = -1, three = null;
+   const el = document.createElement('div');
+   el.className = 'qg-ddt';
++  if (document.documentElement.classList.contains('wall')) el.classList.add('pending');
++  const fallback = () => { if (phase === 'title') el.classList.remove('pending'); };
+   el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', NAME);
+   el.innerHTML = `<div class="qg-ddt-all">${backdrop()}
+       <div class="qg-ddt-head">${head()}<span class="qg-ddt-name">${NAME}</span></div>
+@@ -272,7 +274,7 @@ export function show(root, o) {
+ 
+   Promise.resolve(opts.ready).then(got => { parts = got; readyNow = true; if (finish) finish(); else scene3d(got); }, () => { if (phase !== 'gone') fail(); });
+ 
+-  /** The picture in 3D (title3d.js), once the game's files (three.js among them) are here; the drawn one until then. */
++  /** The picture in 3D (title3d.js), once the game's files (three.js among them) are here; keep the wall title clear until the first frame. */
+   function scene3d(got) {
+     if (phase !== 'title' || three) return;
+     import(new URL('title3d.js' + new URL(import.meta.url).search, import.meta.url).href).then(T3 => {
+@@ -282,8 +284,16 @@ export function show(root, o) {
+         const a = all.getBoundingClientRect(), c = crewEl.getBoundingClientRect(), sx = (all.clientWidth || a.width) / (a.width || 1), sy = (all.clientHeight || a.height) / (a.height || 1);
+         return { left: (c.left - a.left) * sx, top: (c.top - a.top) * sy, width: c.width * sx, height: c.height * sy };
+       };
+-      three = T3.make(all, { sneak: got && got.sneak, crew: crewAt, onReady: () => { if (phase !== 'gone') el.classList.add('three'); } });
+-    }).catch(() => { three = null; });
++      three = T3.make(all, {
++        sneak: got && got.sneak, crew: crewAt, onUnavailable: fallback,
++        onReady: () => {
++          if (phase === 'gone') return;
++          el.classList.add('three');
++          el.classList.remove('pending');
++        },
++      });
++      if (!three) fallback();
++    }).catch(() => { three = null; fallback(); });
+   }
+ 
+   function speak() {
+@@ -348,6 +358,7 @@ export function show(root, o) {
+   }
+   /** The game could not be fetched: said where START was. */
+   function fail() {
++    fallback();
+     failed = true;
+     btn.hidden = true; waitEl.hidden = false; waitEl.textContent = 'The street could not be opened. Go back and try once more.';
+   }
+diff --git a/static/js/doggydoor/title3d.js b/static/js/doggydoor/title3d.js
+index 0fb7edf747e5da567e8a4de46442e4031c60cdc3..5ba4ee73faa30d514bea8b73f934408b988d7260 100644
+--- a/static/js/doggydoor/title3d.js
++++ b/static/js/doggydoor/title3d.js
+@@ -242,9 +242,14 @@ export function make(host, o) {
+   Promise.all([import(near('beasts3d.js')).then(m => m.load()), import(near('props3d.js')).then(m => m.load()).catch(() => null), import(new URL('models3d.js', import.meta.url).href)])
+     .then(([beasts, props, lazy]) => {
+       if (gone) return;
++      if (!lazy.has('raccoon') || !lazy.has('francis')) { stop(); return; }
+       lazy.begin(STEP, 'title');
+       mods = { beasts, props, lazy };
+-      lazy.onArrive(() => { if (gone) return; if (!made) build(); if (props && slots.some(s => s.id && !s.meshy)) houses(props); });
++      lazy.onArrive(() => {
++        if (gone) return;
++        if (props && slots.some(s => s.id && !s.meshy)) houses(props);
++        if (!made) build();
++      });
+       if (props) houses(props);
+       build();
+       raf = requestAnimationFrame(tick);
+@@ -254,6 +259,7 @@ export function make(host, o) {
+   function stop() {
+     if (gone) return;
+     gone = true;
++    if (!ready && opts.onUnavailable) opts.onUnavailable();
+     cancelAnimationFrame(raf);
+     if (sizer) sizer.disconnect(); else window.removeEventListener('resize', resize);
+     street.children.forEach(c => { if (c.userData.mine) c.geometry.dispose(); });
+

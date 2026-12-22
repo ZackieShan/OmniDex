@@ -1,0 +1,75 @@
+From 0ec66b663835744c28d8360f07dd79c7efa324d0 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 15:53:14 -0500
+Subject: [PATCH 30/36] Give the sleigh a winter sky and illustrate the four
+ tracker readings
+
+
+diff --git a/static/css/santa.css b/static/css/santa.css
+index eaaec971d413287595f290aed8a8e49c3fa42cda..7ccc979d904aad94482a82f611a54eaf99be6e6d 100644
+--- a/static/css/santa.css
++++ b/static/css/santa.css
+@@ -183,3 +183,62 @@ html.lite body.xmas #status-bar::after, html.lite .santa-card-sleigh svg, html.l
+ .santa-card-sleigh.has-3d { width: 150px; height: 62px; margin: -8px 0 -8px 2px; position: relative; }
+ .santa-card-sleigh.has-3d svg { display: none; }
+ html.lite .santa-stage-draw svg { animation: none; }
++
++/* Cold winter sky, warm lanterns and a separate colour for each reading. */
++html.wall #view-santa {
++  background: radial-gradient(ellipse 90% 420px at 14% 0%, #13455a, transparent), #0d1b30;
++}
++html.wall #view-santa .screen-title { color: #ffdf90; }
++html.wall .santa-stage {
++  isolation: isolate;
++  background:
++    radial-gradient(ellipse 70% 78% at 46% 95%, #205588, transparent),
++    radial-gradient(ellipse 80% 68% at 10% 18%, #17565d, transparent),
++    linear-gradient(170deg,#09142b,#213366);
++  border-radius: 18px; border-color: #4b83a1;
++}
++html.wall .santa-stage::before {
++  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: -1;
++  background:
++    radial-gradient(circle at 87% 20%, #fffbd6 0 15px, #f7f4b532 16px, transparent 35px),
++    radial-gradient(circle at 21px 17px,#fff 0 1px,transparent 1.6px) 0 0 / 117px 71px,
++    radial-gradient(circle at 64px 35px,#cef7ff 0 1px,transparent 1.6px) 0 0 / 157px 89px,
++    linear-gradient(160deg, transparent 16%, #77f6b72a 26%, transparent 37%, #7fffe92a 43%, transparent 55%);
++}
++html.wall .santa-stage::after {
++  content: ''; position: absolute; inset: auto 0 0; height: 17%; pointer-events: none; z-index: -1;
++  background: #0d1d3a;
++  clip-path: polygon(0 30%,7% 58%,11% 38%,19% 79%,23% 67%,31% 91%,46% 51%,51% 68%,65% 26%,74% 67%,87% 7%,91% 22%,96% 0,100% 20%,100% 100%,0 100%);
++}
++html.wall .santa-hero {
++  background: linear-gradient(115deg,#293667,#172c49);
++  border: 1px solid #506d98; border-left: 5px solid #ffcd71;
++  border-radius: 15px;
++}
++html.wall .santa-where { font: 800 20px/1.25 var(--font-display); }
++html.wall .santa-seen { color: #c8deef; font-size: 13px; }
++html.wall .santa-tile {
++  --tile: #25395b; --light: #b4dfff; --sign: url('../wall-icons/speed.png');
++  background: linear-gradient(135deg,var(--tile),#14253d);
++  border: 1px solid color-mix(in srgb,var(--light) 45%,#153047);
++  border-radius: 16px; padding: 12px 13px;
++}
++html.wall .santa-tile-eta { --tile: #135347; --light: #a0f5c8; --sign: url('../wall-icons/timer.png'); }
++html.wall .santa-tile:nth-child(3) { --tile: #662945; --light: #ffcccf; --sign: url('../wall-icons/gift.png'); }
++html.wall .santa-tile:nth-child(4) { --tile: #40355f; --light: #e3c8ff; --sign: url('../wall-icons/route.png'); }
++html.wall .santa-label {
++  display: flex; align-items: center; gap: 7px; color: var(--light);
++  font: 800 12px/1.2 var(--font-ui); letter-spacing: 1px;
++}
++html.wall .santa-label::before {
++  content: ''; flex: 0 0 24px; height: 24px; background: var(--sign) center / contain no-repeat; image-rendering: pixelated;
++}
++html.wall .santa-num { margin-block: 3px; font: 800 27px/1.18 var(--font-display); font-variant-numeric: tabular-nums; }
++html.wall .santa-sub { font-size: 13px; color: #e0e8f3; }
++html.wall .santa-card { background: linear-gradient(110deg,#791131,#b41935 50%,#740c30); border-radius: 16px; }
++html.wall .santa-card-go { color: #391b30; background: #ffdf85; }
++html.wall .santa-bulletin { background-color: #162b46; color: #e0edff; }
++html.wall body.xmas #xmas-snow { opacity: .37; }
++@media (prefers-reduced-motion: reduce) {
++  html.wall .santa-stage-draw svg { animation: none; }
++}
+

@@ -1,0 +1,798 @@
+From 791d031feea8ef25bf4096c4b1aed296d9f726bc Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 14:36:07 -0500
+Subject: [PATCH 20/36] Follow Vinny through 3D lawns with one-finger steering
+ and porch shortcuts
+
+
+diff --git a/static/css/doggydoor.css b/static/css/doggydoor.css
+index 59ed30fa576ac8b2003bed891d3beace7b8fe19e..28ae8613ab1a8c5a6da5c36f4c1403a66a48acd3 100644
+--- a/static/css/doggydoor.css
++++ b/static/css/doggydoor.css
+@@ -654,3 +654,38 @@ html.wall .qg-ddt .ddt-w1, html.wall .qg-ddt .ddt-w2, html.wall .qg-ddt .ddt-bur
+ .vn-road .start { right:109%; }
+ .vn-road .finish { left:109%; }
+ @media (prefers-reduced-motion:reduce) { .dd-hood button { transition:none; } }
++
++/* Follow camera. Number keys remain in reach while the porch moves off screen. */
++.dd-hood .vn-field :is(.vn-pad,.vn-door,.vn-hide,.vn-truck,.vn-patrol) {
++  position:absolute; left:0; top:0; translate:-50% -50%; transition:none;
++}
++.dd-hood .vn-field :is(.vn-pad,.vn-door,.vn-hide,.vn-truck) { background:transparent; padding:0; border:0; box-shadow:none; }
++.dd-hood .vn-field .vn-door { width:76px; height:66px; align-items:center; }
++.dd-hood .vn-door span { translate:0 0; width:45px; height:45px; font-size:23px; }
++.dd-hood .vn-field .vn-hide { width:56px; height:56px; translate:-50% -20%; }
++.vn-hide img { border-radius:14px; padding:6px; background:#b6f5c3; border:2px solid #163b3e; height:40px; width:40px; }
++.dd-hood .vn-field .vn-pad { width:68px; height:59px; }
++.vn-pad img { width:32px; height:32px; }
++.vn-pad.lit img { filter:drop-shadow(0 0 5px #68ffab); }
++.vn-pad:disabled { pointer-events:none; }
++.dd-hood .vn-truck { height:112px; width:224px; align-items:center; }
++.dd-hood .vn-patrol.chasing { background:#fc2419; font-size:23px; width:42px; height:42px; }
++.vn-head small { display:inline; margin-right:8px; color:#91e5cd; }
++.vn-head b { font-size:19px; }
++.vn-map { display:flex; gap:6px; margin-top:6px; justify-content:center; }
++.dd-hood .vn-head .vn-map button { min-height:52px; min-width:52px; border-radius:15px; }
++.dd-hood .vn-head .vn-map button:disabled { pointer-events:none; }
++.dd-hood .vn-head .vn-map button:not(.done):disabled { opacity:.56; }
++.dd-hood .vn-map button { font-size:20px; color:#221739; background:#ffcf54; border:2px solid #ffe8a9; padding:0; }
++.dd-hood .vn-map button.done { font-size:0; opacity:1; background:#153d42 url('../wall-icons/check.png') center/30px no-repeat; border-color:#61c89a; image-rendering:pixelated; }
++.vn-guidepost { position:absolute; top:117px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px;
++  border-radius:18px; background:#11213ff7; padding:7px 16px; color:#fff; border:2px solid #a6ccff; white-space:nowrap; pointer-events:none; }
++.vn-guidepost span { display:grid; place-items:center; width:50px; height:50px; border-radius:13px; background:#394c77; border:2px solid transparent; }
++.vn-guidepost .next { border-color:#ffcf54; box-shadow:0 0 12px #ffcf5490; }
++.vn-guidepost .done { background:#1d6652; opacity:.64; }
++.vn-stick, .vn-guide { position:absolute; pointer-events:none; width:132px; height:132px; border-radius:50%; display:grid; place-items:center;
++  background:#19274bb3; border:3px solid #ccf8ffb3; box-shadow:0 5px 0 #0d15264d; }
++.vn-stick { translate:-50% -50%; }
++.vn-guide { left:22px; bottom:102px; border-style:dashed; }
++.vn-stick i, .vn-guide i { width:62px; height:62px; border-radius:50%; background:radial-gradient(circle at 36% 20%,#edfff9,#72dcce 45%,#289196); border:3px solid #d4f9fa; }
++.dd-hood:not([data-phase="street"]) :is(.vn-map,.vn-guidepost,.vn-stick,.vn-guide) { display:none; }
+diff --git a/static/js/doggydoor/neighborhood.js b/static/js/doggydoor/neighborhood.js
+index 07f5678800fd23dbd50d5d64e34ce4be02cd86cd..4b920868dcfdf7e924e15f459f61ea7d25b884b8 100644
+--- a/static/js/doggydoor/neighborhood.js
++++ b/static/js/doggydoor/neighborhood.js
+@@ -1,6 +1,7 @@
+ /* Bin Bandits • Vinny's Neighborhood, after the last campaign star.
+  * A run alternates sunny blocks and night streets indefinitely. The bag
+  * travels with Vinny. Only what reaches the truck counts at the end. */
++import * as yard from './yards-run.js';
+ import * as view from './neighborhood3d.js';
+ import { puzzle, play, hint, shuffle } from './puzzles.js';
+ 
+@@ -56,6 +57,7 @@ export async function open(panel, active, leave, sound, breakpoint) {
+   const s = { carrying: false, time: 0, block: 0, phase: 'intro', inside: null, destination: null };
+   let board, doors, ui, route, waypoint, radius, notice = '', noticeUntil = 0;
+   let bag = [], haul = 0, moved = false;
++  let steps = [], stick, justLeft, here, pressed;
+   const player = s.player = {};
+   const patrol = s.patrol = {};
+   const van = s.van = {};
+@@ -66,37 +68,56 @@ export async function open(panel, active, leave, sound, breakpoint) {
+     s.block++;
+     const night = s.block % 2 === 0;
+     const lots = shuffle(models.homes), loot = shuffle(models.items);
+-    const rows = night ? [-4.65, -.9, 2.8] : [-4.2, 1.86];
++    const rows = night ? [-13.32, -6.48, .31] : [-6.88, .31];
+     const kinds = shuffle(night ? ['count', 'pattern', 'path', 'path', 'count', 'pattern'] : ['pattern', 'count', 'path', 'pattern']);
+     doors = rows.flatMap((z, row) => [-1, 1].map(side => ({
+-      x: 2.92 * side, z: z + (night ? side * .44 : (row ? side : -side) * .64),
++      x: side, z: z + .19 * side,
+       front: lots[(row * 2 + +(side > 0)) % lots.length],
+       loot: loot[(row * 2 + +(side > 0)) % loot.length],
+       puzzle: puzzle(kinds.pop(), night), done: false,
+     })));
+-    radius = night ? 1.03 : .87;
++    yard.layOut(doors, night);
++    radius = yard.radius;
++    steps = []; stick = justLeft = here = pressed = null;
++    s.hidden = false; s.alarm = 0;
+     board = view.build(doors, night, radius);
+-    Object.assign(player, { x: -1.66, z: 4.86, speed: 0, face: .37 });
+-    Object.assign(patrol, { x: .8, z: -3, speed: 0, face: 1.7 });
+-    Object.assign(van, { x: night ? -2.66 : 1.2, z: 7.38 });
++    Object.assign(player, { x: -.87, z: 5.1, speed: 0, face: .37 });
++    Object.assign(patrol, { x: 1.04, z: -.62, speed: 0, face: 1.7 });
++    Object.assign(van, { x: night ? -2.66 : .08, z: 8.84 });
+     const side = Math.random() < .5 ? -1 : 1;
+-    route = (night ? [[1.77, 2.68], [-1.77, 3.26], [.6, -.36], [-1.77, -4.4], [1.42, -2.7]]
+-      : [[-.84, 1.6], [1.31, 2.8], [.46, -2.9], [-1.41, -3.88]]).map(([x, z]) => ({ x: side * x, z }));
++    route = (night ? [[1.77, 2.68], [-1.77, 3.26], [.6, -5.36], [-1.77, -12.4], [1.42, -7.7]]
++      : [[-.84, 1.6], [1.31, 2.8], [.46, -6.9], [-1.41, -5.88]]).map(([x, z]) => ({ x: side * x, z }));
+     waypoint = 0; moved = false;
+     Object.assign(s, { time: 0, night, phase: 'street', destination: null, inside: null });
+     panel.innerHTML = `<div class="vn-field">
+-      <div class="vn-signs">${doors.map((door, i) => button('door-' + i, '<span>' + (i + 1) + '</span>', 'vn-door')).join('')}</div>
++      <div class="vn-signs">${doors.map((door, i) =>
++        button('door-' + i, '<span>' + (i + 1) + '</span>', 'vn-door') +
++        button('hide-' + i, icon('forest', 'Hide'), 'vn-hide') +
++        (door.pads || []).map((pad, j) => button('pad-' + i + '-' + j, icon(pad.icon, pad.icon), 'vn-pad')).join('')
++      ).join('')}</div>
+       ${button('truck', '<span>Load up</span>', 'vn-truck')}
+-      <span class="vn-patrol">!</span></div>
++      <span class="vn-patrol">!</span>
++      <div class="vn-stick" hidden><i></i></div>
++      <div class="vn-guide" aria-hidden="true"${s.block > 1 ? ' hidden' : ''}><i></i></div>
++      </div>
+       <div class="vn-head">${button('pause', '‹ Street')}
+-        <div><small>BLOCK ${s.block}</small><b>${night ? 'Moonlit Mile' : 'Sunny Circle'}</b></div>
++        <div><small>BLOCK ${s.block}</small><b>${night ? 'Moonlit Mile' : 'Sunny Circle'}</b>
++        <div class="vn-map" aria-label="Porches">${doors.map((door,i) => button('find-' + i, i + 1)).join('')}</div></div>
+         <div class="vn-haul">${icon('haultruck', 'In truck')}<b>${haul}</b></div></div>
++      <div class="vn-guidepost" hidden></div>
+       <div class="vn-foot"><div class="vn-bag">${icon('bag')}<b></b></div><b role="status"></b>${button('deliver', icon('banditfox') + ' Truck')}</div>
+       <div class="vn-sheet" hidden></div>`;
+-    ui = { truck: $('.vn-truck'), tag: $('.vn-patrol'), foot: $('.vn-foot'), sheet: $('.vn-sheet'), field: $('.vn-field') };
++    ui = { truck: $('.vn-truck'), tag: $('.vn-patrol'), foot: $('.vn-foot'), sheet: $('.vn-sheet'), field: $('.vn-field'),
++      guide: $('.vn-guide'), stick: $('.vn-stick'), sign: $('.vn-guidepost'), map: $('.vn-map') };
+     doors.forEach((door, i) => {
+       door.el = $('[data-vn="door-' + i + '"]');
++      door.jump = $('[data-vn="find-' + i + '"]');
++      door.hedge.el = $('[data-vn="hide-' + i + '"]');
+       door.el.setAttribute('aria-label', 'Enter house ' + (i + 1));
++      door.jump.setAttribute('aria-label', 'Go to house ' + (i + 1));
++      if (door.pads) door.pads.forEach((pad, j) => {
++        pad.el = $('[data-vn="pad-' + i + '-' + j + '"]');
++      });
+     });
+     notice = '';
+     refresh();
+@@ -106,9 +127,9 @@ export async function open(panel, active, leave, sound, breakpoint) {
+         <small>THE NEIGHBORHOOD</small><h2>Meet Vinny!</h2>
+         <p>Rocky’s cousin has a getaway driver.</p>
+         <div class="vn-steps">
+-          <span>${icon('porch')}Tap a house. Solve its puzzle.</span>
+-          <span>${icon('haultruck')}Bring your loot to the fox.</span>
+-          <span><b>!</b>Dodge the dog catcher’s red circle.</span>
++          <span>${icon('porch')}Drag to steer or tap a porch.</span>
++          <span>${icon('haultruck')}Follow the pictures. Fill the truck.</span>
++          <span><b>!</b>Hide in a hedge to lose the catcher.</span>
+         </div>${button('go', 'Let’s go!', 'vn-go')}${button('exit', 'Back to Street')}`);
+     }
+   }
+@@ -117,6 +138,8 @@ export async function open(panel, active, leave, sound, breakpoint) {
+     ui.sheet.hidden = !html;
+     ui.sheet.innerHTML = html ? `<section>${html}</section>` : '';
+     ui.field.inert = !!html;
++    if (html) stopMoving();
++    ui.map.inert = !!html;
+     ui.foot.inert = !!html;
+     $('.vn-head').inert = !!html;
+     panel.dataset.phase = s.phase;
+@@ -127,14 +150,17 @@ export async function open(panel, active, leave, sound, breakpoint) {
+     s.carrying = bag.length > 0;
+     const home = full || doors.every(d => d.done);
+     if (message) { notice = message; noticeUntil = s.time + seconds; }
+-    $('.vn-foot > b').textContent = notice || (home ? 'Take your loot to the fox!' : bag.length ? 'Another house or the truck?' : 'Tap a house. Stay out of red!');
++    $('.vn-foot > b').textContent = s.hidden ? 'Hidden! Wait for a gap.' : s.alarm >= 1 ? 'Quick! Find a hedge!' :
++      notice || (home ? 'Take your loot to the fox!' : bag.length ? 'Another house or the truck?' : 'Drag to steer or tap a porch.');
+     $('.vn-bag b').textContent = bag.length + ' / ' + CAPACITY;
+     $('.vn-haul b').textContent = haul;
+     $('[data-vn="deliver"]').disabled = !bag.length;
+     ui.truck.classList.toggle('ready', !!bag.length);
+     ui.truck.setAttribute('aria-label', 'Fox’s truck');
+     for (const door of doors) {
+-      door.el.disabled = door.done || full;
++      door.jump.disabled = door.el.disabled = door.done || full;
++      door.jump.classList.toggle('done', door.done);
++      door.pads?.forEach(pad => { pad.el.disabled = full || door.done || door.step === door.sequence.length; });
+       door.el.classList.toggle('full', full);
+       door.el.classList.toggle('done', door.done);
+       if (door.done) door.el.innerHTML = icon('check', 'Cleared');
+@@ -143,6 +169,7 @@ export async function open(panel, active, leave, sound, breakpoint) {
+ 
+   function inside(door) {
+     s.inside = door;
++    if (door.pads) return solved();
+     s.phase = 'puzzle';
+     panel.dataset.kind = door.puzzle.kind;
+     sheet(`<small>HOUSE ${doors.indexOf(door) + 1} · ${(LABELS[door.loot] || door.loot).toUpperCase()}</small>
+@@ -153,12 +180,7 @@ export async function open(panel, active, leave, sound, breakpoint) {
+ 
+   function attempt(index) {
+     const p = s.inside.puzzle;
+-    if (play(p, index)) {
+-      s.phase = 'solved';
+-      sound.gift();
+-      sheet(`<small>PUZZLE SOLVED</small><h2>Nice thinking!</h2>${button('take', 'Take the ' + (LABELS[s.inside.loot] || s.inside.loot), 'vn-go')}`);
+-      return;
+-    }
++    if (play(p, index)) return solved();
+     if (p.kind === 'pattern') {
+       const b = $('[data-piece="' + index + '"]');
+       b.classList.add('tried');
+@@ -170,8 +192,15 @@ export async function open(panel, active, leave, sound, breakpoint) {
+     }
+   }
+ 
++  function solved() {
++    s.phase = 'solved';
++    sound.gift();
++    sheet(`<small>PUZZLE SOLVED</small><h2>Nice thinking!</h2>${button('take', 'Take the ' + (LABELS[s.inside.loot] || s.inside.loot), 'vn-go')}`);
++  }
++
+   function outside(take) {
+     const d = s.inside;
++    justLeft = d;
+     if (take) {
+       d.done = true;
+       bag.push(d.loot);
+@@ -217,39 +246,104 @@ export async function open(panel, active, leave, sound, breakpoint) {
+   function aim(goal) {
+     if (s.phase !== 'street') return;
+     moved = true;
++    ui.guide.hidden = true;
++    const point = goal === van ? { x: Math.max(-3.13, van.x - 1.52), z: 6.32 } : goal;
++    steps = yard.routeTo(doors, player, point);
+     s.destination = goal;
+     notice = '';
+     refresh();
+   }
+ 
++  function showYard() {
++    const next = yard.lawn(doors, player);
++    const d = !s.hidden && next && next.pads && !next.done && bag.length < CAPACITY ? next : null;
++    if (d === here && (!d || ui.sign.dataset.step === String(d.step))) return;
++    here = d;
++    ui.sign.hidden = !d;
++    if (!d) return;
++    ui.sign.dataset.step = String(d.step);
++    ui.sign.innerHTML = d.step === d.sequence.length ? 'Door open! Tap the prize.' :
++      icon('banditfox') + '<b>Step on</b>' + d.sequence.map((name, j) =>
++        `<span class="${j < d.step ? 'done' : j === d.step ? 'next' : ''}">${icon(name, name)}</span>`).join('');
++  }
++
++  function enter(d) {
++    if (d.pads && d.step < d.sequence.length) {
++      refresh('Follow the fox’s pictures!');
++      return;
++    }
++    inside(d);
++  }
++
++  function contact() {
++    const d = yard.lawn(doors, player);
++    if (!d || d.done || bag.length >= CAPACITY) { pressed = null; return; }
++    if (d.pads) {
++      const pad = d.pads.find(p => distance(p, player) <= .52);
++      if (pad && pressed !== pad) {
++        const result = yard.press(d, pad);
++        if (result === 'retry') refresh('Try the glowing picture.');
++        if (result === 'right' || result === 'open') {
++          sound.snack();
++          pad.el.classList.add('lit');
++          refresh(result === 'open' ? 'Door open!' : 'That’s it! Keep going.');
++        }
++      }
++      pressed = pad;
++    }
++    if (distance(player, d) < .45 && (!d.pads || d.step === d.sequence.length)) {
++      stopMoving();
++      enter(d);
++    }
++  }
++
+   function tick(dt) {
+-    const night = s.night;
+     if (notice && s.time > noticeUntil) { notice = ''; refresh(); }
+     if (!moved) return;
+-    if (night) {
+-      // Stops at both curbs, long enough for a small finger to find the truck.
++    if (s.night) {
+       const cycle = s.time % 16;
+       van.x = -2.66 + 5.32 * clamp(Math.min(cycle - 3, 16 - cycle) / 5, 0, 1);
+     }
+-    const goal = s.destination;
+-    if (goal) {
+-      const destination = goal === van ? { x: van.x, z: van.z - 1.43 } : goal;
+-      if (move(player, destination, 4.75, dt)) {
+-        s.destination = null;
+-        player.speed = 0;
+-        if (goal === van) bank();
+-        else if (goal.el && !goal.done) inside(goal);
+-        if (s.phase !== 'street') return;
++    if (stick?.dragging) {
++      yard.drive(player, stick.dx, stick.dz, doors, dt);
++    } else if (steps.length) {
++      const target = steps[0];
++      if (s.destination === van && steps.length === 1) target.x = Math.max(-3.13, van.x - 1.52);
++      if (move(player, target, 4.7, dt)) {
++        steps.shift();
++        if (!steps.length) {
++          const final = s.destination;
++          stopMoving();
++          if (final === van) bank();
++          else if (doors.includes(final) && !final.done) enter(final);
++          if (s.phase !== 'street') return;
++        }
+       }
+     }
+-    const near = distance(player, patrol) < (night ? 2.36 : 1.79);
+-    const chase = near && Math.abs(player.x) < 1.84 && player.z < 3.86;
+-    if (move(patrol, chase ? player : route[waypoint], chase ? 2.04 : night ? 1.41 : .97, dt) && !chase) {
++    if (stick?.dragging && bag.length && player.z > 6.18 && Math.abs(player.x - van.x) < 1.44) {
++      stopMoving(); bank();
++      if (s.phase !== 'street') return;
++    }
++    if (!justLeft || distance(justLeft, player) > .65) {
++      justLeft = null;
++      contact();
++      if (s.phase !== 'street') return;
++    }
++    const wasHidden = s.hidden;
++    s.hidden = yard.hidden(doors, player);
++    const sees = yard.spotted(patrol, player, doors);
++    const chasing = s.alarm >= 1;
++    s.alarm = s.hidden ? 0 : clamp(s.alarm + dt * (sees ? 1.66 : -1.4), 0, 1.55);
++    const chase = s.alarm >= 1 && Math.abs(player.x) < 3.2 && player.z < 5.21;
++    if (move(patrol, chase ? player : route[waypoint], chase ? 2.52 : s.night ? 1.57 : 1.11, dt) && !chase) {
+       waypoint = (waypoint + 1) % route.length;
+     }
+-    if (distance(player, patrol) <= radius) caught();
++    if (wasHidden !== s.hidden || chasing !== (s.alarm >= 1)) {
++      ui.tag.classList.toggle('chasing', s.alarm >= 1);
++      notice = ''; refresh();
++    }
++    if (!s.hidden && distance(player, patrol) <= radius) caught();
+   }
+-
+   function tap(e) {
+     if (!active()) return;
+     const b = e.target.closest('button');
+@@ -265,7 +359,10 @@ export async function open(panel, active, leave, sound, breakpoint) {
+         <p>Leaving ends this run. The neighborhood stays open.</p>
+         ${button('go', 'Keep going', 'vn-go')}${button('exit', 'End run')}`);
+     }
+-    if (act.startsWith('door-')) aim(doors[+act.slice(5)]);
++    const [, i, j] = act.split('-');
++    if (act.startsWith('door-') || act.startsWith('find-')) aim(doors[i]);
++    if (act.startsWith('hide-')) aim(doors[i].hedge);
++    if (act.startsWith('pad-')) aim(doors[i].pads[j]);
+     if (act === 'truck' || act === 'deliver') aim(van);
+     if (act === 'outside' || act === 'take') outside(act === 'take');
+     if ((act === 'again' || act === 'next') && !breakpoint()) {
+@@ -274,32 +371,75 @@ export async function open(panel, active, leave, sound, breakpoint) {
+     }
+   }
+ 
+-  function steer(e) {
+-    if (s.phase !== 'street' || e.target.closest('button') || !ui.field.contains(e.target)) return;
++  function down(e) {
++    if (s.phase !== 'street' || !e.isPrimary || !ui.field.contains(e.target)) return;
++    stick = { id: e.pointerId, x: e.clientX, z: e.clientY, button: e.target.closest('button') };
++  }
++  function drag(e) {
++    if (!stick || e.pointerId !== stick.id || s.phase !== 'street') return;
++    const dx = e.clientX - stick.x, dz = e.clientY - stick.z;
++    const mag = Math.hypot(dx, dz);
++    if (!stick.dragging && mag < 10) return;
++    if (!stick.dragging) {
++      moved = stick.dragging = true;
++      steps = []; s.destination = null;
++      const box = panel.getBoundingClientRect();
++      ui.guide.hidden = true;
++      ui.stick.hidden = false;
++      ui.stick.style.left = (stick.x - box.left) + 'px';
++      ui.stick.style.top = (stick.z - box.top) + 'px';
++      ui.field.setPointerCapture(e.pointerId);
++    }
++    stick.dx = dx / Math.max(mag, 45); stick.dz = dz / Math.max(mag, 45);
++    ui.stick.firstElementChild.style.transform = `translate(${stick.dx * 40}px,${stick.dz * 40}px)`;
++  }
++  function stopMoving() {
++    steps = []; s.destination = null;
++    stick = null; player.speed = 0;
++    ui.stick.hidden = true;
++  }
++  function up(e) {
++    if (!stick || stick.id !== e.pointerId) return;
++    const pointer = stick;
++    stick = null;
++    if (pointer.dragging) return stopMoving();
++    if (pointer.button || e.type !== 'pointerup' || s.phase !== 'street') return;
+     const rect = panel.getBoundingClientRect();
+     const point = board.ground((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+-    if (point.z > 5.83 && Math.abs(point.x - van.x) < 2.16) return aim(van);
+-    if (Math.abs(point.x) > 3.1) {
+-      const door = doors.find(d => Math.sign(point.x) === Math.sign(d.x) && Math.abs(point.z - (d.z - 1)) < 1.78);
+-      if (door && !door.el.disabled) return aim(door);
+-    }
+-    aim({ x: clamp(point.x, -2.94, 2.94), z: clamp(point.z, -5.83, 5.95) });
++    if (point.z > 6.8 && Math.abs(point.x - van.x) < 2.15) return aim(van);
++    const door = doors.find(d => !d.el.hidden && Math.abs(point.x - d.x) < 2.3 && point.z < d.z && point.z > d.z - 4.6);
++    if (door && !door.el.disabled) return aim(door);
++    const cover = doors.find(d => distance(d.hedge, point) < .99);
++    aim(cover ? cover.hedge : yard.floorPoint(doors, point));
+   }
++  function cancel() { if (stick) stopMoving(); }
+   deal();
+   panel.addEventListener('click', tap);
+-  panel.addEventListener('pointerdown', steer);
++  panel.addEventListener('pointerdown', down);
++  panel.addEventListener('pointermove', drag);
++  panel.addEventListener('pointerup', up);
++  panel.addEventListener('pointercancel', up);
++  window.addEventListener('blur', cancel);
+   return {
+     frame(renderer, dt) {
+       if (s.phase === 'street') {
+         if (moved) s.time += dt;
+         tick(dt);
++        showYard();
+       }
+       board.render(renderer, s, dt, ui);
+     },
+     hint(light) {
+       if (s.phase === 'street') {
+         const next = doors.filter(d => !d.done).sort((a, b) => distance(a, player) - distance(b, player))[0];
+-        light(bag.length ? $('[data-vn="deliver"]') : next?.el);
++        if (s.alarm >= 1) {
++          const cover = doors.map(d => d.hedge).filter(h => !h.el.hidden).sort((a, b) => distance(a, player) - distance(b, player))[0];
++          if (cover) return light(cover.el);
++        }
++        if (here) {
++          const pad = here.pads.find(tile => tile.icon === here.sequence[here.step]);
++          light(pad && !pad.el.hidden ? pad.el : here.el.hidden ? here.jump : here.el);
++        } else light(bag.length ? $('[data-vn="deliver"]') : next?.jump);
+       } else if (s.phase === 'puzzle') {
+         const p = s.inside.puzzle;
+         light($('[data-piece="' + hint(p) + '"]'));
+@@ -310,11 +450,16 @@ export async function open(panel, active, leave, sound, breakpoint) {
+     state: () => ({
+       phase: s.phase, block: s.block, bag: bag.length, truck: haul,
+       solved: doors.filter(d => d.done).length, puzzle: s.inside?.puzzle.kind,
++      hidden: s.hidden, alarm: s.alarm, garden: doors.indexOf(here), step: here?.step,
+       player: { ...player }, patrol: { ...patrol }, van: { ...van },
+     }),
+     stop() {
+       panel.removeEventListener('click', tap);
+-      panel.removeEventListener('pointerdown', steer);
++      panel.removeEventListener('pointerdown', down);
++      panel.removeEventListener('pointermove', drag);
++      panel.removeEventListener('pointerup', up);
++      panel.removeEventListener('pointercancel', up);
++      window.removeEventListener('blur', cancel);
+       board.dispose();
+     },
+   };
+diff --git a/static/js/doggydoor/neighborhood3d.js b/static/js/doggydoor/neighborhood3d.js
+index f567774d89e08a547925f8f614df1fab639b28ab..de739a60b9190fbb2102d3771f9e942c02d5ed0e 100644
+--- a/static/js/doggydoor/neighborhood3d.js
++++ b/static/js/doggydoor/neighborhood3d.js
+@@ -6,11 +6,12 @@ import * as models from './models3d.js';
+ import * as beasts from './beasts3d.js';
+ import * as props from './props3d.js';
+ import * as folk from './folk3d.js';
++import { beam, dist } from './yards-run.js';
+ import * as kit from './kit.js';
+ 
+ const fronts = ['front_bowl', 'front_toys', 'front_dog', 'front_lights', 'front_crunch', 'front_posh'];
+ const prizes = ['pizza', 'cake', 'backpack', 'donuts', 'apples', 'pie', 'pan', 'lamp'];
+-const scenery = ['binlorry', 'hedge', 'yardtree', 'streetlamp', 'sunflowers', 'sofa', 'plant', 'bookcase', 'table', 'wheelie', 'armchair'];
++const scenery = ['bush', 'bench', 'crate', 'binlorry', 'hedge', 'yardtree', 'streetlamp', 'sunflowers', 'sofa', 'plant', 'bookcase', 'table', 'wheelie', 'armchair'];
+ const all = [...fronts, ...prizes, ...scenery].map(kind => props.PROPS[kind].file);
+ const store = models.store(() => true);
+ 
+@@ -33,8 +34,9 @@ export async function load(active) {
+ }
+ 
+ function paint(c, size, night, room, doors) {
+-  c.scale(size / 24, size / 24);
+-  c.translate(12, 12);
++  const span = room ? 24 : 60;
++  c.scale(size / span, size / span);
++  c.translate(span / 2, span / 2);
+   const rect = (color, x, z, w, d, r = 0) => {
+     c.fillStyle = color;
+     c.beginPath(); c.roundRect(x, z, w, d, r); c.fill();
+@@ -54,38 +56,40 @@ function paint(c, size, night, room, doors) {
+     rect('#119892', -3.53, -1.33, 7.06, 5.16, .6);
+     return;
+   }
+-  const grass = night ? '#285766' : '#70bb78', road = night ? '#383453' : '#5a7085';
+-  rect(grass, -12, -12, 24, 24);
+-  for (let i = 0; i < 1400; i++) {
+-    const x = 24 * Math.random() - 12, z = 24 * Math.random() - 12;
+-    rect(i % 6 ? '#143a4226' : '#fffcb375', x, z, .07 + Math.random() * .12, .08, .04);
++  const grass = night ? '#275662' : '#75b968', road = night ? '#343450' : '#64758a';
++  rect(grass, -30, -30, 60, 60);
++  // Painted grass, flower heads, worn stripes, slates and curb shadows.
++  for (let i = 0; i < 4100; i++) {
++    const x = 24 * Math.random() - 12, z = 40 * Math.random() - 26;
++    rect(i % 6 ? '#143a4224' : '#fffcb34d', x, z, .04 + Math.random() * .15, .068, .04);
+   }
+-  // Small flower clusters distinguish the gardens from the safe sidewalk.
+-  for (let i = 0; i < 26; ++i) {
+-    const x = (i % 2 ? -1 : 1) * (3.53 + Math.random() * 2.7), z = Math.random() * 12 - 7;
++  for (let i = 0; i < 88; ++i) {
++    const x = (i % 2 ? -1 : 1) * (3.55 + Math.random() * 5.55), z = Math.random() * 23 - 18;
+     for (let j = 0; j < 3; ++j) {
+-      const u = x + Math.cos(j * 2.1) * .19, v = z + Math.sin(j * 2.1) * .15;
+-      rect('#21815c', u, v, .19, .23, .1);
++      const u = x + Math.cos(j * 2.1) * .17, v = z + Math.sin(j * 2.1) * .15;
++      rect('#21815c', u, v, .19, .21, .08);
+       rect(night ? '#e9b8ee' : i % 3 ? '#fffbd3' : '#ff9071', u, v - .08, .16, .16, .08);
+-      rect('#ffb626', u + .035, v - .045, .09, .09, .045);
++      rect('#ffb626', u + .035, v - .045, .09, .09, .04);
+     }
+   }
+-  const curb = night ? '#9790a6' : '#fee3bd';
+-  rect(curb, -3.25, -12, 6.5, 20, .38);
+-  rect(curb, -12, 5.2, 24, 4.7);
+-  rect(road, -2.13, -12, 4.26, 20);
+-  rect(road, -12, 5.9, 24, 3.3);
++  const curb = night ? '#8a879f' : '#efcfaa';
++  rect(curb, -3.28, -30, 6.56, 38);
++  rect(curb, -30, 6.04, 60, 4.94);
++  rect(road, -2.16, -30, 4.32, 38);
++  rect(road, -30, 6.96, 60, 3.3);
+   for (const side of [-1, 1]) {
+-    rect('#101f3240', side < 0 ? -2.13 : 1.93, -12, .2, 17.88);
+-    rect('#ffffff90', side * 2.04, -12, .05, 17.88);
+-    for (let i = -10; i < 5; i++) rect('#32223b32', side < 0 ? -3.25 : 2.13, i, 1.12, .028);
++    rect('#19253760', side < 0 ? -2.16 : 1.98, -30, .18, 36.96);
++    rect('#ffffff77', side * 1.96, -30, .045, 36.96);
++    for (let i = -26; i < 7; i++) rect('#32223b3b', side < 0 ? -3.28 : 2.16, i, 1.12, .035);
+   }
+-  for (let i = -10; i < 5; i += 1.55) rect('#ffe4a3', -.057, i, .114, .79, .055);
+-  for (let i = -10; i < 10; i += 1.55) rect('#ffdc80', i, 7.65, .8, .1);
+-  for (let i = -1.8; i < 1.8; i += .55) rect('#ffffffb0', i, 4.1, .31, 1.1, .05);
++  for (let i = -28; i < 5; i += 1.55) rect('#ffe4a3', -.047, i, .094, .79, .045);
++  for (let i = -14; i < 14; i += 1.55) rect('#ffdc80', i, 8.67, .8, .1);
++  for (let i = -1.84; i < 1.8; i += .55) rect('#ffffffb0', i, 4.86, .31, 1.1, .05);
+   for (const d of doors) {
+-    rect(curb, d.x < 0 ? -4.95 : 3.23, d.z - .45, 1.73, .9, .08);
+-    rect('#18273542', d.x < 0 ? -6.17 : 3.38, d.z - 2, 2.8, 2.49, .47);
++    const dir = Math.sign(d.x);
++    rect('#1c2b4640', d.x - 2.38, d.z - 3.62, 4.8, 3.64, .6);
++    for (let i = 0; i < 5; i++) rect(curb, (3.51 + i * .56) * dir - .266, d.z - .25, .53, .69, .09);
++    rect('#16364e80', d.hedge.x - .97, d.hedge.z - .58, 2.04, 1.4, .47);
+   }
+ }
+ 
+@@ -108,23 +112,80 @@ export function build(doors, night, radius) {
+     return item;
+   };
+   for (const group of [street, room]) {
+-    const floor = k.onFloor(24, 24, 0, 0, { map: k.picture(1024, (c, n) => paint(c, n, night, group === room, doors)), y: 0, order: 0 });
++    const span = group === room ? 24 : 60;
++    const floor = k.onFloor(span, span, 0, 0, { map: k.picture(group === room ? 1024 : 2048, (c, n) => paint(c, n, night, group === room, doors)), y: 0, order: 0 });
+     floor.material.transparent = false;
+     group.add(floor);
+   }
++  const items = [], covers = [], gems = [], lots = [];
++  // Fade only the roof between the viewer and the raccoon. The shared
++  // Meshy materials stay unchanged for the next block and campaign.
++  const fadeable = object => {
++    if (!object) return;
++    const mats = [];
++    object.traverse(o => {
++      if (!o.isMesh || !o.material) return;
++      o.material = k.own(o.material.clone());
++      o.material.transparent = true;
++      mats.push(o.material);
++    });
++    return { object, mats };
++  };
+   for (const d of doors) {
+-    const side = Math.sign(d.x), x = side * 4.72;
+-    prop(street, d.front, 2.8, 2, 2.24, x, d.z - .78, -side * .49);
+-    prop(street, 'hedge', .88, .72, .72, side * 5.9, d.z + .48);
+-    if (!night) prop(street, 'sunflowers', .79, .54, .87, side * 5.12, d.z + .52);
+-    else street.add(k.pool(0xffb450, 1.82, d.x, d.z, .42));
++    const side = Math.sign(d.x);
++    const house = prop(street, d.front, 4.86, 2.94, 3.88, d.x, d.z - 2.07, -side * .085);
++    items.push(fadeable(house));
++    const lot = new THREE.Group();
++    street.add(lot); lots.push(lot);
++    const bush = prop(lot, 'bush', 2, 1.43, 1.44, d.hedge.x, d.hedge.z)
++      || prop(lot, 'hedge', 2, 1.43, 1.38, d.hedge.x, d.hedge.z);
++    covers.push(fadeable(bush));
++    lot.add(k.onFloor(1.73, 1.73, d.hedge.x, d.hedge.z, { color: 0x8effc3, map: k.dashes, order: 3 }));
++    prop(lot, 'streetlamp', .46, .52, 2.88, side * 3.52, d.z - 1.45, -side * 1.5);
++    prop(lot, 'yardtree', 2.34, 2.14, 3.7, side * 9.14, d.z + .67);
++    prop(lot, 'hedge', 1.76, 1.02, .94, side * 8.41, d.z - .79);
++    prop(lot, 'sunflowers', .86, .66, 1.12, side * 7.98, d.z - .38);
++    if (night) {
++      lot.add(k.pool(0xffbc60, 2.48, side * 3.31, d.z - .95, .63));
++      lot.add(k.pool(0xffcb70, 1.94, d.x, d.z - .15, .45));
++    }
++    if (d.pads) {
++      for (const pad of d.pads) {
++        const tile = k.onFloor(1.34, 1.34, pad.x, pad.z, { map: k.picture(128, c => {
++          for (const [r, color] of [[63, '#172549'], [56, '#ffe898'], [47, '#234269']]) {
++            c.fillStyle = color; c.beginPath(); c.arc(64,64,r,0,Math.PI*2); c.fill();
++          }
++        }), order: 4 });
++        lot.add(tile);
++      }
++    } else {
++      prop(lot, 'wheelie', .82, .83, 1.15, side * 4.07, d.z - .42, -.47 * side);
++      prop(lot, 'bench', 2.14, .79, 1, side * 6.87, d.z + 4.56, Math.PI);
++    }
++    const x = d.x + side * 1.07;
++    const crate = prop(lot, 'crate', .91, .82, .54, x, d.z - .25);
++    const prize = prop(lot, d.loot, .79, .74, .67, x, d.z - .25);
++    if (prize) {
++      prize.position.y = crate ? .54 : .02;
++      gems.push({ prize, door: d });
++    }
+   }
+-  for (const s of [-1, 1]) {
+-    for (const z of (night ? [-7, 4.83] : [-7, .1, 4.83])) prop(street, 'yardtree', 1.7, 1.7, 2.35, 5.83 * s, z);
+-    if (!night) prop(street, 'wheelie', .75, .71, 1.05, s * 3.75, -.75, -s * .7);
+-    prop(street, 'streetlamp', .64, .64, 2.5, 3.44 * s, 5.36, -s * 1.5);
+-    street.add(k.pool(0xffb058, 2.46, 3.42 * s, 5.45, night ? .66 : .1));
++  const far = doors[0].z - 6;
++  for (const side of [-1, 1]) {
++    prop(street, 'yardtree', 3.3, 3.3, 4.16, side * 3.92, far);
++    prop(street, 'yardtree', 2.8, 2.6, 3.31, side * 1.72, far - 1);
++    prop(street, 'hedge', 3.59, 1.2, .94, side * 1.8, far + .66);
++    prop(street, 'yardtree', 2.72, 2.57, 3.46, side * 9.54, 5.46);
++    prop(street, 'streetlamp', .64, .64, 2.7, 3.65 * side, 5.96, -side * 1.5);
++    street.add(k.pool(0xffb058, 2.46, 3.42 * side, 5.45, night ? .66 : .1));
+   }
++  const light = k.onFloor(beam.reach * 2, beam.reach * 2, 0, 0, { order: 3, map: k.picture(256, c => {
++    const gradient = c.createRadialGradient(128,128,3,128,128,126);
++    gradient.addColorStop(0, '#fff4ab'); gradient.addColorStop(.82, '#ffda77ba'); gradient.addColorStop(1, '#ffdd791a');
++    c.fillStyle = gradient; c.strokeStyle = '#ffe893c4'; c.lineWidth = 2;
++    c.beginPath(); c.moveTo(128,128); c.arc(128,128,126,-beam.angle,beam.angle); c.closePath(); c.fill(); c.stroke();
++  }) });
++  street.add(light);
+   const truck = new THREE.Group();
+   street.add(truck);
+   prop(truck, 'binlorry', 3.8, 1.7, 1.69, 0, 0, Math.PI);
+@@ -158,27 +219,34 @@ export function build(doors, night, radius) {
+     if (item) { item.position.y = table ? .86 : .01; loot.set(kind, item); }
+   }
+   const pos = new THREE.Vector3();
++  const walkCam = new THREE.PerspectiveCamera(47, 1, .25, 65);
++  const fog = new THREE.Fog(night ? '#232846' : '#ffdbab', 19, 32);
++  const focus = new THREE.Vector3(), aim = new THREE.Vector3();
++  const still = matchMedia('(prefers-reduced-motion: reduce)');
+   function project(el, x, y, z) {
+-    pos.set(x, y, z).project(camera);
+-    el.style.left = ((1 + pos.x) * 50) + '%';
+-    el.style.top = ((1 - pos.y) * 50) + '%';
++    pos.set(x, y, z).project(walkCam);
++    const show = pos.z > -1 && pos.z < 1 && Math.abs(pos.x) < .93 && pos.y < .714 && pos.y > -.77;
++    if (el.hidden === show) el.hidden = !show;
++    if (show) el.style.transform = `translate3d(${(1 + pos.x) * width / 2}px,${(1 - pos.y) * height / 2}px,0)`;
+   }
+   let width, height, indoor;
+   function render(r, state, dt, ui) {
+     const { player, patrol, van, destination, inside, time } = state;
+     const w = r.domElement.clientWidth, h = r.domElement.clientHeight;
+-    if (width !== w || height !== h || indoor !== inside) {
++    const changed = width !== w || height !== h || indoor !== inside;
++    if (changed) {
+       width = w; height = h; indoor = inside;
+-      const span = inside ? 9.55 : Math.max(13, w / h * 16.7);
+-      camera.right = span / 2; camera.left = -camera.right;
+-      camera.top = span / 2 * h / w; camera.bottom = -camera.top;
+-      const z = inside ? 4.16 : .3;
+-      camera.position.set(0, inside ? 12 : 24, z + 20);
+-      camera.lookAt(0, 0, z);
++      camera.right = 4.775; camera.left = -camera.right;
++      camera.top = camera.right * h / w; camera.bottom = -camera.top;
++      camera.position.set(0, 12, 24.16);
++      camera.lookAt(0, 0, 4.16);
+       camera.updateProjectionMatrix(); camera.updateMatrixWorld();
++      walkCam.aspect = width / height; walkCam.updateProjectionMatrix();
++      scene.background = fog.color;
++      scene.fog = inside ? null : fog;
+       street.visible = !inside; room.visible = !!inside;
+       const dark = night && !inside;
+-      hemi.color.set(dark ? '#abb5ff' : '#fffdf9');
++      hemi.color.set(dark ? '#a1afff' : '#fffdf9');
+       key.color.set(dark ? '#ffdbc8' : '#ffeacc');
+       key.intensity = dark ? 1.49 : 2.2;
+       if (inside) {
+@@ -186,40 +254,83 @@ export function build(doors, night, radius) {
+         if (chair) chair.visible = !sofa || !sofa.visible;
+         loot.forEach((item, id) => { item.visible = id === inside.loot; });
+       }
+-      else for (const door of doors) project(door.el, door.x * 1.49, .35, door.z - .39);
+     }
+     if (pack) pack.visible = !inside && state.carrying;
+     if (inside) {
+       hero.root.scale.setScalar(3.06);
+       hero.root.position.set(-1.48, 0, .58);
+       hero.turn(.42);
+-      hero.pose({ speed: 0, sit: true }, time, dt);
+-    } else {
+-      hero.root.scale.setScalar(1.85);
+-      hero.root.position.set(player.x, 0, player.z);
+-      hero.turn(player.face);
+-      hero.pose({ speed: player.speed }, time, dt);
+-      ring.position.set(player.x, .02, player.z);
+-      guard.root.position.set(patrol.x, 0, patrol.z);
+-      guard.root.rotation.y = -patrol.face;
+-      guard.pose({ speed: patrol.speed }, time, dt);
+-      for (const mark of [alert, danger]) mark.position.set(patrol.x, .02, patrol.z);
+-      truck.position.set(van.x, 0, van.z);
+-      // The fox backs up along the short loading lane. No instant flip.
+-      truck.rotation.y = -.05;
+-      fox.pose({ sit: true }, time, dt);
+-      project(ui.truck, van.x, .65, van.z);
+-      project(ui.tag, patrol.x, 2.99, patrol.z);
+-      target.visible = !!destination;
+-      if (destination) target.position.set(destination.x, .03, destination.z);
++      hero.pose({ speed: 0, sit: true }, time, still.matches ? 0 : dt);
++      r.render(scene, camera);
++      return;
+     }
+-    r.render(scene, camera);
++    // Keep north up so dragging to the left always means left.
++    aim.set(player.x * .96, 0, player.z - .21);
++    focus.lerp(aim, changed || still.matches ? 1 : 1 - Math.exp(-dt * 10));
++    walkCam.position.set(focus.x, 9.62, focus.z + 11.08);
++    walkCam.lookAt(focus);
++    walkCam.updateMatrixWorld();
++    for (const d of doors) {
++      // Farther yards are behind the near roofs. Their controls must not
++      // reach through a roof or take taps meant for the nearer garden.
++      const close = d.z >= player.z - 5.74 && d.z <= player.z + 3.2;
++      if (close) {
++        project(d.el, d.x, 2.09, d.z - .37);
++        project(d.hedge.el, d.hedge.x, 1.65, d.hedge.z);
++      } else {
++        d.el.hidden = true; d.hedge.el.hidden = true;
++      }
++      d.pads?.forEach(pad => {
++        if (close && !d.done) project(pad.el, pad.x, .1, pad.z);
++        else pad.el.hidden = true;
++      });
++    }
++    for (const { prize, door } of gems) {
++      prize.visible = !door.done;
++    }
++    lots.forEach((lot, i) => {
++      const dz = doors[i].z - player.z;
++      lot.visible = dz > -12 && dz < 6;
++      if (items[i]) items[i].object.visible = dz > -14 && dz < 8;
++    });
++    for (const item of items) {
++      if (!item) continue;
++      const dx = Math.abs(player.x - item.object.position.x);
++      const dz = item.object.position.z - player.z;
++      const fade = dz > 0 && dz < 6.5 && dx < 3.35;
++      item.mats.forEach(m => { m.opacity = fade ? .12 : 1; m.depthWrite = !fade; });
++    }
++    covers.forEach((b, i) => {
++      if (!b) return;
++      const fade = dist(player, doors[i].hedge) < 1.12;
++      b.mats.forEach(m => { m.opacity = fade ? .42 : 1; m.depthWrite = !fade; });
++    });
++    hero.root.scale.setScalar(1.82);
++    hero.root.position.set(player.x, 0, player.z);
++    hero.turn(player.face);
++    hero.pose({ speed: player.speed, sit: state.hidden }, time, player.speed || !still.matches ? dt : 0);
++    ring.position.set(player.x, .02, player.z);
++    ring.material.color.set(state.hidden ? 0x72ff81 : 0x55f8ff);
++    guard.root.position.set(patrol.x, 0, patrol.z);
++    guard.root.rotation.y = -patrol.face;
++    guard.pose({ speed: patrol.speed }, time, dt);
++    for (const mark of [alert, danger, light]) mark.position.set(patrol.x, .02, patrol.z);
++    light.rotation.y = -patrol.face;
++    light.material.color.set(state.alarm > .38 ? 0xff7242 : 0xffffff);
++    truck.position.set(van.x, 0, van.z);
++    truck.rotation.y = -.05;
++    fox.pose({ sit: true }, time, still.matches ? 0 : dt);
++    project(ui.truck, van.x, .81, van.z);
++    project(ui.tag, patrol.x, 2.61, patrol.z);
++    target.visible = !!destination;
++    if (destination) target.position.set(destination.x, .03, destination.z);
++    r.render(scene, walkCam);
+   }
+   return {
+     render,
+     ground(u, v) {
+-      pos.set(2 * u - 1, 1 - 2 * v, 0).unproject(camera);
+-      const dir = camera.getWorldDirection(new THREE.Vector3());
++      pos.set(2 * u - 1, 1 - 2 * v, 0).unproject(walkCam);
++      const dir = pos.clone().sub(walkCam.position);
+       return pos.addScaledVector(dir, -pos.y / dir.y);
+     },
+     dispose() { k.dispose(); },
+

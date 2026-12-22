@@ -1,0 +1,188 @@
+From 3df96b6ae133aaeeef87f8b9916bbff47ac0f21d Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 12:45:25 -0500
+Subject: [PATCH 09/36] Offer tap-for-help lights on the trail, drawing desk,
+ word cards and 3D food run
+
+
+diff --git a/static/css/doggydoor.css b/static/css/doggydoor.css
+index 8491ac08b1e61cfff8b8886781cef18b1a5ca222..5aab436a7db49ea84ad4278e6fead2b53ab31531 100644
+--- a/static/css/doggydoor.css
++++ b/static/css/doggydoor.css
+@@ -490,3 +490,14 @@ html.wall .qg-dd-three small { padding-bottom: 7px; }
+ @media (prefers-reduced-motion: reduce) {
+   html.wall .qg-dd-three > div.on .star, html.wall .qg-dd-flash.go { animation: none; }
+ }
++
++.qg-dd .dd-beacon {
++  position: absolute; top: -34px; left: -34px; width: 68px; height: 68px; pointer-events: none;
++  border: 4px solid #ffdc62; box-shadow: 0 0 0 3px #32183e, 0 0 15px #ffcf45; border-radius: 50%;
++}
++.qg-dd .dd-beacon::before {
++  content: ''; display: block; position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%);
++  border-radius: 50%; border: 3px solid #331635; width: 40px; height: 40px;
++  background: #fff2b9 url('../wall-icons/bowl.png') center / 24px no-repeat; image-rendering: pixelated;
++}
++.qg-dd .dd-beacon.exit::before { background-image: url('../wall-icons/exit.png'); }
+diff --git a/static/css/wall.css b/static/css/wall.css
+index 1ac5a137eece89fc4d78ac3906181428842207ab..b8da56db3298a3452976940fa535ef9b9becbb4f 100644
+--- a/static/css/wall.css
++++ b/static/css/wall.css
+@@ -621,3 +621,15 @@ html.wall .qd-tile:not(.held) { background: linear-gradient(160deg, #253651, #18
+ html.wall .qd-tile:not(.held) b { color: #fff8e8; }
+ html.wall .qd-now { gap: 6px; }
+ html.wall .qd-now small:not(.qd-easy) { overflow: hidden; text-overflow: ellipsis; max-width: 22%; }
++
++html.wall .qd-hint {
++  flex: 0 0 46px; height: 46px; border-radius: 50%; cursor: pointer;
++  border: 2px solid #f8cf72; background: #473245 url('../wall-icons/hint.png') center / 24px no-repeat;
++  image-rendering: pixelated; box-shadow: inset 0 -3px #251c36;
++}
++html.wall .qd-hint:active { background-color: #955526; box-shadow: inset 0 3px #67352b; }
++html.wall #game-stage .qd-lit {
++  outline: 4px solid #ffdf50; outline-offset: -3px;
++  box-shadow: 0 0 0 3px #502658, 0 0 0 6px #fff5ac, 0 0 22px 6px #ffca4499;
++}
++html.wall #game-stage .qp-stop-name.qd-lit { outline-offset: 3px; }
+diff --git a/static/js/cryptid.js b/static/js/cryptid.js
+index 999c4506a56acdc56bca5870dfeeb16e46212f10..cf3aa83032cd06a71bad17c7796d1bc6c9d8e352 100644
+--- a/static/js/cryptid.js
++++ b/static/js/cryptid.js
+@@ -1405,6 +1405,11 @@ const Cryptid = (function () {
+           if (root.querySelector('canvas').getBoundingClientRect().width >= 300) break;
+         }
+         const tool = sheetTool = Doodle.sheet(root.querySelector('canvas'), { start: [] });
++        root.addEventListener('qd-hint', e => {
++          const count = tool.count();
++          const done = root.querySelector('[data-do="done"]');
++          e.detail(done && count.lines + count.parts ? done : root.querySelector('.qg-doodle-sheet'));
++        });
+         const crayons = [...root.querySelectorAll('[data-color]')], stickers = [...root.querySelectorAll('[data-part]')], thick = [...root.querySelectorAll('[data-width]')];
+         const tips = { eye: 'Tap where an eye goes.', mouth: 'Tap where its mouth goes.', nose: 'Tap where its nose goes.', arm: 'Pull an arm out from its body.', leg: 'Pull a leg out from its body.' };
+         crayons.forEach(b => b.addEventListener('click', () => { crayons.forEach(o => o.classList.toggle('on', o === b)); stickers.forEach(o => o.classList.remove('on')); tool.setColor(b.dataset.color); tool.stick(''); }));
+@@ -1494,6 +1499,15 @@ const Cryptid = (function () {
+             <div class="qg-cc-cards" style="--cols:${deck.length + (own ? 1 : 0) > 4 ? 3 : 2}">${deck.map((c, n) => `<button type="button" class="qg-cc-card word" data-card="${n}"><i aria-hidden="true">${c.emoji}</i><b>${esc(c.word)}</b></button>`).join('')}
+               ${own ? '<button type="button" class="qg-cc-card word own mic" data-do="own"><i aria-hidden="true">🎤</i><b>Say my own word</b></button>' : ''}</div>
+           </div>`;
++        // Narrow the search to a pair without choosing or grading either word.
++        ctx.stage.querySelector('.qg-cc-words').addEventListener('qd-hint', e => {
++          if (taken) return;
++          const cards = Array.from(ctx.stage.querySelectorAll('[data-card]:not(.wrong)'));
++          const right = b => deck[Number(b.dataset.card)].right;
++          const fit = cards.find(right);
++          e.detail(fit);
++          e.detail(cards.find(b => !right(b)) || cards.find(b => b !== fit));
++        });
+         let missed = false, taken = false;
+         const take = async (text, counted) => {
+           taken = true;
+diff --git a/static/js/doggydoor/game.js b/static/js/doggydoor/game.js
+index 2a59e077d7c9f46be009f11d2bae68f2633bbec6..0b42cd874e3823a8f0b199e5c613c040def87c68 100644
+--- a/static/js/doggydoor/game.js
++++ b/static/js/doggydoor/game.js
+@@ -486,6 +486,35 @@ export function start(ctx, root, parts) {
+     return [(spot.x + 1) / 2 * vw, (1 - spot.y) / 2 * vh];
+   }
+ 
++  // Project a short-lived beacon with the same camera as the room. It takes no input.
++  root.addEventListener('qd-hint', e => {
++    const light = e.detail;
++    if (screen === 'street') return light(streetEl.querySelector('[data-level].next:not(.shut)') || streetEl.querySelector('[data-level]:not(.shut)'));
++    if (phase === 'card') return light(cardEl.querySelector('.go'));
++    if (phase !== 'play' || !G()) return;
++    const old = hud.querySelector('.dd-beacon');
++    if (old) old.remove();
++    if (!actBtn.disabled) return light(actBtn);
++    const game = G();
++    const food = kind === 'raid' ? R.cans.find(c => c.left > 0) : (S.bowl.left > 0 && S.bowl);
++    const target = food || { x: plan.door.x, z: 0.4 };
++    const ring = document.createElement('div');
++    ring.className = 'dd-beacon' + (food ? '' : ' exit');
++    ring.setAttribute('aria-hidden', 'true');
++    hud.appendChild(ring);
++    const until = performance.now() + 2500;
++    function place() {
++      if (!ring.isConnected || gone || G() !== game || phase !== 'play' || performance.now() > until || (food && !food.left)) {
++        ring.remove(); return;
++      }
++      if (!actBtn.disabled) { ring.remove(); light(actBtn); return; }
++      const [x, y] = onPage(target.x, 0.2, target.z);
++      ring.style.transform = `translate(${Math.round(clamp(38, vw - 38, x))}px, ${Math.round(clamp(136, vh - 40, y))}px)`;
++      requestAnimationFrame(place);
++    }
++    place();
++  });
++
+   // ---- words that pop over the room, rings that show a noise ----
+   let popAt = 0, popped = [], popN = 0;
+   const shown = () => performance.now() / 1000;          // (a word is on the screen for 1.2 s of the screen's own time, whatever the game's clock does)
+diff --git a/static/js/quest.js b/static/js/quest.js
+index 17c7d04e75c476bbe060623d4adca0c23c09cdfb..f2de17b2d501385a89cc6309ebefbd0b472d3ae7 100644
+--- a/static/js/quest.js
++++ b/static/js/quest.js
+@@ -1244,6 +1244,11 @@ const Quest = (function () {
+           if (root.querySelector('canvas').getBoundingClientRect().width >= 300) break;
+         }
+         const tool = sheetTool = Doodle.sheet(root.querySelector('canvas'), { start: [] });
++        root.addEventListener('qd-hint', e => {
++          const count = tool.count();
++          const done = root.querySelector('[data-do="done"]');
++          e.detail(done && count.lines + count.parts ? done : root.querySelector('.qg-doodle-sheet'));
++        });
+         const crayons = [...root.querySelectorAll('[data-color]')], stickers = [...root.querySelectorAll('[data-part]')], thick = [...root.querySelectorAll('[data-width]')];
+         crayons.forEach(b => b.addEventListener('click', () => { crayons.forEach(o => o.classList.toggle('on', o === b)); stickers.forEach(o => o.classList.remove('on')); tool.setColor(b.dataset.color); tool.stick(''); }));
+         stickers.forEach(b => b.addEventListener('click', () => { const off = b.classList.contains('on'); stickers.forEach(o => o.classList.toggle('on', o === b && !off)); tool.stick(off ? '' : b.dataset.part); }));
+diff --git a/static/js/quizdex.js b/static/js/quizdex.js
+index 7823fd1fcb5905be58ce4dff3a4544902c2538cb..80bed1136d33c50dd423aaf7046d5b9cec64def3 100644
+--- a/static/js/quizdex.js
++++ b/static/js/quizdex.js
+@@ -899,6 +899,36 @@ const QuizDex = (function () {
+   }
+ 
+   // ---- the game screen ------------------------------------------------------------------
++  // A hint only lights up a place to touch. Nothing is tapped or saved.
++  const hints = new WeakMap();
++  function pointAt(node) {
++    if (!node || !node.getClientRects().length || node.disabled) return;
++    clearTimeout(hints.get(node));
++    node.classList.add('qd-lit');
++    hints.set(node, setTimeout(() => node.classList.remove('qd-lit'), 2500));
++  }
++
++  function hint() {
++    const stage = document.getElementById('game-stage');
++    const overlay = Array.from(stage.querySelectorAll('.qx-over')).pop();
++    const box = overlay || stage;
++    const start = box.querySelector('.qg-ddt:not(.out) .qg-ddt-go');
++    if (start) return pointAt(start);
++    const scene = box.querySelector('.qg-cc-draw, .qg-cc-words, .qg-dd');
++    if (scene) {
++      scene.dispatchEvent(new CustomEvent('qd-hint', { detail: pointAt }));
++      return;
++    }
++    for (const selector of [
++      '.qp-stop.next .qp-stop-name, .qx-stop.next', '.qx-way:not(.other):not(.off)',
++      '.quiz-big:not(:disabled)', '.qx-hat-pick', '.qg-cc-cards', '.qg-cc-cases',
++      '.qg-cc-drawers', '.qx-deed', '.qg-again:not(:disabled)',
++    ]) {
++      const visible = Array.from(box.querySelectorAll(selector)).filter(b => b.getClientRects().length);
++      if (visible.length) { visible.forEach(pointAt); return; }
++    }
++  }
++
+   function top() {
+     const bar = document.getElementById('game-top');
+     if (!bar || !now) return;
+@@ -920,8 +950,10 @@ const QuizDex = (function () {
+         <span>Level <b>${now.level}</b>${mark}</span>
+         <button data-do="harder" aria-label="Harder" ${up == null ? 'disabled' : ''}>+</button>
+       </div>` : ''}
++      ${document.documentElement.classList.contains('wall') && ['quest', 'cryptid', 'doggydoor'].includes(g.id)
++        ? '<button type="button" class="qd-hint" data-do="hint" aria-label="Show a hint"></button>' : ''}
+       <button class="qd-voice ${Speak.on() ? 'on' : ''}" data-do="voice" aria-label="${Speak.on() ? 'Voice is on' : 'Voice is off'}">${Speak.on() ? '🔊' : '🔇'}</button>`;
+-    const act = { hub: showHub, easier: () => harder(-1), harder: () => harder(1), voice };
++    const act = { hub: showHub, easier: () => harder(-1), harder: () => harder(1), hint, voice };
+     bar.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => act[b.dataset.do]()));
+   }
+ 
+

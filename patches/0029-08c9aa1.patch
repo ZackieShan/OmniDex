@@ -1,0 +1,118 @@
+From 08c9aa1c2034d326b16ef99adc11570a9c9fe8a5 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 15:51:48 -0500
+Subject: [PATCH 29/36] Give all 39 QuizDex achievements matching sprites and
+ distinct earned states
+
+
+diff --git a/static/css/quizdex.css b/static/css/quizdex.css
+index 2e51c89d0f3683eb71a1dead263d881329567b10..598d9925541c626f8248f8212c25f8d45dad07a0 100644
+--- a/static/css/quizdex.css
++++ b/static/css/quizdex.css
+@@ -1312,3 +1312,46 @@
+   .qd-guest-pic { width: 50px; height: 50px; }
+   .qd-guest-inks .qd-ink { width: 38px; height: 38px; }
+ }
++
++/* The wall's trophy case shares the same sprites as the game library. */
++html.wall .qd-emblem {
++  display: inline-block; image-rendering: pixelated; vertical-align: middle;
++  object-fit: contain; pointer-events: none;
++}
++html.wall .qd-badge-icon .qd-emblem { width: min(24px, 92%); height: min(24px, 92%); }
++html.wall .qd-over-badge .qd-emblem { width: 48px; height: 48px; }
++html.wall .qd-badge-line .qd-emblem { height: 22px; width: 22px; }
++html.wall .qd-badge { border-color: #455771; box-shadow: inset 0 1px #ffffff10, 0 2px #081326; }
++html.wall .qd-badge:not(.got) { background: linear-gradient(#223147,#192537); }
++html.wall .qd-badge:not(.got) b { color: #d1e0f3; }
++html.wall .qd-badge:not(.got) .qd-badge-icon {
++  filter: saturate(.55); opacity: .85; border: 2px dashed #718aa5; background: #102031;
++}
++html.wall .qd-badge.got {
++  border-color: var(--ring); background: linear-gradient(150deg, color-mix(in srgb,var(--ring) 22%,#172638),#172638);
++}
++html.wall .qd-badge.got .qd-badge-icon { box-shadow: 0 2px #081426, inset 0 2px #ffffff42; }
++html.wall .qd-badge-bar { background: #0b1323; box-shadow: 0 1px #40546a; }
++html.wall .qd-badge.picked { outline: 3px solid #ffde69; background: #364359; }
++html.wall .qd-badge-line span { color: #bfd1e6; }
++html.wall .qd-trophy-modes .qd-tab { font-weight: 800; }
++html.wall :is(.qd-whose,.qd-shelves,.qd-chips) button:not(.on) { color: #e3eefd; border-color: #526887; }
++html.wall #view-games .qd-tile:not(.held) {
++  background: linear-gradient(145deg,color-mix(in srgb,var(--tint) 14%,#172940),#172337 82%);
++  box-shadow: inset 0 1px 1px #ffffff28, 0 3px #0b1323;
++  border-top-color: var(--tint);
++}
++html.wall #view-games .qd-tile:not(.held).off { opacity: .78; }
++html.wall #view-games .qd-tile:not(.held) .qd-tile-level { color: #f8f9ff; }
++html.wall #view-games .qd-tile.mini .qd-tile-icon { display: grid; place-items: center; }
++html.wall #view-games .qd-tile:active { box-shadow: inset 0 0 0 3px var(--tint); }
++html.wall #game-top .qd-back { background-color: #233852; border-color: #6b85a4; font-weight: 800; }
++html.wall #game-top .qd-now { color: #ffdc7b; }
++html.wall #game-stage .qd-over-badge { background-color: #21354f; border-color: #ffd765; }
++@media (prefers-reduced-motion: no-preference) {
++  html.wall .qd-badge.picked .qd-emblem, html.wall #view-games .qd-tile:active .qd-tile-icon img { animation: qd-stamp .2s ease-out; }
++  @keyframes qd-stamp { 0% { transform: scale(.85); } 65% { transform: scale(1.12); } 100% { transform: none; } }
++}
++@media (prefers-reduced-motion: reduce) {
++  html.wall :is(.qd-badge,.qd-over-badge,.qd-over,.qd-over-stars span) { animation: none; transition: none; }
++}
+diff --git a/static/js/quizdex.js b/static/js/quizdex.js
+index 1fcac722597bb0ff448722ba98b34d6f09f1c671..ce112aae6523ec8bee370d5fc90593e9a59066e2 100644
+--- a/static/js/quizdex.js
++++ b/static/js/quizdex.js
+@@ -772,6 +772,27 @@ const QuizDex = (function () {
+     return sorted((mine.length ? mine : out().filter(g => !g.two)).slice(0, 12));      // (the same twelve either way: a game that waits is still seen)
+   }
+ 
++  // Badge ids remain stable when the shelf sorts earned badges first.
++  // Only the artwork changes. Leave the text fallback for new badges.
++  const badgeArt = {
++    first_game: 'arcade', ten_games: 'medal', fifty_games: 'bullseye', hundred_club: 'crown',
++    explorer: 'compass', adventurer: 'map', try_everything: 'fair',
++    first_star: 'quiz', three_stars: 'progress', star_collector: 'starry', superstar: 'rockets',
++    perfect: 'partyhat', perfect_ten: 'trophy', never_give_up: 'mountain', practice: 'refresh',
++    word_wizard: 'magic', number_ninja: 'math', super_scientist: 'science',
++    globetrotter: 'mapm', sky_captain: 'sky', all_rounder: 'prof',
++    three_days: 'dates', whole_week: 'week', busy_bee: 'sounds', regular: 'porch',
++    board_champ: 'checkers', first_bridge: 'bridge', master_builder: 'tower',
++    artist: 'paint', composer: 'tune', weather_wizard: 'atmo', bright_spark: 'hint',
++    quiz_champion: 'namethat', steady_hand: 'trace', cryptid_hunter: 'cryptid',
++    case_closed: 'cabinet', professors_friend: 'hat', old_friends: 'players', cryptid_expert: 'lens',
++  };
++  function badgePicture(b) {
++    const key = badgeArt[b.id];
++    if (!key || !document.documentElement.classList.contains('wall')) return _esc(b.emoji);
++    return `<img class="qd-emblem" src="/static/wall-icons/${key}.png" width="24" height="24" draggable="false" alt="">`;
++  }
++
+   function shelfIcon(game) {
+     if (!document.documentElement.classList.contains('wall') || game.id === 'valley') return game.icon;
+     const key = game.id === 'quiz' ? 'prof' : game.id;
+@@ -1430,7 +1451,7 @@ const QuizDex = (function () {
+     const won = (list || []).filter(x => x && Array.isArray(x.badges) && x.badges.length);
+     if (!won.length) return '';
+     return `<div class="qd-over-badges"><b class="qd-over-badges-head">🏅 ${won.reduce((n, x) => n + x.badges.length, 0) > 1 ? 'New badges!' : 'A new badge!'}</b>${won.map(x => x.badges.map(b =>
+-      `<div class="qd-over-badge"><span aria-hidden="true">${_esc(b.emoji)}</span><b>${named ? _esc(x.name) + ': ' : ''}${_esc(b.title)}</b><small>${_esc(b.what)}</small></div>`).join('')).join('')}</div>`;
++      `<div class="qd-over-badge"><span aria-hidden="true">${badgePicture(b)}</span><b>${named ? _esc(x.name) + ': ' : ''}${_esc(b.title)}</b><small>${_esc(b.what)}</small></div>`).join('')).join('')}</div>`;
+   }
+   /** What is said about them: "A new badge: Three Stars!"; with names, "Kid 1 has a new badge: Explorer!". */
+   function badgeWords(list, named) {
+@@ -1668,7 +1689,7 @@ const QuizDex = (function () {
+       <div class="qd-badge-line" aria-live="polite"><b>${line}</b><span>Tap a badge to hear what it is for.</span></div>
+       <div class="qd-badges">${list.map((b, i) => `
+         <button class="qd-badge g-${_esc(b.group)} ${b.earned ? 'got' : ''}" data-badge="${i}" aria-label="${_esc(b.title)}${b.earned ? ', earned' : ''}">
+-          <span class="qd-badge-icon" aria-hidden="true">${_esc(b.emoji)}</span><b${String(b.title).length >= 16 ? ' class="long"' : ''}>${_esc(b.title)}</b>
++          <span class="qd-badge-icon" aria-hidden="true">${badgePicture(b)}</span><b${String(b.title).length >= 16 ? ' class="long"' : ''}>${_esc(b.title)}</b>
+           ${b.earned ? '' : `<i class="qd-badge-bar" aria-hidden="true"><i style="width:${Math.round(100 * Math.min(1, (Number(b.have) || 0) / Math.max(1, Number(b.need) || 1)))}%"></i></i>`}
+         </button>`).join('')}</div>`;
+     el.querySelectorAll('[data-badges-of]').forEach(b => b.addEventListener('click', () => { badgesOf = b.dataset.badgesOf; Sfx.tap(); showTrophies(); }));
+@@ -1681,7 +1702,7 @@ const QuizDex = (function () {
+       b.classList.add('picked');
+       const when = one.earned && one.at ? new Date(one.at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
+       const how = one.earned ? (when ? `Earned on ${when}.` : 'Earned!') : `${Math.min(one.have, one.need)} of ${one.need} so far.`;
+-      say.innerHTML = `<b>${_esc(one.emoji)} ${_esc(one.title)}</b><span>${_esc(one.what)} ${_esc(how)}</span>`;
++      say.innerHTML = `<b>${badgePicture(one)} ${_esc(one.title)}</b><span>${_esc(one.what)} ${_esc(how)}</span>`;
+       Speak.unlock();
+       Speak.say(`${String(one.title).replace(/!+$/, '')}. ${one.what}${one.earned ? ' You have it!' : ''}`);
+     }));
+

@@ -1,0 +1,22 @@
+From 1dd7298869a05ac3b1c8d923de990be560c2434c Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 13:56:04 -0500
+Subject: [PATCH 14/36] Cover a graphics quality change until its Meshy models
+ are ready
+
+
+diff --git a/static/js/doggydoor/game.js b/static/js/doggydoor/game.js
+index ffbcc0a8d2e9f7b890a63c4c089f6e437c4b21d3..acd2e10d9f38694a923003a87dcc2a385128815c 100644
+--- a/static/js/doggydoor/game.js
++++ b/static/js/doggydoor/game.js
+@@ -1400,6 +1400,9 @@ export function start(ctx, root, parts) {
+     // the same street, or the same level, drawn again at the new step
+     if ((screen === 'house' || screen === 'raid') && G()) { const card = phase === 'card'; if (kind === 'raid') drawRaid(); else drawHouse(); if (card) { hud.hidden = true; cardEl.hidden = false; } }
+     else showStreet('', true);
++    // The new canvas can need a different set of Meshy files, even on the
++    // same street. Keep an existing wait's deadline if a change lands mid-load.
++    if (!holding) hold();
+     return meter();
+   }
+   const meter = () => ({ fps: Math.round(fps * 10) / 10, triangles: drawn.triangles, calls: drawn.calls, step, auto, ratio: renderer.getPixelRatio(), size: [vw, vh] });
+

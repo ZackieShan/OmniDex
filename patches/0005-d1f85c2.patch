@@ -1,0 +1,37 @@
+From d1f85c25c00d6fafde3fe9c3dfb3465800856fa8 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 12:40:43 -0500
+Subject: [PATCH 05/36] Give Flag Match room and keep the selected player clear
+ of game controls
+
+
+diff --git a/static/css/wall.css b/static/css/wall.css
+index 3734c8b1fa6347354d0bd54187a8b3c0f3faccfc..a6786cf78acda6aa04373bcb619b33a653e41a96 100644
+--- a/static/css/wall.css
++++ b/static/css/wall.css
+@@ -552,3 +552,8 @@ html.wall .px .wit-answer:not(:disabled):active {
+   outline: 4px solid var(--px-gold);
+   outline-offset: -6px;
+ }
++
++/* Give Flag Match's fractional tracks the available width inside the flex column. */
++html.wall #game-stage .fm-grid { width: 100%; box-sizing: border-box; }
++html.wall #game-stage .fm-card { min-width: 0; }
++html.wall .qd-whose .qd-chip.on { box-shadow: inset 0 -3px var(--mine), 0 0 0 2px #162030; }
+diff --git a/static/js/quizdex.js b/static/js/quizdex.js
+index 801ff17dd9d78189f2eced18d2bcb5bf64dd3c82..e932a40401e8f70916b3ce2cccef0ada4a6827c5 100644
+--- a/static/js/quizdex.js
++++ b/static/js/quizdex.js
+@@ -1531,7 +1531,10 @@ const QuizDex = (function () {
+     _player = name;
+     if (underGuests(cardOf(name))) guestShown = name;            // (the Trophies page shows the guest who is playing beside the family)
+     try { localStorage.setItem('skydex_player', name); } catch (e) { /* this time only */ }
+-    showToast(name + ' is playing!', 'success');
++    // On the wall the selected chip and game header already identify the player.
++    if (!document.documentElement.classList.contains('wall') || SkyDex.currentView !== 'games') {
++      showToast(name + ' is playing!', 'success');
++    }
+     if (SkyDex.currentView === 'qd-players') showPlayers();
+     else if (SkyDex.currentView === 'games' && !now) showHub();          // the games on offer are that player's
+     else who();
+

@@ -1,0 +1,345 @@
+From b5f0c52021e5723a9b657374f174c37770aff2ff Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 14:10:08 -0500
+Subject: [PATCH 17/36] Stage the Meshy moving crew on two 3D blocks and
+ furnish the puzzle rooms
+
+
+diff --git a/docs/CREDITS-ASSETS.md b/docs/CREDITS-ASSETS.md
+index 31b9ad4aebf8f27029084fc6e3364539e0c6b7d2..e0da8fa51b88b7d3390013936bd809b161aadf6c 100644
+--- a/docs/CREDITS-ASSETS.md
++++ b/docs/CREDITS-ASSETS.md
+@@ -134,3 +134,7 @@ is the existing sprite from `beings.png`.
+ `static/wall-icons/` from generic object descriptions with the same terms as
+ the welcome art. The overhead planes and boats face north at rest. The game
+ keeps the original separately installed 3D models.
++
++The neighborhood chapter uses four more 24 × 24 PixelLab icons in that
++directory, `banditfox`, `banditmask`, `haultruck` and `porch`. The 3D scenes
++reuse the separately installed Meshy cast, homes, furniture and truck.
+diff --git a/static/js/doggydoor/neighborhood3d.js b/static/js/doggydoor/neighborhood3d.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f567774d89e08a547925f8f614df1fab639b28ab
+--- /dev/null
++++ b/static/js/doggydoor/neighborhood3d.js
+@@ -0,0 +1,227 @@
++/* Bin Bandits • a block of houses and the inside of a front room.
++ * The same renderer and local Meshy cache as the campaign. Streets and
++ * rugs are painted once on the floor, with no per-frame texture work. */
++import * as THREE from '../../vendor/three/build/three.module.min.js';
++import * as models from './models3d.js';
++import * as beasts from './beasts3d.js';
++import * as props from './props3d.js';
++import * as folk from './folk3d.js';
++import * as kit from './kit.js';
++
++const fronts = ['front_bowl', 'front_toys', 'front_dog', 'front_lights', 'front_crunch', 'front_posh'];
++const prizes = ['pizza', 'cake', 'backpack', 'donuts', 'apples', 'pie', 'pan', 'lamp'];
++const scenery = ['binlorry', 'hedge', 'yardtree', 'streetlamp', 'sunflowers', 'sofa', 'plant', 'bookcase', 'table', 'wheelie', 'armchair'];
++const all = [...fronts, ...prizes, ...scenery].map(kind => props.PROPS[kind].file);
++const store = models.store(() => true);
++
++export async function load(active) {
++  await models.list();
++  if (!active()) return false;
++  models.begin(1);
++  const files = ['raccoon', 'fox', 'folk_keeper', ...all];
++  files.forEach(name => store.get(name));
++  for (let t = 0; active() && models.stats().missed && t < 240; t++) {
++    await new Promise(done => setTimeout(done, 65));
++  }
++  if (!active()) return null;
++  const hasProp = kind => store.has(props.PROPS[kind].file);
++  const homes = fronts.filter(hasProp), items = prizes.filter(hasProp);
++  // A missing garden plant shouldn't close an entire chapter. Only the
++  // cast, truck, one house and one prize are essential.
++  if (!homes.length || !items.length || !hasProp('binlorry') || !files.slice(0, 3).every(name => store.has(name))) return null;
++  return { homes, items };
++}
++
++function paint(c, size, night, room, doors) {
++  c.scale(size / 24, size / 24);
++  c.translate(12, 12);
++  const rect = (color, x, z, w, d, r = 0) => {
++    c.fillStyle = color;
++    c.beginPath(); c.roundRect(x, z, w, d, r); c.fill();
++  };
++  if (room) {
++    rect('#af6648', -12, -12, 24, 24);
++    for (let i = -12; i < 12; i++) for (let j = -15; j < 12; j += 4) {
++      rect((i + j) % 2 ? '#f0b975' : '#eaa26b', j + (i % 3), i, 3.96, .975, .05);
++    }
++    rect('#4d8295', -12, -12, 24, 8.22);
++    for (let i = -12; i < 12; i++) rect('#7db4ab', i, -12, .93, 8.22);
++    rect('#763e42', -12, -3.93, 24, .44);
++    rect('#ffddaa', -12, -4.06, 24, .4);
++    rect('#923955', -4, -1.8, 8, 6.1, 1);
++    rect('#f68e79', -3.92, -1.72, 7.84, 5.94, .9);
++    rect('#ffe8ae', -3.62, -1.42, 7.24, 5.34, .65);
++    rect('#119892', -3.53, -1.33, 7.06, 5.16, .6);
++    return;
++  }
++  const grass = night ? '#285766' : '#70bb78', road = night ? '#383453' : '#5a7085';
++  rect(grass, -12, -12, 24, 24);
++  for (let i = 0; i < 1400; i++) {
++    const x = 24 * Math.random() - 12, z = 24 * Math.random() - 12;
++    rect(i % 6 ? '#143a4226' : '#fffcb375', x, z, .07 + Math.random() * .12, .08, .04);
++  }
++  // Small flower clusters distinguish the gardens from the safe sidewalk.
++  for (let i = 0; i < 26; ++i) {
++    const x = (i % 2 ? -1 : 1) * (3.53 + Math.random() * 2.7), z = Math.random() * 12 - 7;
++    for (let j = 0; j < 3; ++j) {
++      const u = x + Math.cos(j * 2.1) * .19, v = z + Math.sin(j * 2.1) * .15;
++      rect('#21815c', u, v, .19, .23, .1);
++      rect(night ? '#e9b8ee' : i % 3 ? '#fffbd3' : '#ff9071', u, v - .08, .16, .16, .08);
++      rect('#ffb626', u + .035, v - .045, .09, .09, .045);
++    }
++  }
++  const curb = night ? '#9790a6' : '#fee3bd';
++  rect(curb, -3.25, -12, 6.5, 20, .38);
++  rect(curb, -12, 5.2, 24, 4.7);
++  rect(road, -2.13, -12, 4.26, 20);
++  rect(road, -12, 5.9, 24, 3.3);
++  for (const side of [-1, 1]) {
++    rect('#101f3240', side < 0 ? -2.13 : 1.93, -12, .2, 17.88);
++    rect('#ffffff90', side * 2.04, -12, .05, 17.88);
++    for (let i = -10; i < 5; i++) rect('#32223b32', side < 0 ? -3.25 : 2.13, i, 1.12, .028);
++  }
++  for (let i = -10; i < 5; i += 1.55) rect('#ffe4a3', -.057, i, .114, .79, .055);
++  for (let i = -10; i < 10; i += 1.55) rect('#ffdc80', i, 7.65, .8, .1);
++  for (let i = -1.8; i < 1.8; i += .55) rect('#ffffffb0', i, 4.1, .31, 1.1, .05);
++  for (const d of doors) {
++    rect(curb, d.x < 0 ? -4.95 : 3.23, d.z - .45, 1.73, .9, .08);
++    rect('#18273542', d.x < 0 ? -6.17 : 3.38, d.z - 2, 2.8, 2.49, .47);
++  }
++}
++
++export function build(doors, night, radius) {
++  const k = kit.make(1);
++  const scene = new THREE.Scene(), street = new THREE.Group(), room = new THREE.Group();
++  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 90);
++  const hemi = new THREE.HemisphereLight(0xffffff, 0x997989, 2.25);
++  const key = new THREE.DirectionalLight(0xfff0cc, 2.2);
++  key.position.set(-4, 8, 6);
++  scene.add(street, room, hemi, key);
++  const prop = (parent, kind, w, d, h, x, z, turn = 0) => {
++    const name = props.PROPS[kind].file;
++    const item = props.make(kind, w, d, { step: store.has(name + '.lod') ? 1 : 2, height: h });
++    if (!item) return null;
++    item.position.set(x, 0, z);
++    item.rotation.y = turn;
++    item.add(k.shadow(w * 1.4, d * 1.4, .55));
++    parent.add(item);
++    return item;
++  };
++  for (const group of [street, room]) {
++    const floor = k.onFloor(24, 24, 0, 0, { map: k.picture(1024, (c, n) => paint(c, n, night, group === room, doors)), y: 0, order: 0 });
++    floor.material.transparent = false;
++    group.add(floor);
++  }
++  for (const d of doors) {
++    const side = Math.sign(d.x), x = side * 4.72;
++    prop(street, d.front, 2.8, 2, 2.24, x, d.z - .78, -side * .49);
++    prop(street, 'hedge', .88, .72, .72, side * 5.9, d.z + .48);
++    if (!night) prop(street, 'sunflowers', .79, .54, .87, side * 5.12, d.z + .52);
++    else street.add(k.pool(0xffb450, 1.82, d.x, d.z, .42));
++  }
++  for (const s of [-1, 1]) {
++    for (const z of (night ? [-7, 4.83] : [-7, .1, 4.83])) prop(street, 'yardtree', 1.7, 1.7, 2.35, 5.83 * s, z);
++    if (!night) prop(street, 'wheelie', .75, .71, 1.05, s * 3.75, -.75, -s * .7);
++    prop(street, 'streetlamp', .64, .64, 2.5, 3.44 * s, 5.36, -s * 1.5);
++    street.add(k.pool(0xffb058, 2.46, 3.42 * s, 5.45, night ? .66 : .1));
++  }
++  const truck = new THREE.Group();
++  street.add(truck);
++  prop(truck, 'binlorry', 3.8, 1.7, 1.69, 0, 0, Math.PI);
++  const fox = beasts.make(k, 'fox'), hero = beasts.make(k, 'raccoon'), guard = folk.person(k, { part: 'keeper' });
++  truck.add(fox.root);
++  fox.root.position.set(1.01, .96, .48);
++  fox.turn(.99);
++  fox.root.scale.setScalar(1.32);
++  street.add(guard.root);
++  guard.root.scale.setScalar(1.87 / guard.height);
++  const alert = k.onFloor(radius * 2, radius * 2, 0, 0, { map: k.ring, color: 0xff5241, order: 5 });
++  const danger = k.onFloor(radius * 2, radius * 2, 0, 0, { map: k.picture(128, c => {
++    c.fillStyle = '#ff3829'; c.beginPath(); c.arc(64, 64, 62, 0, Math.PI * 2); c.fill();
++  }), see: .36, order: 4 });
++  const target = k.onFloor(1.1, 1.1, 0, 0, { map: k.dashes, color: 0xffee6c, order: 6 });
++  street.add(alert, danger, target);
++  scene.add(hero.root);
++  const pack = prop(hero.root, 'backpack', .26, .24, .23, -.04, 0, Math.PI / 2);
++  if (pack) pack.position.y = .29;
++  const ring = k.onFloor(1.46, 1.46, 0, 0, { map: k.ring, color: 0x50fff1, order: 6 });
++  street.add(ring);
++
++  const sofa = prop(room, 'sofa', 4.35, 1.8, 1.86, -.26, -2.68);
++  const chair = prop(room, 'armchair', 2.1, 1.8, 2.1, .37, -2.52, -.21);
++  prop(room, 'bookcase', 1.6, 1, 2.63, 3.15, -2.73, -.34);
++  prop(room, 'plant', 1.48, 1.48, 2.62, -3.45, -1.95);
++  const table = prop(room, 'table', 2.24, 1.6, .83, 1.46, .37);
++  const loot = new Map();
++  for (const kind of prizes) {
++    const item = prop(room, kind, 1.41, 1.25, ['lamp', 'backpack'].includes(kind) ? 1.55 : .81, 1.46, .36);
++    if (item) { item.position.y = table ? .86 : .01; loot.set(kind, item); }
++  }
++  const pos = new THREE.Vector3();
++  function project(el, x, y, z) {
++    pos.set(x, y, z).project(camera);
++    el.style.left = ((1 + pos.x) * 50) + '%';
++    el.style.top = ((1 - pos.y) * 50) + '%';
++  }
++  let width, height, indoor;
++  function render(r, state, dt, ui) {
++    const { player, patrol, van, destination, inside, time } = state;
++    const w = r.domElement.clientWidth, h = r.domElement.clientHeight;
++    if (width !== w || height !== h || indoor !== inside) {
++      width = w; height = h; indoor = inside;
++      const span = inside ? 9.55 : Math.max(13, w / h * 16.7);
++      camera.right = span / 2; camera.left = -camera.right;
++      camera.top = span / 2 * h / w; camera.bottom = -camera.top;
++      const z = inside ? 4.16 : .3;
++      camera.position.set(0, inside ? 12 : 24, z + 20);
++      camera.lookAt(0, 0, z);
++      camera.updateProjectionMatrix(); camera.updateMatrixWorld();
++      street.visible = !inside; room.visible = !!inside;
++      const dark = night && !inside;
++      hemi.color.set(dark ? '#abb5ff' : '#fffdf9');
++      key.color.set(dark ? '#ffdbc8' : '#ffeacc');
++      key.intensity = dark ? 1.49 : 2.2;
++      if (inside) {
++        if (sofa) sofa.visible = !chair || inside.x < 0;
++        if (chair) chair.visible = !sofa || !sofa.visible;
++        loot.forEach((item, id) => { item.visible = id === inside.loot; });
++      }
++      else for (const door of doors) project(door.el, door.x * 1.49, .35, door.z - .39);
++    }
++    if (pack) pack.visible = !inside && state.carrying;
++    if (inside) {
++      hero.root.scale.setScalar(3.06);
++      hero.root.position.set(-1.48, 0, .58);
++      hero.turn(.42);
++      hero.pose({ speed: 0, sit: true }, time, dt);
++    } else {
++      hero.root.scale.setScalar(1.85);
++      hero.root.position.set(player.x, 0, player.z);
++      hero.turn(player.face);
++      hero.pose({ speed: player.speed }, time, dt);
++      ring.position.set(player.x, .02, player.z);
++      guard.root.position.set(patrol.x, 0, patrol.z);
++      guard.root.rotation.y = -patrol.face;
++      guard.pose({ speed: patrol.speed }, time, dt);
++      for (const mark of [alert, danger]) mark.position.set(patrol.x, .02, patrol.z);
++      truck.position.set(van.x, 0, van.z);
++      // The fox backs up along the short loading lane. No instant flip.
++      truck.rotation.y = -.05;
++      fox.pose({ sit: true }, time, dt);
++      project(ui.truck, van.x, .65, van.z);
++      project(ui.tag, patrol.x, 2.99, patrol.z);
++      target.visible = !!destination;
++      if (destination) target.position.set(destination.x, .03, destination.z);
++    }
++    r.render(scene, camera);
++  }
++  return {
++    render,
++    ground(u, v) {
++      pos.set(2 * u - 1, 1 - 2 * v, 0).unproject(camera);
++      const dir = camera.getWorldDirection(new THREE.Vector3());
++      return pos.addScaledVector(dir, -pos.y / dir.y);
++    },
++    dispose() { k.dispose(); },
++  };
++}
+diff --git a/static/wall-icons/banditfox.png b/static/wall-icons/banditfox.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..1f7140d53fe3447b896a1faf2087aef0f0fb0f9e
+GIT binary patch
+literal 767
+zcmeAS@N?(olHy`uVBq!ia0y~yV2}V|4mJh`h6m-gKNuL8j(NH`hE&Yi8tR)N94PSb
+z(i+d*W)ZU_0z+0z;|LP?7_d6%NVC!v`6Jt&C@ifI__&B;ma}G%O~r=?N1H2FaU{KV
+z71sFj!ZBE2i2zsIF{cAvnaW<bwq}~IJCpPM``b1Ss}DE6r={<IKl`Tnd)6h>B>pY;
+zT(_0YlPyG5!R^$n2gSz&dsbc0dEmN$SJg>ledxr<Cl0TZJ+EoaS1Wk)j{Wl2+;_TO
+zKi7z=pNzV{POCw|=%`d@V*O;^BXf!rR!)rA%HX%{af1G%&c#*NRPyF$oj)=siiP1+
+zwkZ$qysaJ~t<Ah2-dttk507-1Ia%_)Rov}Yof*X(b8XcHYHiP^v<Ydk-<+$iT08gu
+zq4Pm@*{QV;P3pU+2lFv4beY?}tKjp&8B<vqQg<Fm{uA5EewMdDx$PjM%j{-57QMv>
+z&Ll~!eS2H+__xQee;<GGLiU;C>$ATe-<rq4t&|uiw&82zwe98^T06>BdUA86GwN@(
+z^b0SxFg7}SiZ}Y_zLuH6ud7yuMQ{9F#?>FRIOdkm#$z|~nC@9_k>;=|`_F177nf!}
+zkz<)wgoj(jEN!-rS)PIiT$|4Nge_mU;8)tEhkt%1cgLFsYW;ttbMEY##c_)bEmjsa
+zPY&F9M{UBc11IO~^xnkW;q`d=ozwH}?y1RWmN6aYW?IhoZpM>YTyAxbV{L9V{kSH&
+zJK*eQ{*3UJ^WSH`bmQYOSu$^vna8EORpGz?rmPJ*@gb#B<s{eTyNYvazQw2qi%PtI
+zzApYr`t`Lcb?R(}_Ol;<edw)uOq5e4a`E4Hc{6_Al=<DWe7+=$kC8!|+*2p{iis{c
+zOBem$wD~z(`8Me}Qn`ONKiQ#v#BPQ2q<4HD<J5(=SB1ST<m}X4rNzjl=1_f$`|mG7
+zrzd3z!gHz)JXZViD#hLGg6G-!*$kI&9#LQAUTo^e(EjrK)~T7X3Bk#WU+^qz{x|jK
+fJ@)^n{xRHAclJEJZABRa0|SGntDnm{r-UW|1-)t;
+
+literal 0
+HcmV?d00001
+
+diff --git a/static/wall-icons/banditmask.png b/static/wall-icons/banditmask.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..08e1f0b02b3aec47e41ee2673e1c8bf0dfe1142e
+GIT binary patch
+literal 732
+zcmeAS@N?(olHy`uVBq!ia0y~yV2}V|4mJh`h6m-gKNuL87JIrlhE&Ws8seWX6eu8{
+z<H<8!&13`TJew&&ElZ^Oxuf5*Z@AP|VZM>2r(AhL(xbD|ZQmY5ezCqH@{&Cx=vGkG
+zhXfVIp#GSsP0!5VR9Ei)lfBqeedd|l=KFuz|L(|Z@ag{FeOFigMeaU_2ia_fiNU`@
+zq&5|^EogX_9CqN@mNkukFWbs<1~AW<{Zi-ZYu;07Y(=%oC)coSGW_r$Y`6FAr$V>C
+z=>OiPm3B2F?!L`jx%nR?*)*hQ9`xLPd*RU!Laz(h*PQs}T-dE@P<?gQTBc}*sSiZf
+zMw!Z8^jz%cq8Kgh=p^3f@^VL=hu!@9hx+maYwz7$R<>MqHKQeOh|sRBE={XNbAwJk
+z-C+22hu_Dkq5mr8pZ9jHT&{Ee#ZQgcr`fIF>fhY{!<Repa^(ZRhNnRqhx!g?@Sdp1
+z30N1g<jd+UXUi_>B|km$FZKSPue(#TX0>%iJmM=do@-iO{{2jWO4ho3mB^-r$8FzS
+z)!h`@u-0MOf_DCQ!Fux-zxuBA(y)2+-0wdtgSn#LpLjiYasE{Ol8S-@KhC^1-;#8s
+zZIf8^5&Lcp(Q{&A;uQ%OpQg$wwdv1soL@C>QOYaU`^S^pOlO<fMtXm+oPBZ;*K`TC
+zQ;&HPc&w~#ANQ~x{CVaL&-{<ZiDpjq_ugK(e8l+Y`US!_G@c6;-anX?|8>W?zoI;I
+zESTGOHWZ4LPo5{9+0&@Zz@{$4y?25K8z;weuD)YyS9)(@T-|Yx&Drs$*z36yH{Hyb
+z^o;+5d`~4$j_sF?HPx>s>l<HtY!$Ak6{uZeSGRXr^rtHf46;{kl;Z;rwoWhZ5wu{h
+zyD*7U^g`fS=kl%Ho}CxYZ=3z@XjRQS)4Mvh2f1HX$1rRal5%Hum)lWh8Kv~skK5sK
+tQ$%Fk)#G0j799_ld|=PMtM6d^{zX?VyUDCeW?*1o@O1TaS?83{1OQpLSo{D0
+
+literal 0
+HcmV?d00001
+
+diff --git a/static/wall-icons/haultruck.png b/static/wall-icons/haultruck.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..fb672675d5abe53f78a595634f441b7e3b692f74
+GIT binary patch
+literal 483
+zcmeAS@N?(olHy`uVBq!ia0y~yV2}V|4mJh`h6m-gKNuJoS9!WPhE&YC8+zA^$x-BA
+zn#rQ>151*;ck!!mRW+_)*QjdnXxgxP!3V}&FT8|ydF?T*YIwo=Mpeh4iOD%K@XRhj
+z-|{54^qZyWcSAocvWrMdJ3sUD-1#$&RU~>6CM^)&+V|f<V9S}C3oaNiyn4s<(KkUN
+z!G7n(F59iaNmHsOM<_d#n`R2Ladj@7y)(J!UjGyg&XCLxMtTMR71+LAW$;zKc+%c_
+zQBc~A=^yQ)qBm!}U$>yRVo8aK#kz-%TasSS@ceQqt+(maWh1SO`_b3d%=kZR>l|gS
+zjWR_dwjcj|)b)7czBn-Y<5>~YRaQ>iv$nf3v@TZ?oBnJe^9`MBhnq@!c8D}@+^-&_
+z`kwKNmvq%qj{PfIr#F5#-%xNvQTgkxT_+wlMD!GfD08-$nfL^YH*LM#kUMw(yIs-t
+z_M3Ghzlq(}H?&d8-X?kIK69LikUg7s`U2NyIkUf9Qs0pykhg1x*UTqrycUzUUOwv2
+zcVx!CoyFhpxlZ3BR>gN<p3<R9lJ4ePt6qx-g~ypqRN|bc6?!A&qUqmPw>X}-t>;^L
+q>1lxFBMaBMDjT;8e}CtH(!bp?%c$k{s#XRD1_n=8KbLh*2~7YKTG-eC
+
+literal 0
+HcmV?d00001
+
+diff --git a/static/wall-icons/porch.png b/static/wall-icons/porch.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..88290711988fccfff19311a6c2f0b9613c156493
+GIT binary patch
+literal 725
+zcmeAS@N?(olHy`uVBq!ia0y~yV2}V|4mJh`h6m-gKNuL8=6Jd|hE&Yi8tUs25-4JK
+zUS?TaXXb`A8)r3b;?!L7CjFt(;Z~2eN>L&r9PidF4O}a{DRgU&U?gYjnPo02M&^2(
+zmI*j(Xy)X&&Gwx4OrWz{{C?rPr}uu}o9%XpU+(?$dB1C)&-;D%^P19w9BWmzu1%TS
+zp>?{Wu%|rR^znb80;zX*C+Y9po@{dW@@oy3bMIfL|43C#zTDk!ztYz9-3q0!PTPWc
+zcJ&Ur?d8G6MN{l=ywthB|K2|3W~uF=7Z-jItNRyl;_`_%GE<cwoJo)SeE7j{%~$hI
+zon-9L`G4Z_r8&Mk|1thED}Jd``)i+v@A`W?y+Q(4=`_hK(coW~v8RnGI^1ZT-PKdy
+zZycVQvL|6(!|T=8?)s&#H24^qw)^v=%2jqz`r%AI-@jzdQDyye;=Q@dll-?U3;hL`
+zraawwLdCu|!Ps@1`^vK53A4H+om(E6#_UQ6o#H+1wfu#cke5^Ude$vmI?XB8v+T_2
+zZNer#OF9$$Hwbn7c-yGrZkDuD%kr3_O!b!;u5S02+%!F56|=qnxzxK&CgP0}ELxVQ
+zlyYY5s+qcum)Fp8!i|j+lLfl3G98Moo2}EoC#qQ3V&kLTMOCJ^S7{gQT#@{~Zr4SL
+z$tnxiE%A1F!^*-Cx`bnOiuqnkBV~2w{lCmkygq%`ev#~n2!>A4hn16L0~ft3E-fhw
+zkMLt*>NGQIWO3o?36STUaB}HdhZ5HX@1q;v7j(&AsGh)a;b%^htB;)TgOd+b__>1K
+zGz$o2yyeLBl(Ck3ZoxR^q>oqe#e&a*^I8-H6r3w$w~C)g&%ITgYHOXFlQ`2`>)Ywo
+zi&xFgNfdY@AQ<<(*+N-^U*`Gsb+LOhit0LrBxi4K|I3h)>(rCT>cRDS&x5ar4gYUk
+l-S~6=w>QhyE%<*hp2w;zy5&O63kC)T22WQ%mvv4FO#p6wR3rcZ
+
+literal 0
+HcmV?d00001
+
+

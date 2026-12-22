@@ -1,0 +1,73 @@
+From 7210cea107951a65a712be5a509557dac8139ee0 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 15:50:38 -0500
+Subject: [PATCH 28/36] Draw a matching sleigh for the tracker map and
+ low-power screens
+
+
+diff --git a/static/js/santa.js b/static/js/santa.js
+index 92230fea3bf41fc2e8505e06e55491641906a45c..a0b3f88f33906792336dc292ae350f54d744694b 100644
+--- a/static/js/santa.js
++++ b/static/js/santa.js
+@@ -19,26 +19,40 @@
+   var map = null, mapLayers = null, skyMark = null;
+   var asked = (function () { try { return new URLSearchParams(location.search).get('santa_at') || ''; } catch (e) { return ''; } })();
+ 
+-  var SLEIGH = '<svg viewBox="0 0 96 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+-    // the reindeer, Rudolph in front
+-    '<g fill="#8a5a3b"><ellipse cx="80" cy="17" rx="7" ry="3.6"/><circle cx="88" cy="13" r="2.6"/>' +
+-    '<path d="M75 19l-2 6M78 20l-1 6M83 20l1 6M86 19l2 6" stroke="#8a5a3b" stroke-width="1.4"/>' +
+-    '<path d="M87 10l-1-4M89 10l1-4M86 7l-2-1M90 7l2-1" stroke="#c9a27a" stroke-width="1"/></g>' +
+-    '<circle cx="90.6" cy="13.6" r="1.4" fill="#ff3b3b"/>' +
+-    '<g fill="#7a4e33"><ellipse cx="62" cy="20" rx="6.5" ry="3.3"/><circle cx="69" cy="16.5" r="2.3"/>' +
+-    '<path d="M58 22l-2 5M61 23l-1 5M65 23l1 5M67 22l2 5" stroke="#7a4e33" stroke-width="1.3"/>' +
+-    '<path d="M68 14l-1-3M70 14l1-3" stroke="#c9a27a" stroke-width="1"/></g>' +
+-    // the reins
+-    '<path d="M38 18C48 14 56 17 62 18M62 18c6-1 12-2 18-1" stroke="#f2c14e" stroke-width=".9" fill="none"/>' +
+-    // the sleigh
+-    '<path d="M8 16h30c2 0 3 2 3 4v4c0 4-3 6-7 6H14c-4 0-7-3-7-7v-5c0-1 0-2 1-2z" fill="#d62839"/>' +
+-    '<path d="M4 34h34c4 0 6-2 7-5" stroke="#f2c14e" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+-    '<path d="M12 30v4M32 30v4" stroke="#f2c14e" stroke-width="1.6"/>' +
+-    // the sack, and Santa
+-    '<path d="M10 16c-2-6 2-10 7-9 4 1 5 6 3 9z" fill="#7a5230"/>' +
+-    '<circle cx="28" cy="9.5" r="3.6" fill="#f5d0b5"/><path d="M24 12c1 4 7 4 8 0z" fill="#fff"/>' +
+-    '<path d="M24.5 8c0-4 5-6 7-3l3 3-3 1z" fill="#d62839"/><circle cx="34.6" cy="8" r="1.3" fill="#fff"/>' +
+-    '<path d="M23 16c0-3 2-4 5-4s5 1 5 4z" fill="#d62839"/></svg>';
++  // Small screens and low-power mode keep the same team as a drawing.
++  // Use paths (no document-wide SVG ids) so the map can reuse it too.
++  const runner = (x, y, lead) => `<g transform="translate(${x} ${y})" stroke-linecap="round">
++    <path d="M-5 2l-3 3-1 3M-2 2l-1 4-2 2M4 2l1 3 4 1M2 3v2l2 3" stroke="#b67548" stroke-width="1.6" fill="none"/>
++    <path d="M-6 0l-3-2 1 3 3 1" fill="#f3dbaf"/>
++    <ellipse rx="7" ry="3.8" fill="#ad6338"/>
++    <path d="M-5 2q6 1 11-1Q3 6-5 2" fill="#f8dba6"/>
++    <path d="M2 1l3-6 4 1-2 5-3 1" fill="#ce8144"/>
++    <path d="M3-3l4 2" fill="none" stroke="#de2a49" stroke-width="1.8"/>
++    <circle cx="4" cy="-.6" r="1" fill="#ffd763"/>
++    <path d="M6-5L4-9l-1-2M4-8L1-9M8-6l2-5m-1 3 3-1" stroke="#ffda94" stroke-width="1.1" fill="none"/>
++    <path d="M6-5Q1-5 2-7.7Q6-8 6-5" fill="#c88148"/>
++    <ellipse cx="7.6" cy="-4.7" rx="3.2" ry="3" fill="#d28a4e"/>
++    <ellipse cx="9.7" cy="-3.9" rx="2.3" ry="1.6" fill="#ffe0af"/>
++    <circle cx="8.4" cy="-5.7" r=".68" fill="#1c2235"/>
++    <circle cx="11.6" cy="-4.6" r="${lead ? 1.55 : 1}" fill="${lead ? '#ff3043' : '#1c2235'}"/>
++    </g>`;
++  var SLEIGH = `<svg viewBox="0 0 96 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
++    <path d="M36 18Q48 24 59 19T81 15" stroke="#ffd77f" stroke-width=".85" fill="none"/>
++    ${runner(59,20,false)}${runner(81,16,true)}
++    <path d="M11 29v5M33 29v5M4 34h34q9-1 6-6" stroke="#ffd367" stroke-width="2" fill="none" stroke-linecap="round"/>
++    <path d="M12 10L8 4l6 1 5-2-3 7Q26 12 19 21H7q-4-8 5-11" fill="#0b986b"/>
++    <path d="M10 9l7-1" stroke="#ffc24b" stroke-width="2"/>
++    <path d="M19 20q2-9 8-9t8 10" fill="#df213f"/>
++    <circle cx="27" cy="10" r="5" fill="#f9b77e"/>
++    <path d="M22 9q4 6 10 2-1 7-6 7-6 0-4-9" fill="#fff6d6"/>
++    <circle cx="28.8" cy="10.2" r=".68" fill="#102538"/>
++    <path d="M21.5 8q4-10 14-2l-5-1 .5 3" fill="#f03d48"/>
++    <path d="M21.5 8h10" stroke="#fffbe3" stroke-width="2.1" stroke-linecap="round"/>
++    <circle cx="35" cy="6" r="1.8" fill="#fffbe3"/>
++    <path d="M4 15q26 10 36 1l3-2q-3 16-10 16H14Q7 30 4 15" fill="#ce1c42" stroke="#ffcb68" stroke-width="1.4"/>
++    <path d="M9 19q8 4 29 1-8 8-23 5Z" fill="#ff4955"/>
++    <path d="M23 20l1.4 3 3.3.2-2.6 2 .9 3-3-1.7-3 1.7 1-3-2.7-2 3.4-.2Z" fill="#ffdf73"/>
++  </svg>`;
+   var HOUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 11h3v9h5v-5h4v5h5v-9h3z" fill="#ffd166" stroke="#3b2a12" stroke-width="1"/></svg>';
+   var KIND_ICON = {
+     milestone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z" fill="#ffd166"/></svg>',
+

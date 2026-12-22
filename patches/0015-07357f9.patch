@@ -1,0 +1,48 @@
+From 07357f978a45f76755b7bd8048ce48c73c16b739 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 14:00:50 -0500
+Subject: [PATCH 15/36] Warm lighter models while the current picture keeps
+ playing
+
+
+diff --git a/static/js/doggydoor/game.js b/static/js/doggydoor/game.js
+index acd2e10d9f38694a923003a87dcc2a385128815c..87690c1ed9315cfa3c218bdcab419b8333461061 100644
+--- a/static/js/doggydoor/game.js
++++ b/static/js/doggydoor/game.js
+@@ -1392,6 +1392,12 @@ export function start(ctx, root, parts) {
+   }
+   const keepQuality = () => { try { localStorage.setItem(QUALITY, JSON.stringify({ step, auto, fps: Math.round(measured || fps) })); } catch (e) { /* not kept */ } };
+   function quality(n, byItself) {
++    // Keep playing during an automatic downgrade. Recheck at the next
++    // measurement, using the new scene's asks if the player has moved on.
++    if (byItself && n === 1 && step === 2 && (holding || (lazyModels && !lazyModels.warmFor(n)))) {
++      settle = 2.5;
++      return meter();
++    }
+     const again = step === clamp(0, 2, Math.round(n)) && measured;                      // (the same step, drawn again: what was measured still holds)
+     step = clamp(0, 2, Math.round(n)); auto = !!byItself; measured = again || 0; settle = 0; slow = 0;
+     keepQuality();
+diff --git a/static/js/doggydoor/models3d.js b/static/js/doggydoor/models3d.js
+index 3625d1c3ad6f5a7c47da5f2063a6101c61c0dfcd..30cbfc705ee02b1e6ea41c5a1534ec7995b2b294 100644
+--- a/static/js/doggydoor/models3d.js
++++ b/static/js/doggydoor/models3d.js
+@@ -120,6 +120,18 @@ export function prefetch(what, atStep) {
+   soon();
+   return n;
+ }
++/**
++ * An automatic quality change can stay on the current picture until its
++ * lighter copies are warm. A failed file uses the normal built fallback.
++ */
++export function warmFor(atStep) {
++  const names = [...draw.asked];
++  prefetch(names, atStep);
++  return names.every(b => {
++    const name = realOf(b, atStep), f = files.get(name);
++    return !has(name) || (f && f.state !== 'loading');
++  });
++}
+ /** What the whole night draws, kept warm (base names: never let go while pinned; a new call replaces the list). */
+ export function pin(names) { pins = new Set((names || []).map(base)); }
+ /** The scenes whose asks are kept (for a check). */
+

@@ -1,0 +1,20 @@
+From e93af92d1166b98814c16c475e067b54c705d5cd Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 14:40:33 -0500
+Subject: [PATCH 21/36] Keep the hedge marker below the neighboring picture pad
+
+
+diff --git a/static/js/doggydoor/neighborhood3d.js b/static/js/doggydoor/neighborhood3d.js
+index de739a60b9190fbb2102d3771f9e942c02d5ed0e..c52748058b2d7aab789b8a458e57a2ed09fa1e18 100644
+--- a/static/js/doggydoor/neighborhood3d.js
++++ b/static/js/doggydoor/neighborhood3d.js
+@@ -276,7 +276,7 @@ export function build(doors, night, radius) {
+       const close = d.z >= player.z - 5.74 && d.z <= player.z + 3.2;
+       if (close) {
+         project(d.el, d.x, 2.09, d.z - .37);
+-        project(d.hedge.el, d.hedge.x, 1.65, d.hedge.z);
++        project(d.hedge.el, d.hedge.x, .69, d.hedge.z);
+       } else {
+         d.el.hidden = true; d.hedge.el.hidden = true;
+       }
+

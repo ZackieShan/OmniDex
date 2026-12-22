@@ -1,0 +1,231 @@
+From f8fe3ec60e331cfb723ce9c023ccf21c306f5617 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 16:14:22 -0500
+Subject: [PATCH 34/36] Illustrate eight specific achievements and match the
+ trophy tabs to the shelf
+
+
+diff --git a/static/css/quizdex.css b/static/css/quizdex.css
+index 598d9925541c626f8248f8212c25f8d45dad07a0..580e59e9c1047d0ea64a51f79ea3b2747393a41e 100644
+--- a/static/css/quizdex.css
++++ b/static/css/quizdex.css
+@@ -1355,3 +1355,16 @@ html.wall #game-stage .qd-over-badge { background-color: #21354f; border-color:
+ @media (prefers-reduced-motion: reduce) {
+   html.wall :is(.qd-badge,.qd-over-badge,.qd-over,.qd-over-stars span) { animation: none; transition: none; }
+ }
++
++html.wall .qd-trophy-modes [data-trophies] > span {
++  display: inline-block;
++  width: 21px;
++  height: 21px;
++  vertical-align: middle;
++  font-size: 0;
++  background: url('../wall-icons/trophy.png') center / contain no-repeat;
++  image-rendering: pixelated;
++}
++html.wall .qd-trophy-modes [data-trophies="badges"] > span {
++  background-image: url('../wall-icons/medal.png');
++}
+diff --git a/static/js/quizdex.js b/static/js/quizdex.js
+index ce112aae6523ec8bee370d5fc90593e9a59066e2..6359a7672358016af3fe164d052265092518c36d 100644
+--- a/static/js/quizdex.js
++++ b/static/js/quizdex.js
+@@ -777,18 +777,18 @@ const QuizDex = (function () {
+   const badgeArt = {
+     first_game: 'arcade', ten_games: 'medal', fifty_games: 'bullseye', hundred_club: 'crown',
+     explorer: 'compass', adventurer: 'map', try_everything: 'fair',
+-    first_star: 'quiz', three_stars: 'progress', star_collector: 'starry', superstar: 'rockets',
+-    perfect: 'partyhat', perfect_ten: 'trophy', never_give_up: 'mountain', practice: 'refresh',
+-    word_wizard: 'magic', number_ninja: 'math', super_scientist: 'science',
+-    globetrotter: 'mapm', sky_captain: 'sky', all_rounder: 'prof',
++    first_star: 'quiz', three_stars: 'startrio', star_collector: 'starjar', superstar: 'comet',
++    perfect: 'partyhat', perfect_ten: 'trophy', never_give_up: 'streak', practice: 'refresh',
++    word_wizard: 'wizardcap', number_ninja: 'numbermask', super_scientist: 'science',
++    globetrotter: 'mapm', sky_captain: 'ace', all_rounder: 'prof',
+     three_days: 'dates', whole_week: 'week', busy_bee: 'sounds', regular: 'porch',
+-    board_champ: 'checkers', first_bridge: 'bridge', master_builder: 'tower',
++    board_champ: 'checkers', first_bridge: 'bridge', master_builder: 'builder',
+     artist: 'paint', composer: 'tune', weather_wizard: 'atmo', bright_spark: 'hint',
+     quiz_champion: 'namethat', steady_hand: 'trace', cryptid_hunter: 'cryptid',
+     case_closed: 'cabinet', professors_friend: 'hat', old_friends: 'players', cryptid_expert: 'lens',
+   };
+   function badgePicture(b) {
+-    const key = badgeArt[b.id];
++    const key = Object.hasOwn(badgeArt, b.id) && badgeArt[b.id];
+     if (!key || !document.documentElement.classList.contains('wall')) return _esc(b.emoji);
+     return `<img class="qd-emblem" src="/static/wall-icons/${key}.png" width="24" height="24" draggable="false" alt="">`;
+   }
+diff --git a/static/wall-icons/ace.png b/static/wall-icons/ace.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..db4acfb49e0d88ba715f35815abf05dca8143d9f
+GIT binary patch
+literal 665
+zcmeAS@N?(olHy`uVBq!ia0y~yV2}V|4mJh`h6m-gKNuL85<FcTLn`Ln4Yl<b2^6v2
+zT=&6{t?{exA0<OE1%be8y4T!(u$p+dCmuC3%ix$KkmTsZq02e(l!k0j#=;|9J)N^O
+zBzQO%8ng+TSnIuNi`;M2v$MRcZTklal|)UOqx<e!f1msL-Olp+8Lmg!xH>%?Z*Jsg
+zV*hU%C=sf+cH3XsU3DU1r>=Z+ad^^UZ=-Yk{8Y(^`PUdDI!d|w(%<^5n6NE&viDb`
+z>3+KmKFO(y=RGb@wLZ?jzVG4JyLu6t?D6}uUewg6g}7)sJTYz-JJQ)JcJ}<Oj(F)q
+zmr~@9$*ozqQA)?bqc7a(`Z}Fi^R@*>3pW<-X{o<lwg0(Vy?T-SvZH>ATbMr0oTaXu
+zovy)m=w)zVoW0)ig{Qb5Kj+H0-1W2TZ|Pe1KQ8<K=qdCamoEBQ%&=#Mz6aCGPJ0bI
+z$<Gq5+{G9EEnxa|XV3I=lb2<7mU3SSna_J7#N*mt*WXu_qaQtACvLd^PRjP}H<eck
+zNzIy7vc&HHfvNwBtQgd+r`tT7a`^Qdr3?0=M_t@!&DQ<i^r-IgXO=hO&nvI}<$Ct~
+z+Kd(H3nbl)7$;_Yp0`)#_~dDdHnr~x4!@Q*(^_z{dz)Mk_XYO3C)$1X*_1XXi|5a5
+zJTbd3Q7&?o#fCG|Hys@0g1L6AT^y*x^FOJ2!;2?cUMxq9EZ83us=dxw@3U^#n;(p(
+z*T3I-v|3TVq)IYnYFAA$tE1Dkb2|=MG`LyhFh&+;n%H~3W1M(dVa2+h-1kcR)yr>%
+z6|On-v~Gohe-Bq8Q%}&|GfV9+Z@!lw?RMok$L;-#8(PjzKX-2rf0_4>|9dAZw~GDX
+Z{{8UJLDtxA0R{#J22WQ%mvv4FO#lj_FDL*2
+
+literal 0
+HcmV?d00001
+
+diff --git a/static/wall-icons/builder.png b/static/wall-icons/builder.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..e97499b9818ef67eaeae30bb0c65d26c90a93aed
+GIT binary patch
+literal 606
+zcmeAS@N?(olHy`uVBq!ia0y~yV2}V|4mJh`h6m-gKNuL8R6SiBLn`JZr#zgLvOqQA
+zkn(r=uFRx^|K+Rg4bF5_FmLY2Inbfn@voVu?$@+N$0!LUgYQcW4!``}<1)MRYExIp
+z>Hl2w&5e(If0LB3=Ot_ShWg9?ZSDFqC2eH?8FsAR^w3mt$+hA|7G0_v6n@3W&*v^P
+zJ@MiHtJ@N5ymKE)&EJ=r!0}QfwL|;Q`GUVU^x1BU)LHCJ_$J>reS3Z5Qxz8p!zNKV
+zc7^8I<=qE(Yk$7s?0P-xPn=;%`rovS__L=Bv|pM!-?9m8Gkv=L;I!#}$*C)NT2Cal
+zh?{i$o1b5Ibi+FVVdqj-?zZjE-=`->lzIx}e^@ZPJCE_kB!j)*CA7BReZqD*zOL!8
+ze7Mj5=@SJ~Dn323ZIgPEa*Cr!mBTvoFY9H6n2hh86CNfg=&3q~*fB^?nsDk+!m1zh
+z6RZDuvuUs0&tr1(<bn>L*p-eGA6DoxES+@rrg^6shwW9tEez8{IvF0!`Ty{*H(P+x
+z#EAlb{I~EsOcP*sC@d>|#9k2Rz;2<-kg9Wk<tv^eO>fy}NW|?qs3RU&EGl&2lFGh<
+z#|2_P@^hA)E+{*i%Es3A-QqJN*M__RcK1(*r=O|teV?(CO`5OkN#C@rM~@gn8dP81
+zQ`4HHofReN)cohb&L2-!2D7|oE^uw;`R3gHdeYaL1v0(5cmA>e+Sw%e+Wals?9S6n
+zJclRNvM@<%A6Tjz=AH2D;b+E;p~}h=Umaku6rH$aVnoCGP)AV)hMg%_R5`O}t1~b#
+OFnGH9xvX<aXaWE<M-N2+
+
+literal 0
+HcmV?d00001
+
+diff --git a/static/wall-icons/comet.png b/static/wall-icons/comet.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..1fe4b13bb71d3a09250e11e8061f67b6ea88bc68
+GIT binary patch
+literal 590
+zcmeAS@N?(olHy`uVBq!ia0y~yV2}V|4mJh`h6m-gKNuL8L_J*`Ln`KMownDH$x+~V
+zI;)A8MuH2AVOYeCh#Nnc)XHw$lyLUR$+>Xs2g@-pq2$Cwj*pBg)9jjCds{<}^*1Mo
+z{ONFe5M#`|``tasKK=hE)yl1_|KES}=FZa@<^s+Cr`%RNH#Pej=YsPm_tZRldt|#R
+zgH8IphStX)DrQVSFpoj$p}@?YX_FZ4MSgI3{d|h$z2|osc1ZBMF`k?3pVB9^J0kY>
+zm1|o!X&0XO^E7E`-Bp9Fr-XYQf4=$tZ+8iE<JF1R$_;GFnVyAmJ$M@w|FMko&WWtx
+z47tefTSLs2?P1@Py+Nhu(uu5ND}KIB+@ZH);f`wdgL7AWDPr>ADD$6Re`?y+pK*;R
+z*DBQ1?ab(%5Ttc&OSjU)fZ9t*>$uLYWE9afxF^zZ_wtL%nWbO#)V-Sz{cy@+$vVdV
+z)?;pbSM5!OZQmWf?1>Wkym!&eg&V#}1UtHSF3MFmW02zhe6hDsi&HAHRWg~!ao%mM
+z57(v6P8a?zb%gCePr-spXP(|E)x1U)2~GL=LcfZ8*j9<0H-E1rxcNt5j#Wr=^HcE|
+zvcDP3o-8}_`}7=zRXgpyISsWBc+NSsq1M}6^nO0yjJ^7{3)iLg#b35};ZNMwdD$>h
+zDCk49ZZFRkZUO$ym+vs7uDLevr?1uIWwBSj<y{g!;H~%Iy4)-iv9Doo*%TCenN=rj
+z?cT-OpdsnR;=%px$NEFpp83^_zCHEL^e>}F?rZ(H3ZWwm3=9mOu6{1-oD!M<aT*aD
+
+literal 0
+HcmV?d00001
+
+diff --git a/static/wall-icons/numbermask.png b/static/wall-icons/numbermask.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..a89b81983613295cbedd4064392dc89497022f79
+GIT binary patch
+literal 663
+zcmeAS@N?(olHy`uVBq!ia0y~yV2}V|4mJh`h6m-gKNuL8;yhg(Ln`KM4fV|y4ivF9
+zKB+Q|%eQ+$P=Iu=bToHfj7HGLMFA}3P14h~rZ#cJZds?iL$HfuQN4ps$ekOl2`hiF
+zFX>)nb}h$5#EI!xX3*q`#b>L}g&PSkVQ>4M_OAN*xxLTtedp0OZMxgCbM+gBNrGj|
+zyU+fRXLqu(F%vbok{x<us#4a|MZ(7eBf93yw~uQ$|Kz7KWAd(ghT56VFXVsyc5&f6
+ztiEZ2|MT#V-|nUz_x&0b>gMKj<&>-JNyE?E%YH1KYI289W|_;<1>#puxeA@GDb-MX
+zyt61+MrG=C^-i`8|AclPzdmtZy?l4Y+N|Wg4<7`dKC&q@v#5?eD2~^S{nxE0-WyMf
+z_RZFn{Jb<*C-1LQhG^m87k?(DC&w5tsWkM4aAlZmxUgl5uSr5z(Xstmzu%PT@-SX6
+zk3RmVI7G=>$FggyQMFK^;l~e)=LJ7GZEY=dboR20L>8&H|E9_u)1Pzf!P4|ke(5#g
+zD{}G@pFGo^SzlWvs=fKZmCs(cBLsAxvH3pnHk+n<I#DF*N%K^ucXwwB6n$e-F8Z&y
+z@I>bGIp^Nb^Q_*opso1#_m=Wargoaj(rfS9Fy5Il^VmJ+>rHKCrW<qaUXXfodfrsF
+z=<0$~liTv8S@-_<aB<D?vX9@C_N8yyb@7Jx`t7{S)GwS=DoU&HvHE$fbCOQQmxb&0
+z3;to8Ds)R^O7qM#S?<m)>lDga<}Gewms;3y_<^0@mB=OM7WVN;u==0UxZzmzkSqGN
+z*v$uzRy3b`*J$(R&_dx@wtpE_s{F+Q1x)faPo*n!f9cEETUmCM$_ochugh8F_k)?~
+XhxDm-85chW1_lOCS3j3^P6<r_ufZ`F
+
+literal 0
+HcmV?d00001
+
+diff --git a/static/wall-icons/starjar.png b/static/wall-icons/starjar.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..ae5dde76ffb57a0674a5ce90bdb6f7399e7a14cb
+GIT binary patch
+literal 679
+zcmeAS@N?(olHy`uVBq!ia0y~yV2}V|4mJh`h6m-gKNuL8@;qG}Ln`KM4fXX136%I7
+zC*|nhQz&)eI1i5^+vbA66FV{jcV-xJ$KE^^`gD<fN0}lkYo79{ti(lIiZ3RKE$-G(
+zVUj%}(A=owGQlmeWQk+*hL=Zoeu}-f+um5J<U!H>z3=xG@7w>|R{hbo%l};-GoJfV
+zde8d5%7)LokNTUgzwp-k<b{8ye&uD%jn?|vdP*}ZOUJtXo5E#D;mzXN6RP9Z%<Nja
+zO5}BiRmcjNOUx1X>)x9_oi~4R&y7OU)BEf0i+uhx&Hs3HdxpC8o7sCdRBiZX=iWJ6
+zekq4A8{?;|+{qz#f24gqurX9{PeW?lE0fZkGa2vGPvs`D{apWNi7ERmh7Lnzmp7iy
+ztMgj2OkEg4J%n#qSKsxIITKJ<;JxPZ;y}e9egmdO?&5K6EPX4kt$y;y@Yvyfxmx$-
+zr)T$UUEP0FazgT1!3!)F&wT8xEOnnHJ?ysmlW6I8-tPO!uQk8KcE+{XeYKldef-jN
+zXC+1c2?57epK4HvKYM3FXRXO~)svIwsvjwS^JM-6aW{Sm4sN##Mc2D8G{5_KVduI(
+zC-(ig#IKc`Wm3i{z<$!Z**R&SknD9kwx2WK$gX0IbgikLIj7V2hHhSP(wlYL`dieC
+z^<SiyMNC_L)jT3y>DY|ep3}A=qK8$oL>!m|lP9ot3TF5GYpr|bxpR`tG<NNiS`8l-
+zOtNV7&=X!=5zb-0zjLM9W8UfUN@*Q)r6%1xy2Ini?Crnzy4Ri${ZjINmPX)K{m5w7
+z4U<+)%j-1QsJ<;MF{f-tuK=S$$-dOsGXKyC`qS2~mbz^k|8>Cxu5S}M8G}!6`^Vqp
+o^flqPID_f`lUwa<H2yJNZt!4wzSVjL0|Nttr>mdKI;Vst0Gbmz{r~^~
+
+literal 0
+HcmV?d00001
+
+diff --git a/static/wall-icons/startrio.png b/static/wall-icons/startrio.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..701b514438449d123b5bc14712be5785638d143f
+GIT binary patch
+literal 562
+zcmeAS@N?(olHy`uVBq!ia0y~yV2}V|4mJh`h6m-gKNuJoe|ow&hE&Yi8gky7$x)(K
+zxl}{YYD<di%#@2un=fcKy%7+RRrZ(Nb<JMDv4r<G^DC*lUavwF1tY{{n_dXS<tXoc
+z(Iwk*X|jdkV(VS6*Q`#I?=ar{zWV-|?~esjQ>6Z9_L+U$^6U3>h7jxD>-evHWH|6Z
+zO|Jaj?V^`ig6><N$L{;^^X?-ahM%vwzr+Mj?3)*;Aph|6_6y5-)J>Bvx=yX>Zw*lH
+zXPl|bydvbsvA3y$($DSAUG-~-ny`;`LHer3IX6$ovT3(Zp7vy$YZ-g2gI(98Dh1W^
+zsc);7NH)E2+%-q<aQmI-;_CU+W`!|bnZs_LoB!)NLr8VR^k@68dlv3lRhGlIU|&{%
+zFv}?i$;I>Dh27O*?%1cdlHEg%YsT&Q0`kXgoo~$FZ=QTREBI7fX4UQ64d(F)*Mg4)
+zpGuT;2xES?=EwCjM_jh;=Xn2evhQ1_j)~8AUEZ!TndN2N$8X-}rQ;5$g^QamvpzF%
+zZfvgVt3<b)qUblN7VfnVZv;$z6fGKf+Wlwco1n)<8}>*D_~qzs2<@JeX4&`ghUm;}
+zfyqsW_#Ho_G+Ea!xwJ_ss4Tl}cOU=bA4{j-5RIG=?#h!h!!9V3(|kpl@!`UwOpXaU
+zy1FIK;)ZiCp1k??=8>q#ccy3lub!o1THJNUIrw~D-9FK44aWYPW-gf-w5{bY>z1z<
+W{{HIseZ#=Oz~JfX=d#Wzp$PztvjpV;
+
+literal 0
+HcmV?d00001
+
+diff --git a/static/wall-icons/streak.png b/static/wall-icons/streak.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..72253620901cfe20a4a1a727cad5fb4642ad3cec
+GIT binary patch
+literal 447
+zcmeAS@N?(olHy`uVBq!ia0y~yV2}V|4mJh`h6m-gKNuJo+dN$yLn`KMo$BbtY$($9
+z-$iiMBJIQ(Q}tXYC~>^<(qE9rwYP=a{~_ZMWe&Z!tXHN=yRvBRb(CD8C$jLuQI|M1
+z<C9A|Cri$dxAOfw>3?<QXOEkQyu@?6u19EJS#HV@=dW(LLiWJBhv{}AYZ*K?cPqZq
+z5K)+Q%$cD{Zu9CuL&Mj+zQGIqRA(_9iHQ{Ye(3$<iNc4P&-7nw_{Siz+{j?=lx-WA
+zzLqU9+Z3VUF#EWS#SYeY=W1?Vjw<`SA%=Uw+274)Vp8*`tNh>h=hmd<oQx@@Th0oL
+z_SR^goqgK#c<hu?Rz{CyKjrl6qTe&V_P_0SLMf(braOaKIO88CkBglpXWC|da?klZ
+zqq+3^!E^p4Osit9IDWl#C6RCDUZLJ%kE5J-RE=&Mo;#!YJH|w;;^I@MSFIN5-A5;y
+zZAm?MwU*tdwB>u0hUU-x-Fq@ld8L{8Dc)NtliK;){lVGzSy~Q-T`$?$=hb@&+`cn?
+z@0>M1E{lIzAZDU(eELSV9Fs<4%<t7^yKZl3oakRaop)}OeE&fo1_lNOPgg&ebxsLQ
+E0EXSfpa1{>
+
+literal 0
+HcmV?d00001
+
+diff --git a/static/wall-icons/wizardcap.png b/static/wall-icons/wizardcap.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..45b11dc7b21d40d8fbbd33b830bfb4eff7c2af75
+GIT binary patch
+literal 571
+zcmeAS@N?(olHy`uVBq!ia0y~yV2}V|4mJh`h6m-gKNuL8m^@t^Ln`KMo#wB>5-4-L
+ze)G1g>-I}m2W3wc(mc}I%`NW!=z*TNOW_n|uRyb?`l9<O-hO&Z<}8`AU(;)b$HpXc
+z>)Fk<RrY(Y&%U|cxcOW3=FhV$_nt4m_x^je@oEchEydYIDO33v&e@++o>YCRo|l7r
+z+wy6N`LCVLEy_*YQrx=EN(peS&GtR`av$@$eomV^>OT^Ex*u1*EiyWLz>n8sLpJBb
+zi3^(i^$uNK!BwtrF7f?p&+D+P;|*U}*bHaLUo1&rtM}e>=$!YA*;{^Bm8wnC&d6Nj
+z$GmxqfrW2(#;4h$4r)7C+SK+NDlGQh{Ku(y?Z+J_f;sN(5qhbzxbrDj&^qOo-(BY)
+zinjgWGV&1QyKJT^EIWUJ9kUPr^pCUE#q$MjUN!J@ao@;xDERihj2n!9_u4<W`a!w>
+zb@twhG_|rP1`USq|NY@&IqmY$ztH?htm27}>mDbnO;ft#lXQK~J^90-pBTc}Lipb0
+zeLnDTW}Eh+mr1W?{B)X@+12wlBK#i1y$nvBoVE{DD?YRPy;eH((zYRHTBC{b#uK}?
+zP5Jsa^pk^C+|#^g8#g{Url<6!*6Fv+<fJH>q+8bS6=u2!N6r@dWw%h%NccAQl^!pX
+zEk+K)zmii`W(6?Ma{Bss+TpW2C2qEjjvuD~x_p3VU*UF*b3bphv!7AT4b<8_|4a{q
+fcIw~wqvowFzaqI(nBOxnFfe$!`njxgN@xNAs?P%E
+
+literal 0
+HcmV?d00001
+
+

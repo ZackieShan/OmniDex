@@ -1,0 +1,42 @@
+From 6d36b39c2a10459d134313d0a623787cc1f96a72 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 15:48:03 -0500
+Subject: [PATCH 27/36] Show the aircraft or boats that each empty collection
+ can hold
+
+
+diff --git a/static/css/wall.css b/static/css/wall.css
+index d448031ba2e7639611d384e1f19113942e3efb38..77760cb2117a5810af7bc33a79af938dccd259d6 100644
+--- a/static/css/wall.css
++++ b/static/css/wall.css
+@@ -851,3 +851,29 @@ html.wall .pokeball-button::after {
+ #empty-state .sea-hint, #dex-empty .sea-hint { display: none; }
+ html.wall body.sea-mode :is(#empty-state,#dex-empty) .air-hint { display: none; }
+ html.wall body.sea-mode :is(#empty-state,#dex-empty) .sea-hint { display: inline; }
++
++/* The empty collection shows what to look for before the first sighting. */
++html.wall #dex-empty {
++  --port: url('../wall-icons/chopper.png');
++  --starboard: url('../wall-icons/sky.png');
++  position: relative;
++  background:
++    radial-gradient(ellipse 188px 88px at 50% 113px,transparent 98%,#73bcfa38 99%,transparent),
++    radial-gradient(ellipse 242px 104px at 50% 113px,transparent 98%,#73bcfa21 99%,transparent),
++    radial-gradient(ellipse 280px 138px at 50% 113px,#2389be30,transparent);
++}
++html.wall body.sea-mode #dex-empty {
++  --port: url('../wall-icons/sloop.png');
++  --starboard: url('../wall-icons/sea.png');
++}
++html.wall #dex-empty::before, html.wall #dex-empty::after {
++  content: ''; position: absolute; width: 48px; height: 48px;
++  background: var(--port) center / contain no-repeat; image-rendering: pixelated;
++  left: calc(50% - min(26%, 172px) - 24px); top: 122px;
++}
++html.wall #dex-empty::after {
++  background-image: var(--starboard);
++  left: calc(50% + min(26%, 172px) - 24px); top: 55px;
++}
++html.wall #dex-empty .empty-title { font: 800 23px/1.25 var(--font-display); margin-top: 49px !important; }
++html.wall #dex-empty .empty-message { font-size: 16px; line-height: 1.5; }
+

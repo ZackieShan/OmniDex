@@ -1,0 +1,75 @@
+From 761b5b628b301a1328cb6777180b830f8a8e6be4 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 09:18:02 -0500
+Subject: [PATCH 03/36] Raise wall navigation contrast and tint shelves by
+ subject
+
+
+diff --git a/static/css/quizdex.css b/static/css/quizdex.css
+index 2e51c89d0f3683eb71a1dead263d881329567b10..d3da6b4ad3d1d0ea1aaae600093f450feaa7b9c0 100644
+--- a/static/css/quizdex.css
++++ b/static/css/quizdex.css
+@@ -1312,3 +1312,17 @@
+   .qd-guest-pic { width: 50px; height: 50px; }
+   .qd-guest-inks .qd-ink { width: 38px; height: 38px; }
+ }
++
++/* A subject's colour carries from the top edge to its whole tile. The
++   shelf fitter still owns the number of rows and lines of small print. */
++html.wall .qd-tile:not(.held) {
++  background: linear-gradient(150deg, color-mix(in srgb, var(--tint) 16%, #19202b), #171e29 80%);
++  box-shadow: inset 0 -3px #0b1019;
++}
++html.wall .qd-tile small, html.wall .qd-level, html.wall .qd-whose > span { color: #c3cddd; }
++html.wall #view-games .qd-tile.mini .qd-tile-icon { align-self: center; }
++html.wall .qd-shelf:not(.on), html.wall .qd-chip:not(.on) { border-color: #576275; }
++html.wall .qd-tile:not(.held):active { box-shadow: inset 0 0 0 3px var(--tint); }
++html.wall .qd-back { color: #f0f6ff; border-color: #6980a0; background: #233047; }
++html.wall .qd-top { border-bottom-color: #42526a; }
++html.wall .qd-level button:not(:disabled) { color: #f7f6ec; background: #293850; border-color: #6980a0; }
+diff --git a/static/css/wall.css b/static/css/wall.css
+index fdee7ed9d472bb6613a758d08c7fa1f5bc2b4766..8e0d380a713d7f53487d805ac00c59e101db4f52 100644
+--- a/static/css/wall.css
++++ b/static/css/wall.css
+@@ -391,3 +391,40 @@ html.wall #view-ether-tuner .postcards img { height: 130px; }
+   html.wall .sp-thumb { width: 36px; height: 36px; }
+   html.wall .sp-foot { margin-top: 2px; }
+ }
++
++/* Portrait wall. Keep the red case and mechanical buttons. Give the labels
++   their own contrast, including on tabs that are not currently selected. */
++@media (orientation: portrait) {
++  html.wall #pokedex-controls { background: linear-gradient(#99091b, #760319); }
++  html.wall #pokedex-controls .pokedex-btn-label {
++    line-height: 1;
++    font-size: 12px;
++    font-weight: 800;
++    letter-spacing: .5px;
++    color: #fff1df;
++    text-shadow: 0 1px 1px #430212;
++  }
++  html.wall #pokedex-controls .pokedex-btn.active {
++    background: #510519;
++    border-radius: 12px;
++    box-shadow: inset 0 -3px #ffdb59;
++  }
++  html.wall #pokedex-controls .active .pokedex-btn-label { color: #ffe480; }
++  html.wall .mode-seg:not(.active) { color: #fff0e9; }
++  html.wall .mode-seg.active { box-shadow: inset 0 -3px #fff3bd; text-shadow: 0 1px 2px #10162a; }
++  html.wall #scanlines { opacity: .22; }
++  html.wall #scanline-beam { opacity: .25; }
++  html.wall .screen-subtitle, html.wall .ds-empty, html.wall .empty-message { color: #bcc7d5; }
++  html.wall #empty-state .empty-title { font-size: 20px; }
++  html.wall #empty-state .empty-message { font-size: 15px; }
++  html.wall .fact-box { background: #192331; border-color: #385475; }
++  html.wall .fact-label { color: #89d9ff; font-weight: 700; font-size: 12px; }
++  html.wall .fact-text { color: #f2f5f8; font-size: 15px; font-style: normal; }
++}
++@media (prefers-reduced-motion: reduce) {
++  html.wall #scanline-beam { display: none; }
++  html.wall .pokeball-spinner, html.wall .qd-dots i.here,
++  html.wall .qd-over-stars span.won { animation: none; }
++  html.wall :is(.mode-seg, .pokedex-btn, .qd-tile):active { transform: none; }
++  html.wall :is(.mode-seg, .pokedex-btn, .qd-tile) { transition: none; }
++}
+

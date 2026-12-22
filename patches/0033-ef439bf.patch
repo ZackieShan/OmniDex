@@ -1,0 +1,160 @@
+From ef439bffaa6cdd4aa0bdf3b4dbe6e564a43d5bfd Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@omnidex.invalid>
+Date: Tue, 22 Dec 2026 16:14:22 -0500
+Subject: [PATCH 33/36] Give the nine reindeer a natural flying stride and
+ separate the pairs in both directions
+
+
+diff --git a/static/css/santa.css b/static/css/santa.css
+index 7ccc979d904aad94482a82f611a54eaf99be6e6d..03c538ad05b109e76fbce0a1c1800e143eb0f439 100644
+--- a/static/css/santa.css
++++ b/static/css/santa.css
+@@ -200,7 +200,7 @@ html.wall .santa-stage {
+ html.wall .santa-stage::before {
+   content: ''; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+   background:
+-    radial-gradient(circle at 87% 20%, #fffbd6 0 15px, #f7f4b532 16px, transparent 35px),
++    radial-gradient(circle at 93% 17%, #fffbd6 0 15px, #f7f4b532 16px, transparent 35px),
+     radial-gradient(circle at 21px 17px,#fff 0 1px,transparent 1.6px) 0 0 / 117px 71px,
+     radial-gradient(circle at 64px 35px,#cef7ff 0 1px,transparent 1.6px) 0 0 / 157px 89px,
+     linear-gradient(160deg, transparent 16%, #77f6b72a 26%, transparent 37%, #7fffe92a 43%, transparent 55%);
+diff --git a/static/js/santa3d.js b/static/js/santa3d.js
+index ed4ded307c993826bc7fedceca51340d0698623a..b3420ff794a7b08b1ebcbc144333a6338d3253d3 100644
+--- a/static/js/santa3d.js
++++ b/static/js/santa3d.js
+@@ -2,7 +2,7 @@
+  *
+  * The models were made for this house with its Meshy subscription and live in the run folder (~/.skydex/santa/models),
+  * served by /api/santa/model/NAME: never in the repository. Santa is rigged and sits (Meshy's seated idle, a seated
+- * cheer and a seated clap); each reindeer runs (Meshy's deer run), Rudolph in front with his red nose.
++ * cheer and a seated clap); each reindeer bounds on its Meshy skeleton, Rudolph in front with his red nose.
+  * One renderer and one canvas, moved to whichever box shows Santa (the Sky card, the tracker's header); it draws only
+  * while that box is on screen.
+  *
+@@ -15,9 +15,9 @@ import * as SkeletonUtils from '../vendor/three/examples/jsm/utils/SkeletonUtils
+ 
+ const SLEIGH_LENGTH = 2.6;            // metres, front to back
+ const PAIRS = 4;                      // four pairs, and Rudolph in front
+-const PAIR_GAP = 1.15;                // between pairs, along the way
+-const SIDE = 0.42;                    // half the gap across a pair
+-const LEAD = 0.95;                    // from the sleigh's front to the first pair
++const PAIR_GAP = 1.5;                // between pairs, along the way
++const SIDE = 1.67;                    // half the gap across a pair
++const LEAD = 1.3;                    // from the sleigh's front to the first pair
+ const SEAT = { x: -0.15, y: 0.42, z: 0 };   // where Santa's feet go, in the sleigh's own place (found by looking)
+ const NOSE = 0xff2a2a;
+ const SANTA_SIZE = 1.15;              // a little larger than life beside his sleigh, so a child sees him
+@@ -35,6 +35,38 @@ function fit(object, length, axis) {
+   return length / size[axis];
+ }
+ 
++// The stock gallop curls the long antlers into the rump on this short-bodied rig.
++// Start from the Meshy bind pose and key the legs separately. One looping clip
++// is shared by all nine animals. Angles below are in radians about local X.
++function flightClip(model) {
++  const tracks = [];
++  const steps = 24, duration = .86;
++  const times = Array.from({ length: steps + 1 }, (_, i) => duration * i / steps);
++  function pitch(name, angle) {
++    const joint = model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name));
++    if (!joint) return;
++    const keys = [];
++    for (let i = 0; i <= steps; i++) {
++      const half = angle(2 * Math.PI * i / steps) / 2;
++      keys.push(Math.sin(half), 0, 0, Math.cos(half));
++    }
++    tracks.push(new THREE.QuaternionKeyframeTrack(joint.name + '.quaternion', times, keys));
++  }
++  pitch('root', t => -.09 + .065 * Math.sin(t));
++  pitch('head', t => .05 - .05 * Math.sin(t - .4));
++  pitch('tail1', t => -.28 + .22 * Math.cos(t));
++  for (const side of ['L', 'R']) {
++    const lag = side === 'L' ? 0 : .85;
++    pitch('frontLeg.' + side + '_02', t => -.74 - .55 * Math.cos(t + lag));
++    pitch('frontUpr.' + side, t => -.22 - .15 * Math.sin(t + lag));
++    pitch('frontLwr.' + side, t => .43 - .38 * Math.cos(t + lag - .5));
++    pitch('rearUpr.' + side, t => .53 + .63 * Math.cos(t + lag + .55));
++    pitch('rearLwr.' + side, t => .16 + .19 * Math.sin(t + lag));
++    pitch('rearHorselink.' + side, t => .35 - .18 * Math.sin(t + lag));
++  }
++  return new THREE.AnimationClip('flight', duration, tracks);
++}
++
+ export async function create(opts) {
+   const base = (opts && opts.base) || '/api/santa/model/';
+   const loader = new GLTFLoader();
+@@ -90,13 +122,15 @@ export async function create(opts) {
+ 
+   // the reindeer (made facing +z), in pairs, Rudolph leading
+   const deerMixers = [];
+-  const runClip = deerG.animations[0];
++  // On this rig the 'head' pivot is the collar, just above the chest.
++  const flightRig = ['head_08', 'frontLegL_02'].every(name => deerG.scene.getObjectByName(name));
++  const runClip = flightRig ? flightClip(deerG.scene) : deerG.animations[0];
+   const harness = new THREE.LineBasicMaterial({ color: 0xd9b45a, transparent: true, opacity: 0.8 });
+   const pairs = [[], []];
+   function deer(x, z, phase) {
+     const d = SkeletonUtils.clone(deerG.scene);
+     d.rotation.y = Math.PI / 2;
+-    d.position.set(x, 0.05, z);
++    d.position.set(x, 0.29, z);
+     team.add(d);
+     const m = new THREE.AnimationMixer(d);
+     const run = m.clipAction(runClip);
+@@ -124,7 +158,9 @@ export async function create(opts) {
+     if (!head) { nose.visible = glow.visible = false; return; }
+     // Local muzzle tip on the Meshy head. The glow follows its pitch
+     // through every stride, including when the team turns west.
+-    noseAt.set(-.006, -.06, .109).applyMatrix4(head.matrixWorld);
++    if (flightRig) noseAt.set(-.005, .268, .243);
++    else noseAt.set(-.006, -.06, .109);
++    noseAt.applyMatrix4(head.matrixWorld);
+     nose.position.copy(noseAt);
+     glow.position.copy(noseAt);
+   }
+@@ -132,7 +168,7 @@ export async function create(opts) {
+   // Two traces follow the collars. Keep the buffers and midpoint vectors
+   // between frames, with a little slack between each pair of reindeer.
+   const traces = pairs.map((animals, side) => {
+-    const collars = [...animals, rudolph].map(d => d.getObjectByName('neck1') || d);
++    const collars = [...animals, rudolph].map(d => d.getObjectByName(flightRig ? 'head' : 'neck1') || d);
+     const path = new THREE.BufferGeometry();
+     const points = new THREE.BufferAttribute(new Float32Array((collars.length * 2 + 1) * 3), 3);
+     path.setAttribute('position', points);
+@@ -141,7 +177,7 @@ export async function create(opts) {
+     scene.add(rein);
+     const from = new THREE.Vector3(), to = new THREE.Vector3();
+     return () => {
+-      from.set(front - .25, .67, side ? .22 : -.22).applyMatrix4(team.matrixWorld);
++      from.set(front - .47, .67, side ? .22 : -.22).applyMatrix4(team.matrixWorld);
+       points.setXYZ(0, from.x, from.y, from.z);
+       for (let i = 0; i < collars.length; i++) {
+         to.setFromMatrixPosition(collars[i].matrixWorld);
+@@ -164,21 +200,21 @@ export async function create(opts) {
+   for (let i = 0; i < sparkN; i++) sparkAge[i] = Math.random() * 1.2;
+   const tail = sbox.min.x - (sbox.min.x + sbox.max.x) / 2;
+ 
+-  // the camera: from the front side, a little below, so the team rises toward the stars
++  // the camera: a long lens from above keeps each pair legible in both directions
+   // the whole team round its own middle, so it turns in place when he heads the other way
+   const middle = boxOf(team).getCenter(new THREE.Vector3());
+   team.position.set(-middle.x, 0, -middle.z);
+   const whole = boxOf(team);
+   const centre = whole.getCenter(new THREE.Vector3());
+-  const camera = new THREE.PerspectiveCamera(28, 2.4, 0.1, 100);
++  const camera = new THREE.PerspectiveCamera(10, 2.4, 0.1, 100);
+   function frame(aspect) {
+     camera.aspect = aspect;
+     const span = whole.max.x - whole.min.x + 1.4;
+     const vfov = THREE.MathUtils.degToRad(camera.fov);
+     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
+-    const dist = Math.max((span / 2) / Math.tan(hfov / 2), ((whole.max.y - whole.min.y + 1.2) / 2) / Math.tan(vfov / 2));
+-    camera.position.set(centre.x - dist * 0.18, centre.y + dist * 0.22, centre.z + dist);
+-    camera.lookAt(centre.x, centre.y - .08, centre.z);
++    const dist = Math.max((span / 2) / Math.tan(hfov / 2), ((whole.max.y - whole.min.y + 1.08) / 2) / Math.tan(vfov / 2));
++    camera.position.set(centre.x - dist * 0.115, centre.y + dist * 0.48, centre.z + dist);
++    camera.lookAt(centre.x, centre.y - .2, centre.z);
+     camera.updateProjectionMatrix();
+   }
+   frame(2.4);
+
