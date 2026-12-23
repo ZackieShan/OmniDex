@@ -9,7 +9,7 @@ This branch contains 40 ordered Git patches for the wall tablet. It has its own 
 * Patches 24–36 cover the scanner, badges, calendar, Santa flight, quiz choices and wall styles.
 * Patches 37–40 add six optional 3D surprises, the 25-star neighborhood unlock, speaking frames for the professor and illustrated evidence in Cryptid Corner.
 
-The PNG assets travel with the patches. Credits are in the changes to `docs/CREDITS-ASSETS.md`. The 3D models are installed separately. With no private models, the six wall buttons keep their original drawings.
+The PNG assets travel with the patches. Credits are in the changes to `docs/CREDITS-ASSETS.md`. The six wall models are included below. Without them, those buttons keep their original drawings. Other 3D assets remain separate.
 
 ## Replay on a compatible checkout
 
@@ -23,6 +23,26 @@ git -C ../omnidex-preview am "$PWD"/patches/*.patch
 ```
 
 The expected final Git tree is `4405cd05aef77b7d654d20faa018851bd9f22a06`. Check it with `git -C ../omnidex-preview rev-parse 'HEAD^{tree}'`. Patch author headers use a generic address for privacy, so replayed commit IDs will differ.
+
+## Wall models
+
+After applying the patches, run these commands from the review branch checkout to install the optional models in the preview created above. The destination is ignored by the application repository.
+
+```sh
+mkdir -p ../omnidex-preview/static/build/flybys
+cp -n models/flybys/*.glb ../omnidex-preview/static/build/flybys/
+```
+
+[Meshy](https://www.meshy.ai/) generated these six original miniatures from generic descriptions. Their embedded textures are reduced for the tablet. The dart has a straightened grip and narrower flights. The animation code is in patch 37.
+
+| Model | Bytes |
+|---|---:|
+| [Flying saucer](models/flybys/ufo.glb) | 244,200 |
+| [Kraken](models/flybys/kraken.glb) | 349,624 |
+| [Steam locomotive](models/flybys/loco.glb) | 417,664 |
+| [Radio dart](models/flybys/dart.glb) | 243,108 |
+| [Biplane](models/flybys/biplane.glb) | 351,864 |
+| [Flying pig](models/flybys/pig.glb) | 317,288 |
 
 ## Patch index
 
