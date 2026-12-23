@@ -1,0 +1,372 @@
+From a4fc9afa469b12bf3b74f6274e8356084317b138 Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@example.invalid>
+Date: Tue, 22 Dec 2026 18:29:53 -0500
+Subject: [PATCH 37/40] Animate six wall surprises with optional private 3D toys and static reduced motion
+
+
+diff --git a/static/css/wall.css b/static/css/wall.css
+index 0e5fa6f96cfba65cf8ee2a19495e7565073f4187..55075085b61bcb225d9fcdf99f61a5a7575df7dc 100644
+--- a/static/css/wall.css
++++ b/static/css/wall.css
+@@ -990 +990,36 @@ html.wall .px .qd-over-stars span.won {
+ }
++
++/* Three-dimensional surprises share a moving stage. Keep the SVG available
++   for Lite, browsers without WebGL and screens with no private models. */
++html.wall #pokedex-screen [data-flyby] > div { display: none; }
++html.wall .dex-flyby {
++  position: absolute;
++  inset: 0 auto auto 0;
++  width: 340px;
++  height: 340px;
++  pointer-events: none;
++  will-change: transform;
++}
++html.wall .dex-flyby > canvas {
++  position: absolute;
++  inset: 0;
++  width: 100%;
++  height: 100%;
++  max-width: none;
++  filter: drop-shadow(0 9px 7px rgb(2 10 31 / 45%));
++}
++html.wall .dex-flyby > canvas:first-child {
++  inset: -90px;
++  width: 520px;
++  height: 520px;
++  filter: none;
++}
++@media (prefers-reduced-motion: reduce) {
++  html.wall #pokedex-screen [data-cameo] > div {
++    animation: none;
++    inset: 35% auto auto 50%;
++    transform: translateX(-50%);
++    margin: 0;
++  }
++  html.wall #pokedex-screen [data-cameo] .pig-wing { animation: none; }
++}
+diff --git a/static/js/flyby.js b/static/js/flyby.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d6fe8e886c48a05b9d4ad22f7144994c7b87d5c9
+--- /dev/null
++++ b/static/js/flyby.js
+@@ -0,0 +1,278 @@
++// Wall-only toys. The existing overlay classes own the start and end of each
++// effect. The buttons still own navigation, audio and all their own timers.
++import * as T from '../vendor/three/build/three.module.min.js';
++import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
++
++const cues = {
++  ufo: ['ufo-fly', 1800], kraken: ['rise', 2400], loco: ['chug', 2800],
++  biplane: ['fly', 2200], dart: ['fly', 750], pig: ['fly', 2500],
++};
++const calm = matchMedia('(prefers-reduced-motion: reduce)');
++const lite = () => document.documentElement.classList.contains('lite');
++const { sin, cos, PI } = Math;
++const ease = t => .5 - .5 * cos(PI * T.MathUtils.clamp(t, 0, 1));
++const loader = new GLTFLoader();
++const toys = new Map();
++const scene = new T.Scene();
++const camera = new T.PerspectiveCamera(30, 1, .1, 8);
++camera.position.z = 2.36;
++camera.updateMatrixWorld();
++scene.add(new T.HemisphereLight(0xfffaff, 0xa9badf, 1.9));
++function light(color, power, x, y, z) {
++  const lamp = new T.DirectionalLight(color, power);
++  lamp.position.set(x, y, z);
++  scene.add(lamp);
++}
++light(0xffedda, 2.15, -3, 6, 4);
++light(0x9adfff, 2.4, 3, 2, -4);
++
++// A single transparent WebGL surface, small even at the tablet's highest
++// resolution. The second layer holds just the trails behind the miniature.
++const stage = document.createElement('span');
++stage.className = 'dex-flyby';
++stage.setAttribute('aria-hidden', 'true');
++const trail = document.createElement('canvas');
++trail.width = trail.height = 520;
++const ink = trail.getContext('2d');
++ink.translate(260, 260);
++const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
++renderer.setSize(428, 428, false);
++stage.append(trail, renderer.domElement);
++let active, frame, timer;
++
++// Each private Meshy miniature is a single centred mesh. Bake soft weights
++// once in model space, then let the GPU move just the flexible parts.
++function rig(name, mesh) {
++  const geo = mesh.geometry;
++  const pos = geo.attributes.position;
++  const targets = [];
++  function morph(offset) {
++    const values = new Float32Array(pos.count * 3);
++    for (let i = 0; i < pos.count; i++) {
++      values.set(offset(pos.getX(i), pos.getY(i), pos.getZ(i)), i * 3);
++    }
++    targets.push(new T.BufferAttribute(values, 3));
++  }
++  if (name === 'pig') {
++    morph((x, y, z) => {
++      const wing = ease((Math.abs(x) - .17) / .23) * ease((.03 - z) / .1);
++      return [-x * .09 * wing, .115 * wing, .055 * wing];
++    });
++  } else if (name === 'kraken') {
++    for (const side of [-1, 1]) {
++      morph((x, y) => {
++        const tip = ease((side * x - .16) / .2) * ease((.12 - y) / .13);
++        return [side * .036 * tip, .061 * tip, .055 * tip];
++      });
++    }
++  } else if (name === 'biplane') {
++    // Two offsets form a rotation around the little shaft in the nose.
++    for (const quarter of [false, true]) {
++      morph((x, y, z) => {
++        const blade = ease((-.435 - x) / .009);
++        const a = blade * (y - .022), b = blade * (z - .002);
++        return quarter ? [0, -b, a] : [0, a, b];
++      });
++    }
++  }
++  if (targets.length) {
++    geo.morphTargetsRelative = true;
++    geo.morphAttributes.position = targets;
++    mesh.updateMorphTargets();
++  }
++}
++
++function prepare(name, model) {
++  model.traverse(node => {
++    if (!node.isMesh) return;
++    rig(name, node);
++    node.frustumCulled = false;
++    if (name === 'kraken') node.material.color.multiplyScalar(1.42);
++  });
++  const box = new T.Box3().setFromObject(model, true);
++  const size = box.getSize(new T.Vector3());
++  model.position.sub(box.getCenter(new T.Vector3()));
++  const toy = new T.Group();
++  toy.add(model);
++  toy.scale.setScalar(1 / Math.max(size.x, size.y, size.z));
++  // Warm the shared material offstage so the first tap starts on time.
++  if (renderer.extensions.has('KHR_parallel_shader_compile')) {
++    renderer.compileAsync(toy, camera, scene).catch(() => {});
++  } else renderer.compile(toy, camera, scene);
++  toys.set(name, toy);
++}
++
++function disc(x, y, radius, fill, stroke) {
++  ink.beginPath();
++  ink.arc(x, y, radius, 0, PI * 2);
++  ink.fillStyle = fill;
++  ink.fill();
++  if (stroke) {
++    ink.strokeStyle = stroke;
++    ink.lineWidth = 2;
++    ink.stroke();
++  }
++}
++
++function glow(x, y, radius, color) {
++  const halo = ink.createRadialGradient(x, y, 0, x, y, radius);
++  halo.addColorStop(0, color);
++  halo.addColorStop(1, color.slice(0, 7) + '00');
++  disc(x, y, radius, halo);
++}
++
++function wake(t, color, direction = -1, slope = 0) {
++  for (let i = 0; i < 12; i++) {
++    const u = (t * 3.7 + i * .381) % 1;
++    const x = direction * (54 + u * 181);
++    const y = x * slope + sin(13 * i) * (11 + 31 * u);
++    ink.globalAlpha = sin(PI * u) * .86;
++    const r = 2 + 5 * (i % 3) / 2;
++    ink.beginPath();
++    ink.moveTo(x, y - r);
++    ink.quadraticCurveTo(x, y, x + r * 1.5, y);
++    ink.quadraticCurveTo(x, y, x, y + r);
++    ink.quadraticCurveTo(x, y, x - r * 1.5, y);
++    ink.quadraticCurveTo(x, y, x, y - r);
++    ink.fillStyle = i % 3 ? color : '#ffffff';
++    ink.fill();
++  }
++  ink.globalAlpha = 1;
++}
++
++// Project an attachment point (e.g. the smokestack) to the trailing layer.
++function anchor(toy, x, y, z) {
++  const p = toy.localToWorld(new T.Vector3(x, y, z)).project(camera);
++  return [p.x * 170, -p.y * 170];
++}
++
++function pose(name, toy, t, w, h) {
++  const cycle = t * PI * 2;
++  const arc = sin(PI * t);
++  const slide = .75 * t + .25 * ease(t);
++  const weights = toy.children[0].getObjectByProperty('isMesh', true).morphTargetInfluences;
++  let x = slide * (w + 340) - 170, y;
++  ink.clearRect(-260, -260, 520, 520);
++  toy.position.z = .28 * arc - .23;
++  stage.style.opacity = '1';
++
++  if (name === 'ufo') {
++    y = h * (.39 - .26 * t) - 41 * arc + 19 * sin(2 * cycle);
++    toy.rotation.set(.2 + .18 * sin(cycle), .95 * sin(cycle + .42), -.2 * cos(cycle));
++    const [a, b] = anchor(toy, 0, -.3, 0);
++    glow(a, b, 84, '#4efffed9');
++    const beam = ink.createLinearGradient(a, b, a, b + 140);
++    beam.addColorStop(0, '#a2fffee6');
++    beam.addColorStop(1, '#31deff00');
++    ink.fillStyle = beam;
++    ink.beginPath();
++    ink.moveTo(a, b - 10);
++    ink.lineTo(a - 55, b + 140);
++    ink.lineTo(a + 55, b + 140);
++    ink.fill();
++    wake(t, '#66faff', -1, -.22);
++  } else if (name === 'kraken') {
++    x = w / 2 + 20 * sin(cycle);
++    y = h + 160 - (h * .54 + 160) * (ease(t / .36) - ease((t - .73) / .27)) + 9 * sin(3 * cycle);
++    toy.rotation.set(.10, .46 * sin(cycle * 1.4), .105 * sin(cycle * 2));
++    weights[0] = sin(cycle * 3);
++    weights[1] = sin(cycle * 3 + 2.4);
++    glow(0, 0, 180, '#51e9ff86');
++    for (let i = 0; i < 14; i++) {
++      const u = (i * .37 + t * 1.4) % 1;
++      const a = (i % 2 ? 1 : -1) * (92 + 59 * u) + 15 * sin(15 * u + i);
++      const b = 158 - u * 335, r = 4 + (7 * i) % 12;
++      ink.globalAlpha = sin(PI * u);
++      disc(a, b, r, '#46dcff38', '#85f4ffcf');
++      disc(a - r * .32, b - r * .42, r * .22, '#ffffff');
++    }
++    ink.globalAlpha = 1;
++  } else if (name === 'loco') {
++    x = t * (w + 340) - 170;
++    y = h * .82 - 2.4 * Math.abs(sin(7 * cycle));
++    toy.rotation.set(.15, PI - .47 + .25 * sin(cycle), .01 * sin(7 * cycle), 'ZXY');
++    const [a, b] = anchor(toy, -.31, .267, 0);
++    for (let i = 0; i < 6; i++) {
++      const u = (i / 6 + t * 1.65) % 1;
++      const puffX = a - 280 * u + 5 * sin(i * 5 + cycle), puffY = b - 108 * Math.sqrt(u);
++      const r = 7 + 27 * u;
++      ink.globalAlpha = .92 * (1 - u);
++      glow(puffX, puffY, r * 1.7, '#e3f3ffda');
++      disc(puffX, puffY, r, '#d6e6fcab');
++      disc(puffX - r * .7, puffY + r * .2, r * .65, '#dbedffaa');
++      disc(puffX + r * .46, puffY - r * .4, r * .71, '#faffffac');
++    }
++    ink.globalAlpha = 1;
++    glow(...anchor(toy, -.44, -.04, 0), 45, '#ffd36fd9');
++  } else if (name === 'biplane') {
++    y = h * .34 - 48 * sin(cycle) - 73 * t;
++    toy.rotation.set(.22 + .22 * sin(cycle), PI - .65 + .3 * cos(cycle), .18 * cos(cycle), 'ZXY');
++    weights[0] = cos(13 * cycle) - 1;
++    weights[1] = sin(13 * cycle);
++    wake(t, '#ffcd5a', -1, -.13 * cos(cycle));
++  } else if (name === 'pig') {
++    y = h * .4 - 88 * arc + 12 * sin(cycle * 4);
++    toy.rotation.set(.05, .55 + .34 * cos(cycle), -.19 + .09 * sin(2 * cycle));
++    weights[0] = sin(cycle * 5);
++    glow(0, 0, 159, '#ffa4dc66');
++    wake(t, '#ffaedc');
++  } else if (name === 'dart') {
++    const flight = 1 - (1 - Math.min(t / .82, 1)) ** 1.5;
++    x = (w + 115) * (1 - flight) + w * .58 * flight;
++    y = h * (.84 - .48 * flight) - 62 * arc;
++    toy.position.z = .12 - 1.1 * flight;
++    toy.rotation.set(-.24 + 2 * PI * t, -.2 - .23 * flight, -.91 + .45 * flight, 'ZYX');
++    stage.style.opacity = String(1 - ease((t - .83) / .17));
++    if (t < .8) wake(t, '#ffcf50', 1, .76);
++    else disc(...anchor(toy, -.48, 0, 0), 8 + 220 * (t - .8), '#fff1a333', '#ffe588');
++  }
++  stage.style.transform = `translate3d(${x - 170}px, ${y - 170}px, 0)`;
++  renderer.render(scene, camera);
++}
++
++function stop() {
++  cancelAnimationFrame(frame);
++  clearTimeout(timer);
++  stage.remove();
++  if (active) scene.remove(active.toy);
++  active = null;
++}
++
++function play(el, name, duration) {
++  const toy = toys.get(name);
++  if (!toy || lite() || renderer.getContext().isContextLost()) return;
++  stop();
++  active = { el, toy };
++  scene.add(toy);
++  const w = el.clientWidth, h = el.clientHeight;
++  const start = performance.now();
++  function draw(now) {
++    const t = (now - start) / duration;
++    if (t >= 1 || document.hidden) return stop();
++    try {
++      pose(name, toy, calm.matches ? .50 : Math.max(0, t), w, h);
++      if (calm.matches) timer = setTimeout(stop, 440);
++      else frame = requestAnimationFrame(draw);
++    } catch {
++      stop();
++      el.removeAttribute('data-flyby');
++    }
++  }
++  el.dataset.flyby = name;
++  el.appendChild(stage);
++  draw(start);
++}
++
++for (const [name, [trigger, duration]] of Object.entries(cues)) {
++  const el = document.getElementById(name + '-overlay');
++  if (!el) continue;
++  // A missing or late private file leaves the original SVG in charge for
++  // this entire tap. Never swap one drawing for the other mid-flight.
++  new MutationObserver(() => {
++    if (active?.el === el) stop();
++    el.removeAttribute('data-flyby');
++    if (el.classList.contains(trigger)) play(el, name, duration);
++  }).observe(el, { attributes: true, attributeFilter: ['class'] });
++  loader.loadAsync('/static/build/flybys/' + name + '.glb')
++    .then(gltf => prepare(name, gltf.scene)).catch(() => {});
++}
+diff --git a/templates/index.html b/templates/index.html
+index 116734b9437edf643c7a41ac6b300a53727af6d4..e5db3d474f8057589f4a9b6c4ba045f452ec4d08 100644
+--- a/templates/index.html
++++ b/templates/index.html
+@@ -148,3 +148,3 @@
+       <!-- World Radio: the thrown dart -->
+-      <div id="dart-overlay"><div class="dart-thing">
++      <div id="dart-overlay" data-cameo aria-hidden="true"><div class="dart-thing">
+         <svg viewBox="0 0 64 20" width="90" xmlns="http://www.w3.org/2000/svg">
+@@ -157,3 +157,3 @@
+       <!-- HAM it Up: when pigs fly (worldwide spin) -->
+-      <div id="pig-overlay"><div class="pig-thing">
++      <div id="pig-overlay" data-cameo aria-hidden="true"><div class="pig-thing">
+         <svg viewBox="0 0 80 56" width="130" xmlns="http://www.w3.org/2000/svg">
+@@ -172,9 +172,9 @@
+       <!-- Mode easter eggs: biplane (Sky), kraken (Sea), steam loco (Land) -->
+-      <div id="biplane-overlay"><div class="biplane-craft">
++      <div id="biplane-overlay" data-cameo aria-hidden="true"><div class="biplane-craft">
+         <svg viewBox="0 0 64 32" width="110" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="6" width="34" height="3" rx="1.5" fill="#d4a373"/><rect x="14" y="16" width="26" height="3" rx="1.5" fill="#d4a373"/><path d="M24 9v7M34 9v7" stroke="#9aa7b7" stroke-width="1.5"/><ellipse cx="34" cy="18" rx="16" ry="4" fill="#e63946"/><path d="M14 18l-8-5v10z" fill="#e63946"/><circle cx="50" cy="18" r="2" fill="#333"/><path d="M52 12v12" stroke="#f4d35e" stroke-width="2.5"/></svg>
+       </div></div>
+-      <div id="kraken-overlay"><div class="kraken-beast">
++      <div id="kraken-overlay" data-cameo aria-hidden="true"><div class="kraken-beast">
+         <svg viewBox="0 0 40 32" width="130" xmlns="http://www.w3.org/2000/svg"><path d="M20 4c7 0 11 5 11 11 0 2-1 4-2 5 2 1 4 0 5-2 0 5-4 7-7 6-1 2-4 4-7 4s-6-2-7-4c-3 1-7-1-7-6 1 2 3 3 5 2-1-1-2-3-2-5C9 9 13 4 20 4z" fill="#7859c4"/><circle cx="15" cy="13" r="2.4" fill="#fff"/><circle cx="25" cy="13" r="2.4" fill="#fff"/><circle cx="15.7" cy="13.6" r="1.1" fill="#111"/><circle cx="25.7" cy="13.6" r="1.1" fill="#111"/></svg>
+       </div></div>
+-      <div id="loco-overlay"><div class="loco-train">
++      <div id="loco-overlay" data-cameo aria-hidden="true"><div class="loco-train">
+         <svg viewBox="0 0 48 28" width="120" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="10" width="24" height="10" rx="2" fill="#3d3d3d"/><rect x="28" y="4" width="12" height="16" rx="2" fill="#2b2b2b"/><rect x="8" y="4" width="5" height="7" fill="#3d3d3d"/><circle cx="11" cy="22" r="3.4" fill="#c9a227"/><circle cx="21" cy="22" r="3.4" fill="#c9a227"/><circle cx="33" cy="22" r="4.2" fill="#c9a227"/><circle cx="9" cy="3" r="2.4" fill="#dfe7ef" opacity=".8"/><circle cx="13" cy="1.2" r="1.8" fill="#dfe7ef" opacity=".5"/><circle cx="17" cy="0" r="1.4" fill="#dfe7ef" opacity=".3"/></svg>
+@@ -183,3 +183,3 @@
+       <!-- UFO easter egg: overlay it streaks across, and a floating button (AtmoDex only) -->
+-      <div id="ufo-overlay"><div class="ufo-craft">
++      <div id="ufo-overlay" data-cameo aria-hidden="true"><div class="ufo-craft">
+         <svg viewBox="0 0 80 40" xmlns="http://www.w3.org/2000/svg" width="90">
+@@ -934,2 +934,7 @@
+   <script src="{{ url_for('static', path='js/showcase.js') }}?v={{ v }}"></script>
++  <script type="module">
++    if (window.Wall?.on && !document.documentElement.classList.contains('lite')) {
++      import("{{ url_for('static', path='js/flyby.js') }}?v={{ v }}").catch(() => {});
++    }
++  </script>
+   <script src="{{ url_for('static', path='js/commute.js') }}?v={{ v }}"></script>    <!-- the Road view: the commutes, and fill up or wait -->
+

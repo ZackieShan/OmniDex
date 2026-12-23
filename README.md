@@ -1,14 +1,15 @@
 # OmniDex tablet review
 
-This branch contains 36 ordered Git patches for the wall tablet. It has its own root commit. The original base and the full application history are separate from this branch.
+This branch contains 40 ordered Git patches for the wall tablet. It has its own root commit. The original base and the full application history are separate from this branch.
 
 ## What is included
 
 * Patches 01–15 cover the game art, touch hints, collection icons, card layout and smoother 3D loading.
 * Patches 16–23 add the neighborhood chapter, puzzles, fox deliveries and their tests.
 * Patches 24–36 cover the scanner, badges, calendar, Santa flight, quiz choices and wall styles.
+* Patches 37–40 add six optional 3D surprises, the 25-star neighborhood unlock, speaking frames for the professor and illustrated evidence in Cryptid Corner.
 
-The PNG assets travel with the patches. Credits are in the changes to `docs/CREDITS-ASSETS.md`. The 3D scenes use the existing separately installed models.
+The PNG assets travel with the patches. Credits are in the changes to `docs/CREDITS-ASSETS.md`. The 3D models are installed separately. With no private models, the six wall buttons keep their original drawings.
 
 ## Replay on a compatible checkout
 
@@ -21,7 +22,7 @@ git worktree add --detach ../omnidex-preview "$base" &&
 git -C ../omnidex-preview am "$PWD"/patches/*.patch
 ```
 
-The expected final Git tree is `847835d34463c4a5009021a1ed57a7a7b380e526`. Check it with `git -C ../omnidex-preview rev-parse 'HEAD^{tree}'`. Patch author headers use a generic address for privacy, so replayed commit IDs will differ.
+The expected final Git tree is `4405cd05aef77b7d654d20faa018851bd9f22a06`. Check it with `git -C ../omnidex-preview rev-parse 'HEAD^{tree}'`. Patch author headers use a generic address for privacy, so replayed commit IDs will differ.
 
 ## Patch index
 
@@ -63,3 +64,7 @@ The expected final Git tree is `847835d34463c4a5009021a1ed57a7a7b380e526`. Check
 | [34](patches/0034-f8fe3ec.patch) | Illustrate eight specific achievements and match the trophy tabs to the shelf |
 | [35](patches/0035-dd5d52d.patch) | Enlarge quiz choices and carry pixel stars through rounds and results |
 | [36](patches/0036-47d4611.patch) | Keep tablet overrides in the wall sheet and share only animation definitions and the default hint |
+| [37](patches/0037-a4fc9af.patch) | Animate six wall surprises with optional private 3D toys and static reduced motion |
+| [38](patches/0038-b0c3e40.patch) | Open the neighborhood at 25 best campaign stars including improved replays |
+| [39](patches/0039-3b804fa.patch) | Give the pixel professor speaking frames in the study and on the trail |
+| [40](patches/0040-62bbdec.patch) | Turn the discovery into candid photographs, trail footage and a readable newspaper |

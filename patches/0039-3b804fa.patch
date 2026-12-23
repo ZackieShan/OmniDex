@@ -1,0 +1,62 @@
+From 3b804fad5341ad31a4282cfaa79b9c11bbda3a1d Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@example.invalid>
+Date: Tue, 22 Dec 2026 18:32:49 -0500
+Subject: [PATCH 39/40] Give the pixel professor speaking frames in the study and on the trail
+
+
+diff --git a/static/css/pixelkit.css b/static/css/pixelkit.css
+index 86c68e98ebea24abc4d04d247a3c542c46862222..1181b0f71888ac2d15919ce62782f8fcee194e3a 100644
+--- a/static/css/pixelkit.css
++++ b/static/css/pixelkit.css
+@@ -367 +367,9 @@
+ .px:is([data-px="namethat"]) .qg-nt-photo img { border: 4px solid var(--px-ink); box-shadow: 0 0 0 4px #3d5a8a, 6px 6px 0 4px rgba(0, 0, 0, 0.35); }
++
++/* Pixel speech holds each pose for a whole beat. */
++@keyframes cc-syllables {
++  0%, 37%, 82% { transform: scaleY(.34); }
++  10%, 62% { transform: scaleY(1); }
++  26%, 47%, 73% { transform: scaleY(.67); }
++  90% { transform: scaleY(.22); }
++}
+diff --git a/static/css/wall.css b/static/css/wall.css
+index 55075085b61bcb225d9fcdf99f61a5a7575df7dc..c46e24bb06bd3ca1e5ef86e1b76ff04af1fcecdb 100644
+--- a/static/css/wall.css
++++ b/static/css/wall.css
+@@ -1025 +1025,15 @@ html.wall .dex-flyby > canvas:first-child {
+ }
++
++/* The pixel portrait shares the professor's voice state in both games. */
++@media (prefers-reduced-motion: no-preference) {
++  html.wall .qp svg.qg-cc-prof.talking:not(.qm-host *) > .cc-pixel-speech,
++  html.wall .px[data-px="cryptid"] svg.qg-cc-prof.talking > .cc-pixel-speech {
++    display: inline;
++    visibility: visible;
++  }
++  html.wall .cc-pixel-speech .cc-jaw {
++    transform-origin: 32px 27px;
++    transform-box: view-box;
++    animation: cc-syllables 860ms steps(1) infinite;
++  }
++}
+diff --git a/static/js/cryptid.js b/static/js/cryptid.js
+index 5f4fe4f1ce70edd31e9b53cbfb9f54ebe843059d..f7653c46f586ea7780fafb388be70858ee82dc12 100644
+--- a/static/js/cryptid.js
++++ b/static/js/cryptid.js
+@@ -359,3 +359,3 @@ const Cryptid = (function () {
+   function professor(cls) {
+-    return `<svg class="qg-cc-prof ${cls || ''}" viewBox="0 0 120 160" aria-hidden="true">
++    return `<svg class="qg-cc-prof ${cls || ''}" viewBox="0 0 120 160" preserveAspectRatio="none" aria-hidden="true">
+       <defs><pattern id="cc-tweed" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#8b6a44"/><path d="M0 3h6M3 0v6" stroke="#6d5133" stroke-width="1"/><path d="M0 0l6 6" stroke="#a3835a" stroke-width="0.6"/></pattern></defs>
+@@ -374,2 +374,11 @@ const Cryptid = (function () {
+       <ellipse cx="60" cy="57" rx="5.4" ry="3.8" fill="#3a2214"/>
++      <g class="cc-pixel-speech" display="none" transform="scale(1.875 2.5)" shape-rendering="crispEdges">
++        <path fill="#d88f58" d="M27 27h11v5H27z"/>
++        <g class="cc-jaw">
++          <path fill="#230f14" d="M27 27h11v4h-1v1h-1v1h-7v-1h-1v-1h-1z"/>
++          <path fill="#8c3136" d="M29 31h7v1h-7z"/>
++          <path fill="#ff8580" d="M30 30h5v1h1v1h-7v-1h1z"/>
++        </g>
++        <path fill="#f8f1de" d="M28 27h2v2h-2zm7 0h2v2h-2z"/>
++      </g>
+       <ellipse class="cc-mouth" cx="60" cy="65" rx="6.2" ry="2.9" fill="#5a1d12"/>
+

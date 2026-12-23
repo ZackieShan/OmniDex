@@ -1,0 +1,86 @@
+From b0c3e4037df6c474d144ed19eddf1a032235b1cf Mon Sep 17 00:00:00 2001
+From: OmniDex Review <review@example.invalid>
+Date: Tue, 22 Dec 2026 18:29:53 -0500
+Subject: [PATCH 38/40] Open the neighborhood at 25 best campaign stars including improved replays
+
+
+diff --git a/static/js/doggydoor/game.js b/static/js/doggydoor/game.js
+index e5248a5fb0b186d094d227290314b82a8a708fb6..f5c9e655ae50a4d93f77a89ae38a63486cbfe1cd 100644
+--- a/static/js/doggydoor/game.js
++++ b/static/js/doggydoor/game.js
+@@ -92,4 +92,3 @@ export function start(ctx, root, parts) {
+   let gone = false, screen = '', neighborhood = null;
+-  const completed = () => Night.WAY.filter(stop => Night.starsOf(mine, stop) > 0).length;
+-  const unlocked = () => completed() === Night.WAY.length;
++  const unlocked = () => Night.neighborhoodOpen(mine);
+ 
+@@ -631,3 +630,3 @@ export function start(ctx, root, parts) {
+           <img alt="" src="/static/wall-icons/${unlocked() ? 'haultruck' : 'lock'}.png">
+-          <span>Neighborhood<small>${unlocked() ? 'Play as Vinny' : completed() + ' / ' + Night.WAY.length + ' levels done'}</small></span>
++          <span>Neighborhood<small>${unlocked() ? 'Play as Vinny' : Night.total(mine) + ' / ' + Night.NEIGHBORHOOD_STARS + ' stars'}</small></span>
+         </button>
+@@ -1196,3 +1195,4 @@ export function start(ctx, root, parts) {
+     }
+-    if (won && unlocked() && (!got.before || plan.home)) {
++    // A better replay can be the win that reaches the threshold, too.
++    if (won && unlocked() && (got.total - got.more < Night.NEIGHBORHOOD_STARS || plan.home)) {
+       cardEl.querySelector('.qg-dd-next').insertAdjacentHTML('beforeend',
+@@ -1433,3 +1433,3 @@ export function start(ctx, root, parts) {
+ 
+-  // One campaign, one renderer. A cleared night opens the neighborhood
++  // One campaign, one renderer. Campaign stars open the neighborhood
+   // for this player without another flag in either copy of their save.
+diff --git a/static/js/doggydoor/neighborhood.js b/static/js/doggydoor/neighborhood.js
+index e8bd9fe27d344072f0af905e34b85c35c37f93d5..8e7e5097a2a13f61d20e20da85717e28ff5c2d07 100644
+--- a/static/js/doggydoor/neighborhood.js
++++ b/static/js/doggydoor/neighborhood.js
+@@ -1,2 +1,2 @@
+-/* Bin Bandits • Vinny's Neighborhood, after the last campaign star.
++/* Bin Bandits • Vinny's Neighborhood, unlocked with campaign stars.
+  * A run alternates sunny blocks and night streets indefinitely. The bag
+diff --git a/static/js/doggydoor/night.js b/static/js/doggydoor/night.js
+index 0d805a6c9145f3acd8ef1e7016caa53a9e964704..bbcc8ef893a0710902e0bbab180c52f404955a50 100644
+--- a/static/js/doggydoor/night.js
++++ b/static/js/doggydoor/night.js
+@@ -138,2 +138,4 @@ const DoggyNight = (function () {
+   const total = mine => WAY.reduce((n, s) => n + starsOf(mine, s), 0);
++  const NEIGHBORHOOD_STARS = 25;
++  const neighborhoodOpen = mine => total(mine) >= NEIGHBORHOOD_STARS;
+ 
+@@ -254,3 +256,3 @@ const DoggyNight = (function () {
+ 
+-  const api = { HOURS, SKY, hourOf, clockOf, skyAt, windowsAt, HOUSES, RAIDS, AFTER, WAY, BUFFS, CAST, STREET, streetOf, PETS, NAMED, HAIR, EYES, HEIGHT, CUT, BUILD, COAT, MODEL, CHANCES_MOST, FAT_FROM, FAT_FULL, buffOf, castFrom, fresh, tidy, merge, starsOf, farthest, isOpen, indexOf, nextOf, total,
++  const api = { HOURS, SKY, hourOf, clockOf, skyAt, windowsAt, HOUSES, RAIDS, AFTER, WAY, BUFFS, CAST, STREET, streetOf, PETS, NAMED, HAIR, EYES, HEIGHT, CUT, BUILD, COAT, MODEL, CHANCES_MOST, FAT_FROM, FAT_FULL, buffOf, castFrom, fresh, tidy, merge, starsOf, farthest, isOpen, indexOf, nextOf, total, NEIGHBORHOOD_STARS, neighborhoodOpen,
+     dayOf, begin, fatOf, sticks, keepHouse, keepRaid, loseBuffs, wakerFor, SCENES, sceneFor };
+diff --git a/tests/test_doggy_neighborhood.py b/tests/test_doggy_neighborhood.py
+index a8c8053dfb43eafe1a96c3b0d39f2e9cd35729f7..bc6b75ed7eeab115ac3a5775e46bbf412dabf9e5 100644
+--- a/tests/test_doggy_neighborhood.py
++++ b/tests/test_doggy_neighborhood.py
+@@ -158 +158,26 @@ for (const night of [false, true]) {
+ """, str(directory)], check=True)
++
++def test_neighborhood_uses_best_stars_across_houses_and_raids():
++    module = Path(__file__).resolve().parents[1] / 'static/js/doggydoor/night.js'
++    subprocess.run(['node', '-e', """
++const N = require(process.argv[1]), assert = require('node:assert/strict');
++const mine = N.fresh();
++assert.equal(N.neighborhoodOpen(mine), false);
++for (const step of N.WAY.slice(0, 8)) {
++  if (step.kind === 'house') N.keepHouse(mine, step.id, 3);
++  else N.keepRaid(mine, step.id, 3);
++}
++assert.equal(N.total(mine), 24);
++assert.equal(N.neighborhoodOpen(mine), false);
++N.keepRaid(mine, N.RAIDS[0], 3);
++assert.equal(N.neighborhoodOpen(mine), false);
++N.keepHouse(mine, N.HOUSES[4], 1);
++assert.equal(N.total(mine), 25);
++assert.equal(N.neighborhoodOpen(mine), true);
++assert.equal(N.isOpen(mine, 12), false);
++N.keepHouse(mine, N.HOUSES[4], 3);
++assert.equal(N.neighborhoodOpen(N.tidy(mine)), true);
++const old = N.fresh();
++for (const step of N.WAY) old[step.kind === 'house' ? 'houses' : 'raids'][step.id] = 1;
++assert.equal(N.neighborhoodOpen(old), true);
++""", str(module)], check=True)
+
